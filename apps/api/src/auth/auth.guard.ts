@@ -4,7 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import type { Role } from '@nexus/shared';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { AuthUser } from './auth-user.js';
-import { ALLOW_PASSWORD_CHANGE_PENDING, IS_PUBLIC, ROLES } from './decorators.js';
+import { ALLOW_PASSWORD_CHANGE_PENDING, IS_PUBLIC, PERMISSION, ROLES, type RequiredPermission } from './decorators.js';
 import { ACCESS_TOKEN_AUDIENCE, ACCESS_TOKEN_ISSUER, type AccessTokenClaims } from './tokens.js';
 
 /** Global guard: verifies the access token, reloads the user, then checks @Roles(). Fails closed. */
@@ -35,6 +35,15 @@ export class AuthGuard implements CanActivate {
       throw new ForbiddenException();
     }
     if (!roles.includes(user.role)) throw new ForbiddenException();
+
+    const permission = this.reflector.getAllAndOverride<RequiredPermission | undefined>(PERMISSION, targets);
+    if (permission && user.tenantId) {
+      const restricted = await this.prisma.roleModuleRestriction.findUnique({
+        where: { tenantId_role_module: { tenantId: user.tenantId, role: user.role, module: permission.module } },
+        select: { id: true },
+      });
+      if (restricted) throw new ForbiddenException();
+    }
 
     req.user = user;
     return true;

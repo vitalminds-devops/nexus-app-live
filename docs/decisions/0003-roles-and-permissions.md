@@ -80,7 +80,7 @@ Rules the server enforces in addition to the matrix:
 
 Where it lives: role enum in `packages/shared` and as a Prisma enum (per `CLAUDE.md`). The matrix is one constant map in `packages/shared` (module → action → roles). The API's `@Roles()` decorators read from it. The web reads the same map to hide buttons.
 
-**Per-tenant restrictions (Q0003-3).** An `ADMIN` can switch a module off for a role in their tenant (table `role_module_restrictions`: `tenant_id`, `role`, `module`). This only narrows: the matrix above is the ceiling, and nothing can grant more than it. `SUPER_ADMIN` and `ADMIN` cannot be restricted, so a tenant cannot lock itself out. The guard checks the matrix first, then the tenant's restrictions; restrictions are cached per tenant and the cache is cleared on change. Every change is audited (who, when, role, module, on/off).
+**Per-tenant restrictions (Q0003-3).** An `ADMIN` can switch a module off for a role in their tenant (table `role_module_restrictions`: `tenant_id`, `role`, `module`). This only narrows: the matrix above is the ceiling, and nothing can grant more than it. `SUPER_ADMIN` and `ADMIN` cannot be restricted, so a tenant cannot lock itself out. The guard checks the matrix first, then the tenant's restrictions; each request reads the current restriction, so a change applies immediately. Every change is audited (who, when, role, module, on/off).
 
 **One role per user (Q0003-4).** `users.role` is a single value. A person who needs two roles' work gets the broader role or two accounts.
 

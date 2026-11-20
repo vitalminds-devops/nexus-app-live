@@ -111,6 +111,7 @@ model Tenant {
   jobOrderHistory     JobOrderStatusHistory[]
   numberSequences     NumberSequence[]
   legacyIds           LegacyIdMap[]
+  auditLog            AuditLog[]
 
   @@map("tenants")
 }
@@ -162,6 +163,7 @@ model User {
   jobOrdersValidated      JobOrder[]              @relation("JobOrderValidatedBy")
   jobOrdersConfirmed      JobOrder[]              @relation("JobOrderConfirmedBy")
   jobOrderHistory         JobOrderStatusHistory[]
+  auditLog                AuditLog[]
 
   @@index([tenantId, role])
   @@map("users")
@@ -349,6 +351,25 @@ model NumberSequence {
 
   @@id([tenantId, prefix, day])
   @@map("number_sequences")
+}
+
+// Append-only record of admin actions (who, when, what). tenant_id NULL = platform-level action.
+model AuditLog {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String?  @map("tenant_id") @db.Uuid
+  action      String
+  entity      String
+  entityId    String   @map("entity_id") @db.Uuid
+  data        Json?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdById String   @map("created_by") @db.Uuid
+
+  tenant    Tenant? @relation(fields: [tenantId], references: [id])
+  createdBy User    @relation(fields: [createdById], references: [id])
+
+  @@index([tenantId, createdAt])
+  @@index([entity, entityId])
+  @@map("audit_log")
 }
 
 model LegacyIdMap {

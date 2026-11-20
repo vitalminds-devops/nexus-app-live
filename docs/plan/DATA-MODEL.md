@@ -117,7 +117,7 @@ A row switches a module off for a role in one tenant. Narrows the static matrix,
 | tenant_id | uuid | FK tenants, NOT NULL | |
 | role | Role enum | NOT NULL | CHECK not `SUPER_ADMIN` or `ADMIN` |
 | module | text | NOT NULL | Module key from the matrix in `packages/shared`, validated by the API |
-| created_at, created_by | | | Delete = switch back on. Changes are logged in the audit log. |
+| created_at, created_by | | | Delete = switch back on. Changes are written to `audit_log`. |
 
 Unique: `(tenant_id, role, module)`.
 
@@ -231,6 +231,21 @@ Index: `(job_order_id, created_at)`.
 | last_value | int | NOT NULL | |
 
 No audit columns. Internal counter.
+
+### audit_log (Phase 1)
+
+Append-only record of admin actions: user create, role change, deactivate, password reset, role restriction changes.
+
+| Field | Type | Key / null | Notes |
+|---|---|---|---|
+| id | uuid | PK | |
+| tenant_id | uuid | FK, NULL | NULL = platform-level action |
+| action | text | NOT NULL | e.g. `user.create`, `restriction.set` |
+| entity, entity_id | text, uuid | NOT NULL | What was changed |
+| data | jsonb | NULL | Before/after details. Never passwords. |
+| created_at, created_by | | NOT NULL | Who and when |
+
+Indexes: `(tenant_id, created_at)`, `(entity, entity_id)`.
 
 ### legacy_id_map (Phase 1, see [0010](../decisions/0010-keys-time-and-import-crosswalk.md))
 

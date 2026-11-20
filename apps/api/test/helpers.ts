@@ -1,6 +1,7 @@
 import type { INestApplication, Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import bcrypt from 'bcryptjs';
+import request from 'supertest';
 import type { Role } from '@nexus/shared';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
@@ -35,9 +36,20 @@ export async function resetDb(prisma: PrismaService) {
 // Low cost keeps tests fast; production hashes use cost 12.
 export const hash = (password: string) => bcrypt.hashSync(password, 4);
 
+/** Logs in through the API and returns an Authorization header value. */
+export async function bearer(app: INestApplication, user: { username: string | null; email: string | null }, password = DEFAULT_PASSWORD) {
+  const res = await request(app.getHttpServer())
+    .post('/auth/login')
+    .send({ login: user.username ?? user.email, password });
+  if (res.status !== 200) throw new Error(`login failed: ${res.status} ${JSON.stringify(res.body)}`);
+  return `Bearer ${res.body.accessToken}`;
+}
+
+export const DEFAULT_PASSWORD = 'Correct-horse-9';
+
 let seq = 0;
 
-export async function createSuperAdmin(prisma: PrismaService, password = 'Super-admin-pass-1') {
+export async function createSuperAdmin(prisma: PrismaService, password = DEFAULT_PASSWORD) {
   return prisma.user.create({
     data: {
       role: 'SUPER_ADMIN',
@@ -66,7 +78,7 @@ export async function createUser(
       role: opts.role,
       username: `user${++seq}`,
       email: `user${seq}@example.test`,
-      passwordHash: opts.passwordHash ?? hash(opts.password ?? 'Correct-horse-9'),
+      passwordHash: opts.passwordHash ?? hash(opts.password ?? DEFAULT_PASSWORD),
       firstName: 'Test',
       lastName: 'User',
       mustChangePassword: opts.mustChangePassword ?? false,
