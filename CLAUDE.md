@@ -66,6 +66,21 @@ Defined once in `packages/shared` and as a Prisma enum. Never redefine them else
 - Before porting a legacy feature, check its audit for listed defects (`docs/audit/*/TECHNICAL-DEBT.md`) and don't carry them over.
 - Open architecture questions are answered in `docs/decisions/` before code is written for them.
 
+## Git branches
+
+| Branch | Purpose | Branches from | Merges into |
+|---|---|---|---|
+| `main` | Production (live). Every commit is deployable. | — | — |
+| `staging` | Pre-production testing / UAT | — | `main` |
+| `development` | Integration of finished work | — | `staging` |
+| `feature/<short-name>` | New work, e.g. `feature/auth-login` | `development` | `development` |
+| `bugfix/<short-name>` | Bug fixes, e.g. `bugfix/jo-number-race` | `development` | `development` |
+
+- Never commit directly to `main`, `staging` or `development`. Changes reach them only through pull requests.
+- Promotion is one way: `feature/*` / `bugfix/*` → `development` → `staging` → `main`.
+- Branch names: lowercase, hyphens, no ticket-less names like `feature/fix`.
+- Delete `feature/*` and `bugfix/*` branches after they are merged.
+
 ## Commands
 
 To be added once the project is scaffolded.
