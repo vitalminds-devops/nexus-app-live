@@ -22,7 +22,7 @@ At minimum, cover:
 1. `0001-system-of-record`: which legacy system's data wins for users, tenants/partners, teams, subscribers/customers and job orders when the two disagree.
 2. `0002-job-order-lifecycle`: one central job order with a single status vocabulary that merges the CRM stages (Sales Agent → OMD → CX → Dispatch) and the Inventory dispatch/installation/activation statuses. Include a Mermaid state diagram and a table: `from → to | allowed roles | side effects`. This replaces the undocumented external writer of `dispatch_status` found in the CRM audit.
 3. `0003-roles-and-permissions`: map every legacy role from both systems to the 7 Nexus roles. Include a role × module matrix (read / create / update / approve). Flag any legacy role that doesn't fit.
-4. `0004-tenancy`: how CRM partners and Inventory partners become `tenants`, whether their IDs really match, and how the old "MYFI by name" super-tenant becomes `SUPER_ADMIN`.
+4. `0004-tenancy`: how CRM partners and Inventory partners become `tenants`, whether their IDs really match, and how the old home-organization-by-name super-tenant becomes `SUPER_ADMIN`.
 5. `0005-auth`: login, JWT/session, refresh, password policy, first-login password change, and the end of legacy SSO and API-key links (they're no longer needed once both systems are one).
 6. `0006-file-storage`: KYC and finance uploads, stored privately and served with authentication.
 7. Any other decision the audits force (inventory items/serials, customer/subscriber identity, and so on).

@@ -38,7 +38,7 @@ Option 2, behind one small storage interface (`put`, `get stream`, `delete`). Mi
 - The upload endpoint checks the caller may update the owner record (same rule as the owner's module in [0003](0003-roles-and-permissions.md)).
 
 **Download**
-- `GET /files/:id`: global JWT guard, tenant/partner scope check, and module read permission on the owner record.
+- `GET /files/:id`: global JWT guard, tenant scope check, and module read permission on the owner record.
 - Response headers: `Content-Disposition: attachment` (inline only for images and PDF), `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`.
 
 **Delete**

@@ -95,10 +95,10 @@ Every rule below is kept, and is enforced on the server even where the legacy ap
 | Job order in two databases, linked by unvalidated `cct_jo_id` | [I:WORKFLOWS §W5] | `job_orders` |
 | Customer as CRM `clients` + CRM `subscribers` + Inventory `subscribers` | [I:DATABASE §10] | `customers` ([0007](../decisions/0007-customer-identity.md)) |
 | Account number on `clients` and `subscribers` | [C:MIGRATION-READINESS §6] | `customers.account_number` |
-| Partners in two tables with two id sequences | [I:MIGRATION-READINESS §Appendix A Q4] | `partners` |
+| Partners in two tables with two id sequences | [I:MIGRATION-READINESS §Appendix A Q4] | Dropped ([0004](../decisions/0004-tenancy.md)) |
 | Staff in two `users` tables + `technicians` table | [I:MIGRATION-READINESS §5] | `users` |
 | Freelance agents as a table **and** as users | [C:AUTH-PERMISSIONS §2.5] | `external_agents` (or users, Q0011-1) |
-| Partner as id **and** name text on JO (`partners`) | [C:DATABASE §3] | `partner_id` only |
+| Partner as id **and** name text on JO (`partners`) | [C:DATABASE §3] | Dropped |
 | `subscriber_name`, plan text and location text copied onto the JO | [C:DATABASE §8] | References to customer and plan; service address only when it differs |
 | Plan on `call_card_tracker` **and** on the JO, both written by Inventory | [I:WORKFLOWS §W6] | `job_orders.plan` |
 | `current_stage`, `workflow_status`, four stage statuses, two dispatch statuses, `system_status` | [C:WORKFLOWS §1.2], [I:WORKFLOWS §W6] | `status` + `hold_reason`; stage is derived |
@@ -120,7 +120,7 @@ Every removed copy is still read by the importer and checked against the survivi
 
 ## 4. Normalization and consistency
 
-- **Foreign keys everywhere.** Legacy gaps that become real FKs: `call_card_tracker` actor columns and `existing_isp_id` [C:DATABASE §2.2]; partner audit columns [C:DATABASE §2.1]; NAP code columns [C:DATABASE §3]; `cct_jo_id`, `crm_user_id`, `crm_partner_id` [I:DATABASE §3]; all Inventory "soft FKs" [I:DATABASE §2].
+- **Foreign keys everywhere.** Legacy gaps that become real FKs: `call_card_tracker` actor columns and `existing_isp_id` [C:DATABASE §2.2]; NAP code columns [C:DATABASE §3]; `cct_jo_id`, `crm_user_id` [I:DATABASE §3]; all Inventory "soft FKs" [I:DATABASE §2].
 - **Enums or reference tables for every status and code list.** No free-text status columns.
 - **CHECK constraints for cross-field rules:**
   - `hold_reason` only with its statuses;
@@ -139,7 +139,7 @@ Every removed copy is still read by the importer and checked against the survivi
 | Table | Index | Serves |
 |---|---|---|
 | job_orders | (tenant_id, status, type, jo_at) | Every role queue and its count badge |
-| job_orders | (tenant_id, partner_id, status) | Partner-scoped queues |
+| job_orders | (tenant_id, status) | Status queues |
 | job_orders | (agent_id, status) | "My deals" (was missing on `call_card_tracker.agent` [C:DATABASE §8]) |
 | job_orders | (customer_id) | Customer page (was missing on `subscriber_id`) |
 | job_orders | (tenant_id, converge_jo_number) | Lookup by telco number |

@@ -47,10 +47,12 @@ Defined once in `packages/shared` and as a Prisma enum. Never redefine them else
 | Super Administrator | `SUPER_ADMIN` | All tenants, platform settings |
 | Administrator | `ADMIN` | Own tenant: users, settings |
 | Sales Support | `SALES_SUPPORT` | Own tenant |
+| Sales Agent | `SALES_AGENT` | Own tenant, own leads and job orders |
 | Dispatch | `DISPATCH` | Own tenant |
 | BC Officer | `BC_OFFICER` | Own tenant |
 | Technician | `TECHNICIAN` | Own tenant, own assigned job orders |
 | Inventory Staff | `INVENTORY_STAFF` | Own tenant |
+| Viewer | `VIEWER` | Own tenant, read-only |
 
 ## Rules
 

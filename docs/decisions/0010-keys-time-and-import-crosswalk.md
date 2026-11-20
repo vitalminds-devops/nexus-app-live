@@ -17,7 +17,7 @@
 **Crosswalk.** Table `legacy_id_map`: `system` (`CRM`, `INVENTORY`), `legacy_table`, `legacy_id` (text), `entity`, `nexus_id`. Unique on the first three.
 - Every imported row gets one entry. An entity merged from both systems gets two.
 - The import scripts use it to resolve foreign keys. Support staff can use it later to find a record by its old id.
-- No Nexus business table carries `legacy_*` columns, except `partners` and `job_orders`, where the old ids are shown to users during the transition.
+- No Nexus business table carries `legacy_*` columns, except `job_orders`, where the old ids are shown to users during the transition.
 
 **Timestamps.**
 - Every instant is `timestamptz`, stored in UTC.
@@ -31,7 +31,7 @@
 - `created_by` / `updated_by` reference `users.id`.
 - For imported rows whose legacy actor is unknown or invalid, they point to one per-tenant system user, `legacy-import`, which cannot log in. They are never NULL.
 
-**Soft delete.** `deleted_at timestamptz NULL` on job orders, users, customers, partners, files and every financial table. Default queries exclude deleted rows.
+**Soft delete.** `deleted_at timestamptz NULL` on job orders, users, customers, files and every financial table. Default queries exclude deleted rows.
 
 ## Consequences
 

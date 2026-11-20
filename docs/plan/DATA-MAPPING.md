@@ -13,16 +13,11 @@ Every import step writes a `legacy_id_map` row per imported record ([0010](../de
 
 ## 1. Identity
 
-### 1.1 Partners → `partners` (see [0004](../decisions/0004-tenancy.md), proposed Option B)
+### 1.1 Partners (not imported, see [0004](../decisions/0004-tenancy.md))
 
-| Legacy column | Nexus field | Transform | Notes |
-|---|---|---|---|
-| CRM `partners.id` | `legacy_id_map` + `partners.legacy_crm_id` | — | IDs 1–4 seeded [C:DATABASE §2.1] |
-| CRM `partners.name` | `partners.name` | trim | Row `MYFI` is **not** imported. Its users and JOs get `partner_id = NULL`. |
-| CRM `partners.created_by/updated_by` | `created_by/updated_by` | via user map; else `legacy-import` | No FK in legacy [C:DATABASE §2.1] |
-| Inventory `partners.id` | `legacy_id_map` + `partners.legacy_inventory_id` | Matched to a CRM partner by `crm_partner_id` | Own sequence, MYFI = 1 [I:WORKFLOWS §W4] |
-| Inventory `partners.crm_partner_id` | (match key) | NULL or duplicate → review | Nullable, not unique [I:DATABASE §8 #9] |
-| Inventory `partners.name` | (compare only) | Differences reported | CRM name wins ([0001](../decisions/0001-system-of-record.md)) |
+Nexus has no partners. CRM and Inventory `partners` tables are not imported. They are read only to tell the home organization's rows from other partners' rows:
+- **Home organization:** the legacy partner row of the organization being migrated (one CRM id and one Inventory id, linked by `crm_partner_id`), plus `partner_id` NULL. Its rows are imported.
+- **Any other partner:** its users, technicians, teams and job orders are **not** imported. Counts per table go to the reconciliation report.
 
 ### 1.2 Users → `users`
 
@@ -33,15 +28,15 @@ Every import step writes a `legacy_id_map` row per imported record ([0010](../de
 | CRM `users.username` | `username` | lower(trim); blank → NULL | Not unique; seeded admin has none [C:AUTH-PERMISSIONS §2.5] |
 | CRM `users.password` | `password_hash` | as is (bcrypt `$2a`/`$2b`) | `must_change_password = true` ([0005](../decisions/0005-auth.md)) |
 | CRM `users.first_name/last_name/position/department` | same | trim | |
-| CRM `users.role` | `role` | per [0003](../decisions/0003-roles-and-permissions.md) | Sales Agent pending Q0003-1 |
-| CRM `users.partner_id` | `partner_id` | via partner map; MYFI or NULL → NULL | |
+| CRM `users.role` | `role` | per [0003](../decisions/0003-roles-and-permissions.md) | Sales Agent → `SALES_AGENT` |
+| CRM `users.partner_id` | — | filter only: other partners' users are skipped (§1.1) | |
 | CRM `users.is_active` | `is_active` | — | |
 | CRM `users.team_id`, `employment_type`, `step`, `destinations` | `sales_team_id`, `employment_type`, `sales_step`, `office` | enum mapping | Phase 2 columns |
 | CRM `users.created_at/updated_at` | same | Asia/Manila → UTC | |
 | Inventory `users.*` | merged into the CRM user, or a new user | see §1.4 | |
-| Inventory `users.role` | `role` | Warehouse → `INVENTORY_STAFF`; CX → `BC_OFFICER`; Partner → the user's operational role + `partner_id`; Viewer → Q0003-2 | |
+| Inventory `users.role` | `role` | Warehouse → `INVENTORY_STAFF`; CX → `BC_OFFICER`; Partner → not imported; Viewer → `VIEWER` | |
 | Inventory `users.status` | `is_active` | `Inactive` → false | [I:AUTH-PERMISSIONS §2.1] |
-| Inventory `users.partner_id` | `partner_id` | via partner map; Inventory MYFI (1) → NULL | Every UI-created user has one [I:FEATURES §F2] |
+| Inventory `users.partner_id` | — | filter only: other partners' users are skipped (§1.1) | Every UI-created user has one [I:FEATURES §F2] |
 | Inventory `users.password` | `password_hash` | `$2y$` → as is (Node bcrypt accepts it) | Used only if the user has no CRM match |
 | Inventory `users.email_verified_at`, `remember_token` | — | dropped | Framework columns |
 | Inventory `technicians.*` | `users` with `role = TECHNICIAN` | username/email per §1.4 | Separate table [I:DATABASE §2.1] |
@@ -53,7 +48,7 @@ Every import step writes a `legacy_id_map` row per imported record ([0010](../de
 
 | Legacy table | Fate | Reason |
 |---|---|---|
-| CRM `role_permissions` | Dropped | Replaced by the static matrix in `packages/shared` (Q0003-3) |
+| CRM `role_permissions` | Dropped | Legacy roles merge into different Nexus roles, so deny-lists don't carry over. Admins set `role_module_restrictions` after go-live (Q0003-3). |
 | CRM `sso_tokens` | Dropped | SSO retired ([0005](../decisions/0005-auth.md)) |
 | Inventory `sso_tokens` (live only, unreferenced) | Dropped | [I:AUTH-PERMISSIONS §4] |
 | Inventory `password_reset_tokens`, `personal_access_tokens`, `failed_jobs` | Dropped | Framework tables |
@@ -72,7 +67,6 @@ Matching order. A step only runs on users still unmatched.
 
 Conflicts the report lists:
 - different role in each system (resolved by hand, one role per user);
-- different partner;
 - active in one system, inactive in the other.
 
 ## 2. Customers → `customers` (see [0007](../decisions/0007-customer-identity.md))
@@ -111,8 +105,8 @@ Conflicts the report lists:
 | CRM `jo_source` | `source` | Internal → `INTERNAL`; External Client → `EXTERNAL_CLIENT`; From Main Office (Converge) → `CONVERGE` | CHECK values [C:DATABASE §2.3] |
 | CRM `datetime_of_jo` | `jo_at` | Manila → UTC | |
 | CRM `client_id`, `subscriber_id` | `customer_id` | via customer map; subscriber wins if both | |
-| CRM `partner_id` (CRM id) / Inventory `partner_id` (Inventory id) | `partner_id` | Inventory value wins (dispatch field); via partner map; MYFI → NULL | CRM is NULL on CX and MP JOs [C:TECHNICAL-DEBT §P2 D13] |
-| CRM `partners` (text) | — | dropped after checking against `partner_id` | Legacy dual-write [C:DATABASE §3] |
+| CRM `partner_id` / Inventory `partner_id` | — | filter only: JOs of other partners are skipped (§1.1); Inventory value wins | CRM is NULL on CX and MP JOs [C:TECHNICAL-DEBT §P2 D13] |
+| CRM `partners` (text) | — | dropped | Legacy dual-write [C:DATABASE §3] |
 | CRM `call_card_tracker.agent` | `agent_id` | via user map | |
 | CRM `call_card_tracker.freelance_id` | `external_agent_id` | Phase 2 | |
 | CRM `call_card_tracker.plan`, `plan_type` | `plan`, `plan_type` | Inventory value wins if it later edited them [I:WORKFLOWS §W6] | Inventory stores `plan|type` pipe strings [I:DATABASE §8 #2] → split |
@@ -199,7 +193,7 @@ Conflicts the report lists:
 | CRM `freelance_agents` | `external_agents` | 2 | Q0011-1 |
 | CRM `isp_providers` | `isp_providers` | 2 | Name not unique in legacy → dedupe |
 | CRM `plan_points` + frontend plan list | `plans` | 2 | Matched by string today [C:DATABASE §3] |
-| Inventory `teams`, `team_members` | `crews`, `crew_members` | 3 | Inventory MYFI partner → NULL |
+| Inventory `teams`, `team_members` | `crews`, `crew_members` | 3 | Other partners' teams skipped (§1.1) |
 | Inventory `jo_dispatched_logs`, `jo_logs_members`, `jo_logs_remarks_*` | `job_order_dispatches`, `job_order_dispatch_members`, `job_order_remarks` | 3 | |
 | Inventory `jo_members`, `jo_remarks_*` | snapshot on the latest dispatch, `job_order_remarks` | 3 | |
 | Inventory `jo_sub_standard_evaluations` | `job_order_quality_items` | 3 | |
@@ -243,7 +237,7 @@ Conflicts the report lists:
 |---|---|---|
 | All CRM tables | Serial ids start at 1 [C:README §High-risk H8] | UUIDs + `legacy_id_map`. Never reuse legacy ids as keys. |
 | Job orders | CRM and Inventory ids are independent sequences linked by `cct_jo_id` [I:MIGRATION-READINESS §9] | Join on `cct_jo_id`; one Nexus JO per pair |
-| Partners | CRM id ≠ Inventory id (MYFI is 2 vs 1) [I:MIGRATION-READINESS §Appendix A Q4] | Join on `crm_partner_id` |
+| Partners | CRM id ≠ Inventory id [I:MIGRATION-READINESS §Appendix A Q4] | Used only to find the home organization (§1.1) |
 | Users | Independent ids; optional `crm_user_id` [I:MIGRATION-READINESS §9] | §1.4 |
 | Job-order numbers | Inventory copies CRM numbers without uniqueness [I:DATABASE §5] | Unique per tenant; collisions suffixed and reported |
 
@@ -252,7 +246,7 @@ Conflicts the report lists:
 | # | Issue | Source | Import handling |
 |---|---|---|---|
 | 1 | No UNIQUE on `users.email`, `users.username`, `payment_logs.or_number` | [C:TECHNICAL-DEBT §P1 D11] | Duplicate groups reported, merged by hand |
-| 2 | Names stored instead of ids: `job_orders.partners`, `subscriber_name`, plan, location, `audit_trail_collections.collector_name`, freelance agents matched by "LAST, FIRST" | [C:DATABASE §8] | Resolved to ids; unresolved reported |
+| 2 | Names stored instead of ids: `subscriber_name`, plan, location, `audit_trail_collections.collector_name`, freelance agents matched by "LAST, FIRST" | [C:DATABASE §8] | Resolved to ids; unresolved reported |
 | 3 | Free-text locations, hardcoded to Oriental Mindoro | [C:DATABASE §8], [C:TECHNICAL-DEBT §P3 D35] | Kept as text in Phase 1. Matched to PSGC later. |
 | 4 | Varchar amounts and dates in `audit_trail_collections` | [C:DATABASE §8] | Parsed; failures reported |
 | 5 | Audit-trail CSV imported twice doubles totals | [C:WORKFLOWS §5.1] | Row hash de-duplication |
@@ -261,9 +255,9 @@ Conflicts the report lists:
 | 8 | Pipe-delimited values (`plan`, attachments, transferred serials) | [I:DATABASE §8 #2] | Split |
 | 9 | `serials.location` mixes ids and literals | [I:DATABASE §8 #3] | Location rows + status |
 | 10 | Subscribers matched by name, duplicated across apps without a shared key | [I:DATABASE §8 #4–5] | §2, never auto-merged by name |
-| 11 | JO, partner, plan and subscriber fields may disagree between CRM and Inventory after non-atomic writes | [I:DATABASE §8 #8] | Field-group winner + report |
+| 11 | JO, plan and subscriber fields may disagree between CRM and Inventory after non-atomic writes | [I:DATABASE §8 #8] | Field-group winner + report |
 | 12 | Attachments overwritten by same-name uploads | [I:DATABASE §8 #7] | Flag JOs sharing a file |
 | 13 | `inquiries.subscriber_id`, `encoded_by` are bigint referencing int keys | [C:DATABASE §8] | Cast |
 | 14 | Live schema may differ from the repo (CRM dump is mid-migration; Inventory has no DDL for core tables) | [C:DATABASE §8 #8], [I:DATABASE §1] | Introspect production before coding the import |
-| 15 | CX and modem pull-out JOs have no partner | [C:TECHNICAL-DEBT §P2 D13] | Take the Inventory partner if dispatched; else NULL (tenant's own) |
+| 15 | CX and modem pull-out JOs have no partner | [C:TECHNICAL-DEBT §P2 D13] | Take the Inventory partner if dispatched; else treated as home organization |
 | 16 | Negative or inconsistent stock counters possible | [I:TECHNICAL-DEBT §P1-10] | Reconciled before opening balances |

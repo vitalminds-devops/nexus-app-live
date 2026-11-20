@@ -115,14 +115,14 @@ stateDiagram-v2
 | from → to | Allowed roles | Side effects and server checks |
 |---|---|---|
 | (new) → `FOR_VERIFICATION` | Sales roles, `BC_OFFICER` | Type `ACTIVATION`. Requires customer, plan, `installation_type`, `source_of_sales`, `closed_deal_at`; `plan_type` unless plan is S2S (`docs/audit/crm/FEATURES.md § F1–F4`). Source-of-sales subset per role enforced **on the server** (legacy enforced it only in the UI for agents). KYC files required unless plan is S2S, **on the server** (legacy: UI only). The 08:00–22:00 creation window becomes a tenant setting. Number generated per [0009](0009-business-numbers.md). |
-| (new) → `FOR_DISPATCH` | `BC_OFFICER`, `DISPATCH` | Non-sales types, and instant installs. Number generated. `partner_id` always set (legacy left it NULL on CX and pull-out JOs, `docs/audit/crm/TECHNICAL-DEBT.md § P2` D13). |
+| (new) → `FOR_DISPATCH` | `BC_OFFICER`, `DISPATCH` | Non-sales types, and instant installs. Number generated. |
 | `FOR_VERIFICATION` → `FOR_VALIDATION` | `SALES_SUPPORT` | Set `verified_by/at`. Clear `hold_reason`. |
 | `FOR_VALIDATION` → `FOR_VERIFICATION` | `SALES_SUPPORT` | OMD cancel. Clear `verified_by/at`. Note required. |
 | `FOR_VALIDATION` → `FOR_CONFIRMATION` | `SALES_SUPPORT` | Set `validated_by/at`. |
 | `FOR_VALIDATION` → `BLACKLISTED` | `SALES_SUPPORT` | Note required. Terminal. |
 | `FOR_CONFIRMATION` → `FOR_VALIDATION` | `SALES_SUPPORT`, `BC_OFFICER` | CX cancel. Clear `validated_by/at`. Note required. |
 | `FOR_CONFIRMATION` → `FOR_DISPATCH` | `SALES_SUPPORT`, `BC_OFFICER` | Requires `installation_schedule` (or `instant_install_at`). Set `confirmed_by/at`. Never creates a second JO (legacy could, `docs/audit/crm/TECHNICAL-DEBT.md § P2` D18). |
-| `FOR_DISPATCH` → `DISPATCHED` | `DISPATCH` | Requires partner and crew (team, leader, members) when the dispatch date is today or earlier. A future dispatch date keeps the status `DISPATCHED` (`docs/audit/inventory/WORKFLOWS.md § W6`). Set `dispatched_at`. Creates a dispatch record (Phase 3). |
+| `FOR_DISPATCH` → `DISPATCHED` | `DISPATCH` | Requires a crew (team, leader, members) when the dispatch date is today or earlier. A future dispatch date keeps the status `DISPATCHED` (`docs/audit/inventory/WORKFLOWS.md § W6`). Set `dispatched_at`. Creates a dispatch record (Phase 3). |
 | `DISPATCHED` → `PENDING` / `OVERSPAN` | `DISPATCH` | Completion date/time required (`docs/audit/inventory/WORKFLOWS.md § W6`). |
 | `DISPATCHED` → `RESCHEDULED` | `DISPATCH` | Note required. |
 | `DISPATCHED` → `FULL_NAP` | `DISPATCH` | NAP code required. Completion date/time required. |

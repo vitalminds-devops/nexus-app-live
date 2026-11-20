@@ -30,7 +30,7 @@ Option 2. When the two systems disagree, this table decides.
 |---|---|---|
 | Users (staff) | **CRM** | CRM `users` is the base. Inventory `users` are merged into it: first by `crm_user_id`, then by normalized email, then by manual review. Inventory-only staff become new Nexus users. See DATA-MAPPING § Duplicate users. |
 | Technicians | **Inventory** | No CRM equivalent. Each `technicians` row becomes a Nexus user with role `TECHNICIAN`. |
-| Partners | **CRM** | CRM `partners` is the base. Inventory partners are matched through `crm_partner_id`. Inventory rows with a NULL or duplicate `crm_partner_id` go to manual review. How partners become tenants is decided in [0004](0004-tenancy.md). |
+| Partners | — | Not imported. Nexus has no partners ([0004](0004-tenancy.md)). Only the home organization's rows are imported. |
 | Sales teams, freelance agents | **CRM** | Inventory has none. |
 | Technician crews (teams, members) | **Inventory** | CRM has none. |
 | Customers | **CRM** | CRM `clients` + `subscribers` are the base. Inventory local subscribers are matched by account number, then by exact name, else imported as flagged duplicates for review. See [0007](0007-customer-identity.md). |
@@ -48,7 +48,7 @@ Every disagreement found during import is written to a reconciliation report. No
 
 - The import must load both job-order copies and join them on Inventory `cct_jo_id` = CRM `job_orders.id`. `cct_jo_id` was never validated (`docs/audit/inventory/TECHNICAL-DEBT.md § P1-9`), so join failures and duplicates are expected and go to the report.
 - After cutover there is one job order and one writer (Nexus). The direct DB writes, the API-key endpoint and the trigger are all retired.
-- Users who exist only in Inventory, and Inventory partners with no CRM mapping, need a human decision before import.
+- Users who exist only in Inventory need a human decision before import.
 
 ## Open question
 

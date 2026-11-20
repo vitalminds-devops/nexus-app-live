@@ -14,7 +14,7 @@
 - Reports match them to users by a "LAST, FIRST" string (`docs/audit/crm/FEATURES.md § F23`).
 
 **Inventory `teams` are technician crews.**
-- A crew has a leader, a driver, members, a partner, an area and a stock location (`docs/audit/inventory/DATABASE.md § 2.1`).
+- A crew has a leader, a driver, members, an area and a stock location (`docs/audit/inventory/DATABASE.md § 2.1`).
 - Crew membership per JO and per dispatch day is copied into `jo_members` and `jo_logs_members` (`docs/audit/inventory/DATABASE.md § 2.2`).
 
 **The overlap.** Same word, different meaning (`docs/audit/crm/DATABASE.md § 10`).
@@ -22,7 +22,7 @@
 ## Decision (proposed)
 
 - **`sales_teams`** (Phase 2). Sales users get `sales_team_id`, `employment_type`, `sales_step`, `office` as nullable columns on `users`. These are workforce attributes, not separate identities.
-- **`crews`** (Phase 3): `tenant_id`, `partner_id`, `name`, `area`, `stock_location_id`, `leader_id`, `driver_id`, `status`. Plus **`crew_members`**. Leader, driver and members are `TECHNICIAN` users.
+- **`crews`** (Phase 3): `tenant_id`, `name`, `area`, `stock_location_id`, `leader_id`, `driver_id`, `status`. Plus **`crew_members`**. Leader, driver and members are `TECHNICIAN` users.
 - **Per-dispatch crew snapshot.** When a JO is dispatched, the crew at that moment is copied into the dispatch record (`job_order_dispatches` + `job_order_dispatch_members`). Later crew changes do not rewrite history. This matches the legacy `jo_logs_members` behaviour.
 - **Freelance agents:** see Q0011-1. Until answered, they are imported as rows of `external_agents` (`tenant_id`, name, step, `sales_team_id`, status). They have no login. Leads reference them by id, never by name string.
 - **Auto-created teams.** Nexus does not create a sales team when an agent is created. An admin creates teams explicitly.
