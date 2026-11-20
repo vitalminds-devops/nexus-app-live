@@ -66,20 +66,13 @@ Defined once in `packages/shared` and as a Prisma enum. Never redefine them else
 - Before porting a legacy feature, check its audit for listed defects (`docs/audit/*/TECHNICAL-DEBT.md`) and don't carry them over.
 - Open architecture questions are answered in `docs/decisions/` before code is written for them.
 
-## Git branches
+## Git workflow (trunk-based)
 
-| Branch | Purpose | Branches from | Merges into |
-|---|---|---|---|
-| `main` | Production (live). Every commit is deployable. | — | — |
-| `staging` | Pre-production testing / UAT | — | `main` |
-| `development` | Integration of finished work | — | `staging` |
-| `feature/<short-name>` | New work, e.g. `feature/auth-login` | `development` | `development` |
-| `bugfix/<short-name>` | Bug fixes, e.g. `bugfix/jo-number-race` | `development` | `development` |
-
-- Never commit directly to `main`, `staging` or `development`. Changes reach them only through pull requests.
-- Promotion is one way: `feature/*` / `bugfix/*` → `development` → `staging` → `main`.
-- Branch names: lowercase, hyphens, no ticket-less names like `feature/fix`.
-- Delete `feature/*` and `bugfix/*` branches after they are merged.
+- `main` is the only long-lived branch. Commit to it directly, or use a short-lived branch (a day or two) and merge it back.
+- Keep `main` working: lint, typecheck and tests must pass before pushing.
+- Every push to `main` deploys to staging (once CI/CD exists).
+- Production releases are tags: `vMAJOR.MINOR.PATCH` (e.g. `v0.1.0`) on a commit that passed staging. Hotfixes: fix on `main`, tag a new patch version.
+- No `staging`, `development` or other long-lived branches.
 
 ## Commands
 
