@@ -1,0 +1,369 @@
+// Source of truth for the DB schema. Change only through `prisma migrate dev`.
+// Model reference: docs/plan/DATA-MODEL.md. CHECK constraints and citext live in the migration SQL.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Must match ROLES in packages/shared/src/roles.ts.
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  SALES_SUPPORT
+  SALES_AGENT
+  DISPATCH
+  BC_OFFICER
+  TECHNICIAN
+  INVENTORY_STAFF
+  VIEWER
+}
+
+enum CustomerStatus {
+  PROSPECT
+  ACTIVE
+  TERMINATED
+}
+
+enum JobOrderType {
+  ACTIVATION
+  REPAIR
+  MODEM_PULL_OUT
+  SITE_TRANSFER
+  RELOCATION
+  OSP
+}
+
+enum JobOrderStatus {
+  FOR_VERIFICATION
+  FOR_VALIDATION
+  FOR_CONFIRMATION
+  BLACKLISTED
+  FOR_DISPATCH
+  DISPATCHED
+  PENDING
+  RESCHEDULED
+  OVERSPAN
+  FULL_NAP
+  FOC_INSTALLED
+  ACTIVATED
+  RESOLVED
+  CANCELLED
+}
+
+enum HoldReason {
+  FOR_COMPLIANCE
+  FOR_PAYMENT
+  FOR_CALLBACK
+  CUSTOMER_RESCHEDULED
+  UNREACHABLE
+}
+
+enum JobOrderSource {
+  INTERNAL
+  EXTERNAL_CLIENT
+  CONVERGE
+}
+
+enum QualityEvaluation {
+  STANDARD
+  SUBSTANDARD
+}
+
+enum HistoryOrigin {
+  NEXUS
+  LEGACY_IMPORT
+}
+
+enum LegacySystem {
+  CRM
+  INVENTORY
+}
+
+model Tenant {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  slug            String    @unique @db.Citext
+  name            String
+  legalName       String?   @map("legal_name")
+  primaryColor    String?   @map("primary_color")
+  logoFileId      String?   @map("logo_file_id") @db.Uuid
+  timezone        String    @default("Asia/Manila")
+  serviceArea     String[]  @default([]) @map("service_area")
+  leadWindowStart DateTime? @map("lead_window_start") @db.Time(0)
+  leadWindowEnd   DateTime? @map("lead_window_end") @db.Time(0)
+  isActive        Boolean   @default(true) @map("is_active")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById     String    @map("created_by") @db.Uuid
+  updatedById     String    @map("updated_by") @db.Uuid
+
+  createdBy User @relation("TenantCreatedBy", fields: [createdById], references: [id])
+  updatedBy User @relation("TenantUpdatedBy", fields: [updatedById], references: [id])
+
+  users               User[]                   @relation("TenantUsers")
+  roleRestrictions    RoleModuleRestriction[]
+  customers           Customer[]
+  jobOrders           JobOrder[]
+  jobOrderHistory     JobOrderStatusHistory[]
+  numberSequences     NumberSequence[]
+  legacyIds           LegacyIdMap[]
+
+  @@map("tenants")
+}
+
+model User {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  tenantId           String?   @map("tenant_id") @db.Uuid
+  role               Role
+  email              String?   @unique @db.Citext
+  username           String?   @unique @db.Citext
+  passwordHash       String    @map("password_hash")
+  mustChangePassword Boolean   @default(true) @map("must_change_password")
+  failedLoginCount   Int       @default(0) @map("failed_login_count")
+  lockedUntil        DateTime? @map("locked_until") @db.Timestamptz(3)
+  tokenVersion       Int       @default(0) @map("token_version")
+  firstName          String    @map("first_name")
+  lastName           String    @map("last_name")
+  position           String?
+  department         String?
+  mobileNumber       String?   @map("mobile_number")
+  isActive           Boolean   @default(true) @map("is_active")
+  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz(3)
+  isSystem           Boolean   @default(false) @map("is_system")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  // NULL only for the first seeded SUPER_ADMIN.
+  createdById        String?   @map("created_by") @db.Uuid
+  updatedById        String?   @map("updated_by") @db.Uuid
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  tenant    Tenant? @relation("TenantUsers", fields: [tenantId], references: [id])
+  createdBy User?   @relation("UserCreatedBy", fields: [createdById], references: [id])
+  updatedBy User?   @relation("UserUpdatedBy", fields: [updatedById], references: [id])
+
+  refreshTokens RefreshToken[]
+
+  // Back-relations for audit columns on other tables.
+  usersCreated            User[]                  @relation("UserCreatedBy")
+  usersUpdated            User[]                  @relation("UserUpdatedBy")
+  tenantsCreated          Tenant[]                @relation("TenantCreatedBy")
+  tenantsUpdated          Tenant[]                @relation("TenantUpdatedBy")
+  restrictionsCreated     RoleModuleRestriction[]
+  customersCreated        Customer[]              @relation("CustomerCreatedBy")
+  customersUpdated        Customer[]              @relation("CustomerUpdatedBy")
+  jobOrdersCreated        JobOrder[]              @relation("JobOrderCreatedBy")
+  jobOrdersUpdated        JobOrder[]              @relation("JobOrderUpdatedBy")
+  jobOrdersAsAgent        JobOrder[]              @relation("JobOrderAgent")
+  jobOrdersVerified       JobOrder[]              @relation("JobOrderVerifiedBy")
+  jobOrdersValidated      JobOrder[]              @relation("JobOrderValidatedBy")
+  jobOrdersConfirmed      JobOrder[]              @relation("JobOrderConfirmedBy")
+  jobOrderHistory         JobOrderStatusHistory[]
+
+  @@index([tenantId, role])
+  @@map("users")
+}
+
+model RoleModuleRestriction {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  role        Role
+  module      String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdById String   @map("created_by") @db.Uuid
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id])
+  createdBy User   @relation(fields: [createdById], references: [id])
+
+  @@unique([tenantId, role, module])
+  @@map("role_module_restrictions")
+}
+
+model RefreshToken {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  familyId     String    @map("family_id") @db.Uuid
+  tokenHash    String    @unique @map("token_hash")
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
+  replacedById String?   @unique @map("replaced_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  ip           String?
+  userAgent    String?   @map("user_agent")
+
+  user       User          @relation(fields: [userId], references: [id])
+  replacedBy RefreshToken? @relation("RefreshTokenRotation", fields: [replacedById], references: [id])
+  replaces   RefreshToken? @relation("RefreshTokenRotation")
+
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+model Customer {
+  id                String         @id @default(uuid(7)) @db.Uuid
+  tenantId          String         @map("tenant_id") @db.Uuid
+  status            CustomerStatus
+  firstName         String         @map("first_name")
+  middleName        String?        @map("middle_name")
+  lastName          String         @map("last_name")
+  birthday          DateTime?      @db.Date
+  email             String?        @db.Citext
+  mobileNumber      String?        @map("mobile_number")
+  // shortcut: free text like legacy; PSGC code columns come with the location reference table.
+  province          String?
+  city              String?
+  barangay          String?
+  street            String?
+  // Partial unique indexes (where not null) are in the migration SQL.
+  accountNumber     String?        @map("account_number")
+  ibasAccountNumber String?        @map("ibas_account_number")
+  orderNumber       String?        @map("order_number")
+  needsReview       Boolean        @default(false) @map("needs_review")
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById       String         @map("created_by") @db.Uuid
+  updatedById       String         @map("updated_by") @db.Uuid
+  deletedAt         DateTime?      @map("deleted_at") @db.Timestamptz(3)
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id])
+  createdBy User   @relation("CustomerCreatedBy", fields: [createdById], references: [id])
+  updatedBy User   @relation("CustomerUpdatedBy", fields: [updatedById], references: [id])
+
+  jobOrders JobOrder[]
+
+  @@index([tenantId, lastName, firstName])
+  @@map("customers")
+}
+
+model JobOrder {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  tenantId   String         @map("tenant_id") @db.Uuid
+  customerId String         @map("customer_id") @db.Uuid
+  joNumber   String         @map("jo_number")
+  type       JobOrderType
+  status     JobOrderStatus
+  holdReason HoldReason?    @map("hold_reason")
+  source     JobOrderSource
+  joAt       DateTime       @map("jo_at") @db.Timestamptz(3)
+
+  // Sales
+  agentId              String?   @map("agent_id") @db.Uuid
+  externalAgentId      String?   @map("external_agent_id") @db.Uuid
+  // shortcut: text like legacy; becomes an FK to `plans` when the catalogue exists.
+  plan                 String?
+  planType             String?   @map("plan_type")
+  installationType     String?   @map("installation_type")
+  sourceOfSales        String?   @map("source_of_sales")
+  isComplementary      Boolean   @default(false) @map("is_complementary")
+  closedDealAt         DateTime? @map("closed_deal_at") @db.Timestamptz(3)
+  installationSchedule DateTime? @map("installation_schedule") @db.Timestamptz(3)
+  instantInstall       Boolean   @default(false) @map("instant_install")
+  verifiedById         String?   @map("verified_by") @db.Uuid
+  verifiedAt           DateTime? @map("verified_at") @db.Timestamptz(3)
+  validatedById        String?   @map("validated_by") @db.Uuid
+  validatedAt          DateTime? @map("validated_at") @db.Timestamptz(3)
+  confirmedById        String?   @map("confirmed_by") @db.Uuid
+  confirmedAt          DateTime? @map("confirmed_at") @db.Timestamptz(3)
+
+  // Service address
+  serviceProvince String? @map("service_province")
+  serviceCity     String? @map("service_city")
+  serviceBarangay String? @map("service_barangay")
+  serviceStreet   String? @map("service_street")
+
+  // Execution
+  dispatchedAt          DateTime?          @map("dispatched_at") @db.Timestamptz(3)
+  completedAt           DateTime?          @map("completed_at") @db.Timestamptz(3)
+  activatedAt           DateTime?          @map("activated_at") @db.Timestamptz(3)
+  dispatchRemarks       String?            @map("dispatch_remarks")
+  napCode               String?            @map("nap_code")
+  actualNapCode         String?            @map("actual_nap_code")
+  napPortNumber         Int?               @map("nap_port_number")
+  modemSerialNumber     String?            @map("modem_serial_number")
+  bundleBoxSerialNumber String?            @map("bundle_box_serial_number")
+  convergeJoNumber      String?            @map("converge_jo_number")
+  qualityEvaluation     QualityEvaluation? @map("quality_evaluation")
+  materialsEncodedAt    DateTime?          @map("materials_encoded_at") @db.Timestamptz(3)
+
+  // Transition
+  legacyCrmId       Int? @map("legacy_crm_id")
+  legacyInventoryId Int? @map("legacy_inventory_id")
+
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById String    @map("created_by") @db.Uuid
+  updatedById String    @map("updated_by") @db.Uuid
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  customer    Customer @relation(fields: [customerId], references: [id])
+  agent       User?    @relation("JobOrderAgent", fields: [agentId], references: [id])
+  verifiedBy  User?    @relation("JobOrderVerifiedBy", fields: [verifiedById], references: [id])
+  validatedBy User?    @relation("JobOrderValidatedBy", fields: [validatedById], references: [id])
+  confirmedBy User?    @relation("JobOrderConfirmedBy", fields: [confirmedById], references: [id])
+  createdBy   User     @relation("JobOrderCreatedBy", fields: [createdById], references: [id])
+  updatedBy   User     @relation("JobOrderUpdatedBy", fields: [updatedById], references: [id])
+
+  history JobOrderStatusHistory[]
+
+  @@unique([tenantId, joNumber])
+  @@index([tenantId, status, type])
+  @@index([customerId])
+  @@index([agentId])
+  @@index([tenantId, convergeJoNumber])
+  @@map("job_orders")
+}
+
+// Append-only: never updated or deleted.
+model JobOrderStatusHistory {
+  id             String          @id @default(uuid(7)) @db.Uuid
+  tenantId       String          @map("tenant_id") @db.Uuid
+  jobOrderId     String          @map("job_order_id") @db.Uuid
+  fromStatus     JobOrderStatus? @map("from_status")
+  toStatus       JobOrderStatus  @map("to_status")
+  fromHoldReason HoldReason?     @map("from_hold_reason")
+  toHoldReason   HoldReason?     @map("to_hold_reason")
+  note           String?
+  origin         HistoryOrigin
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdById    String          @map("created_by") @db.Uuid
+
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  jobOrder  JobOrder @relation(fields: [jobOrderId], references: [id])
+  createdBy User     @relation(fields: [createdById], references: [id])
+
+  @@index([jobOrderId, createdAt])
+  @@map("job_order_status_history")
+}
+
+model NumberSequence {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  prefix    String
+  day       DateTime @db.Date
+  lastValue Int      @map("last_value")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@id([tenantId, prefix, day])
+  @@map("number_sequences")
+}
+
+model LegacyIdMap {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  tenantId    String       @map("tenant_id") @db.Uuid
+  system      LegacySystem
+  legacyTable String       @map("legacy_table")
+  legacyId    String       @map("legacy_id")
+  entity      String
+  nexusId     String       @map("nexus_id") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([system, legacyTable, legacyId])
+  @@index([entity, nexusId])
+  @@map("legacy_id_map")
+}

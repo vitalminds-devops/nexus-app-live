@@ -1,0 +1,44 @@
+# Local stack. Secrets come from .env next to this file (see apps/api/.env.example); none have defaults.
+services:
+  db:
+    image: postgres:18.1
+    environment:
+      POSTGRES_USER: nexus
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: nexus
+    ports: ["5432:5432"]
+    volumes: [db:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "nexus"]
+      interval: 5s
+      retries: 10
+
+  # Object storage for uploads (0006). Used from the files module onward.
+  minio:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [minio:/data]
+
+  api:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    environment:
+      DATABASE_URL: postgresql://nexus:${POSTGRES_PASSWORD}@db:5432/nexus
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      COOKIE_DOMAIN: localhost
+      WEB_ORIGIN: http://localhost:3001
+    ports: ["3000:3000"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    build: { context: ., dockerfile: apps/web/Dockerfile }
+    ports: ["3001:3001"]
+    depends_on: [api]
+
+volumes:
+  db:
+  minio:

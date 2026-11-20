@@ -78,4 +78,18 @@ Defined once in `packages/shared` and as a Prisma enum. Never redefine them else
 
 ## Commands
 
-To be added once the project is scaffolded.
+pnpm workspace, Node 24. Env: copy `apps/api/.env.example` to `apps/api/.env`.
+
+```bash
+pnpm install
+pnpm --filter @nexus/shared build        # shared must be built before api/web typecheck
+pnpm --filter @nexus/api db:generate     # Prisma client into apps/api/src/generated (gitignored)
+pnpm lint && pnpm typecheck && pnpm test # what CI runs, plus:
+pnpm test:e2e                            # API e2e against TEST_DATABASE_URL (truncates it)
+pnpm --filter @nexus/api db:migrate      # create/apply a migration (dev DB only)
+pnpm --filter @nexus/api start:dev       # API on :3000
+pnpm --filter @nexus/web dev             # web on :3001
+docker compose up                        # db, minio, api, web (needs .env with secrets)
+```
+
+The API is ESM (relative imports end in `.js`) and tests use Vitest.
