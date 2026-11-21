@@ -5,10 +5,10 @@ import { createHash, randomUUIDv7 } from 'node:crypto';
 import type { AuthUser } from '../auth/auth-user.js';
 import type { FileKind, FileOwnerType } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { DOCUMENTS, IMAGE_OR_PDF, sniff } from './sniff.js';
+import { CSV_ONLY, DOCUMENTS, IMAGE_OR_PDF, sniff } from './sniff.js';
 
 /** 0006: allowed types per kind, detected from the bytes, never from the declared type. Everything else is JPEG, PNG or PDF. */
-const ALLOWED: Partial<Record<FileKind, string[]>> = { DELIVERY_DOCUMENT: DOCUMENTS };
+const ALLOWED: Partial<Record<FileKind, string[]>> = { DELIVERY_DOCUMENT: DOCUMENTS, IBAS_EXPORT: CSV_ONLY };
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 const PUBLIC_FIELDS = { id: true, kind: true, originalName: true, mimeType: true, sizeBytes: true, createdAt: true, createdById: true } as const;

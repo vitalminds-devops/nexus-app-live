@@ -7,6 +7,8 @@ const XLS = 'application/vnd.ms-excel';
 const CSV = 'text/csv';
 /** Delivery documents (Inventory API-INTEGRATIONS § 5): images, PDF and office/spreadsheet files. */
 export const DOCUMENTS = [...IMAGE_OR_PDF, XLSX, DOCX, XLS, CSV];
+/** IBAS audit-trail exports (CRM F14). */
+export const CSV_ONLY = [CSV];
 
 const ZIP = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
 const OLE2 = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);

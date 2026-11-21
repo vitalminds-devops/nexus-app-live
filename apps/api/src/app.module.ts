@@ -1,6 +1,7 @@
 import { DynamicModule, Global, Module } from '@nestjs/common';
 import { S3Disk, StorageModule } from '@nestjs/storage';
 import { AuthModule } from './auth/auth.module.js';
+import { CollectionsModule } from './collections/collections.module.js';
 import { BusinessCenterModule } from './business-center/business-center.module.js';
 import { ENV, type Env } from './config/env.js';
 import { CustomersModule } from './customers/customers.module.js';
@@ -54,6 +55,7 @@ export class AppModule {
         ToolDeclarationsModule,
         BusinessCenterModule,
         NetworkModule,
+        CollectionsModule,
       ],
     };
   }

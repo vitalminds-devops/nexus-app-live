@@ -5,13 +5,14 @@ import bcrypt from 'bcryptjs';
 import { BCRYPT_COST } from '../auth/auth.service.js';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../generated/prisma/client.js';
+import { PG_SESSION } from '../prisma/prisma.service.js';
 
 const { DATABASE_URL, SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD } = process.env;
 if (!DATABASE_URL || !SUPER_ADMIN_EMAIL || !SUPER_ADMIN_PASSWORD) {
   throw new Error('DATABASE_URL, SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD are required');
 }
 
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }) });
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL, ...PG_SESSION }) });
 try {
   if (await prisma.user.count({ where: { role: 'SUPER_ADMIN' } })) {
     throw new Error('A SUPER_ADMIN already exists; create more from the app');

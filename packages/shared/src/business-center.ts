@@ -8,8 +8,8 @@ export type ServiceType = (typeof SERVICE_TYPES)[number];
 export const COMMUNICATION_STATUSES = ['RESOLVED', 'CALLBACK', 'FOR_JO', 'FOR_REQUEST'] as const;
 export type CommunicationStatus = (typeof COMMUNICATION_STATUSES)[number];
 
-/** Per-tenant vocabularies for the business center logs (legacy CHECK lists, not in the audit). */
-export const LOG_OPTION_KINDS = ['CHANNEL', 'CONCERN', 'ACTION', 'CX_CATEGORY'] as const;
+/** Per-tenant vocabularies for the business center logs and payments (legacy lists not in the audit). */
+export const LOG_OPTION_KINDS = ['CHANNEL', 'CONCERN', 'ACTION', 'CX_CATEGORY', 'PAYMENT_TYPE', 'BANK', 'IBAS_CODE'] as const;
 export type LogOptionKind = (typeof LOG_OPTION_KINDS)[number];
 
 /** Outbound call-outs go to customers in these statuses; the call type must equal the customer's status. */

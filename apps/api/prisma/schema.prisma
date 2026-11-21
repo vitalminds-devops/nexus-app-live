@@ -119,6 +119,8 @@ enum FileKind {
   JO_EVIDENCE
   DECLARATION_EVIDENCE
   DELIVERY_DOCUMENT
+  COLLECTION_EVIDENCE
+  IBAS_EXPORT
 }
 
 enum FileOwnerType {
@@ -126,6 +128,8 @@ enum FileOwnerType {
   JOB_ORDER
   TOOL_DECLARATION
   DELIVERY
+  DAILY_COLLECTION
+  IBAS_IMPORT
 }
 
 // Must match CALL_STATUSES in packages/shared/src/dispatch.ts. Legacy: Contacted, or Uncontacted + reason.
@@ -199,6 +203,10 @@ model Tenant {
   cxLogs           CustomerExperienceLog[]
   inquiries        Inquiry[]
   outages          Outage[]
+  payments         Payment[]
+  ibasImports      IbasImport[]
+  ibasRows         IbasAuditRow[]
+  collectionDays   DailyCollectionSummary[]
   auditLog         AuditLog[]
 
   @@map("tenants")
@@ -325,6 +333,14 @@ model User {
   inquiries             Inquiry[]
   outagesCreated        Outage[]                       @relation("OutageCreatedBy")
   outagesUpdated        Outage[]                       @relation("OutageUpdatedBy")
+  paymentsCollected     Payment[]                      @relation("PaymentCollector")
+  paymentsCreated       Payment[]                      @relation("PaymentCreatedBy")
+  paymentsUpdated       Payment[]                      @relation("PaymentUpdatedBy")
+  ibasImports           IbasImport[]
+  summariesVerified     DailyCollectionSummary[]       @relation("SummaryVerifiedBy")
+  summariesApproved     DailyCollectionSummary[]       @relation("SummaryApprovedBy")
+  summariesCreated      DailyCollectionSummary[]       @relation("SummaryCreatedBy")
+  summariesUpdated      DailyCollectionSummary[]       @relation("SummaryUpdatedBy")
 
   @@index([tenantId, role])
   @@map("users")
@@ -404,6 +420,7 @@ model Customer {
   surveys      SurveyCallLog[]
   cxLogs       CustomerExperienceLog[]
   inquiries    Inquiry[]
+  payments     Payment[]
 
   @@index([tenantId, lastName, firstName])
   @@map("customers")
@@ -743,6 +760,8 @@ model File {
   tenant    Tenant @relation(fields: [tenantId], references: [id])
   createdBy User   @relation("FileCreatedBy", fields: [createdById], references: [id])
   updatedBy User   @relation("FileUpdatedBy", fields: [updatedById], references: [id])
+
+  ibasImport IbasImport?
 
   @@index([ownerType, ownerId])
   @@map("files")
@@ -1373,6 +1392,9 @@ enum LogOptionKind {
   CONCERN
   ACTION
   CX_CATEGORY
+  PAYMENT_TYPE
+  BANK
+  IBAS_CODE
 }
 
 enum OutboundCallType {
@@ -1404,6 +1426,8 @@ model LogOption {
   kind                  LogOptionKind
   name                  String        @db.Citext
   forcesJobOrder        Boolean       @default(false) @map("forces_job_order")
+  // PAYMENT_TYPE only: a payment of this type needs a bank (legacy: Check).
+  requiresBank          Boolean       @default(false) @map("requires_bank")
   technicalActionIds    String[]      @default([]) @map("technical_action_ids") @db.Uuid
   nonTechnicalActionIds String[]      @default([]) @map("non_technical_action_ids") @db.Uuid
   isActive              Boolean       @default(true) @map("is_active")
@@ -1416,10 +1440,13 @@ model LogOption {
   createdBy User   @relation("LogOptionCreatedBy", fields: [createdById], references: [id])
   updatedBy User   @relation("LogOptionUpdatedBy", fields: [updatedById], references: [id])
 
-  commChannel CommunicationLog[]      @relation("CommLogChannel")
-  commConcern CommunicationLog[]      @relation("CommLogConcern")
-  commAction  CommunicationLog[]      @relation("CommLogAction")
-  cxLogs      CustomerExperienceLog[]
+  commChannel    CommunicationLog[]      @relation("CommLogChannel")
+  commConcern    CommunicationLog[]      @relation("CommLogConcern")
+  commAction     CommunicationLog[]      @relation("CommLogAction")
+  cxLogs         CustomerExperienceLog[]
+  paymentsByType Payment[]               @relation("PaymentType")
+  paymentsByBank Payment[]               @relation("PaymentBank")
+  paymentsByIbas Payment[]               @relation("PaymentIbasCode")
 
   @@unique([tenantId, kind, name])
   @@map("log_options")
@@ -1571,4 +1598,115 @@ model Outage {
 
   @@index([tenantId, startedAt])
   @@map("outages")
+}
+
+// ---- Collections (Phase 6) ----
+
+// CRM payment_logs. The collector is the session user (CRM D9). Partial unique (tenant_id, or_number) among live rows,
+// CHECK amount > 0 and ewt_rate IN (2, 7) are in the migration SQL. Soft delete only.
+model Payment {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  customerId    String    @map("customer_id") @db.Uuid
+  collectedAt   DateTime  @map("collected_at") @db.Timestamptz(3)
+  orNumber      String    @map("or_number") @db.Citext
+  amount        Decimal   @db.Decimal(12, 2)
+  // amount − round(amount / 1.12 × ewt_rate / 100, 2), computed on write (WORKFLOWS § 5.1).
+  netAmount     Decimal   @map("net_amount") @db.Decimal(12, 2)
+  ewtRate       Int?      @map("ewt_rate")
+  paymentTypeId String    @map("payment_type_id") @db.Uuid
+  bankId        String?   @map("bank_id") @db.Uuid
+  ibasCodeId    String?   @map("ibas_code_id") @db.Uuid
+  collectorId   String    @map("collector_id") @db.Uuid
+  remarks       String?
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById   String    @map("created_by") @db.Uuid
+  updatedById   String    @map("updated_by") @db.Uuid
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  tenant      Tenant     @relation(fields: [tenantId], references: [id])
+  customer    Customer   @relation(fields: [customerId], references: [id])
+  paymentType LogOption  @relation("PaymentType", fields: [paymentTypeId], references: [id])
+  bank        LogOption? @relation("PaymentBank", fields: [bankId], references: [id])
+  ibasCode    LogOption? @relation("PaymentIbasCode", fields: [ibasCodeId], references: [id])
+  collector   User       @relation("PaymentCollector", fields: [collectorId], references: [id])
+  createdBy   User       @relation("PaymentCreatedBy", fields: [createdById], references: [id])
+  updatedBy   User       @relation("PaymentUpdatedBy", fields: [updatedById], references: [id])
+
+  @@index([tenantId, collectedAt])
+  @@index([customerId, collectedAt])
+  @@map("payments")
+}
+
+// One upload of the IBAS collection audit trail (CRM audit_trail_collections import). The CSV is kept as a file.
+model IbasImport {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  fileId       String   @unique @map("file_id") @db.Uuid
+  // The collection day the rows count toward, chosen by the user (legacy date_collected).
+  collectedOn  DateTime @map("collected_on") @db.Date
+  rowCount     Int      @map("row_count")
+  skippedCount Int      @map("skipped_count")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdById  String   @map("created_by") @db.Uuid
+
+  tenant    Tenant         @relation(fields: [tenantId], references: [id])
+  file      File           @relation(fields: [fileId], references: [id])
+  createdBy User           @relation(fields: [createdById], references: [id])
+  rows      IbasAuditRow[]
+
+  @@index([tenantId, collectedOn])
+  @@map("ibas_imports")
+}
+
+// A parsed audit-trail row. row_hash (sha256 of the normalized source row) is unique per tenant, so a re-import adds nothing (CRM D20).
+model IbasAuditRow {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  importId       String   @map("import_id") @db.Uuid
+  collectedOn    DateTime @map("collected_on") @db.Date
+  rowHash        String   @map("row_hash")
+  accountNumber  String?  @map("account_number")
+  receiptNumber  String?  @map("receipt_number")
+  amount         Decimal  @db.Decimal(12, 2)
+  subscriberName String?  @map("subscriber_name")
+  collectorName  String?  @map("collector_name")
+  paymentMethod  String?  @map("payment_method")
+  // The whole source row, header → value: the other IBAS columns (VAT group, withholding, totals, division) are kept untyped.
+  raw            Json
+
+  tenant Tenant     @relation(fields: [tenantId], references: [id])
+  import IbasImport @relation(fields: [importId], references: [id])
+
+  @@unique([tenantId, rowHash])
+  @@index([tenantId, collectedOn])
+  @@map("ibas_audit_rows")
+}
+
+// Daily reconciliation sign-off (CRM daily_payment_collection_summaries). Totals are computed, not stored.
+// CHECK in the migration SQL: approved implies verified, by someone else (CRM D8).
+model DailyCollectionSummary {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  summaryDate  DateTime  @map("summary_date") @db.Date
+  manualTotal  Decimal?  @map("manual_total") @db.Decimal(12, 2)
+  notes        String?
+  verifiedById String?   @map("verified_by") @db.Uuid
+  verifiedAt   DateTime? @map("verified_at") @db.Timestamptz(3)
+  approvedById String?   @map("approved_by") @db.Uuid
+  approvedAt   DateTime? @map("approved_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById  String    @map("created_by") @db.Uuid
+  updatedById  String    @map("updated_by") @db.Uuid
+
+  tenant     Tenant @relation(fields: [tenantId], references: [id])
+  verifiedBy User?  @relation("SummaryVerifiedBy", fields: [verifiedById], references: [id])
+  approvedBy User?  @relation("SummaryApprovedBy", fields: [approvedById], references: [id])
+  createdBy  User   @relation("SummaryCreatedBy", fields: [createdById], references: [id])
+  updatedBy  User   @relation("SummaryUpdatedBy", fields: [updatedById], references: [id])
+
+  @@unique([tenantId, summaryDate])
+  @@map("daily_collection_summaries")
 }

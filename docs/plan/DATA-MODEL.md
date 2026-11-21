@@ -326,9 +326,9 @@ Phase 5 as built (2026-11-22, full fields in `schema.prisma`): vocabularies are 
 | survey_call_logs | job_order_id (unique per call type), call_type (PIS/PRS), outcome, nine ratings | One survey per JO per type |
 | customer_experience_logs | customer_id, category (13), survey_type | |
 | inquiries | customer_id (null), names, concern | |
-| payments | customer_id, collected_at, or_number (unique per tenant), amount numeric(12,2), payment_type, bank, ibas_code, ewt_rate, collector_id (from session) | Soft delete only |
-| ibas_audit_trail_imports, ibas_audit_trail_rows | file_id, row hash (unique, blocks double import) / typed numeric and date columns | |
-| daily_collection_summaries | summary_date (unique per tenant), manual_total, notes, verified_by/at, approved_by/at (approver ≠ verifier) | Sign-off on the server |
+| payments | customer_id, collected_at, or_number (unique per tenant among live rows), amount, net_amount numeric(12,2), payment_type_id, bank_id, ibas_code_id (log_options), ewt_rate, collector_id (from session) | Soft delete only. Built 2026-11-22. |
+| ibas_imports, ibas_audit_rows | file_id, collected_on, row/skipped counts / row_hash (unique per tenant), account, receipt, amount, subscriber, collector, payment method, raw jsonb | Built 2026-11-22 |
+| daily_collection_summaries | summary_date (unique per tenant), manual_total, notes, verified_by/at, approved_by/at (approver ≠ verifier) | Sign-off on the server; evidence = `files` (`DAILY_COLLECTION`). Built 2026-11-22. |
 | nap_ports | code (unique per tenant), olt_code, lcp_id, location, lat/lng, deployed_ports, rfs_date | Merge of CRM `nap_ports` + Inventory `naps` |
 | outages | started_at, resolved_at (CHECK after start), area, affected_nap_port_id, type | |
 | activation_targets | month, plan family, channel, target | Rows, not one column per product |

@@ -127,6 +127,8 @@ export class UpdateLogOptionDto {
   @OmitOnly() @IsString() @MinLength(1) @MaxLength(100) name?: string;
   /** ACTION only: choosing it requires status FOR_JO (legacy Ticket Creation). */
   @OmitOnly() @IsBoolean() forcesJobOrder?: boolean;
+  /** PAYMENT_TYPE only: payments of this type need a bank. */
+  @OmitOnly() @IsBoolean() requiresBank?: boolean;
   /** CONCERN only: ACTIONs allowed per service type; empty = any (WORKFLOWS § 3.1). */
   @OmitOnly() @IsUUID(undefined, { each: true }) @ArrayUnique() @ArrayMaxSize(50) technicalActionIds?: string[];
   @OmitOnly() @IsUUID(undefined, { each: true }) @ArrayUnique() @ArrayMaxSize(50) nonTechnicalActionIds?: string[];
