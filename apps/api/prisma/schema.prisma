@@ -170,6 +170,18 @@ model Tenant {
   contactAttempts  JobOrderContactAttempt[]
   remarkClasses    RemarkClassification[]
   modemPullOuts    ModemPullOut[]
+  units            Unit[]
+  categories       Category[]
+  materials        Material[]
+  stockLocations   StockLocation[]
+  stockBalances    StockBalance[]
+  stockMovements   StockMovement[]
+  serials          Serial[]
+  reels            Reel[]
+  deliveries       Delivery[]
+  transfers        Transfer[]
+  usages           Usage[]
+  stockAdjustments StockAdjustment[]
   auditLog         AuditLog[]
 
   @@map("tenants")
@@ -259,6 +271,27 @@ model User {
   remarkClassUpdated    RemarkClassification[]   @relation("RemarkClassificationUpdatedBy")
   pullOutsCreated       ModemPullOut[]           @relation("ModemPullOutCreatedBy")
   pullOutsUpdated       ModemPullOut[]           @relation("ModemPullOutUpdatedBy")
+  unitsCreated          Unit[]                   @relation("UnitCreatedBy")
+  unitsUpdated          Unit[]                   @relation("UnitUpdatedBy")
+  categoriesCreated     Category[]               @relation("CategoryCreatedBy")
+  categoriesUpdated     Category[]               @relation("CategoryUpdatedBy")
+  materialsCreated      Material[]               @relation("MaterialCreatedBy")
+  materialsUpdated      Material[]               @relation("MaterialUpdatedBy")
+  locationsCreated      StockLocation[]          @relation("StockLocationCreatedBy")
+  locationsUpdated      StockLocation[]          @relation("StockLocationUpdatedBy")
+  stockMovements        StockMovement[]
+  serialsCreated        Serial[]                 @relation("SerialCreatedBy")
+  serialsUpdated        Serial[]                 @relation("SerialUpdatedBy")
+  reelsCreated          Reel[]                   @relation("ReelCreatedBy")
+  reelsUpdated          Reel[]                   @relation("ReelUpdatedBy")
+  deliveriesCreated     Delivery[]               @relation("DeliveryCreatedBy")
+  deliveriesUpdated     Delivery[]               @relation("DeliveryUpdatedBy")
+  transfersCreated      Transfer[]               @relation("TransferCreatedBy")
+  transfersUpdated      Transfer[]               @relation("TransferUpdatedBy")
+  usagesCreated         Usage[]                  @relation("UsageCreatedBy")
+  usagesUpdated         Usage[]                  @relation("UsageUpdatedBy")
+  usagesReversed        Usage[]                  @relation("UsageReversedBy")
+  stockAdjustments      StockAdjustment[]
 
   @@index([tenantId, role])
   @@map("users")
@@ -331,6 +364,7 @@ model Customer {
 
   jobOrders JobOrder[]
   leads     Lead[]
+  serials   Serial[]
 
   @@index([tenantId, lastName, firstName])
   @@map("customers")
@@ -414,6 +448,8 @@ model JobOrder {
   dispatches      JobOrderDispatch[]
   contactAttempts JobOrderContactAttempt[]
   modemPullOut    ModemPullOut?
+  serials         Serial[]
+  usages          Usage[]
 
   @@unique([tenantId, joNumber])
   @@index([tenantId, status, type])
@@ -670,23 +706,26 @@ model File {
 
 // Technician crew (Inventory `teams`, 0011). Leader, driver and members are TECHNICIAN users of the tenant.
 model Crew {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  tenantId    String   @map("tenant_id") @db.Uuid
-  name        String   @db.Citext
-  area        String?
-  leaderId    String?  @map("leader_id") @db.Uuid
-  driverId    String?  @map("driver_id") @db.Uuid
-  isActive    Boolean  @default(true) @map("is_active")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
-  createdById String   @map("created_by") @db.Uuid
-  updatedById String   @map("updated_by") @db.Uuid
+  id              String   @id @default(uuid(7)) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  name            String   @db.Citext
+  area            String?
+  leaderId        String?  @map("leader_id") @db.Uuid
+  driverId        String?  @map("driver_id") @db.Uuid
+  // Where the crew's stock lives (usage draws from it).
+  stockLocationId String?  @map("stock_location_id") @db.Uuid
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById     String   @map("created_by") @db.Uuid
+  updatedById     String   @map("updated_by") @db.Uuid
 
-  tenant    Tenant @relation(fields: [tenantId], references: [id])
-  leader    User?  @relation("CrewLeader", fields: [leaderId], references: [id])
-  driver    User?  @relation("CrewDriver", fields: [driverId], references: [id])
-  createdBy User   @relation("CrewCreatedBy", fields: [createdById], references: [id])
-  updatedBy User   @relation("CrewUpdatedBy", fields: [updatedById], references: [id])
+  tenant        Tenant         @relation(fields: [tenantId], references: [id])
+  leader        User?          @relation("CrewLeader", fields: [leaderId], references: [id])
+  driver        User?          @relation("CrewDriver", fields: [driverId], references: [id])
+  stockLocation StockLocation? @relation(fields: [stockLocationId], references: [id])
+  createdBy     User           @relation("CrewCreatedBy", fields: [createdById], references: [id])
+  updatedBy     User           @relation("CrewUpdatedBy", fields: [updatedById], references: [id])
 
   members    CrewMember[]
   dispatches JobOrderDispatch[]
@@ -836,4 +875,331 @@ model ModemPullOut {
   updatedBy User     @relation("ModemPullOutUpdatedBy", fields: [updatedById], references: [id])
 
   @@map("modem_pull_outs")
+}
+
+// ---- Warehouse (Phase 4, 0008) ----
+
+enum MaterialKind {
+  SERIALIZED
+  REEL
+  BULK
+}
+
+enum LocationType {
+  WAREHOUSE
+  CREW
+  OTHER
+}
+
+enum SerialStatus {
+  GOOD
+  INSTALLED
+  DEFECTIVE
+  PULLED_OUT
+  TERMINATED
+}
+
+enum MovementType {
+  DELIVERY
+  TRANSFER_OUT
+  TRANSFER_IN
+  USAGE
+  USAGE_REVERSAL
+  PULL_OUT
+  TERMINATION
+  ADJUSTMENT
+}
+
+model Unit {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  name        String   @db.Citext
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById String   @map("created_by") @db.Uuid
+  updatedById String   @map("updated_by") @db.Uuid
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id])
+  createdBy User       @relation("UnitCreatedBy", fields: [createdById], references: [id])
+  updatedBy User       @relation("UnitUpdatedBy", fields: [updatedById], references: [id])
+  materials Material[]
+
+  @@unique([tenantId, name])
+  @@map("units")
+}
+
+model Category {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  name        String   @db.Citext
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById String   @map("created_by") @db.Uuid
+  updatedById String   @map("updated_by") @db.Uuid
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id])
+  createdBy User       @relation("CategoryCreatedBy", fields: [createdById], references: [id])
+  updatedBy User       @relation("CategoryUpdatedBy", fields: [updatedById], references: [id])
+  materials Material[]
+
+  @@unique([tenantId, name])
+  @@map("categories")
+}
+
+model Material {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  tenantId    String       @map("tenant_id") @db.Uuid
+  code        String       @db.Citext
+  description String
+  unitId      String       @map("unit_id") @db.Uuid
+  categoryId  String?      @map("category_id") @db.Uuid
+  unitPrice   Decimal?     @map("unit_price") @db.Decimal(12, 2)
+  // SERIALIZED: one serial per unit. REEL: stock counted in meters. BULK: plain quantity.
+  kind        MaterialKind
+  isActive    Boolean      @default(true) @map("is_active")
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById String       @map("created_by") @db.Uuid
+  updatedById String       @map("updated_by") @db.Uuid
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  unit      Unit      @relation(fields: [unitId], references: [id])
+  category  Category? @relation(fields: [categoryId], references: [id])
+  createdBy User      @relation("MaterialCreatedBy", fields: [createdById], references: [id])
+  updatedBy User      @relation("MaterialUpdatedBy", fields: [updatedById], references: [id])
+
+  balances    StockBalance[]
+  movements   StockMovement[]
+  serials     Serial[]
+  reels       Reel[]
+  adjustments StockAdjustment[]
+
+  @@unique([tenantId, code])
+  @@map("materials")
+}
+
+model StockLocation {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  tenantId    String       @map("tenant_id") @db.Uuid
+  name        String       @db.Citext
+  type        LocationType
+  isActive    Boolean      @default(true) @map("is_active")
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById String       @map("created_by") @db.Uuid
+  updatedById String       @map("updated_by") @db.Uuid
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id])
+  createdBy User   @relation("StockLocationCreatedBy", fields: [createdById], references: [id])
+  updatedBy User   @relation("StockLocationUpdatedBy", fields: [updatedById], references: [id])
+
+  crews         Crew[]
+  balances      StockBalance[]
+  movements     StockMovement[]
+  serials       Serial[]
+  reels         Reel[]
+  deliveries    Delivery[]
+  transfersFrom Transfer[]        @relation("TransferFrom")
+  transfersTo   Transfer[]        @relation("TransferTo")
+  usages        Usage[]
+  adjustments   StockAdjustment[]
+
+  @@unique([tenantId, name])
+  @@map("stock_locations")
+}
+
+// Usable stock per material and location: GOOD serials, remaining reel meters, bulk quantity.
+// Written only by the stock engine, in the movement's transaction. CHECK quantity >= 0 is in the migration SQL.
+model StockBalance {
+  tenantId   String   @map("tenant_id") @db.Uuid
+  materialId String   @map("material_id") @db.Uuid
+  locationId String   @map("location_id") @db.Uuid
+  quantity   Int
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenant   Tenant        @relation(fields: [tenantId], references: [id])
+  material Material      @relation(fields: [materialId], references: [id])
+  location StockLocation @relation(fields: [locationId], references: [id])
+
+  @@id([materialId, locationId])
+  @@index([tenantId, locationId])
+  @@map("stock_balances")
+}
+
+// Append-only ledger. quantity is signed. source_type + source_id name the document (delivery, transfer, usage, adjustment).
+model StockMovement {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  tenantId    String       @map("tenant_id") @db.Uuid
+  type        MovementType
+  materialId  String       @map("material_id") @db.Uuid
+  locationId  String       @map("location_id") @db.Uuid
+  quantity    Int
+  serialId    String?      @map("serial_id") @db.Uuid
+  reelId      String?      @map("reel_id") @db.Uuid
+  sourceType  String       @map("source_type")
+  sourceId    String       @map("source_id") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdById String       @map("created_by") @db.Uuid
+
+  tenant    Tenant        @relation(fields: [tenantId], references: [id])
+  material  Material      @relation(fields: [materialId], references: [id])
+  location  StockLocation @relation(fields: [locationId], references: [id])
+  serial    Serial?       @relation(fields: [serialId], references: [id])
+  reel      Reel?         @relation(fields: [reelId], references: [id])
+  createdBy User          @relation(fields: [createdById], references: [id])
+
+  @@index([tenantId, materialId, locationId, id])
+  @@index([sourceType, sourceId])
+  @@index([serialId])
+  @@map("stock_movements")
+}
+
+// location_id is NULL exactly while INSTALLED (CHECK in the migration SQL); then customer/job order say where.
+model Serial {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  tenantId    String       @map("tenant_id") @db.Uuid
+  materialId  String       @map("material_id") @db.Uuid
+  serialNo    String       @map("serial_no") @db.Citext
+  macAddress  String?      @map("mac_address") @db.Citext
+  status      SerialStatus
+  locationId  String?      @map("location_id") @db.Uuid
+  customerId  String?      @map("customer_id") @db.Uuid
+  jobOrderId  String?      @map("job_order_id") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById String       @map("created_by") @db.Uuid
+  updatedById String       @map("updated_by") @db.Uuid
+
+  tenant    Tenant         @relation(fields: [tenantId], references: [id])
+  material  Material       @relation(fields: [materialId], references: [id])
+  location  StockLocation? @relation(fields: [locationId], references: [id])
+  customer  Customer?      @relation(fields: [customerId], references: [id])
+  jobOrder  JobOrder?      @relation(fields: [jobOrderId], references: [id])
+  createdBy User           @relation("SerialCreatedBy", fields: [createdById], references: [id])
+  updatedBy User           @relation("SerialUpdatedBy", fields: [updatedById], references: [id])
+
+  movements StockMovement[]
+
+  @@unique([tenantId, materialId, serialNo])
+  @@index([tenantId, locationId, status])
+  @@map("serials")
+}
+
+model Reel {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  materialId      String   @map("material_id") @db.Uuid
+  reelNo          String   @map("reel_no") @db.Citext
+  serialNo        String?  @map("serial_no")
+  totalMeters     Int      @map("total_meters")
+  // CHECK 0 <= remaining_meters <= total_meters is in the migration SQL.
+  remainingMeters Int      @map("remaining_meters")
+  locationId      String   @map("location_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById     String   @map("created_by") @db.Uuid
+  updatedById     String   @map("updated_by") @db.Uuid
+
+  tenant    Tenant        @relation(fields: [tenantId], references: [id])
+  material  Material      @relation(fields: [materialId], references: [id])
+  location  StockLocation @relation(fields: [locationId], references: [id])
+  createdBy User          @relation("ReelCreatedBy", fields: [createdById], references: [id])
+  updatedBy User          @relation("ReelUpdatedBy", fields: [updatedById], references: [id])
+
+  movements StockMovement[]
+
+  @@unique([tenantId, materialId, reelNo])
+  @@index([tenantId, locationId])
+  @@map("reels")
+}
+
+// Documents. Their lines are the stock movements that point back at them (source_type/source_id).
+
+model Delivery {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  locationId     String   @map("location_id") @db.Uuid
+  deliveryDate   DateTime @map("delivery_date") @db.Date
+  mrfNumber      String?  @map("mrf_number")
+  shippingNumber String?  @map("shipping_number")
+  remarks        String?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById    String   @map("created_by") @db.Uuid
+  updatedById    String   @map("updated_by") @db.Uuid
+
+  tenant    Tenant        @relation(fields: [tenantId], references: [id])
+  location  StockLocation @relation(fields: [locationId], references: [id])
+  createdBy User          @relation("DeliveryCreatedBy", fields: [createdById], references: [id])
+  updatedBy User          @relation("DeliveryUpdatedBy", fields: [updatedById], references: [id])
+
+  @@index([tenantId, deliveryDate])
+  @@map("deliveries")
+}
+
+model Transfer {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  fromLocationId String   @map("from_location_id") @db.Uuid
+  toLocationId   String   @map("to_location_id") @db.Uuid
+  remarks        String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById    String   @map("created_by") @db.Uuid
+  updatedById    String   @map("updated_by") @db.Uuid
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id])
+  fromLocation StockLocation @relation("TransferFrom", fields: [fromLocationId], references: [id])
+  toLocation   StockLocation @relation("TransferTo", fields: [toLocationId], references: [id])
+  createdBy    User          @relation("TransferCreatedBy", fields: [createdById], references: [id])
+  updatedBy    User          @relation("TransferUpdatedBy", fields: [updatedById], references: [id])
+
+  @@index([tenantId, createdAt])
+  @@map("transfers")
+}
+
+// Materials used on a job order. One live usage per JO (partial unique index in the migration SQL);
+// a reversal posts USAGE_REVERSAL movements and frees the JO for a new encoding. Never deleted.
+model Usage {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  jobOrderId   String    @map("job_order_id") @db.Uuid
+  locationId   String    @map("location_id") @db.Uuid
+  remarks      String?
+  reversedAt   DateTime? @map("reversed_at") @db.Timestamptz(3)
+  reversedById String?   @map("reversed_by") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById  String    @map("created_by") @db.Uuid
+  updatedById  String    @map("updated_by") @db.Uuid
+
+  tenant     Tenant        @relation(fields: [tenantId], references: [id])
+  jobOrder   JobOrder      @relation(fields: [jobOrderId], references: [id])
+  location   StockLocation @relation(fields: [locationId], references: [id])
+  reversedBy User?         @relation("UsageReversedBy", fields: [reversedById], references: [id])
+  createdBy  User          @relation("UsageCreatedBy", fields: [createdById], references: [id])
+  updatedBy  User          @relation("UsageUpdatedBy", fields: [updatedById], references: [id])
+
+  @@index([jobOrderId])
+  @@map("usages")
+}
+
+model StockAdjustment {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  materialId    String   @map("material_id") @db.Uuid
+  locationId    String   @map("location_id") @db.Uuid
+  quantityDelta Int      @map("quantity_delta")
+  reason        String
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdById   String   @map("created_by") @db.Uuid
+
+  tenant    Tenant        @relation(fields: [tenantId], references: [id])
+  material  Material      @relation(fields: [materialId], references: [id])
+  location  StockLocation @relation(fields: [locationId], references: [id])
+  createdBy User          @relation(fields: [createdById], references: [id])
+
+  @@map("stock_adjustments")
 }

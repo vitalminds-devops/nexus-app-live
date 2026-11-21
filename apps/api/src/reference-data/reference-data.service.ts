@@ -4,8 +4,18 @@ import { rethrowUniqueViolation } from '../common/errors.js';
 import { tenantForCreate, tenantWhere } from '../common/tenant-scope.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-/** Per-tenant sales reference data. Rows are deactivated, never deleted. */
-export type ReferenceModel = 'plan' | 'salesSource' | 'ispProvider' | 'salesTeam' | 'externalAgent' | 'remarkClassification';
+/** Per-tenant reference data (sales, dispatch, warehouse). Rows are deactivated, never deleted. */
+export type ReferenceModel =
+  | 'plan'
+  | 'salesSource'
+  | 'ispProvider'
+  | 'salesTeam'
+  | 'externalAgent'
+  | 'remarkClassification'
+  | 'unit'
+  | 'category'
+  | 'stockLocation'
+  | 'material';
 
 const ORDER: Record<ReferenceModel, object> = {
   plan: [{ family: 'asc' }, { name: 'asc' }],
@@ -14,12 +24,17 @@ const ORDER: Record<ReferenceModel, object> = {
   salesTeam: { name: 'asc' },
   externalAgent: [{ lastName: 'asc' }, { firstName: 'asc' }],
   remarkClassification: [{ parentId: { sort: 'asc', nulls: 'first' } }, { name: 'asc' }],
+  unit: { name: 'asc' },
+  category: { name: 'asc' },
+  stockLocation: [{ type: 'asc' }, { name: 'asc' }],
+  material: { code: 'asc' },
 };
 
-// References some models carry: external agents a team, sub-classifications a parent.
-type Refs = { salesTeamId?: string | null; parentId?: string | null };
+/** Reference fields some models carry, and the model each must point at within the same tenant. */
+const REF_MODELS = { salesTeamId: 'salesTeam', unitId: 'unit', categoryId: 'category', stockLocationId: 'stockLocation' } as const;
+type Refs = Partial<Record<keyof typeof REF_MODELS | 'parentId', string | null>>;
 
-// The five delegates share this shape; Prisma's own types don't unify across models.
+// The delegates share this shape; Prisma's own types don't unify across models.
 interface Delegate {
   findMany(args: object): Promise<unknown[]>;
   findFirst(args: object): Promise<{ id: string; tenantId: string } | null>;
@@ -28,7 +43,7 @@ interface Delegate {
 }
 
 @Injectable()
-export class SalesSettingsService {
+export class ReferenceDataService {
   constructor(private readonly prisma: PrismaService) {}
 
   list(user: AuthUser, model: ReferenceModel, includeInactive = false) {
@@ -45,7 +60,7 @@ export class SalesSettingsService {
     try {
       return await this.delegate(model).create({ data: { ...fields, tenantId, createdById: user.id, updatedById: user.id } });
     } catch (e) {
-      rethrowUniqueViolation(e, 'The name is already in use');
+      rethrowUniqueViolation(e, 'The name or code is already in use');
     }
   }
 
@@ -56,23 +71,25 @@ export class SalesSettingsService {
     try {
       return await this.delegate(model).update({ where: { id }, data: { ...dto, updatedById: user.id } });
     } catch (e) {
-      rethrowUniqueViolation(e, 'The name is already in use');
+      rethrowUniqueViolation(e, 'The name or code is already in use');
     }
   }
 
   private async checkRefs(tenantId: string, refs: Refs) {
-    await this.checkTeam(tenantId, refs.salesTeamId);
+    for (const [field, model] of Object.entries(REF_MODELS) as [keyof typeof REF_MODELS, ReferenceModel][]) {
+      await this.checkRef(tenantId, model, refs[field]);
+    }
     // Two levels only, like legacy: a parent must itself be a top-level classification of the tenant.
     if (refs.parentId && !(await this.prisma.remarkClassification.findFirst({ where: { id: refs.parentId, tenantId, parentId: null } }))) {
       throw new BadRequestException('Unknown parent classification');
     }
   }
 
-  /** A sales team reference must point at a team of the same tenant. Also used for users (0011). */
-  async checkTeam(tenantId: string, salesTeamId: string | null | undefined) {
-    if (!salesTeamId) return;
-    const team = await this.prisma.salesTeam.findFirst({ where: { id: salesTeamId, tenantId } });
-    if (!team) throw new BadRequestException('Unknown sales team');
+  /** A reference (sales team, unit, stock location…) must point at a row of the same tenant. Also used by users and crews. */
+  async checkRef(tenantId: string, model: ReferenceModel, id: string | null | undefined) {
+    if (id && !(await this.delegate(model).findFirst({ where: { id, tenantId } }))) {
+      throw new BadRequestException(`Unknown ${model}`);
+    }
   }
 
   private delegate(model: ReferenceModel): Delegate {

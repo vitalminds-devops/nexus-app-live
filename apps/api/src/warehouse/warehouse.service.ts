@@ -1,0 +1,316 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import type { AuthUser } from '../auth/auth-user.js';
+import { rethrowUniqueViolation } from '../common/errors.js';
+import { tenantForCreate, tenantWhere } from '../common/tenant-scope.js';
+import type { Material, Prisma } from '../generated/prisma/client.js';
+import { JobOrdersService } from '../job-orders/job-orders.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { move } from './stock.js';
+import type {
+  CreateAdjustmentDto,
+  CreateDeliveryDto,
+  CreateTransferDto,
+  CreateUsageDto,
+  MovementsQuery,
+  SerialsQuery,
+  StockQuery,
+} from './warehouse.dto.js';
+
+/** 0002/Inventory W7: materials are encoded once the field work is done. */
+const USAGE_STATUSES = ['FOC_INSTALLED', 'ACTIVATED', 'RESOLVED'];
+const DEFAULT_REEL_METERS = 2000;
+// Documents can carry thousands of serials; each is a few statements.
+const LONG_TX = { timeout: 60_000 };
+
+@Injectable()
+export class WarehouseService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jobOrders: JobOrdersService,
+  ) {}
+
+  /** Stock in from a supplier, into a WAREHOUSE location. Creates the serials and reels it brings. */
+  async deliver(user: AuthUser, dto: CreateDeliveryDto) {
+    const tenantId = tenantForCreate(user, dto.tenantId);
+    const location = await this.location(tenantId, dto.locationId);
+    if (location.type !== 'WAREHOUSE') throw new BadRequestException('Deliveries go into a WAREHOUSE location');
+    const materials = await this.materials(tenantId, dto.items.map((i) => i.materialId));
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const { items, tenantId: _, ...header } = dto;
+        const delivery = await tx.delivery.create({
+          data: { ...header, deliveryDate: new Date(dto.deliveryDate), tenantId, createdById: user.id, updatedById: user.id },
+        });
+        const base = { tenantId, locationId: location.id, type: 'DELIVERY' as const, sourceType: 'DELIVERY' as const, sourceId: delivery.id, actorId: user.id };
+        for (const item of items) {
+          const material = materials.get(item.materialId)!;
+          const audit = { tenantId, materialId: material.id, createdById: user.id, updatedById: user.id };
+          if (material.kind === 'SERIALIZED') {
+            const serials = this.need(item.serials, material, 'serials');
+            for (const s of serials) {
+              const serial = await tx.serial.create({ data: { ...audit, ...s, status: 'GOOD', locationId: location.id } });
+              await move(tx, { ...base, materialId: material.id, quantity: 1, serialId: serial.id });
+            }
+          } else if (material.kind === 'REEL') {
+            for (const r of this.need(item.reels, material, 'reels')) {
+              const meters = r.meters ?? DEFAULT_REEL_METERS;
+              const reel = await tx.reel.create({
+                data: { ...audit, reelNo: r.reelNo, serialNo: r.serialNo, totalMeters: meters, remainingMeters: meters, locationId: location.id },
+              });
+              await move(tx, { ...base, materialId: material.id, quantity: meters, reelId: reel.id });
+            }
+          } else {
+            await move(tx, { ...base, materialId: material.id, quantity: this.need(item.quantity, material, 'quantity') });
+          }
+        }
+        return delivery;
+      }, LONG_TX);
+    } catch (e) {
+      rethrowUniqueViolation(e, 'A serial, MAC address or reel number already exists');
+    }
+  }
+
+  /** Moves stock between two locations of the tenant. Serials and reels move as themselves. */
+  async transfer(user: AuthUser, dto: CreateTransferDto) {
+    if (dto.fromLocationId === dto.toLocationId) throw new BadRequestException('From and to must differ');
+    const from = await this.location(null, dto.fromLocationId, user);
+    const to = await this.location(from.tenantId, dto.toLocationId);
+    const tenantId = from.tenantId;
+    const materials = await this.materials(tenantId, dto.items.map((i) => i.materialId));
+
+    return this.prisma.$transaction(async (tx) => {
+      const transfer = await tx.transfer.create({
+        data: { tenantId, fromLocationId: from.id, toLocationId: to.id, remarks: dto.remarks, createdById: user.id, updatedById: user.id },
+      });
+      const out = { tenantId, type: 'TRANSFER_OUT' as const, locationId: from.id, sourceType: 'TRANSFER' as const, sourceId: transfer.id, actorId: user.id };
+      const into = { ...out, type: 'TRANSFER_IN' as const, locationId: to.id };
+      for (const item of dto.items) {
+        const material = materials.get(item.materialId)!;
+        if (material.kind === 'SERIALIZED') {
+          const ids = this.need(item.serialIds, material, 'serialIds');
+          const { count } = await tx.serial.updateMany({
+            where: { id: { in: ids }, tenantId, materialId: material.id, status: 'GOOD', locationId: from.id },
+            data: { locationId: to.id, updatedById: user.id },
+          });
+          if (count !== ids.length) throw new ConflictException(`Some ${material.code} serials are not in stock at the source location`);
+          for (const serialId of ids) {
+            await move(tx, { ...out, materialId: material.id, quantity: -1, serialId });
+            await move(tx, { ...into, materialId: material.id, quantity: 1, serialId });
+          }
+        } else if (material.kind === 'REEL') {
+          for (const reelId of this.need(item.reelIds, material, 'reelIds')) {
+            const { count } = await tx.reel.updateMany({
+              where: { id: reelId, tenantId, materialId: material.id, locationId: from.id },
+              data: { locationId: to.id, updatedById: user.id },
+            });
+            if (count !== 1) throw new ConflictException(`A ${material.code} reel is not at the source location`);
+            const { remainingMeters } = await tx.reel.findUniqueOrThrow({ where: { id: reelId } });
+            await move(tx, { ...out, materialId: material.id, quantity: -remainingMeters, reelId });
+            await move(tx, { ...into, materialId: material.id, quantity: remainingMeters, reelId });
+          }
+        } else {
+          const quantity = this.need(item.quantity, material, 'quantity');
+          await move(tx, { ...out, materialId: material.id, quantity: -quantity });
+          await move(tx, { ...into, materialId: material.id, quantity });
+        }
+      }
+      return transfer;
+    }, LONG_TX);
+  }
+
+  /**
+   * Materials used on a job order (Inventory W7), drawn from the crew's location with stock checks and locks
+   * (legacy had neither, P1-10). One live usage per JO; sets materials_encoded_at (replaces system_status Done).
+   */
+  async encodeUsage(user: AuthUser, jobOrderId: string, dto: CreateUsageDto) {
+    const jo = await this.jobOrders.get(user, jobOrderId);
+    if (!USAGE_STATUSES.includes(jo.status)) throw new ConflictException(`Materials are encoded after FOC installed, activated or resolved, not ${jo.status}`);
+    const locationId = dto.locationId ?? (await this.crewLocation(jobOrderId));
+    if (!locationId) throw new BadRequestException('locationId is required: the dispatched crew has no stock location');
+    const location = await this.location(jo.tenantId, locationId);
+    const materials = await this.materials(jo.tenantId, dto.items.map((i) => i.materialId));
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const usage = await tx.usage.create({
+          data: { tenantId: jo.tenantId, jobOrderId, locationId: location.id, remarks: dto.remarks, createdById: user.id, updatedById: user.id },
+        });
+        const base = { tenantId: jo.tenantId, locationId: location.id, sourceType: 'USAGE' as const, sourceId: usage.id, actorId: user.id };
+        for (const item of dto.items) {
+          const material = materials.get(item.materialId)!;
+          if (material.kind === 'SERIALIZED') {
+            const serialId = this.need(item.serialId, material, 'serialId');
+            const { count } = await tx.serial.updateMany({
+              where: { id: serialId, tenantId: jo.tenantId, materialId: material.id, status: 'GOOD', locationId: location.id },
+              data: { status: 'INSTALLED', locationId: null, customerId: jo.customerId, jobOrderId, updatedById: user.id },
+            });
+            if (count !== 1) throw new ConflictException(`The ${material.code} serial is not in stock at ${location.name}`);
+            await move(tx, { ...base, type: 'USAGE', materialId: material.id, quantity: -1, serialId });
+          } else if (material.kind === 'REEL') {
+            const reelId = this.need(item.reelId, material, 'reelId');
+            const meters = this.need(item.meters, material, 'meters');
+            const { count } = await tx.reel.updateMany({
+              where: { id: reelId, tenantId: jo.tenantId, materialId: material.id, locationId: location.id, remainingMeters: { gte: meters } },
+              data: { remainingMeters: { decrement: meters }, updatedById: user.id },
+            });
+            if (count !== 1) throw new ConflictException(`The ${material.code} reel is not at ${location.name} or has less than ${meters} m left`);
+            await move(tx, { ...base, type: 'USAGE', materialId: material.id, quantity: -meters, reelId });
+          } else {
+            await move(tx, { ...base, type: 'USAGE', materialId: material.id, quantity: -this.need(item.quantity, material, 'quantity') });
+          }
+
+          if (item.oldSerialId) {
+            const old = await tx.serial.findFirst({ where: { id: item.oldSerialId, tenantId: jo.tenantId, status: 'INSTALLED', customerId: jo.customerId } });
+            if (!old) throw new BadRequestException('The old serial is not installed at this customer');
+            await tx.serial.update({
+              where: { id: old.id },
+              data: { status: 'DEFECTIVE', locationId: location.id, customerId: null, jobOrderId: null, updatedById: user.id },
+            });
+            // Not usable stock, so no balance change; the zero row keeps the trace for a reversal.
+            await move(tx, { ...base, type: 'PULL_OUT', materialId: old.materialId, quantity: 0, serialId: old.id });
+          }
+        }
+        await tx.jobOrder.update({ where: { id: jobOrderId }, data: { materialsEncodedAt: new Date(), updatedById: user.id } });
+        return usage;
+      }, LONG_TX);
+    } catch (e) {
+      rethrowUniqueViolation(e, 'Materials are already encoded for this job order; reverse the usage first');
+    }
+  }
+
+  async usage(user: AuthUser, jobOrderId: string) {
+    await this.jobOrders.get(user, jobOrderId);
+    const usages = await this.prisma.usage.findMany({ where: { jobOrderId }, orderBy: { id: 'asc' } });
+    const movements = await this.prisma.stockMovement.findMany({
+      where: { sourceType: 'USAGE', sourceId: { in: usages.map((u) => u.id) } },
+      include: { material: { select: { code: true, description: true } }, serial: { select: { serialNo: true } }, reel: { select: { reelNo: true } } },
+      orderBy: { id: 'asc' },
+    });
+    return usages.map((u) => ({ ...u, movements: movements.filter((m) => m.sourceId === u.id) }));
+  }
+
+  /** Undoes the live usage with reversal movements (never a delete) and frees the JO for a new encoding. */
+  async reverseUsage(user: AuthUser, jobOrderId: string) {
+    const jo = await this.jobOrders.get(user, jobOrderId);
+    return this.prisma.$transaction(async (tx) => {
+      const usage = await tx.usage.findFirst({ where: { jobOrderId, reversedAt: null } });
+      if (!usage) throw new NotFoundException('No encoded materials to reverse');
+      const { count } = await tx.usage.updateMany({
+        where: { id: usage.id, reversedAt: null },
+        data: { reversedAt: new Date(), reversedById: user.id, updatedById: user.id },
+      });
+      if (count === 0) throw new ConflictException('The usage changed meanwhile; reload and retry');
+
+      const base = { tenantId: jo.tenantId, sourceType: 'USAGE' as const, sourceId: usage.id, actorId: user.id };
+      const lines = await tx.stockMovement.findMany({ where: { sourceType: 'USAGE', sourceId: usage.id }, orderBy: { id: 'asc' } });
+      for (const m of lines) {
+        if (m.type === 'USAGE') {
+          if (m.serialId) {
+            const done = await tx.serial.updateMany({
+              where: { id: m.serialId, status: 'INSTALLED', jobOrderId },
+              data: { status: 'GOOD', locationId: m.locationId, customerId: null, jobOrderId: null, updatedById: user.id },
+            });
+            if (done.count !== 1) throw new ConflictException('An installed serial has changed since; reverse by hand');
+          }
+          if (m.reelId) await tx.reel.update({ where: { id: m.reelId }, data: { remainingMeters: { increment: -m.quantity }, updatedById: user.id } });
+          await move(tx, { ...base, type: 'USAGE_REVERSAL', materialId: m.materialId, locationId: m.locationId, quantity: -m.quantity, serialId: m.serialId ?? undefined, reelId: m.reelId ?? undefined });
+        } else if (m.type === 'PULL_OUT' && m.serialId) {
+          const back = await tx.serial.updateMany({
+            where: { id: m.serialId, status: 'DEFECTIVE', locationId: m.locationId },
+            data: { status: 'INSTALLED', locationId: null, customerId: jo.customerId, updatedById: user.id },
+          });
+          if (back.count !== 1) throw new ConflictException('A returned serial has moved since; reverse by hand');
+          await move(tx, { ...base, type: 'USAGE_REVERSAL', materialId: m.materialId, locationId: m.locationId, quantity: 0, serialId: m.serialId });
+        }
+      }
+      await tx.jobOrder.update({ where: { id: jobOrderId }, data: { materialsEncodedAt: null, updatedById: user.id } });
+      return tx.usage.findUniqueOrThrow({ where: { id: usage.id } });
+    }, LONG_TX);
+  }
+
+  /** Count correction for BULK stock. Serials and reels are corrected through their own records. */
+  async adjust(user: AuthUser, dto: CreateAdjustmentDto) {
+    const location = await this.location(null, dto.locationId, user);
+    const material = (await this.materials(location.tenantId, [dto.materialId])).get(dto.materialId)!;
+    if (material.kind !== 'BULK') throw new BadRequestException('Only BULK materials are adjusted by quantity');
+    return this.prisma.$transaction(async (tx) => {
+      const adjustment = await tx.stockAdjustment.create({ data: { ...dto, tenantId: location.tenantId, createdById: user.id } });
+      await move(tx, {
+        tenantId: location.tenantId,
+        type: 'ADJUSTMENT',
+        materialId: material.id,
+        locationId: location.id,
+        quantity: dto.quantityDelta,
+        sourceType: 'ADJUSTMENT',
+        sourceId: adjustment.id,
+        actorId: user.id,
+      });
+      return adjustment;
+    });
+  }
+
+  balances(user: AuthUser, q: StockQuery) {
+    return this.prisma.stockBalance.findMany({
+      where: { AND: [tenantWhere(user)], materialId: q.materialId, locationId: q.locationId },
+      include: { material: { select: { code: true, description: true, kind: true } }, location: { select: { name: true, type: true } } },
+      orderBy: [{ locationId: 'asc' }, { materialId: 'asc' }],
+    });
+  }
+
+  movements(user: AuthUser, q: MovementsQuery) {
+    return this.prisma.stockMovement.findMany({
+      where: { AND: [tenantWhere(user), q.after ? { id: { lt: q.after } } : {}], materialId: q.materialId, locationId: q.locationId, sourceId: q.sourceId },
+      orderBy: { id: 'desc' },
+      take: Math.min(q.limit ?? 100, 500),
+    });
+  }
+
+  serials(user: AuthUser, q: SerialsQuery) {
+    return this.prisma.serial.findMany({
+      where: {
+        AND: [tenantWhere(user), q.after ? { id: { lt: q.after } } : {}],
+        materialId: q.materialId,
+        locationId: q.locationId,
+        status: q.status,
+        serialNo: q.serialNo ? { contains: q.serialNo } : undefined,
+      },
+      orderBy: { id: 'desc' },
+      take: Math.min(q.limit ?? 100, 500),
+    });
+  }
+
+  reels(user: AuthUser, q: StockQuery) {
+    return this.prisma.reel.findMany({
+      where: { AND: [tenantWhere(user)], materialId: q.materialId, locationId: q.locationId },
+      orderBy: { reelNo: 'asc' },
+    });
+  }
+
+  /** Active location in the tenant. With `user` instead of a tenant, the caller's tenant scope decides (404 otherwise). */
+  private async location(tenantId: string | null, id: string, user?: AuthUser) {
+    const where: Prisma.StockLocationWhereInput = user ? { AND: [{ id }, tenantWhere(user)] } : { id, tenantId: tenantId! };
+    const location = await this.prisma.stockLocation.findFirst({ where: { AND: [where], isActive: true } });
+    if (!location) throw user ? new NotFoundException('Unknown stock location') : new BadRequestException('Unknown or inactive stock location');
+    return location;
+  }
+
+  private async materials(tenantId: string, ids: string[]): Promise<Map<string, Material>> {
+    const rows = await this.prisma.material.findMany({ where: { id: { in: ids }, tenantId, isActive: true } });
+    if (rows.length !== new Set(ids).size) throw new BadRequestException('Unknown or inactive material');
+    return new Map(rows.map((m) => [m.id, m]));
+  }
+
+  private async crewLocation(jobOrderId: string) {
+    const last = await this.prisma.jobOrderDispatch.findFirst({ where: { jobOrderId }, orderBy: { id: 'desc' }, include: { crew: true } });
+    return last?.crew?.stockLocationId ?? null;
+  }
+
+  /** The field an item needs for its material's kind. Arrays must be non-empty. */
+  private need<T>(value: T | undefined, material: Material, field: string): T {
+    if (value === undefined || value === null || (Array.isArray(value) && value.length === 0)) {
+      throw new BadRequestException(`${material.code} is ${material.kind}: ${field} is required`);
+    }
+    return value;
+  }
+}

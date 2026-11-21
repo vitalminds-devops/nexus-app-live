@@ -52,6 +52,7 @@ export class DispatchService {
     const { tenantId: requested, memberIds = [], ...fields } = dto;
     const tenantId = tenantForCreate(user, requested);
     await this.checkTechnicians(tenantId, [fields.leaderId, fields.driverId, ...memberIds]);
+    await this.checkLocation(tenantId, fields.stockLocationId);
     try {
       return await this.prisma.crew.create({
         data: {
@@ -73,6 +74,7 @@ export class DispatchService {
     if (!crew) throw new NotFoundException();
     const { memberIds, ...fields } = dto;
     await this.checkTechnicians(crew.tenantId, [fields.leaderId, fields.driverId, ...(memberIds ?? [])]);
+    await this.checkLocation(crew.tenantId, fields.stockLocationId);
     try {
       return await this.prisma.crew.update({
         where: { id },
@@ -141,6 +143,12 @@ export class DispatchService {
   private crewScope(user: AuthUser): Prisma.CrewWhereInput {
     const own = permissionScope(user.role, 'DISPATCH', 'R') === 'own';
     return own ? { AND: [tenantWhere(user), { OR: [{ leaderId: user.id }, { members: { some: { userId: user.id } } }] }] } : tenantWhere(user);
+  }
+
+  private async checkLocation(tenantId: string, id: string | null | undefined) {
+    if (id && !(await this.prisma.stockLocation.findFirst({ where: { id, tenantId, isActive: true } }))) {
+      throw new BadRequestException('Unknown or inactive stock location');
+    }
   }
 
   private async checkTechnicians(tenantId: string, ids: (string | null | undefined)[]) {

@@ -9,6 +9,8 @@ export class UpdateCrewDto {
   @IsOptional() @IsString() @MaxLength(100) area?: string | null;
   @IsOptional() @IsUUID() leaderId?: string | null;
   @IsOptional() @IsUUID() driverId?: string | null;
+  /** Where the crew's stock lives; usage draws from it by default (Phase 4). */
+  @IsOptional() @IsUUID() stockLocationId?: string | null;
   /** Replaces the current members. Dispatch records keep their own snapshot. */
   @OmitOnly() @IsUUID(undefined, { each: true }) @ArrayUnique() @ArrayMaxSize(50) memberIds?: string[];
   @OmitOnly() @IsBoolean() isActive?: boolean;

@@ -9,9 +9,10 @@ import { JobOrdersModule } from './job-orders/job-orders.module.js';
 import { LeadsModule } from './leads/leads.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RoleRestrictionsModule } from './role-restrictions/role-restrictions.module.js';
-import { SalesSettingsModule } from './sales-settings/sales-settings.module.js';
+import { ReferenceDataModule } from './reference-data/reference-data.module.js';
 import { TenantsModule } from './tenants/tenants.module.js';
 import { UsersModule } from './users/users.module.js';
+import { WarehouseModule } from './warehouse/warehouse.module.js';
 
 @Global()
 @Module({})
@@ -42,10 +43,11 @@ export class AppModule {
         RoleRestrictionsModule,
         CustomersModule,
         JobOrdersModule,
-        SalesSettingsModule,
+        ReferenceDataModule,
         LeadsModule,
         FilesModule,
         DispatchModule,
+        WarehouseModule,
       ],
     };
   }

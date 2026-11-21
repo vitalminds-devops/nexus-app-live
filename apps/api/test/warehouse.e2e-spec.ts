@@ -1,0 +1,203 @@
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { bearer, createApp, createSuperAdmin, createTenant, createUser, resetDb } from './helpers.js';
+
+describe('warehouse (Phase 4, 0008)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let admin: string;
+  let stock: string;
+  let dispatcher: string;
+  let viewer: string;
+  let adminB: string;
+  let main: string;
+  let crewLoc: string;
+  let modem: string;
+  let cable: string;
+  let connector: string;
+  let crewId: string;
+  let customer: string;
+
+  beforeAll(async () => {
+    app = await createApp();
+    prisma = app.get(PrismaService);
+  });
+  afterAll(() => app.close());
+
+  const http = () => request(app.getHttpServer());
+  const post = (auth: string, url: string, body: object) => http().post(url).set('Authorization', auth).send(body);
+  const get = async (auth: string, url: string) => (await http().get(url).set('Authorization', auth).expect(200)).body;
+  const id = async (r: request.Test) => (await r.expect(201)).body.id as string;
+
+  beforeEach(async () => {
+    await resetDb(prisma);
+    const root = await createSuperAdmin(prisma);
+    const tenantA = (await createTenant(prisma, root.id)).id;
+    const tenantB = (await createTenant(prisma, root.id)).id;
+    admin = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'ADMIN' }));
+    stock = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'INVENTORY_STAFF' }));
+    dispatcher = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'DISPATCH' }));
+    viewer = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'VIEWER' }));
+    adminB = await bearer(app, await createUser(prisma, { tenantId: tenantB, role: 'ADMIN' }));
+
+    const unit = await id(post(stock, '/units', { name: 'pc' }));
+    main = await id(post(stock, '/stock-locations', { name: 'Main', type: 'WAREHOUSE' }));
+    crewLoc = await id(post(stock, '/stock-locations', { name: 'Crew 1 van', type: 'CREW' }));
+    modem = await id(post(stock, '/materials', { code: 'ONU-1', description: 'ONU', unitId: unit, kind: 'SERIALIZED' }));
+    cable = await id(post(stock, '/materials', { code: 'DROP-1', description: 'Drop cable', unitId: unit, kind: 'REEL' }));
+    connector = await id(post(stock, '/materials', { code: 'FC-1', description: 'Fast connector', unitId: unit, kind: 'BULK' }));
+
+    const tech = await createUser(prisma, { tenantId: tenantA, role: 'TECHNICIAN' });
+    crewId = await id(post(dispatcher, '/crews', { name: 'Crew 1', leaderId: tech.id, memberIds: [tech.id], stockLocationId: crewLoc }));
+    customer = await id(post(admin, '/customers', { firstName: 'Wa', lastName: 'Rehouse' }));
+  });
+
+  const balance = async (material: string, location: string) =>
+    (await prisma.stockBalance.findUnique({ where: { materialId_locationId: { materialId: material, locationId: location } } }))?.quantity ?? 0;
+  const serialId = async (serialNo: string) => (await prisma.serial.findFirstOrThrow({ where: { serialNo } })).id;
+  const reelId = async () => (await prisma.reel.findFirstOrThrow()).id;
+
+  async function stockMain() {
+    await post(stock, '/deliveries', {
+      locationId: main,
+      deliveryDate: '2026-11-21',
+      mrfNumber: 'MRF-1',
+      items: [
+        { materialId: modem, serials: [{ serialNo: 'SN-A', macAddress: 'AA:01' }, { serialNo: 'SN-B' }, { serialNo: 'SN-C' }] },
+        { materialId: cable, reels: [{ reelNo: 'R-1' }] },
+        { materialId: connector, quantity: 50 },
+      ],
+    }).expect(201);
+  }
+  async function stockCrew() {
+    await stockMain();
+    await post(stock, '/transfers', {
+      fromLocationId: main,
+      toLocationId: crewLoc,
+      remarks: 'Issue to crew',
+      items: [
+        { materialId: modem, serialIds: [await serialId('SN-A'), await serialId('SN-B')] },
+        { materialId: cable, reelIds: [await reelId()] },
+        { materialId: connector, quantity: 40 },
+      ],
+    }).expect(201);
+  }
+  /** A REPAIR job order that the crew resolved, ready for materials. */
+  async function resolvedJo() {
+    const jo = await id(post(dispatcher, '/job-orders', { type: 'REPAIR', customerId: customer }));
+    await post(dispatcher, `/job-orders/${jo}/transitions`, { to: 'DISPATCHED', crewId }).expect(200);
+    return jo;
+  }
+  const resolve = (jo: string) =>
+    post(dispatcher, `/job-orders/${jo}/transitions`, { to: 'RESOLVED', accountNumber: 'ACC-1', completedAt: new Date(Date.now() + 60_000) }).expect(200);
+
+  describe('deliveries', () => {
+    it('receive serials, reels and bulk into a warehouse, all or nothing', async () => {
+      await stockMain();
+      expect([await balance(modem, main), await balance(cable, main), await balance(connector, main)]).toEqual([3, 2000, 50]);
+      expect(await prisma.stockMovement.count()).toBe(5);
+
+      const dup = { locationId: main, deliveryDate: '2026-11-21', items: [{ materialId: connector, quantity: 5 }, { materialId: modem, serials: [{ serialNo: 'sn-a' }] }] };
+      await post(stock, '/deliveries', dup).expect(409);
+      expect(await balance(connector, main)).toBe(50);
+
+      await post(stock, '/deliveries', { ...dup, locationId: crewLoc }).expect(400);
+      await post(stock, '/deliveries', { locationId: main, deliveryDate: '2026-11-21', items: [{ materialId: modem, quantity: 2 }] }).expect(400);
+      await post(viewer, '/deliveries', dup).expect(403);
+    });
+  });
+
+  describe('transfers', () => {
+    it('move serials, reels and quantities, and never overdraw', async () => {
+      await stockCrew();
+      expect([await balance(modem, main), await balance(modem, crewLoc)]).toEqual([1, 2]);
+      expect([await balance(cable, main), await balance(cable, crewLoc)]).toEqual([0, 2000]);
+      expect([await balance(connector, main), await balance(connector, crewLoc)]).toEqual([10, 40]);
+      expect((await prisma.serial.findFirstOrThrow({ where: { serialNo: 'SN-A' } })).locationId).toBe(crewLoc);
+
+      const back = { fromLocationId: crewLoc, toLocationId: main, remarks: 'Return' };
+      const res = await post(stock, '/transfers', { ...back, items: [{ materialId: connector, quantity: 41 }] }).expect(409);
+      expect(res.body.message).toMatch(/Not enough stock/);
+      await post(stock, '/transfers', { ...back, items: [{ materialId: modem, serialIds: [await serialId('SN-C')] }] }).expect(409);
+      await post(stock, '/transfers', { ...back, toLocationId: crewLoc, items: [{ materialId: connector, quantity: 1 }] }).expect(400);
+      await post(adminB, '/transfers', { ...back, items: [{ materialId: connector, quantity: 1 }] }).expect(404);
+      expect(await prisma.transfer.count()).toBe(1);
+    });
+
+    it('serialize concurrent withdrawals on the balance row', async () => {
+      await stockCrew();
+      const body = { fromLocationId: crewLoc, toLocationId: main, remarks: 'Race', items: [{ materialId: connector, quantity: 30 }] };
+      const results = await Promise.all([post(stock, '/transfers', body), post(stock, '/transfers', body)]);
+      expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+      expect(await balance(connector, crewLoc)).toBe(10);
+    });
+  });
+
+  describe('usage', () => {
+    it('draws from the crew’s location once the job is done, and reverses without deleting', async () => {
+      await stockCrew();
+      const jo = await resolvedJo();
+      const items = [
+        { materialId: modem, serialId: await serialId('SN-A') },
+        { materialId: cable, reelId: await reelId(), meters: 30 },
+        { materialId: connector, quantity: 5 },
+      ];
+      await post(dispatcher, `/job-orders/${jo}/usage`, { items }).expect(409);
+      await resolve(jo);
+
+      await post(dispatcher, `/job-orders/${jo}/usage`, { items }).expect(201);
+      expect([await balance(modem, crewLoc), await balance(cable, crewLoc), await balance(connector, crewLoc)]).toEqual([1, 1970, 35]);
+      expect(await prisma.serial.findFirstOrThrow({ where: { serialNo: 'SN-A' } })).toMatchObject({ status: 'INSTALLED', locationId: null, customerId: customer, jobOrderId: jo });
+      expect((await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo } })).materialsEncodedAt).not.toBeNull();
+      await post(dispatcher, `/job-orders/${jo}/usage`, { items }).expect(409);
+
+      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, {}).expect(200);
+      expect([await balance(modem, crewLoc), await balance(cable, crewLoc), await balance(connector, crewLoc)]).toEqual([2, 2000, 40]);
+      expect(await prisma.serial.findFirstOrThrow({ where: { serialNo: 'SN-A' } })).toMatchObject({ status: 'GOOD', locationId: crewLoc, jobOrderId: null });
+      expect((await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo } })).materialsEncodedAt).toBeNull();
+      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, {}).expect(404);
+
+      // Re-encode after a reversal; both usages stay on record.
+      await post(dispatcher, `/job-orders/${jo}/usage`, { items }).expect(201);
+      expect((await get(dispatcher, `/job-orders/${jo}/usage`)).map((u: { reversedAt: string | null }) => !!u.reversedAt)).toEqual([true, false]);
+    });
+
+    it('checks stock at the location and returns a replaced unit as defective', async () => {
+      await stockCrew();
+      const jo1 = await resolvedJo();
+      await resolve(jo1);
+      await post(dispatcher, `/job-orders/${jo1}/usage`, { items: [{ materialId: connector, quantity: 41 }] }).expect(409);
+      await post(dispatcher, `/job-orders/${jo1}/usage`, { items: [{ materialId: modem, serialId: await serialId('SN-C') }] }).expect(409);
+      expect(await prisma.usage.count()).toBe(0);
+      await post(dispatcher, `/job-orders/${jo1}/usage`, { items: [{ materialId: modem, serialId: await serialId('SN-A') }] }).expect(201);
+
+      const jo2 = await resolvedJo();
+      await resolve(jo2);
+      const swap = { materialId: modem, serialId: await serialId('SN-B'), oldSerialId: await serialId('SN-A') };
+      await post(dispatcher, `/job-orders/${jo2}/usage`, { items: [swap] }).expect(201);
+      expect(await prisma.serial.findFirstOrThrow({ where: { serialNo: 'SN-A' } })).toMatchObject({ status: 'DEFECTIVE', locationId: crewLoc, customerId: null });
+      expect(await balance(modem, crewLoc)).toBe(0);
+
+      await post(dispatcher, `/job-orders/${jo2}/usage/reverse`, {}).expect(200);
+      expect(await prisma.serial.findFirstOrThrow({ where: { serialNo: 'SN-A' } })).toMatchObject({ status: 'INSTALLED', customerId: customer });
+      expect(await balance(modem, crewLoc)).toBe(1);
+    });
+  });
+
+  describe('adjustments and views', () => {
+    it('adjust bulk only, within stock, and stay in the tenant', async () => {
+      await stockMain();
+      await post(stock, '/stock-adjustments', { materialId: connector, locationId: main, quantityDelta: -3, reason: 'Count' }).expect(201);
+      expect(await balance(connector, main)).toBe(47);
+      await post(stock, '/stock-adjustments', { materialId: connector, locationId: main, quantityDelta: -100, reason: 'Count' }).expect(409);
+      await post(stock, '/stock-adjustments', { materialId: modem, locationId: main, quantityDelta: 1, reason: 'Count' }).expect(400);
+      await post(dispatcher, '/stock-adjustments', { materialId: connector, locationId: main, quantityDelta: 1, reason: 'x' }).expect(403);
+
+      expect(await get(viewer, `/stock/balances?locationId=${main}`)).toHaveLength(3);
+      expect(await get(adminB, '/stock/balances')).toEqual([]);
+      expect(await get(adminB, '/serials')).toEqual([]);
+      expect(await get(stock, `/stock/movements?materialId=${connector}`)).toHaveLength(2);
+    });
+  });
+});

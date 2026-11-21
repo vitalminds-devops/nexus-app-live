@@ -295,7 +295,9 @@ Key fields only. Every table also gets `id`, `tenant_id` and the audit columns f
 | service_acceptance_reports | job_order_id (unique), sar_number (unique per tenant), test fields, signature file ids | **Not built**: the ~60 SAR field names and the PDF layout are not in the audit. Signatures as files. |
 | sar_materials | sar_id, material_id, quantity, serial_id, reel_id | With the SAR; materials need Phase 4 |
 
-### Warehouse (Phase 4, see [0008](../decisions/0008-inventory-stock-model.md))
+### Warehouse (Phase 4, see [0008](../decisions/0008-inventory-stock-model.md); core built 2026-11-21, full fields in `schema.prisma`)
+
+As built: balances count **usable** stock only (GOOD serials, remaining reel meters, bulk quantity), so a reel material is counted in meters. Delivery and transfer **lines are the stock movements** pointing at the document (`source_type` + `source_id`); there are no `delivery_lines` / `transfer_lines` / `transfer_serials` tables. A usage is reversed by `USAGE_REVERSAL` movements and `reversed_at`; one live usage per JO (partial unique index). A replaced customer unit comes back DEFECTIVE to the usage location with a zero-quantity trace movement. Adjustments are BULK only. `crews.stock_location_id` is the default usage location. Not built yet: pull-out and termination stock side, tools and declarations, delivery attachments.
 
 | Entity | Key fields | Notes |
 |---|---|---|

@@ -1,0 +1,108 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+  NotEquals,
+  ValidateNested,
+} from 'class-validator';
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const SERIAL_STATUSES = ['GOOD', 'INSTALLED', 'DEFECTIVE', 'PULLED_OUT', 'TERMINATED'] as const;
+
+// Each item carries what its material kind needs: SERIALIZED → serials, REEL → reels / meters, BULK → quantity.
+// The service checks the combination against the material.
+
+export class DeliverySerialDto {
+  @IsString() @MinLength(1) @MaxLength(100) serialNo!: string;
+  @IsOptional() @IsString() @MaxLength(50) macAddress?: string;
+}
+
+export class DeliveryReelDto {
+  @IsString() @MinLength(1) @MaxLength(100) reelNo!: string;
+  @IsOptional() @IsString() @MaxLength(100) serialNo?: string;
+  /** Legacy fixed every reel at 2000 m; it is the default here, not a rule (0008). */
+  @IsOptional() @IsInt() @Min(1) @Max(100_000) meters?: number;
+}
+
+export class DeliveryItemDto {
+  @IsUUID() materialId!: string;
+  @IsOptional() @IsInt() @Min(1) quantity?: number;
+  @IsOptional() @ValidateNested({ each: true }) @Type(() => DeliverySerialDto) @ArrayMaxSize(2000) serials?: DeliverySerialDto[];
+  @IsOptional() @ValidateNested({ each: true }) @Type(() => DeliveryReelDto) @ArrayMaxSize(500) reels?: DeliveryReelDto[];
+}
+
+export class CreateDeliveryDto {
+  @IsUUID() locationId!: string;
+  @Matches(DAY) deliveryDate!: string;
+  @IsOptional() @IsString() @MaxLength(50) mrfNumber?: string;
+  @IsOptional() @IsString() @MaxLength(50) shippingNumber?: string;
+  @IsOptional() @IsString() @MaxLength(2000) remarks?: string;
+  @ValidateNested({ each: true }) @Type(() => DeliveryItemDto) @ArrayMinSize(1) @ArrayMaxSize(200) items!: DeliveryItemDto[];
+  @IsOptional() @IsUUID() tenantId?: string;
+}
+
+export class TransferItemDto {
+  @IsUUID() materialId!: string;
+  @IsOptional() @IsInt() @Min(1) quantity?: number;
+  @IsOptional() @IsUUID(undefined, { each: true }) @ArrayUnique() @ArrayMaxSize(2000) serialIds?: string[];
+  @IsOptional() @IsUUID(undefined, { each: true }) @ArrayUnique() @ArrayMaxSize(500) reelIds?: string[];
+}
+
+export class CreateTransferDto {
+  @IsUUID() fromLocationId!: string;
+  @IsUUID() toLocationId!: string;
+  @IsString() @MinLength(1) @MaxLength(2000) remarks!: string;
+  @ValidateNested({ each: true }) @Type(() => TransferItemDto) @ArrayMinSize(1) @ArrayMaxSize(200) items!: TransferItemDto[];
+}
+
+export class UsageItemDto {
+  @IsUUID() materialId!: string;
+  @IsOptional() @IsInt() @Min(1) quantity?: number;
+  @IsOptional() @IsUUID() serialId?: string;
+  @IsOptional() @IsUUID() reelId?: string;
+  @IsOptional() @IsInt() @Min(1) meters?: number;
+  /** The customer's old unit that this one replaces; it comes back as DEFECTIVE to the usage location. */
+  @IsOptional() @IsUUID() oldSerialId?: string;
+}
+
+export class CreateUsageDto {
+  /** Defaults to the stock location of the crew on the JO's latest dispatch. */
+  @IsOptional() @IsUUID() locationId?: string;
+  @IsOptional() @IsString() @MaxLength(2000) remarks?: string;
+  @ValidateNested({ each: true }) @Type(() => UsageItemDto) @ArrayMinSize(1) @ArrayMaxSize(100) items!: UsageItemDto[];
+}
+
+export class CreateAdjustmentDto {
+  @IsUUID() materialId!: string;
+  @IsUUID() locationId!: string;
+  @IsInt() @NotEquals(0) @Min(-1_000_000) @Max(1_000_000) quantityDelta!: number;
+  @IsString() @MinLength(1) @MaxLength(500) reason!: string;
+}
+
+export class StockQuery {
+  @IsOptional() @IsUUID() materialId?: string;
+  @IsOptional() @IsUUID() locationId?: string;
+}
+
+export class MovementsQuery extends StockQuery {
+  @IsOptional() @IsUUID() sourceId?: string;
+  /** Keyset cursor: the last id of the previous page (ids are time-ordered UUID v7). */
+  @IsOptional() @IsUUID() after?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) limit?: number;
+}
+
+export class SerialsQuery extends MovementsQuery {
+  @IsOptional() @IsIn(SERIAL_STATUSES) status?: (typeof SERIAL_STATUSES)[number];
+  @IsOptional() @IsString() @MaxLength(100) serialNo?: string;
+}

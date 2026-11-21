@@ -1,0 +1,73 @@
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import type { AuthUser } from '../auth/auth-user.js';
+import { CurrentUser, Permission } from '../auth/decorators.js';
+import { CreateAdjustmentDto, CreateDeliveryDto, CreateTransferDto, CreateUsageDto, MovementsQuery, SerialsQuery, StockQuery } from './warehouse.dto.js';
+import { WarehouseService } from './warehouse.service.js';
+
+// Every stock change goes through WarehouseService → stock.move (0008). There are no edit or delete routes:
+// a wrong document is corrected by another document (a transfer back, a usage reversal, an adjustment).
+@Controller()
+export class WarehouseController {
+  constructor(private readonly warehouse: WarehouseService) {}
+
+  @Permission('WAREHOUSE', 'C')
+  @Post('deliveries')
+  deliver(@CurrentUser() user: AuthUser, @Body() dto: CreateDeliveryDto) {
+    return this.warehouse.deliver(user, dto);
+  }
+
+  @Permission('WAREHOUSE', 'C')
+  @Post('transfers')
+  transfer(@CurrentUser() user: AuthUser, @Body() dto: CreateTransferDto) {
+    return this.warehouse.transfer(user, dto);
+  }
+
+  @Permission('WAREHOUSE', 'U')
+  @Post('stock-adjustments')
+  adjust(@CurrentUser() user: AuthUser, @Body() dto: CreateAdjustmentDto) {
+    return this.warehouse.adjust(user, dto);
+  }
+
+  @Permission('USAGE', 'C')
+  @Post('job-orders/:id/usage')
+  encodeUsage(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateUsageDto) {
+    return this.warehouse.encodeUsage(user, id, dto);
+  }
+
+  @Permission('USAGE', 'R')
+  @Get('job-orders/:id/usage')
+  usage(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.warehouse.usage(user, id);
+  }
+
+  @Permission('USAGE', 'U')
+  @Post('job-orders/:id/usage/reverse')
+  @HttpCode(200)
+  reverseUsage(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.warehouse.reverseUsage(user, id);
+  }
+
+  @Permission('WAREHOUSE', 'R')
+  @Get('stock/balances')
+  balances(@CurrentUser() user: AuthUser, @Query() q: StockQuery) {
+    return this.warehouse.balances(user, q);
+  }
+
+  @Permission('WAREHOUSE', 'R')
+  @Get('stock/movements')
+  movements(@CurrentUser() user: AuthUser, @Query() q: MovementsQuery) {
+    return this.warehouse.movements(user, q);
+  }
+
+  @Permission('WAREHOUSE', 'R')
+  @Get('serials')
+  serials(@CurrentUser() user: AuthUser, @Query() q: SerialsQuery) {
+    return this.warehouse.serials(user, q);
+  }
+
+  @Permission('WAREHOUSE', 'R')
+  @Get('reels')
+  reels(@CurrentUser() user: AuthUser, @Query() q: StockQuery) {
+    return this.warehouse.reels(user, q);
+  }
+}

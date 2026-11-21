@@ -1,6 +1,6 @@
 import { KYC_KINDS, ROLES, SALES_STEPS, type KycKind, type Role, type SalesStep } from '@nexus/shared';
 import { Transform } from 'class-transformer';
-import { ArrayUnique, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min, MinLength } from 'class-validator';
+import { ArrayUnique, IsBoolean, IsIn, IsInt, IsNumberString, IsOptional, IsString, IsUUID, MaxLength, Min, MinLength } from 'class-validator';
 import { OmitOnly } from '../common/validation.js';
 
 // Updates take the same fields as creates, all optional. tenantId is SUPER_ADMIN only on create (0004).
@@ -64,5 +64,36 @@ export class CreateRemarkClassificationDto extends UpdateRemarkClassificationDto
   @IsString() @MinLength(1) @MaxLength(100) declare name: string;
   // Set = a sub-classification of that classification. Fixed at creation.
   @IsOptional() @IsUUID() parentId?: string;
+  @IsOptional() @IsUUID() tenantId?: string;
+}
+
+const LOCATION_TYPES = ['WAREHOUSE', 'CREW', 'OTHER'] as const;
+const MATERIAL_KINDS = ['SERIALIZED', 'REEL', 'BULK'] as const;
+
+export class UpdateStockLocationDto {
+  @OmitOnly() @IsString() @MinLength(1) @MaxLength(100) name?: string;
+  @OmitOnly() @IsIn(LOCATION_TYPES) type?: (typeof LOCATION_TYPES)[number];
+  @OmitOnly() @IsBoolean() isActive?: boolean;
+}
+export class CreateStockLocationDto extends UpdateStockLocationDto {
+  @IsString() @MinLength(1) @MaxLength(100) declare name: string;
+  @IsIn(LOCATION_TYPES) declare type: (typeof LOCATION_TYPES)[number];
+  @IsOptional() @IsUUID() tenantId?: string;
+}
+
+export class UpdateMaterialDto {
+  @OmitOnly() @IsString() @MinLength(1) @MaxLength(50) code?: string;
+  @OmitOnly() @IsString() @MinLength(1) @MaxLength(300) description?: string;
+  @OmitOnly() @IsUUID() unitId?: string;
+  @IsOptional() @IsUUID() categoryId?: string | null;
+  @IsOptional() @IsNumberString({ no_symbols: false }) @MaxLength(15) unitPrice?: string | null;
+  @OmitOnly() @IsBoolean() isActive?: boolean;
+}
+export class CreateMaterialDto extends UpdateMaterialDto {
+  @IsString() @MinLength(1) @MaxLength(50) declare code: string;
+  @IsString() @MinLength(1) @MaxLength(300) declare description: string;
+  @IsUUID() declare unitId: string;
+  // Fixed at creation: how stock of it is counted (0008).
+  @IsIn(MATERIAL_KINDS) kind!: (typeof MATERIAL_KINDS)[number];
   @IsOptional() @IsUUID() tenantId?: string;
 }

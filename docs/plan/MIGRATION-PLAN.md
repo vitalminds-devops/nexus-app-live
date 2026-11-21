@@ -56,6 +56,7 @@ flowchart LR
 |---|---|
 | **Modules** | Units, categories, materials, stock locations. Ledger + balances ([0008](../decisions/0008-inventory-stock-model.md)). Deliveries, transfers, usage encoding (with stock checks), pull-out and terminated-subscriber stock movements, adjustments. Tools and technician declarations. Inventory summary. Job-order serial fields become FKs to `serials`. |
 | **Depends on** | Phase 3. Q0012-2 (ship with Cutover A or right after). |
+| **Status** | 2026-11-21: core built: units, categories, materials (SERIALIZED / REEL / BULK), stock locations, ledger + non-negative balances, deliveries, transfers, usage with stock checks and reversal (sets/clears `materials_encoded_at`), BULK adjustments, balance / movement / serial / reel views, crew stock location. **Open:** modem pull-out and terminated-subscriber stock movements (`sn_status` values UNKNOWN); tools and technician declarations; delivery attachments (needs XLSX/DOCX/CSV allowed for that kind); JO modem/bundle serial text → FK to `serials` (after the import); inventory summary report (columns UNKNOWN); web UI. |
 | **Data import** | Materials, locations, serials, reels; opening-balance movements from live counters at cutover; tools and declarations. |
 | **Replaces** | I-F4 Master data, I-F5 Deliveries, I-F6 Transfers, I-F11 Usage, I-F12 Modem pull-out (stock side), I-F13 Terminated subscribers, I-F15 Tools and declarations, I-F19 Inventory summary. |
 

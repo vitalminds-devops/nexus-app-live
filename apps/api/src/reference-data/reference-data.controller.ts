@@ -3,23 +3,27 @@ import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser, Permission } from '../auth/decorators.js';
 import {
   CreateExternalAgentDto,
+  CreateMaterialDto,
   CreateNamedDto,
   CreatePlanDto,
   CreateRemarkClassificationDto,
   CreateSalesSourceDto,
+  CreateStockLocationDto,
   ListReferenceQuery,
   UpdateExternalAgentDto,
+  UpdateMaterialDto,
   UpdateNamedDto,
   UpdatePlanDto,
   UpdateRemarkClassificationDto,
   UpdateSalesSourceDto,
-} from './sales-settings.dto.js';
-import { SalesSettingsService } from './sales-settings.service.js';
+  UpdateStockLocationDto,
+} from './reference-data.dto.js';
+import { ReferenceDataService } from './reference-data.service.js';
 
 // Tenant reference data: read by the module that uses it (pickers), maintained under SETTINGS (0003).
 @Controller()
-export class SalesSettingsController {
-  constructor(private readonly settings: SalesSettingsService) {}
+export class ReferenceDataController {
+  constructor(private readonly settings: ReferenceDataService) {}
 
   @Permission('SALES', 'R')
   @Get('plans')
@@ -116,5 +120,70 @@ export class SalesSettingsController {
   @Patch('remark-classifications/:id')
   updateRemarkClassification(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateRemarkClassificationDto) {
     return this.settings.update(user, 'remarkClassification', id, dto);
+  }
+
+  // Warehouse master data (Phase 4), maintained by warehouse staff.
+  @Permission('WAREHOUSE', 'R')
+  @Get('units')
+  listUnits(@CurrentUser() user: AuthUser, @Query() q: ListReferenceQuery) {
+    return this.settings.list(user, 'unit', q.includeInactive);
+  }
+  @Permission('WAREHOUSE', 'C')
+  @Post('units')
+  createUnit(@CurrentUser() user: AuthUser, @Body() dto: CreateNamedDto) {
+    return this.settings.create(user, 'unit', dto);
+  }
+  @Permission('WAREHOUSE', 'U')
+  @Patch('units/:id')
+  updateUnit(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateNamedDto) {
+    return this.settings.update(user, 'unit', id, dto);
+  }
+
+  @Permission('WAREHOUSE', 'R')
+  @Get('categories')
+  listCategories(@CurrentUser() user: AuthUser, @Query() q: ListReferenceQuery) {
+    return this.settings.list(user, 'category', q.includeInactive);
+  }
+  @Permission('WAREHOUSE', 'C')
+  @Post('categories')
+  createCategory(@CurrentUser() user: AuthUser, @Body() dto: CreateNamedDto) {
+    return this.settings.create(user, 'category', dto);
+  }
+  @Permission('WAREHOUSE', 'U')
+  @Patch('categories/:id')
+  updateCategory(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateNamedDto) {
+    return this.settings.update(user, 'category', id, dto);
+  }
+
+  @Permission('WAREHOUSE', 'R')
+  @Get('stock-locations')
+  listLocations(@CurrentUser() user: AuthUser, @Query() q: ListReferenceQuery) {
+    return this.settings.list(user, 'stockLocation', q.includeInactive);
+  }
+  @Permission('WAREHOUSE', 'C')
+  @Post('stock-locations')
+  createLocation(@CurrentUser() user: AuthUser, @Body() dto: CreateStockLocationDto) {
+    return this.settings.create(user, 'stockLocation', dto);
+  }
+  @Permission('WAREHOUSE', 'U')
+  @Patch('stock-locations/:id')
+  updateLocation(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateStockLocationDto) {
+    return this.settings.update(user, 'stockLocation', id, dto);
+  }
+
+  @Permission('WAREHOUSE', 'R')
+  @Get('materials')
+  listMaterials(@CurrentUser() user: AuthUser, @Query() q: ListReferenceQuery) {
+    return this.settings.list(user, 'material', q.includeInactive);
+  }
+  @Permission('WAREHOUSE', 'C')
+  @Post('materials')
+  createMaterial(@CurrentUser() user: AuthUser, @Body() dto: CreateMaterialDto) {
+    return this.settings.create(user, 'material', dto);
+  }
+  @Permission('WAREHOUSE', 'U')
+  @Patch('materials/:id')
+  updateMaterial(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateMaterialDto) {
+    return this.settings.update(user, 'material', id, dto);
   }
 }
