@@ -10,7 +10,7 @@ export interface Movement {
   quantity: number;
   serialId?: string;
   reelId?: string;
-  sourceType: 'DELIVERY' | 'TRANSFER' | 'USAGE' | 'ADJUSTMENT';
+  sourceType: 'DELIVERY' | 'TRANSFER' | 'USAGE' | 'ADJUSTMENT' | 'PULL_OUT' | 'TERMINATION';
   sourceId: string;
   actorId: string;
 }

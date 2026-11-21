@@ -1,7 +1,17 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser, Permission } from '../auth/decorators.js';
-import { CreateAdjustmentDto, CreateDeliveryDto, CreateTransferDto, CreateUsageDto, MovementsQuery, SerialsQuery, StockQuery } from './warehouse.dto.js';
+import {
+  CreateAdjustmentDto,
+  CreateDeliveryDto,
+  CreateRecoveryDto,
+  CreateTransferDto,
+  CreateUsageDto,
+  MovementsQuery,
+  ReceivePullOutDto,
+  SerialsQuery,
+  StockQuery,
+} from './warehouse.dto.js';
 import { WarehouseService } from './warehouse.service.js';
 
 // Every stock change goes through WarehouseService → stock.move (0008). There are no edit or delete routes:
@@ -69,5 +79,24 @@ export class WarehouseController {
   @Get('reels')
   reels(@CurrentUser() user: AuthUser, @Query() q: StockQuery) {
     return this.warehouse.reels(user, q);
+  }
+
+  @Permission('USAGE', 'C')
+  @Post('job-orders/:id/modem-pull-out/receive')
+  @HttpCode(200)
+  receivePullOut(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReceivePullOutDto) {
+    return this.warehouse.receivePullOut(user, id, dto);
+  }
+
+  @Permission('TERMINATED_SUBSCRIBERS', 'C')
+  @Post('terminated-subscriber-recoveries')
+  recoverTerminated(@CurrentUser() user: AuthUser, @Body() dto: CreateRecoveryDto) {
+    return this.warehouse.recoverTerminated(user, dto);
+  }
+
+  @Permission('TERMINATED_SUBSCRIBERS', 'R')
+  @Get('terminated-subscriber-recoveries')
+  recoveries(@CurrentUser() user: AuthUser, @Query() q: MovementsQuery) {
+    return this.warehouse.recoveries(user, q);
   }
 }

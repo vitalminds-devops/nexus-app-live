@@ -9,9 +9,11 @@ import { move } from './stock.js';
 import type {
   CreateAdjustmentDto,
   CreateDeliveryDto,
+  CreateRecoveryDto,
   CreateTransferDto,
   CreateUsageDto,
   MovementsQuery,
+  ReceivePullOutDto,
   SerialsQuery,
   StockQuery,
 } from './warehouse.dto.js';
@@ -227,6 +229,73 @@ export class WarehouseService {
       await tx.jobOrder.update({ where: { id: jobOrderId }, data: { materialsEncodedAt: null, updatedById: user.id } });
       return tx.usage.findUniqueOrThrow({ where: { id: usage.id } });
     }, LONG_TX);
+  }
+
+  /**
+   * The unit a MODEM_PULL_OUT crew brought back (Inventory W8): INSTALLED at the customer → PULLED_OUT at a location.
+   * Not usable stock, so no balance change; the zero movement keeps the trace. Marks the JO's materials as encoded.
+   */
+  async receivePullOut(user: AuthUser, jobOrderId: string, dto: ReceivePullOutDto) {
+    const jo = await this.jobOrders.get(user, jobOrderId);
+    if (jo.type !== 'MODEM_PULL_OUT') throw new ConflictException('Only a MODEM_PULL_OUT job order brings a unit back');
+    if (jo.status !== 'RESOLVED') throw new ConflictException('The pull-out job order must be RESOLVED first');
+    const location = await this.location(jo.tenantId, dto.locationId);
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const record = await tx.modemPullOut.upsert({
+          where: { jobOrderId },
+          create: { tenantId: jo.tenantId, jobOrderId, createdById: user.id, updatedById: user.id },
+          update: {},
+        });
+        if (record.serialId) throw new ConflictException('The unit of this pull-out was already received');
+        const serial = await this.recover(tx, user, jo.tenantId, jo.customerId, dto.serialId, location.id, 'PULLED_OUT');
+        await move(tx, { tenantId: jo.tenantId, type: 'PULL_OUT', materialId: serial.materialId, locationId: location.id, quantity: 0, serialId: serial.id, sourceType: 'PULL_OUT', sourceId: record.id, actorId: user.id });
+        await tx.jobOrder.update({ where: { id: jobOrderId }, data: { materialsEncodedAt: new Date(), updatedById: user.id } });
+        return tx.modemPullOut.update({
+          where: { id: record.id },
+          data: { serialId: serial.id, serialNumber: serial.serialNo, receivedAt: new Date(), updatedById: user.id },
+        });
+      });
+    } catch (e) {
+      rethrowUniqueViolation(e, 'This serial was already received on another pull-out');
+    }
+  }
+
+  /** A unit recovered from a terminated subscriber (Inventory terminated_subscribers): → TERMINATED at a location. */
+  async recoverTerminated(user: AuthUser, dto: CreateRecoveryDto) {
+    const location = await this.location(null, dto.locationId, user);
+    const customer = await this.prisma.customer.findFirst({ where: { id: dto.customerId, tenantId: location.tenantId, deletedAt: null } });
+    if (!customer) throw new BadRequestException('Unknown customer');
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const serial = await this.recover(tx, user, location.tenantId, customer.id, dto.serialId, location.id, 'TERMINATED');
+        const recovery = await tx.terminatedSubscriberRecovery.create({ data: { ...dto, tenantId: location.tenantId, createdById: user.id } });
+        await move(tx, { tenantId: location.tenantId, type: 'TERMINATION', materialId: serial.materialId, locationId: location.id, quantity: 0, serialId: serial.id, sourceType: 'TERMINATION', sourceId: recovery.id, actorId: user.id });
+        return recovery;
+      });
+    } catch (e) {
+      rethrowUniqueViolation(e, 'This serial was already recovered');
+    }
+  }
+
+  recoveries(user: AuthUser, q: MovementsQuery) {
+    return this.prisma.terminatedSubscriberRecovery.findMany({
+      where: { AND: [tenantWhere(user), q.after ? { id: { lt: q.after } } : {}], locationId: q.locationId },
+      include: { customer: { select: { id: true, firstName: true, lastName: true, accountNumber: true } }, serial: { select: { serialNo: true } } },
+      orderBy: { id: 'desc' },
+      take: Math.min(q.limit ?? 100, 500),
+    });
+  }
+
+  /** INSTALLED at this customer → `status` at the location, conditionally (a concurrent change is a 409). */
+  private async recover(tx: Prisma.TransactionClient, user: AuthUser, tenantId: string, customerId: string, serialId: string, locationId: string, status: 'PULLED_OUT' | 'TERMINATED') {
+    const { count } = await tx.serial.updateMany({
+      where: { id: serialId, tenantId, status: 'INSTALLED', customerId },
+      data: { status, locationId, customerId: null, jobOrderId: null, updatedById: user.id },
+    });
+    if (count !== 1) throw new ConflictException('The serial is not installed at this customer');
+    return tx.serial.findUniqueOrThrow({ where: { id: serialId } });
   }
 
   /** Count correction for BULK stock. Serials and reels are corrected through their own records. */

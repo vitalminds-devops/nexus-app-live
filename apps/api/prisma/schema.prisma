@@ -114,11 +114,13 @@ enum FileKind {
   SAF_BACK
   BUDGET_ALLOCATION
   JO_EVIDENCE
+  DECLARATION_EVIDENCE
 }
 
 enum FileOwnerType {
   CUSTOMER_KYC
   JOB_ORDER
+  TOOL_DECLARATION
 }
 
 // Must match CALL_STATUSES in packages/shared/src/dispatch.ts. Legacy: Contacted, or Uncontacted + reason.
@@ -151,7 +153,7 @@ model Tenant {
   createdBy User @relation("TenantCreatedBy", fields: [createdById], references: [id])
   updatedBy User @relation("TenantUpdatedBy", fields: [updatedById], references: [id])
 
-  users            User[]                   @relation("TenantUsers")
+  users            User[]                         @relation("TenantUsers")
   roleRestrictions RoleModuleRestriction[]
   customers        Customer[]
   jobOrders        JobOrder[]
@@ -182,6 +184,9 @@ model Tenant {
   transfers        Transfer[]
   usages           Usage[]
   stockAdjustments StockAdjustment[]
+  tools            Tool[]
+  toolDeclarations ToolDeclaration[]
+  terminations     TerminatedSubscriberRecovery[]
   auditLog         AuditLog[]
 
   @@map("tenants")
@@ -225,73 +230,79 @@ model User {
   refreshTokens RefreshToken[]
 
   // Back-relations for audit columns on other tables.
-  usersCreated          User[]                   @relation("UserCreatedBy")
-  usersUpdated          User[]                   @relation("UserUpdatedBy")
-  tenantsCreated        Tenant[]                 @relation("TenantCreatedBy")
-  tenantsUpdated        Tenant[]                 @relation("TenantUpdatedBy")
+  usersCreated          User[]                         @relation("UserCreatedBy")
+  usersUpdated          User[]                         @relation("UserUpdatedBy")
+  tenantsCreated        Tenant[]                       @relation("TenantCreatedBy")
+  tenantsUpdated        Tenant[]                       @relation("TenantUpdatedBy")
   restrictionsCreated   RoleModuleRestriction[]
-  customersCreated      Customer[]               @relation("CustomerCreatedBy")
-  customersUpdated      Customer[]               @relation("CustomerUpdatedBy")
-  jobOrdersCreated      JobOrder[]               @relation("JobOrderCreatedBy")
-  jobOrdersUpdated      JobOrder[]               @relation("JobOrderUpdatedBy")
-  jobOrdersAsAgent      JobOrder[]               @relation("JobOrderAgent")
-  jobOrdersVerified     JobOrder[]               @relation("JobOrderVerifiedBy")
-  jobOrdersValidated    JobOrder[]               @relation("JobOrderValidatedBy")
-  jobOrdersConfirmed    JobOrder[]               @relation("JobOrderConfirmedBy")
+  customersCreated      Customer[]                     @relation("CustomerCreatedBy")
+  customersUpdated      Customer[]                     @relation("CustomerUpdatedBy")
+  jobOrdersCreated      JobOrder[]                     @relation("JobOrderCreatedBy")
+  jobOrdersUpdated      JobOrder[]                     @relation("JobOrderUpdatedBy")
+  jobOrdersAsAgent      JobOrder[]                     @relation("JobOrderAgent")
+  jobOrdersVerified     JobOrder[]                     @relation("JobOrderVerifiedBy")
+  jobOrdersValidated    JobOrder[]                     @relation("JobOrderValidatedBy")
+  jobOrdersConfirmed    JobOrder[]                     @relation("JobOrderConfirmedBy")
   jobOrderHistory       JobOrderStatusHistory[]
   auditLog              AuditLog[]
-  salesTeam             SalesTeam?               @relation("SalesTeamMembers", fields: [salesTeamId], references: [id])
-  plansCreated          Plan[]                   @relation("PlanCreatedBy")
-  plansUpdated          Plan[]                   @relation("PlanUpdatedBy")
-  salesSourcesCreated   SalesSource[]            @relation("SalesSourceCreatedBy")
-  salesSourcesUpdated   SalesSource[]            @relation("SalesSourceUpdatedBy")
-  ispProvidersCreated   IspProvider[]            @relation("IspProviderCreatedBy")
-  ispProvidersUpdated   IspProvider[]            @relation("IspProviderUpdatedBy")
-  salesTeamsCreated     SalesTeam[]              @relation("SalesTeamCreatedBy")
-  salesTeamsUpdated     SalesTeam[]              @relation("SalesTeamUpdatedBy")
-  externalAgentsCreated ExternalAgent[]          @relation("ExternalAgentCreatedBy")
-  externalAgentsUpdated ExternalAgent[]          @relation("ExternalAgentUpdatedBy")
-  leadsAsAgent          Lead[]                   @relation("LeadAgent")
-  leadsCreated          Lead[]                   @relation("LeadCreatedBy")
-  leadsUpdated          Lead[]                   @relation("LeadUpdatedBy")
-  filesCreated          File[]                   @relation("FileCreatedBy")
-  filesUpdated          File[]                   @relation("FileUpdatedBy")
-  crewsCreated          Crew[]                   @relation("CrewCreatedBy")
-  crewsUpdated          Crew[]                   @relation("CrewUpdatedBy")
-  crewsLed              Crew[]                   @relation("CrewLeader")
-  crewsDriven           Crew[]                   @relation("CrewDriver")
+  salesTeam             SalesTeam?                     @relation("SalesTeamMembers", fields: [salesTeamId], references: [id])
+  plansCreated          Plan[]                         @relation("PlanCreatedBy")
+  plansUpdated          Plan[]                         @relation("PlanUpdatedBy")
+  salesSourcesCreated   SalesSource[]                  @relation("SalesSourceCreatedBy")
+  salesSourcesUpdated   SalesSource[]                  @relation("SalesSourceUpdatedBy")
+  ispProvidersCreated   IspProvider[]                  @relation("IspProviderCreatedBy")
+  ispProvidersUpdated   IspProvider[]                  @relation("IspProviderUpdatedBy")
+  salesTeamsCreated     SalesTeam[]                    @relation("SalesTeamCreatedBy")
+  salesTeamsUpdated     SalesTeam[]                    @relation("SalesTeamUpdatedBy")
+  externalAgentsCreated ExternalAgent[]                @relation("ExternalAgentCreatedBy")
+  externalAgentsUpdated ExternalAgent[]                @relation("ExternalAgentUpdatedBy")
+  leadsAsAgent          Lead[]                         @relation("LeadAgent")
+  leadsCreated          Lead[]                         @relation("LeadCreatedBy")
+  leadsUpdated          Lead[]                         @relation("LeadUpdatedBy")
+  filesCreated          File[]                         @relation("FileCreatedBy")
+  filesUpdated          File[]                         @relation("FileUpdatedBy")
+  crewsCreated          Crew[]                         @relation("CrewCreatedBy")
+  crewsUpdated          Crew[]                         @relation("CrewUpdatedBy")
+  crewsLed              Crew[]                         @relation("CrewLeader")
+  crewsDriven           Crew[]                         @relation("CrewDriver")
   crewMemberships       CrewMember[]
-  dispatchesLed         JobOrderDispatch[]       @relation("DispatchLeader")
-  dispatchesDriven      JobOrderDispatch[]       @relation("DispatchDriver")
-  dispatchesCreated     JobOrderDispatch[]       @relation("DispatchCreatedBy")
-  dispatchesUpdated     JobOrderDispatch[]       @relation("DispatchUpdatedBy")
+  dispatchesLed         JobOrderDispatch[]             @relation("DispatchLeader")
+  dispatchesDriven      JobOrderDispatch[]             @relation("DispatchDriver")
+  dispatchesCreated     JobOrderDispatch[]             @relation("DispatchCreatedBy")
+  dispatchesUpdated     JobOrderDispatch[]             @relation("DispatchUpdatedBy")
   dispatchMemberships   JobOrderDispatchMember[]
   contactAttempts       JobOrderContactAttempt[]
-  remarkClassCreated    RemarkClassification[]   @relation("RemarkClassificationCreatedBy")
-  remarkClassUpdated    RemarkClassification[]   @relation("RemarkClassificationUpdatedBy")
-  pullOutsCreated       ModemPullOut[]           @relation("ModemPullOutCreatedBy")
-  pullOutsUpdated       ModemPullOut[]           @relation("ModemPullOutUpdatedBy")
-  unitsCreated          Unit[]                   @relation("UnitCreatedBy")
-  unitsUpdated          Unit[]                   @relation("UnitUpdatedBy")
-  categoriesCreated     Category[]               @relation("CategoryCreatedBy")
-  categoriesUpdated     Category[]               @relation("CategoryUpdatedBy")
-  materialsCreated      Material[]               @relation("MaterialCreatedBy")
-  materialsUpdated      Material[]               @relation("MaterialUpdatedBy")
-  locationsCreated      StockLocation[]          @relation("StockLocationCreatedBy")
-  locationsUpdated      StockLocation[]          @relation("StockLocationUpdatedBy")
+  remarkClassCreated    RemarkClassification[]         @relation("RemarkClassificationCreatedBy")
+  remarkClassUpdated    RemarkClassification[]         @relation("RemarkClassificationUpdatedBy")
+  pullOutsCreated       ModemPullOut[]                 @relation("ModemPullOutCreatedBy")
+  pullOutsUpdated       ModemPullOut[]                 @relation("ModemPullOutUpdatedBy")
+  unitsCreated          Unit[]                         @relation("UnitCreatedBy")
+  unitsUpdated          Unit[]                         @relation("UnitUpdatedBy")
+  categoriesCreated     Category[]                     @relation("CategoryCreatedBy")
+  categoriesUpdated     Category[]                     @relation("CategoryUpdatedBy")
+  materialsCreated      Material[]                     @relation("MaterialCreatedBy")
+  materialsUpdated      Material[]                     @relation("MaterialUpdatedBy")
+  locationsCreated      StockLocation[]                @relation("StockLocationCreatedBy")
+  locationsUpdated      StockLocation[]                @relation("StockLocationUpdatedBy")
   stockMovements        StockMovement[]
-  serialsCreated        Serial[]                 @relation("SerialCreatedBy")
-  serialsUpdated        Serial[]                 @relation("SerialUpdatedBy")
-  reelsCreated          Reel[]                   @relation("ReelCreatedBy")
-  reelsUpdated          Reel[]                   @relation("ReelUpdatedBy")
-  deliveriesCreated     Delivery[]               @relation("DeliveryCreatedBy")
-  deliveriesUpdated     Delivery[]               @relation("DeliveryUpdatedBy")
-  transfersCreated      Transfer[]               @relation("TransferCreatedBy")
-  transfersUpdated      Transfer[]               @relation("TransferUpdatedBy")
-  usagesCreated         Usage[]                  @relation("UsageCreatedBy")
-  usagesUpdated         Usage[]                  @relation("UsageUpdatedBy")
-  usagesReversed        Usage[]                  @relation("UsageReversedBy")
+  serialsCreated        Serial[]                       @relation("SerialCreatedBy")
+  serialsUpdated        Serial[]                       @relation("SerialUpdatedBy")
+  reelsCreated          Reel[]                         @relation("ReelCreatedBy")
+  reelsUpdated          Reel[]                         @relation("ReelUpdatedBy")
+  deliveriesCreated     Delivery[]                     @relation("DeliveryCreatedBy")
+  deliveriesUpdated     Delivery[]                     @relation("DeliveryUpdatedBy")
+  transfersCreated      Transfer[]                     @relation("TransferCreatedBy")
+  transfersUpdated      Transfer[]                     @relation("TransferUpdatedBy")
+  usagesCreated         Usage[]                        @relation("UsageCreatedBy")
+  usagesUpdated         Usage[]                        @relation("UsageUpdatedBy")
+  usagesReversed        Usage[]                        @relation("UsageReversedBy")
   stockAdjustments      StockAdjustment[]
+  toolsCreated          Tool[]                         @relation("ToolCreatedBy")
+  toolsUpdated          Tool[]                         @relation("ToolUpdatedBy")
+  toolDeclarations      ToolDeclaration[]              @relation("ToolDeclarationTechnician")
+  declarationsCreated   ToolDeclaration[]              @relation("ToolDeclarationCreatedBy")
+  declarationsUpdated   ToolDeclaration[]              @relation("ToolDeclarationUpdatedBy")
+  terminationsCreated   TerminatedSubscriberRecovery[]
 
   @@index([tenantId, role])
   @@map("users")
@@ -362,9 +373,10 @@ model Customer {
   createdBy User   @relation("CustomerCreatedBy", fields: [createdById], references: [id])
   updatedBy User   @relation("CustomerUpdatedBy", fields: [updatedById], references: [id])
 
-  jobOrders JobOrder[]
-  leads     Lead[]
-  serials   Serial[]
+  jobOrders    JobOrder[]
+  leads        Lead[]
+  serials      Serial[]
+  terminations TerminatedSubscriberRecovery[]
 
   @@index([tenantId, lastName, firstName])
   @@map("customers")
@@ -853,7 +865,7 @@ model JobOrderContactAttempt {
   @@map("job_order_contact_attempts")
 }
 
-// Field record of a MODEM_PULL_OUT job order (CRM modem_pull_out, JO side). Stock movements come in Phase 4.
+// Field record of a MODEM_PULL_OUT job order (CRM modem_pull_out). Receiving the unit sets serial_id and moves the serial (Phase 4).
 model ModemPullOut {
   id                 String    @id @default(uuid(7)) @db.Uuid
   tenantId           String    @map("tenant_id") @db.Uuid
@@ -864,12 +876,15 @@ model ModemPullOut {
   visitedAt          DateTime? @map("visited_at") @db.Timestamptz(3)
   specialInstruction String?   @map("special_instruction")
   remarks            String?
+  serialId           String?   @unique @map("serial_id") @db.Uuid
+  receivedAt         DateTime? @map("received_at") @db.Timestamptz(3)
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   createdById        String    @map("created_by") @db.Uuid
   updatedById        String    @map("updated_by") @db.Uuid
 
   tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  serial    Serial?  @relation(fields: [serialId], references: [id])
   jobOrder  JobOrder @relation(fields: [jobOrderId], references: [id])
   createdBy User     @relation("ModemPullOutCreatedBy", fields: [createdById], references: [id])
   updatedBy User     @relation("ModemPullOutUpdatedBy", fields: [updatedById], references: [id])
@@ -1001,10 +1016,11 @@ model StockLocation {
   serials       Serial[]
   reels         Reel[]
   deliveries    Delivery[]
-  transfersFrom Transfer[]        @relation("TransferFrom")
-  transfersTo   Transfer[]        @relation("TransferTo")
+  transfersFrom Transfer[]                     @relation("TransferFrom")
+  transfersTo   Transfer[]                     @relation("TransferTo")
   usages        Usage[]
   adjustments   StockAdjustment[]
+  terminations  TerminatedSubscriberRecovery[]
 
   @@unique([tenantId, name])
   @@map("stock_locations")
@@ -1080,7 +1096,9 @@ model Serial {
   createdBy User           @relation("SerialCreatedBy", fields: [createdById], references: [id])
   updatedBy User           @relation("SerialUpdatedBy", fields: [updatedById], references: [id])
 
-  movements StockMovement[]
+  movements    StockMovement[]
+  pullOut      ModemPullOut?
+  terminations TerminatedSubscriberRecovery[]
 
   @@unique([tenantId, materialId, serialNo])
   @@index([tenantId, locationId, status])
@@ -1202,4 +1220,98 @@ model StockAdjustment {
   createdBy User          @relation(fields: [createdById], references: [id])
 
   @@map("stock_adjustments")
+}
+
+// Recovery of a unit from a terminated subscriber (Inventory terminated_subscribers): the serial becomes TERMINATED
+// at the receiving location. Not editable, like legacy; one recovery per serial.
+model TerminatedSubscriberRecovery {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  customerId  String   @map("customer_id") @db.Uuid
+  serialId    String   @unique @map("serial_id") @db.Uuid
+  locationId  String   @map("location_id") @db.Uuid
+  pulledOutAt DateTime @map("pulled_out_at") @db.Timestamptz(3)
+  crewName    String?  @map("crew_name")
+  napCode     String?  @map("nap_code")
+  remarks     String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdById String   @map("created_by") @db.Uuid
+
+  tenant    Tenant        @relation(fields: [tenantId], references: [id])
+  customer  Customer      @relation(fields: [customerId], references: [id])
+  serial    Serial        @relation(fields: [serialId], references: [id])
+  location  StockLocation @relation(fields: [locationId], references: [id])
+  createdBy User          @relation(fields: [createdById], references: [id])
+
+  @@index([tenantId, pulledOutAt])
+  @@map("terminated_subscriber_recoveries")
+}
+
+enum DeclarationCategory {
+  SLI_SLR
+  OSP
+  FACILITIES
+}
+
+// Tool stock (Inventory tools). Counts are maintained by warehouse staff; declarations don't change them (legacy UNKNOWN).
+model Tool {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  name         String   @db.Citext
+  totalQty     Int      @default(0) @map("total_qty")
+  availableQty Int      @default(0) @map("available_qty")
+  defectiveQty Int      @default(0) @map("defective_qty")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById  String   @map("created_by") @db.Uuid
+  updatedById  String   @map("updated_by") @db.Uuid
+
+  tenant    Tenant                @relation(fields: [tenantId], references: [id])
+  createdBy User                  @relation("ToolCreatedBy", fields: [createdById], references: [id])
+  updatedBy User                  @relation("ToolUpdatedBy", fields: [updatedById], references: [id])
+  items     ToolDeclarationItem[]
+
+  @@unique([tenantId, name])
+  @@map("tools")
+}
+
+// A technician's declaration of the tools they hold (Inventory tech_declarations). Withdrawn by soft delete.
+model ToolDeclaration {
+  id           String              @id @default(uuid(7)) @db.Uuid
+  tenantId     String              @map("tenant_id") @db.Uuid
+  technicianId String              @map("technician_id") @db.Uuid
+  category     DeclarationCategory
+  remarks      String?
+  issueDate    DateTime?           @map("issue_date") @db.Date
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById  String              @map("created_by") @db.Uuid
+  updatedById  String              @map("updated_by") @db.Uuid
+  deletedAt    DateTime?           @map("deleted_at") @db.Timestamptz(3)
+
+  tenant     Tenant                @relation(fields: [tenantId], references: [id])
+  technician User                  @relation("ToolDeclarationTechnician", fields: [technicianId], references: [id])
+  createdBy  User                  @relation("ToolDeclarationCreatedBy", fields: [createdById], references: [id])
+  updatedBy  User                  @relation("ToolDeclarationUpdatedBy", fields: [updatedById], references: [id])
+  items      ToolDeclarationItem[]
+
+  @@index([tenantId, technicianId, createdAt])
+  @@map("tool_declarations")
+}
+
+// CHECK (all counts >= 0) is in the migration SQL.
+model ToolDeclarationItem {
+  declarationId String @map("declaration_id") @db.Uuid
+  toolId        String @map("tool_id") @db.Uuid
+  good          Int    @default(0)
+  defective     Int    @default(0)
+  missing       Int    @default(0)
+  returned      Int    @default(0)
+
+  declaration ToolDeclaration @relation(fields: [declarationId], references: [id])
+  tool        Tool            @relation(fields: [toolId], references: [id])
+
+  @@id([declarationId, toolId])
+  @@map("tool_declaration_items")
 }

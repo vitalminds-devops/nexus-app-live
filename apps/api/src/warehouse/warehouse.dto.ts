@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
+  IsDate,
   IsIn,
   IsInt,
   IsOptional,
@@ -105,4 +106,20 @@ export class MovementsQuery extends StockQuery {
 export class SerialsQuery extends MovementsQuery {
   @IsOptional() @IsIn(SERIAL_STATUSES) status?: (typeof SERIAL_STATUSES)[number];
   @IsOptional() @IsString() @MaxLength(100) serialNo?: string;
+}
+
+export class ReceivePullOutDto {
+  /** The customer's installed unit that the crew brought back. */
+  @IsUUID() serialId!: string;
+  @IsUUID() locationId!: string;
+}
+
+export class CreateRecoveryDto {
+  @IsUUID() customerId!: string;
+  @IsUUID() serialId!: string;
+  @IsUUID() locationId!: string;
+  @Type(() => Date) @IsDate() pulledOutAt!: Date;
+  @IsOptional() @IsString() @MaxLength(100) crewName?: string;
+  @IsOptional() @IsString() @MaxLength(50) napCode?: string;
+  @IsOptional() @IsString() @MaxLength(2000) remarks?: string;
 }

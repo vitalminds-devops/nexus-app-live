@@ -84,8 +84,8 @@ describe('warehouse (Phase 4, 0008)', () => {
     }).expect(201);
   }
   /** A REPAIR job order that the crew resolved, ready for materials. */
-  async function resolvedJo() {
-    const jo = await id(post(dispatcher, '/job-orders', { type: 'REPAIR', customerId: customer }));
+  async function resolvedJo(type = 'REPAIR') {
+    const jo = await id(post(dispatcher, '/job-orders', { type, customerId: customer }));
     await post(dispatcher, `/job-orders/${jo}/transitions`, { to: 'DISPATCHED', crewId }).expect(200);
     return jo;
   }
@@ -182,6 +182,42 @@ describe('warehouse (Phase 4, 0008)', () => {
       await post(dispatcher, `/job-orders/${jo2}/usage/reverse`, {}).expect(200);
       expect(await prisma.serial.findFirstOrThrow({ where: { serialNo: 'SN-A' } })).toMatchObject({ status: 'INSTALLED', customerId: customer });
       expect(await balance(modem, crewLoc)).toBe(1);
+    });
+  });
+
+  describe('recovered units', () => {
+    it('receives a pulled-out unit once, as PULLED_OUT, and locks its serial text', async () => {
+      await stockCrew();
+      const install = await resolvedJo();
+      await resolve(install);
+      await post(dispatcher, `/job-orders/${install}/usage`, { items: [{ materialId: modem, serialId: await serialId('SN-A') }] }).expect(201);
+
+      const mpo = await resolvedJo('MODEM_PULL_OUT');
+      const body = { serialId: await serialId('SN-A'), locationId: main };
+      await post(dispatcher, `/job-orders/${mpo}/modem-pull-out/receive`, body).expect(409);
+      await resolve(mpo);
+      await post(dispatcher, `/job-orders/${mpo}/modem-pull-out/receive`, { ...body, serialId: await serialId('SN-B') }).expect(409);
+      await post(dispatcher, `/job-orders/${mpo}/modem-pull-out/receive`, body).expect(200);
+      expect(await prisma.serial.findFirstOrThrow({ where: { serialNo: 'SN-A' } })).toMatchObject({ status: 'PULLED_OUT', locationId: main, customerId: null });
+      expect((await prisma.jobOrder.findUniqueOrThrow({ where: { id: mpo } })).materialsEncodedAt).not.toBeNull();
+      expect(await balance(modem, main)).toBe(1);
+      await post(dispatcher, `/job-orders/${mpo}/modem-pull-out/receive`, body).expect(409);
+      await http().put(`/job-orders/${mpo}/modem-pull-out`).set('Authorization', dispatcher).send({ serialNumber: 'X' }).expect(409);
+    });
+
+    it('records a terminated subscriber’s unit once, as TERMINATED', async () => {
+      await stockCrew();
+      const jo = await resolvedJo();
+      await resolve(jo);
+      await post(dispatcher, `/job-orders/${jo}/usage`, { items: [{ materialId: modem, serialId: await serialId('SN-B') }] }).expect(201);
+      const body = { customerId: customer, serialId: await serialId('SN-B'), locationId: main, pulledOutAt: new Date().toISOString(), crewName: 'Crew 1' };
+      await post(viewer, '/terminated-subscriber-recoveries', body).expect(403);
+      await post(admin, '/terminated-subscriber-recoveries', { ...body, serialId: await serialId('SN-C') }).expect(409);
+      await post(admin, '/terminated-subscriber-recoveries', body).expect(201);
+      expect(await prisma.serial.findFirstOrThrow({ where: { serialNo: 'SN-B' } })).toMatchObject({ status: 'TERMINATED', locationId: main });
+      await post(admin, '/terminated-subscriber-recoveries', body).expect(409);
+      expect(await get(viewer, '/terminated-subscriber-recoveries')).toHaveLength(1);
+      expect(await get(adminB, '/terminated-subscriber-recoveries')).toEqual([]);
     });
   });
 

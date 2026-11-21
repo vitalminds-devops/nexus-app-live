@@ -15,7 +15,8 @@ export type ReferenceModel =
   | 'unit'
   | 'category'
   | 'stockLocation'
-  | 'material';
+  | 'material'
+  | 'tool';
 
 const ORDER: Record<ReferenceModel, object> = {
   plan: [{ family: 'asc' }, { name: 'asc' }],
@@ -28,6 +29,7 @@ const ORDER: Record<ReferenceModel, object> = {
   category: { name: 'asc' },
   stockLocation: [{ type: 'asc' }, { name: 'asc' }],
   material: { code: 'asc' },
+  tool: { name: 'asc' },
 };
 
 /** Reference fields some models carry, and the model each must point at within the same tenant. */

@@ -9,6 +9,7 @@ import {
   CreateRemarkClassificationDto,
   CreateSalesSourceDto,
   CreateStockLocationDto,
+  CreateToolDto,
   ListReferenceQuery,
   UpdateExternalAgentDto,
   UpdateMaterialDto,
@@ -17,6 +18,7 @@ import {
   UpdateRemarkClassificationDto,
   UpdateSalesSourceDto,
   UpdateStockLocationDto,
+  UpdateToolDto,
 } from './reference-data.dto.js';
 import { ReferenceDataService } from './reference-data.service.js';
 
@@ -185,5 +187,22 @@ export class ReferenceDataController {
   @Patch('materials/:id')
   updateMaterial(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateMaterialDto) {
     return this.settings.update(user, 'material', id, dto);
+  }
+
+  // Tools: technicians read the list to declare what they hold; warehouse staff keep the counts.
+  @Permission('TECHNICIAN_PORTAL', 'R')
+  @Get('tools')
+  listTools(@CurrentUser() user: AuthUser, @Query() q: ListReferenceQuery) {
+    return this.settings.list(user, 'tool', q.includeInactive);
+  }
+  @Permission('WAREHOUSE', 'C')
+  @Post('tools')
+  createTool(@CurrentUser() user: AuthUser, @Body() dto: CreateToolDto) {
+    return this.settings.create(user, 'tool', dto);
+  }
+  @Permission('WAREHOUSE', 'U')
+  @Patch('tools/:id')
+  updateTool(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateToolDto) {
+    return this.settings.update(user, 'tool', id, dto);
   }
 }

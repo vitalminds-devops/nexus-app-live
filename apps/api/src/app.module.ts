@@ -11,6 +11,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { RoleRestrictionsModule } from './role-restrictions/role-restrictions.module.js';
 import { ReferenceDataModule } from './reference-data/reference-data.module.js';
 import { TenantsModule } from './tenants/tenants.module.js';
+import { ToolDeclarationsModule } from './tool-declarations/tool-declarations.module.js';
 import { UsersModule } from './users/users.module.js';
 import { WarehouseModule } from './warehouse/warehouse.module.js';
 
@@ -48,6 +49,7 @@ export class AppModule {
         FilesModule,
         DispatchModule,
         WarehouseModule,
+        ToolDeclarationsModule,
       ],
     };
   }

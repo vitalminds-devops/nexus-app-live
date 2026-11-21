@@ -1,6 +1,6 @@
 /// <reference types="multer" />
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, ParseUUIDPipe, Post, UploadedFile, UseInterceptors } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { KYC_KINDS, type KycKind } from '@nexus/shared';
 import { IsIn } from 'class-validator';
 import type { AuthUser } from '../auth/auth-user.js';
@@ -13,7 +13,9 @@ class UploadKycDto {
 }
 
 /** Without a storage option multer keeps the upload in memory, which the byte sniff and sha256 need. */
-export const uploadInterceptor = () => FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
+export const uploadInterceptor = (maxBytes = MAX_UPLOAD_BYTES) => FileInterceptor('file', { limits: { fileSize: maxBytes, files: 1 } });
+export const uploadsInterceptor = (maxFiles: number, maxBytes = MAX_UPLOAD_BYTES) =>
+  FilesInterceptor('files', maxFiles, { limits: { fileSize: maxBytes, files: maxFiles } });
 
 // Files are never public (0006): every route is behind the JWT guard and the owner's scope (customers.get 404s otherwise).
 @Controller('customers/:customerId/kyc-files')

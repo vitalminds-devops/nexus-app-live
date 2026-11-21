@@ -26,10 +26,17 @@ export class FilesService {
     private readonly disk: StorageDisk,
   ) {}
 
-  async store(user: AuthUser, owner: FileOwner, kind: FileKind, upload: Express.Multer.File | undefined) {
+  /** The sniffed type of an acceptable upload; throws otherwise. Callers storing several files check them all first. */
+  check(upload: Express.Multer.File | undefined): string {
     if (!upload?.size) throw new BadRequestException('A non-empty file is required');
     const mimeType = detectContentType(upload.buffer);
     if (!mimeType || !ALLOWED_TYPES.includes(mimeType)) throw new BadRequestException('Only JPEG, PNG or PDF files are accepted');
+    return mimeType;
+  }
+
+  async store(user: AuthUser, owner: FileOwner, kind: FileKind, upload: Express.Multer.File | undefined) {
+    const mimeType = this.check(upload);
+    upload = upload!;
 
     const id = randomUUIDv7();
     const storageKey = `${owner.tenantId}/${id}`;

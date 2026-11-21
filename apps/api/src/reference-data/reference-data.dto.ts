@@ -97,3 +97,15 @@ export class CreateMaterialDto extends UpdateMaterialDto {
   @IsIn(MATERIAL_KINDS) kind!: (typeof MATERIAL_KINDS)[number];
   @IsOptional() @IsUUID() tenantId?: string;
 }
+
+export class UpdateToolDto {
+  @OmitOnly() @IsString() @MinLength(1) @MaxLength(100) name?: string;
+  @OmitOnly() @IsInt() @Min(0) totalQty?: number;
+  @OmitOnly() @IsInt() @Min(0) availableQty?: number;
+  @OmitOnly() @IsInt() @Min(0) defectiveQty?: number;
+  @OmitOnly() @IsBoolean() isActive?: boolean;
+}
+export class CreateToolDto extends UpdateToolDto {
+  @IsString() @MinLength(1) @MaxLength(100) declare name: string;
+  @IsOptional() @IsUUID() tenantId?: string;
+}

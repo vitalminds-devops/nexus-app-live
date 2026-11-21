@@ -76,6 +76,10 @@ export class JobOrderRecordsService {
   async saveModemPullOut(user: AuthUser, id: string, dto: UpsertModemPullOutDto) {
     const jo = await this.jobOrders.get(user, id);
     if (jo.type !== 'MODEM_PULL_OUT') throw new ConflictException('Only a MODEM_PULL_OUT job order has a pull-out record');
+    const existing = await this.prisma.modemPullOut.findUnique({ where: { jobOrderId: id } });
+    if (existing?.serialId && dto.serialNumber !== undefined) {
+      throw new ConflictException('The unit was received in the warehouse; its serial comes from that record');
+    }
     return this.prisma.modemPullOut.upsert({
       where: { jobOrderId: id },
       create: { ...dto, tenantId: jo.tenantId, jobOrderId: id, createdById: user.id, updatedById: user.id },
