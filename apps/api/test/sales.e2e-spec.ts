@@ -139,20 +139,20 @@ describe('sales pipeline (Phase 2: 0002, 0006, 0011)', () => {
       const file = (await upload(agent, customer.id, 'ID_FRONT').expect(201)).body;
       expect(file).not.toHaveProperty('storageKey');
 
-      const res = await http().get(`/files/${file.id}`).set('Authorization', agent).buffer(true).expect(200);
+      const res = await http().get(`/customers/${customer.id}/kyc-files/${file.id}`).set('Authorization', agent).buffer(true).expect(200);
       expect(res.headers['content-type']).toBe('image/png');
       expect(res.headers['x-content-type-options']).toBe('nosniff');
       expect(res.headers['cache-control']).toBe('private, no-store');
       expect(Buffer.compare(res.body, PNG)).toBe(0);
 
-      await http().get(`/files/${file.id}`).expect(401);
-      await http().get(`/files/${file.id}`).set('Authorization', otherAgent).expect(404);
-      await http().get(`/files/${file.id}`).set('Authorization', adminB).expect(404);
+      await http().get(`/customers/${customer.id}/kyc-files/${file.id}`).expect(401);
+      await http().get(`/customers/${customer.id}/kyc-files/${file.id}`).set('Authorization', otherAgent).expect(404);
+      await http().get(`/customers/${customer.id}/kyc-files/${file.id}`).set('Authorization', adminB).expect(404);
       await upload(otherAgent, customer.id, 'ID_BACK').expect(404);
 
-      await http().delete(`/files/${file.id}`).set('Authorization', agent).expect(403);
-      await http().delete(`/files/${file.id}`).set('Authorization', support).expect(204);
-      await http().get(`/files/${file.id}`).set('Authorization', support).expect(404);
+      await http().delete(`/customers/${customer.id}/kyc-files/${file.id}`).set('Authorization', agent).expect(403);
+      await http().delete(`/customers/${customer.id}/kyc-files/${file.id}`).set('Authorization', support).expect(204);
+      await http().get(`/customers/${customer.id}/kyc-files/${file.id}`).set('Authorization', support).expect(404);
       expect((await prisma.file.findUniqueOrThrow({ where: { id: file.id } })).deletedAt).not.toBeNull();
     });
   });

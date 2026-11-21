@@ -1,8 +1,9 @@
 import type { JobOrderStatus, Role } from '@nexus/shared';
 import type { JobOrder, QualityEvaluation } from '../generated/prisma/client.js';
+import type { CrewInput } from './dispatches.js';
 
-/** Fields a caller may send with a transition. Which ones are required depends on the rule. */
-export interface TransitionInput {
+/** Fields a caller may send with a transition. Which ones are required depends on the rule. Crew fields apply to DISPATCHED. */
+export interface TransitionInput extends CrewInput {
   note?: string;
   installationSchedule?: Date;
   dispatchedAt?: Date;
@@ -16,6 +17,7 @@ export interface TransitionInput {
   accountNumber?: string;
   planId?: string;
   qualityEvaluation?: QualityEvaluation;
+  qualityItems?: string[];
 }
 
 export interface TransitionEffect {
@@ -90,7 +92,6 @@ export const TRANSITIONS: readonly TransitionRule[] = [
     from: ['FOR_DISPATCH'],
     to: 'DISPATCHED',
     roles: ['DISPATCH'],
-    // shortcut: the crew requirement (team, leader, members) arrives with crews in Phase 3.
     effect: (_, input, __, now) => set({ dispatchedAt: input.dispatchedAt ?? now }),
   },
   {
@@ -128,9 +129,16 @@ export const TRANSITIONS: readonly TransitionRule[] = [
     roles: ['DISPATCH'],
     activation: true,
     requires: ['completedAt', 'planId', 'qualityEvaluation'],
-    // shortcut: substandard item details arrive with job_order_quality_items in Phase 3.
-    effect: (jo, i) =>
-      set({ completedAt: after(jo.dispatchedAt, i.completedAt!, 'completedAt'), planId: i.planId, qualityEvaluation: i.qualityEvaluation }),
+    effect: (jo, i) => {
+      const items = i.qualityItems ?? [];
+      if (i.qualityEvaluation === 'SUBSTANDARD' && !items.length) throw new TransitionError('qualityItems is required for a substandard evaluation');
+      return set({
+        completedAt: after(jo.dispatchedAt, i.completedAt!, 'completedAt'),
+        planId: i.planId,
+        qualityEvaluation: i.qualityEvaluation,
+        qualityItems: i.qualityEvaluation === 'SUBSTANDARD' ? items : [],
+      });
+    },
   },
   {
     from: ['DISPATCHED', 'FOC_INSTALLED'],

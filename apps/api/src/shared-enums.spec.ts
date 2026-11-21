@@ -1,5 +1,5 @@
-import { HOLD_REASONS, JOB_ORDER_STATUSES, JOB_ORDER_TYPES, KYC_KINDS, LEAD_STATUSES, ROLES, SALES_STEPS } from '@nexus/shared';
-import { FileKind, HoldReason, JobOrderStatus, JobOrderType, LeadStatus, Role, SalesStep } from './generated/prisma/enums.js';
+import { CALL_STATUSES, HOLD_REASONS, JOB_ORDER_STATUSES, JOB_ORDER_TYPES, KYC_KINDS, LEAD_STATUSES, ROLES, SALES_STEPS } from '@nexus/shared';
+import { CallStatus, FileKind, HoldReason, JobOrderStatus, JobOrderType, LeadStatus, Role, SalesStep } from './generated/prisma/enums.js';
 
 // CLAUDE.md: enums are defined once in packages/shared and as Prisma enums. This keeps the two equal.
 describe('shared enums match the Prisma schema', () => {
@@ -10,6 +10,7 @@ describe('shared enums match the Prisma schema', () => {
     ['HoldReason', HOLD_REASONS, HoldReason],
     ['LeadStatus', LEAD_STATUSES, LeadStatus],
     ['SalesStep', SALES_STEPS, SalesStep],
+    ['CallStatus', CALL_STATUSES, CallStatus],
   ])('%s', (_, shared, prisma) => {
     expect([...shared].sort()).toEqual(Object.values(prisma).sort());
   });

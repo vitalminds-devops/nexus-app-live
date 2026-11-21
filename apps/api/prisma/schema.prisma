@@ -113,10 +113,22 @@ enum FileKind {
   SAF_FRONT
   SAF_BACK
   BUDGET_ALLOCATION
+  JO_EVIDENCE
 }
 
 enum FileOwnerType {
   CUSTOMER_KYC
+  JOB_ORDER
+}
+
+// Must match CALL_STATUSES in packages/shared/src/dispatch.ts. Legacy: Contacted, or Uncontacted + reason.
+enum CallStatus {
+  CONTACTED
+  BUSY_TONE
+  CBR
+  DROPPED_CALL
+  INCORRECT_NUMBER
+  PJR
 }
 
 model Tenant {
@@ -139,7 +151,7 @@ model Tenant {
   createdBy User @relation("TenantCreatedBy", fields: [createdById], references: [id])
   updatedBy User @relation("TenantUpdatedBy", fields: [updatedById], references: [id])
 
-  users            User[]                  @relation("TenantUsers")
+  users            User[]                   @relation("TenantUsers")
   roleRestrictions RoleModuleRestriction[]
   customers        Customer[]
   jobOrders        JobOrder[]
@@ -153,6 +165,11 @@ model Tenant {
   externalAgents   ExternalAgent[]
   leads            Lead[]
   files            File[]
+  crews            Crew[]
+  dispatches       JobOrderDispatch[]
+  contactAttempts  JobOrderContactAttempt[]
+  remarkClasses    RemarkClassification[]
+  modemPullOuts    ModemPullOut[]
   auditLog         AuditLog[]
 
   @@map("tenants")
@@ -196,37 +213,52 @@ model User {
   refreshTokens RefreshToken[]
 
   // Back-relations for audit columns on other tables.
-  usersCreated          User[]                  @relation("UserCreatedBy")
-  usersUpdated          User[]                  @relation("UserUpdatedBy")
-  tenantsCreated        Tenant[]                @relation("TenantCreatedBy")
-  tenantsUpdated        Tenant[]                @relation("TenantUpdatedBy")
+  usersCreated          User[]                   @relation("UserCreatedBy")
+  usersUpdated          User[]                   @relation("UserUpdatedBy")
+  tenantsCreated        Tenant[]                 @relation("TenantCreatedBy")
+  tenantsUpdated        Tenant[]                 @relation("TenantUpdatedBy")
   restrictionsCreated   RoleModuleRestriction[]
-  customersCreated      Customer[]              @relation("CustomerCreatedBy")
-  customersUpdated      Customer[]              @relation("CustomerUpdatedBy")
-  jobOrdersCreated      JobOrder[]              @relation("JobOrderCreatedBy")
-  jobOrdersUpdated      JobOrder[]              @relation("JobOrderUpdatedBy")
-  jobOrdersAsAgent      JobOrder[]              @relation("JobOrderAgent")
-  jobOrdersVerified     JobOrder[]              @relation("JobOrderVerifiedBy")
-  jobOrdersValidated    JobOrder[]              @relation("JobOrderValidatedBy")
-  jobOrdersConfirmed    JobOrder[]              @relation("JobOrderConfirmedBy")
+  customersCreated      Customer[]               @relation("CustomerCreatedBy")
+  customersUpdated      Customer[]               @relation("CustomerUpdatedBy")
+  jobOrdersCreated      JobOrder[]               @relation("JobOrderCreatedBy")
+  jobOrdersUpdated      JobOrder[]               @relation("JobOrderUpdatedBy")
+  jobOrdersAsAgent      JobOrder[]               @relation("JobOrderAgent")
+  jobOrdersVerified     JobOrder[]               @relation("JobOrderVerifiedBy")
+  jobOrdersValidated    JobOrder[]               @relation("JobOrderValidatedBy")
+  jobOrdersConfirmed    JobOrder[]               @relation("JobOrderConfirmedBy")
   jobOrderHistory       JobOrderStatusHistory[]
   auditLog              AuditLog[]
-  salesTeam             SalesTeam?              @relation("SalesTeamMembers", fields: [salesTeamId], references: [id])
-  plansCreated          Plan[]                  @relation("PlanCreatedBy")
-  plansUpdated          Plan[]                  @relation("PlanUpdatedBy")
-  salesSourcesCreated   SalesSource[]           @relation("SalesSourceCreatedBy")
-  salesSourcesUpdated   SalesSource[]           @relation("SalesSourceUpdatedBy")
-  ispProvidersCreated   IspProvider[]           @relation("IspProviderCreatedBy")
-  ispProvidersUpdated   IspProvider[]           @relation("IspProviderUpdatedBy")
-  salesTeamsCreated     SalesTeam[]             @relation("SalesTeamCreatedBy")
-  salesTeamsUpdated     SalesTeam[]             @relation("SalesTeamUpdatedBy")
-  externalAgentsCreated ExternalAgent[]         @relation("ExternalAgentCreatedBy")
-  externalAgentsUpdated ExternalAgent[]         @relation("ExternalAgentUpdatedBy")
-  leadsAsAgent          Lead[]                  @relation("LeadAgent")
-  leadsCreated          Lead[]                  @relation("LeadCreatedBy")
-  leadsUpdated          Lead[]                  @relation("LeadUpdatedBy")
-  filesCreated          File[]                  @relation("FileCreatedBy")
-  filesUpdated          File[]                  @relation("FileUpdatedBy")
+  salesTeam             SalesTeam?               @relation("SalesTeamMembers", fields: [salesTeamId], references: [id])
+  plansCreated          Plan[]                   @relation("PlanCreatedBy")
+  plansUpdated          Plan[]                   @relation("PlanUpdatedBy")
+  salesSourcesCreated   SalesSource[]            @relation("SalesSourceCreatedBy")
+  salesSourcesUpdated   SalesSource[]            @relation("SalesSourceUpdatedBy")
+  ispProvidersCreated   IspProvider[]            @relation("IspProviderCreatedBy")
+  ispProvidersUpdated   IspProvider[]            @relation("IspProviderUpdatedBy")
+  salesTeamsCreated     SalesTeam[]              @relation("SalesTeamCreatedBy")
+  salesTeamsUpdated     SalesTeam[]              @relation("SalesTeamUpdatedBy")
+  externalAgentsCreated ExternalAgent[]          @relation("ExternalAgentCreatedBy")
+  externalAgentsUpdated ExternalAgent[]          @relation("ExternalAgentUpdatedBy")
+  leadsAsAgent          Lead[]                   @relation("LeadAgent")
+  leadsCreated          Lead[]                   @relation("LeadCreatedBy")
+  leadsUpdated          Lead[]                   @relation("LeadUpdatedBy")
+  filesCreated          File[]                   @relation("FileCreatedBy")
+  filesUpdated          File[]                   @relation("FileUpdatedBy")
+  crewsCreated          Crew[]                   @relation("CrewCreatedBy")
+  crewsUpdated          Crew[]                   @relation("CrewUpdatedBy")
+  crewsLed              Crew[]                   @relation("CrewLeader")
+  crewsDriven           Crew[]                   @relation("CrewDriver")
+  crewMemberships       CrewMember[]
+  dispatchesLed         JobOrderDispatch[]       @relation("DispatchLeader")
+  dispatchesDriven      JobOrderDispatch[]       @relation("DispatchDriver")
+  dispatchesCreated     JobOrderDispatch[]       @relation("DispatchCreatedBy")
+  dispatchesUpdated     JobOrderDispatch[]       @relation("DispatchUpdatedBy")
+  dispatchMemberships   JobOrderDispatchMember[]
+  contactAttempts       JobOrderContactAttempt[]
+  remarkClassCreated    RemarkClassification[]   @relation("RemarkClassificationCreatedBy")
+  remarkClassUpdated    RemarkClassification[]   @relation("RemarkClassificationUpdatedBy")
+  pullOutsCreated       ModemPullOut[]           @relation("ModemPullOutCreatedBy")
+  pullOutsUpdated       ModemPullOut[]           @relation("ModemPullOutUpdatedBy")
 
   @@index([tenantId, role])
   @@map("users")
@@ -351,6 +383,8 @@ model JobOrder {
   convergeJoNumber      String?            @map("converge_jo_number")
   qualityEvaluation     QualityEvaluation? @map("quality_evaluation")
   materialsEncodedAt    DateTime?          @map("materials_encoded_at") @db.Timestamptz(3)
+  // Substandard items found at quality evaluation (legacy jo_sub_standard_evaluations; names are free text).
+  qualityItems          String[]           @default([]) @map("quality_items")
 
   // Transition
   legacyCrmId       Int? @map("legacy_crm_id")
@@ -375,8 +409,11 @@ model JobOrder {
   salesSource   SalesSource?   @relation(fields: [salesSourceId], references: [id])
   externalAgent ExternalAgent? @relation(fields: [externalAgentId], references: [id])
 
-  history JobOrderStatusHistory[]
-  lead    Lead?
+  history         JobOrderStatusHistory[]
+  lead            Lead?
+  dispatches      JobOrderDispatch[]
+  contactAttempts JobOrderContactAttempt[]
+  modemPullOut    ModemPullOut?
 
   @@unique([tenantId, joNumber])
   @@index([tenantId, status, type])
@@ -627,4 +664,176 @@ model File {
 
   @@index([ownerType, ownerId])
   @@map("files")
+}
+
+// ---- Dispatch and field (Phase 3) ----
+
+// Technician crew (Inventory `teams`, 0011). Leader, driver and members are TECHNICIAN users of the tenant.
+model Crew {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  name        String   @db.Citext
+  area        String?
+  leaderId    String?  @map("leader_id") @db.Uuid
+  driverId    String?  @map("driver_id") @db.Uuid
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById String   @map("created_by") @db.Uuid
+  updatedById String   @map("updated_by") @db.Uuid
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id])
+  leader    User?  @relation("CrewLeader", fields: [leaderId], references: [id])
+  driver    User?  @relation("CrewDriver", fields: [driverId], references: [id])
+  createdBy User   @relation("CrewCreatedBy", fields: [createdById], references: [id])
+  updatedBy User   @relation("CrewUpdatedBy", fields: [updatedById], references: [id])
+
+  members    CrewMember[]
+  dispatches JobOrderDispatch[]
+
+  @@unique([tenantId, name])
+  @@map("crews")
+}
+
+model CrewMember {
+  crewId String @map("crew_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+
+  crew Crew @relation(fields: [crewId], references: [id])
+  user User @relation(fields: [userId], references: [id])
+
+  @@id([crewId, userId])
+  @@map("crew_members")
+}
+
+// One row per dispatch attempt (replaces jo_dispatched_logs). Never deleted: a new attempt adds a row.
+// The open row (status_at_end NULL) is the current attempt; the field result closes it.
+model JobOrderDispatch {
+  id                String          @id @default(uuid(7)) @db.Uuid
+  tenantId          String          @map("tenant_id") @db.Uuid
+  jobOrderId        String          @map("job_order_id") @db.Uuid
+  // Business day of the dispatch in the tenant's timezone.
+  dispatchDate      DateTime        @map("dispatch_date") @db.Date
+  dispatchedAt      DateTime        @map("dispatched_at") @db.Timestamptz(3)
+  crewId            String?         @map("crew_id") @db.Uuid
+  leaderId          String?         @map("leader_id") @db.Uuid
+  driverId          String?         @map("driver_id") @db.Uuid
+  statusAtEnd       JobOrderStatus? @map("status_at_end")
+  endedAt           DateTime?       @map("ended_at") @db.Timestamptz(3)
+  // Monitoring board order and grouping for the dispatch day.
+  sequence          Int?
+  municipalityGroup String?         @map("municipality_group")
+  remarks           String?
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById       String          @map("created_by") @db.Uuid
+  updatedById       String          @map("updated_by") @db.Uuid
+
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  jobOrder  JobOrder @relation(fields: [jobOrderId], references: [id])
+  crew      Crew?    @relation(fields: [crewId], references: [id])
+  leader    User?    @relation("DispatchLeader", fields: [leaderId], references: [id])
+  driver    User?    @relation("DispatchDriver", fields: [driverId], references: [id])
+  createdBy User     @relation("DispatchCreatedBy", fields: [createdById], references: [id])
+  updatedBy User     @relation("DispatchUpdatedBy", fields: [updatedById], references: [id])
+
+  members               JobOrderDispatchMember[]
+  remarkClassifications JobOrderDispatchRemark[]
+
+  @@index([tenantId, dispatchDate])
+  @@index([jobOrderId, dispatchedAt])
+  @@index([leaderId, dispatchDate])
+  @@map("job_order_dispatches")
+}
+
+// Crew snapshot at dispatch time; later crew changes don't rewrite it.
+model JobOrderDispatchMember {
+  dispatchId String @map("dispatch_id") @db.Uuid
+  userId     String @map("user_id") @db.Uuid
+
+  dispatch JobOrderDispatch @relation(fields: [dispatchId], references: [id])
+  user     User             @relation(fields: [userId], references: [id])
+
+  @@id([dispatchId, userId])
+  @@index([userId])
+  @@map("job_order_dispatch_members")
+}
+
+// Remarks classification vocabulary, per tenant (legacy values not in the audit). parent_id set = sub-classification.
+model RemarkClassification {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  name        String   @db.Citext
+  parentId    String?  @map("parent_id") @db.Uuid
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById String   @map("created_by") @db.Uuid
+  updatedById String   @map("updated_by") @db.Uuid
+
+  tenant    Tenant                 @relation(fields: [tenantId], references: [id])
+  parent    RemarkClassification?  @relation("RemarkSub", fields: [parentId], references: [id])
+  children  RemarkClassification[] @relation("RemarkSub")
+  createdBy User                   @relation("RemarkClassificationCreatedBy", fields: [createdById], references: [id])
+  updatedBy User                   @relation("RemarkClassificationUpdatedBy", fields: [updatedById], references: [id])
+
+  dispatches JobOrderDispatchRemark[]
+
+  @@unique([tenantId, parentId, name])
+  @@map("remark_classifications")
+}
+
+model JobOrderDispatchRemark {
+  dispatchId       String @map("dispatch_id") @db.Uuid
+  classificationId String @map("classification_id") @db.Uuid
+
+  dispatch       JobOrderDispatch     @relation(fields: [dispatchId], references: [id])
+  classification RemarkClassification @relation(fields: [classificationId], references: [id])
+
+  @@id([dispatchId, classificationId])
+  @@map("job_order_dispatch_remarks")
+}
+
+// Call logs (CRM dispatch_call_logs). Append-only; the actor comes from the session.
+model JobOrderContactAttempt {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  tenantId    String     @map("tenant_id") @db.Uuid
+  jobOrderId  String     @map("job_order_id") @db.Uuid
+  callStatus  CallStatus @map("call_status")
+  remarks     String?
+  startedAt   DateTime   @map("started_at") @db.Timestamptz(3)
+  endedAt     DateTime?  @map("ended_at") @db.Timestamptz(3)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdById String     @map("created_by") @db.Uuid
+
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  jobOrder  JobOrder @relation(fields: [jobOrderId], references: [id])
+  createdBy User     @relation(fields: [createdById], references: [id])
+
+  @@index([jobOrderId, startedAt])
+  @@map("job_order_contact_attempts")
+}
+
+// Field record of a MODEM_PULL_OUT job order (CRM modem_pull_out, JO side). Stock movements come in Phase 4.
+model ModemPullOut {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  tenantId           String    @map("tenant_id") @db.Uuid
+  jobOrderId         String    @unique @map("job_order_id") @db.Uuid
+  // shortcut: serial as text until Phase 4 serials exist; condition values unknown (profile legacy status_of_modem).
+  serialNumber       String?   @map("serial_number")
+  modemCondition     String?   @map("modem_condition")
+  visitedAt          DateTime? @map("visited_at") @db.Timestamptz(3)
+  specialInstruction String?   @map("special_instruction")
+  remarks            String?
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById        String    @map("created_by") @db.Uuid
+  updatedById        String    @map("updated_by") @db.Uuid
+
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  jobOrder  JobOrder @relation(fields: [jobOrderId], references: [id])
+  createdBy User     @relation("ModemPullOutCreatedBy", fields: [createdById], references: [id])
+  updatedBy User     @relation("ModemPullOutUpdatedBy", fields: [updatedById], references: [id])
+
+  @@map("modem_pull_outs")
 }

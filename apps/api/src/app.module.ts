@@ -3,6 +3,7 @@ import { S3Disk, StorageModule } from '@nestjs/storage';
 import { AuthModule } from './auth/auth.module.js';
 import { ENV, type Env } from './config/env.js';
 import { CustomersModule } from './customers/customers.module.js';
+import { DispatchModule } from './dispatch/dispatch.module.js';
 import { FilesModule } from './files/files.module.js';
 import { JobOrdersModule } from './job-orders/job-orders.module.js';
 import { LeadsModule } from './leads/leads.module.js';
@@ -44,6 +45,7 @@ export class AppModule {
         SalesSettingsModule,
         LeadsModule,
         FilesModule,
+        DispatchModule,
       ],
     };
   }

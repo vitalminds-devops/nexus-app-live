@@ -1,6 +1,6 @@
 import { HOLD_REASONS, JOB_ORDER_STATUSES, JOB_ORDER_TYPES, type HoldReason, type JobOrderStatus, type JobOrderType } from '@nexus/shared';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsDate, IsIn, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min, MinLength } from 'class-validator';
+import { ArrayMaxSize, IsBoolean, IsDate, IsIn, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min, MinLength } from 'class-validator';
 
 const SOURCES = ['INTERNAL', 'EXTERNAL_CLIENT', 'CONVERGE'] as const;
 const QUALITY = ['STANDARD', 'SUBSTANDARD'] as const;
@@ -27,11 +27,21 @@ export class CreateJobOrderDto {
   @IsOptional() @IsString() @MaxLength(2000) dispatchRemarks?: string;
 }
 
-export class TransitionDto {
+/** Crew for a dispatch (see dispatches.ts). Leader, driver and members default to the crew's. */
+export class CrewDto {
+  @IsOptional() @IsUUID() crewId?: string;
+  @IsOptional() @IsUUID() leaderId?: string;
+  @IsOptional() @IsUUID() driverId?: string;
+  @IsOptional() @IsUUID(undefined, { each: true }) @ArrayMaxSize(50) memberIds?: string[];
+  @IsOptional() @IsUUID(undefined, { each: true }) @ArrayMaxSize(50) remarkClassificationIds?: string[];
+  @IsOptional() @IsString() @MaxLength(2000) remarks?: string;
+  @IsOptional() @Type(() => Date) @IsDate() dispatchedAt?: Date;
+}
+
+export class TransitionDto extends CrewDto {
   @IsIn(JOB_ORDER_STATUSES) to!: JobOrderStatus;
   @IsOptional() @IsString() @MinLength(1) @MaxLength(2000) note?: string;
   @IsOptional() @Type(() => Date) @IsDate() installationSchedule?: Date;
-  @IsOptional() @Type(() => Date) @IsDate() dispatchedAt?: Date;
   @IsOptional() @Type(() => Date) @IsDate() completedAt?: Date;
   @IsOptional() @Type(() => Date) @IsDate() activatedAt?: Date;
   @IsOptional() @IsString() @MaxLength(50) napCode?: string;
@@ -42,6 +52,7 @@ export class TransitionDto {
   @IsOptional() @IsString() @MaxLength(50) accountNumber?: string;
   @IsOptional() @IsUUID() planId?: string;
   @IsOptional() @IsIn(QUALITY) qualityEvaluation?: (typeof QUALITY)[number];
+  @IsOptional() @IsString({ each: true }) @MaxLength(200, { each: true }) @ArrayMaxSize(50) qualityItems?: string[];
 }
 
 export class HoldDto {

@@ -5,48 +5,66 @@ import { KYC_KINDS, type KycKind } from '@nexus/shared';
 import { IsIn } from 'class-validator';
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser, Permission } from '../auth/decorators.js';
+import { CustomersService } from '../customers/customers.service.js';
 import { FilesService, MAX_UPLOAD_BYTES } from './files.service.js';
 
 class UploadKycDto {
   @IsIn(KYC_KINDS) kind!: KycKind;
 }
 
-// Without a storage option multer keeps the upload in memory, which the byte sniff and sha256 need.
-// Files are never public (0006): every route is behind the JWT guard and the owner's read scope.
-@Controller()
-export class FilesController {
-  constructor(private readonly files: FilesService) {}
+/** Without a storage option multer keeps the upload in memory, which the byte sniff and sha256 need. */
+export const uploadInterceptor = () => FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
+
+// Files are never public (0006): every route is behind the JWT guard and the owner's scope (customers.get 404s otherwise).
+@Controller('customers/:customerId/kyc-files')
+export class KycFilesController {
+  constructor(
+    private readonly files: FilesService,
+    private readonly customers: CustomersService,
+  ) {}
 
   @Permission('KYC_FILES', 'C')
-  @Post('customers/:id/kyc-files')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } }))
-  upload(
+  @Post()
+  @UseInterceptors(uploadInterceptor())
+  async upload(
     @CurrentUser() user: AuthUser,
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('customerId', ParseUUIDPipe) customerId: string,
     @Body() dto: UploadKycDto,
     @UploadedFile() file: Express.Multer.File | undefined,
   ) {
-    return this.files.uploadKyc(user, id, dto.kind, file);
+    const customer = await this.customers.get(user, customerId);
+    return this.files.store(user, { type: 'CUSTOMER_KYC', id: customer.id, tenantId: customer.tenantId }, dto.kind, file);
   }
 
   @Permission('KYC_FILES', 'R')
-  @Get('customers/:id/kyc-files')
-  list(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.files.listKyc(user, id);
+  @Get()
+  async list(@CurrentUser() user: AuthUser, @Param('customerId', ParseUUIDPipe) customerId: string) {
+    await this.customers.get(user, customerId);
+    return this.files.list('CUSTOMER_KYC', customerId);
   }
 
   @Permission('KYC_FILES', 'R')
-  @Get('files/:id')
+  @Get(':fileId')
   @Header('X-Content-Type-Options', 'nosniff')
   @Header('Cache-Control', 'private, no-store')
-  download(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.files.download(user, id);
+  async download(
+    @CurrentUser() user: AuthUser,
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Param('fileId', ParseUUIDPipe) fileId: string,
+  ) {
+    await this.customers.get(user, customerId);
+    return this.files.download('CUSTOMER_KYC', customerId, fileId);
   }
 
   @Permission('KYC_FILES', 'U')
-  @Delete('files/:id')
+  @Delete(':fileId')
   @HttpCode(204)
-  remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.files.remove(user, id);
+  async remove(
+    @CurrentUser() user: AuthUser,
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Param('fileId', ParseUUIDPipe) fileId: string,
+  ) {
+    await this.customers.get(user, customerId);
+    await this.files.remove(user, 'CUSTOMER_KYC', customerId, fileId);
   }
 }

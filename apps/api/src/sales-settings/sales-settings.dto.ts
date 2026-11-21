@@ -55,3 +55,14 @@ export class ListReferenceQuery {
   /** Inactive rows are hidden unless asked for (pickers show active ones only). */
   @IsOptional() @Transform(({ value }) => value === 'true' || value === true) @IsBoolean() includeInactive?: boolean;
 }
+
+export class UpdateRemarkClassificationDto {
+  @OmitOnly() @IsString() @MinLength(1) @MaxLength(100) name?: string;
+  @OmitOnly() @IsBoolean() isActive?: boolean;
+}
+export class CreateRemarkClassificationDto extends UpdateRemarkClassificationDto {
+  @IsString() @MinLength(1) @MaxLength(100) declare name: string;
+  // Set = a sub-classification of that classification. Fixed at creation.
+  @IsOptional() @IsUUID() parentId?: string;
+  @IsOptional() @IsUUID() tenantId?: string;
+}

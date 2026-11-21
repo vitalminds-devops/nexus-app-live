@@ -278,20 +278,22 @@ Key fields only. Every table also gets `id`, `tenant_id` and the audit columns f
 | sales_sources | name (unique per tenant), roles (Role[]; empty = any role that may close deals), is_active | Source of sales as data. `roles` replaces the legacy BC Officer and agent subsets, enforced on the server (0002). |
 | files | owner_type, owner_id, kind, original_name, mime_type, size_bytes, sha256, storage_key, deleted_at | [0006](../decisions/0006-file-storage.md). KYC files are `owner_type = CUSTOMER_KYC`. |
 
-### Dispatch and field (Phase 3)
+### Dispatch and field (Phase 3, built 2026-11-21 except the SAR; full fields in `schema.prisma`)
 
 | Entity | Key fields | Notes |
 |---|---|---|
-| crews | name, area, stock_location_id, leader_id, driver_id, is_active | Inventory `teams` |
-| crew_members | crew_id, user_id (TECHNICIAN) | |
-| job_order_dispatches | job_order_id, dispatch_date, crew_id, leader_id, driver_id, status_at_end, started_at, ended_at, visited, sequence_tomorrow, sequence_today, municipality_group | One row per JO per dispatch day. Replaces `jo_dispatched_logs`. Never deleted. |
+| crews | name (unique per tenant), area, leader_id, driver_id, is_active | Inventory `teams`. `stock_location_id` arrives with Phase 4. |
+| crew_members | crew_id, user_id (TECHNICIAN) | Current membership only |
+| job_order_dispatches | job_order_id, dispatch_date, dispatched_at, crew_id, leader_id, driver_id, status_at_end, ended_at, sequence, municipality_group, remarks | **One row per dispatch attempt** (not per day). The open row (`status_at_end` NULL) is the current attempt: changing its day or crew updates it; the field result closes it; a new dispatch adds a row. Never deleted (legacy deleted future-dated logs). One `sequence` per row replaces `sequence_forTomorrowJO` / `sequence_dispatchedJO`: the row is on one day's board. `isVisited` not carried (meaning UNKNOWN). |
 | job_order_dispatch_members | dispatch_id, user_id | Crew snapshot |
-| job_order_remarks | job_order_id, dispatch_id (null), classification, sub_classification | Replaces four classification pivot tables |
-| job_order_contact_attempts | job_order_id, call_status (Contacted / Uncontacted + reason), remarks, started_at, ended_at, created_by | Replaces CRM `dispatch_call_logs` and the Inventory pointer table |
-| service_acceptance_reports | job_order_id (unique), sar_number (unique per tenant), test fields, signature file ids | Inventory SAR. Signatures as files. |
-| sar_materials | sar_id, material_id, quantity, serial_id, reel_id | Inventory `sar_materials` |
-| job_order_quality_items | job_order_id, item_name | Inventory `jo_sub_standard_evaluations` (substandard items) |
-| modem_pull_outs | job_order_id, customer_id, serial_id / serial_text, modem_condition, visited_at | Merge of both legacy tables |
+| remark_classifications | name, parent_id (NULL = classification, set = sub-classification), is_active | Per-tenant vocabulary; legacy values not in the audit |
+| job_order_dispatch_remarks | dispatch_id, classification_id | Replaces the four classification pivot tables (per dispatch attempt) |
+| job_order_contact_attempts | job_order_id, call_status (CONTACTED, BUSY_TONE, CBR, DROPPED_CALL, INCORRECT_NUMBER, PJR), remarks, started_at, ended_at, created_by | Append-only. Replaces CRM `dispatch_call_logs` and the Inventory pointer table. Legacy time-only columns are merged with the JO's day on import. |
+| job_orders.quality_items | text[] | Instead of a `job_order_quality_items` table: legacy rows only held a name. Required when the evaluation is Substandard. |
+| files (`owner_type = JOB_ORDER`, kind `JO_EVIDENCE`) | | JO attachments; JPEG/PNG/PDF, 10 MB, private |
+| modem_pull_outs | job_order_id (unique), serial_number (text), modem_condition (text), visited_at, special_instruction, remarks | JO side only. Serial becomes an FK to `serials` in Phase 4. Condition values UNKNOWN (profile legacy). |
+| service_acceptance_reports | job_order_id (unique), sar_number (unique per tenant), test fields, signature file ids | **Not built**: the ~60 SAR field names and the PDF layout are not in the audit. Signatures as files. |
+| sar_materials | sar_id, material_id, quantity, serial_id, reel_id | With the SAR; materials need Phase 4 |
 
 ### Warehouse (Phase 4, see [0008](../decisions/0008-inventory-stock-model.md))
 

@@ -11,6 +11,7 @@ const hours = (h: number) => new Date(T0.getTime() + h * 3_600_000);
 // Every field any transition may require, consistent with the seeded dates below.
 let accountSeq = 0;
 let planA = '';
+let crewA = '';
 const fullInput = () => ({
   note: 'because',
   installationSchedule: hours(48).toISOString(),
@@ -25,6 +26,7 @@ const fullInput = () => ({
   accountNumber: `ACC-${++accountSeq}`,
   planId: planA,
   qualityEvaluation: 'STANDARD',
+  crewId: crewA,
 });
 
 describe('job orders (0002, 0009)', () => {
@@ -62,6 +64,12 @@ describe('job orders (0002, 0009)', () => {
       await prisma.plan.create({ data: { tenantId: tenantA, family: 'Fiber', name: 'Fiber 100', createdById: root.id, updatedById: root.id } })
     ).id;
     sourceA = (await prisma.salesSource.create({ data: { tenantId: tenantA, name: 'Walk-in', createdById: root.id, updatedById: root.id } })).id;
+    const tech = users.TECHNICIAN.id;
+    crewA = (
+      await prisma.crew.create({
+        data: { tenantId: tenantA, name: 'Crew A', leaderId: tech, createdById: root.id, updatedById: root.id, members: { create: [{ userId: tech }] } },
+      })
+    ).id;
   });
   afterAll(() => app.close());
 
@@ -192,11 +200,12 @@ describe('job orders (0002, 0009)', () => {
     it('lets only one of two concurrent identical transitions win', async () => {
       const jo = await seedJobOrder('FOR_DISPATCH', 'REPAIR');
       const [a, b] = await Promise.all([
-        move(users.DISPATCH.auth, jo.id, { to: 'DISPATCHED' }),
-        move(users.DISPATCH.auth, jo.id, { to: 'DISPATCHED' }),
+        move(users.DISPATCH.auth, jo.id, { to: 'DISPATCHED', crewId: crewA }),
+        move(users.DISPATCH.auth, jo.id, { to: 'DISPATCHED', crewId: crewA }),
       ]);
       expect([a.status, b.status].sort((x, y) => x - y)).toEqual([200, 409]);
       expect(await prisma.jobOrderStatusHistory.count({ where: { jobOrderId: jo.id } })).toBe(1);
+      expect(await prisma.jobOrderDispatch.count({ where: { jobOrderId: jo.id } })).toBe(1);
     });
 
     it('holds stay inside their queue, are role-checked, logged, and cleared by a transition', async () => {

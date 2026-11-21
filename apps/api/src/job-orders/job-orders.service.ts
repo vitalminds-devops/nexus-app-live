@@ -6,7 +6,8 @@ import { tenantWhere } from '../common/tenant-scope.js';
 import { FilesService } from '../files/files.service.js';
 import type { JobOrder, JobOrderStatus, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { CreateJobOrderDto, HoldDto, ListJobOrdersQuery, TransitionDto } from './job-orders.dto.js';
+import { closeDispatch, recordDispatch, resolveCrew, type CrewInput } from './dispatches.js';
+import type { CreateJobOrderDto, CrewDto, HoldDto, ListJobOrdersQuery, TransitionDto } from './job-orders.dto.js';
 import { businessDay, nextNumber } from './numbers.js';
 import { allowedTargets, findTransition, TransitionError, type TransitionInput } from './transitions.js';
 
@@ -139,6 +140,7 @@ export class JobOrdersService {
     await this.activePlan(jo.tenantId, input.planId);
 
     const now = new Date();
+    const dispatch = to === 'DISPATCHED' ? await this.planDispatch(jo.tenantId, input, now) : null;
     let effect;
     try {
       effect = rule.effect?.(jo, input, user.id, now) ?? { jobOrder: {} };
@@ -158,6 +160,8 @@ export class JobOrdersService {
         if (effect.customer) {
           await tx.customer.update({ where: { id: jo.customerId }, data: { ...effect.customer, updatedById: user.id } });
         }
+        if (dispatch) await recordDispatch(tx, jo, dispatch.at, dispatch.day, dispatch.crew, user.id);
+        if (jo.status === 'DISPATCHED') await closeDispatch(tx, id, to, effect.jobOrder.completedAt ?? now, user.id);
         await tx.jobOrderStatusHistory.create({
           data: {
             tenantId: jo.tenantId,
@@ -176,6 +180,27 @@ export class JobOrdersService {
     } catch (e) {
       rethrowUniqueViolation(e, 'Account number already belongs to another customer');
     }
+  }
+
+  /** Changes the crew or the day of a JO that is already DISPATCHED (e.g. dispatched for a future day). */
+  async updateDispatch(user: AuthUser, id: string, input: CrewDto) {
+    const jo = await this.get(user, id);
+    if (jo.status !== 'DISPATCHED') throw new ConflictException('Only a dispatched job order has a crew to change');
+    const dispatch = await this.planDispatch(jo.tenantId, { ...input, dispatchedAt: input.dispatchedAt ?? jo.dispatchedAt ?? undefined }, new Date());
+    if (dispatch.at < jo.joAt) throw new BadRequestException('dispatchedAt cannot be earlier than the job order');
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.jobOrder.updateMany({ where: { id, status: 'DISPATCHED' }, data: { dispatchedAt: dispatch.at, updatedById: user.id } });
+      if (count === 0) throw new ConflictException('The job order changed meanwhile; reload and retry');
+      return recordDispatch(tx, jo, dispatch.at, dispatch.day, dispatch.crew, user.id);
+    });
+  }
+
+  /** Dispatch day in the tenant's timezone, and the validated crew (required unless the day is in the future). */
+  private async planDispatch(tenantId: string, input: CrewInput & { dispatchedAt?: Date }, now: Date) {
+    const { timezone } = await this.prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+    const at = input.dispatchedAt ?? now;
+    const day = businessDay(at, timezone);
+    return { at, day, crew: await resolveCrew(this.prisma, tenantId, input, day <= businessDay(now, timezone)) };
   }
 
   /** Puts a job order on hold inside its queue, or releases it (0002 hold_reason). */
@@ -219,8 +244,8 @@ export class JobOrdersService {
   private scope(user: AuthUser): Prisma.JobOrderWhereInput {
     if (permissionScope(user.role, 'JOB_ORDERS', 'R') !== 'own') return tenantWhere(user);
     if (user.role === 'SALES_AGENT') return { AND: [tenantWhere(user), { agentId: user.id }] };
-    // shortcut: technician assignment comes with crews in Phase 3; until then technicians see none.
-    return { id: { in: [] } };
+    // TECHNICIAN: JOs they went out on, as leader or crew member, in any dispatch attempt.
+    return { AND: [tenantWhere(user), { dispatches: { some: { OR: [{ leaderId: user.id }, { members: { some: { userId: user.id } } }] } } }] };
   }
 
   /** The sales owner: the caller if they are a SALES_AGENT, else an active sales user of the tenant. */
