@@ -1,6 +1,8 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+/// <reference types="multer" />
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, ParseUUIDPipe, Post, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser, Permission } from '../auth/decorators.js';
+import { uploadInterceptor } from '../files/files.controller.js';
 import {
   CreateAdjustmentDto,
   CreateDeliveryDto,
@@ -98,5 +100,45 @@ export class WarehouseController {
   @Get('terminated-subscriber-recoveries')
   recoveries(@CurrentUser() user: AuthUser, @Query() q: MovementsQuery) {
     return this.warehouse.recoveries(user, q);
+  }
+
+  @Permission('WAREHOUSE', 'R')
+  @Get('deliveries')
+  deliveries(@CurrentUser() user: AuthUser, @Query() q: MovementsQuery) {
+    return this.warehouse.deliveries(user, q);
+  }
+
+  @Permission('WAREHOUSE', 'R')
+  @Get('deliveries/:id')
+  delivery(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.warehouse.delivery(user, id);
+  }
+
+  @Permission('WAREHOUSE', 'C')
+  @Post('deliveries/:id/files')
+  @UseInterceptors(uploadInterceptor())
+  attachToDelivery(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @UploadedFile() file: Express.Multer.File | undefined) {
+    return this.warehouse.attachToDelivery(user, id, file);
+  }
+
+  @Permission('WAREHOUSE', 'R')
+  @Get('deliveries/:id/files/:fileId')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @Header('Cache-Control', 'private, no-store')
+  deliveryFile(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('fileId', ParseUUIDPipe) fileId: string) {
+    return this.warehouse.deliveryFile(user, id, fileId);
+  }
+
+  @Permission('WAREHOUSE', 'U')
+  @Delete('deliveries/:id/files/:fileId')
+  @HttpCode(204)
+  removeDeliveryFile(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Param('fileId', ParseUUIDPipe) fileId: string) {
+    return this.warehouse.removeDeliveryFile(user, id, fileId);
+  }
+
+  @Permission('WAREHOUSE', 'R')
+  @Get('stock/summary')
+  summary(@CurrentUser() user: AuthUser) {
+    return this.warehouse.summary(user);
   }
 }

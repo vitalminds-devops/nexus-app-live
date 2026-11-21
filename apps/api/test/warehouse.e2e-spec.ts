@@ -185,6 +185,50 @@ describe('warehouse (Phase 4, 0008)', () => {
     });
   });
 
+  describe('delivery documents, serial links and summary', () => {
+    it('stores office documents by content, privately, on the delivery', async () => {
+      await stockMain();
+      const delivery = (await prisma.delivery.findFirstOrThrow()).id;
+      const xlsx = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(26), Buffer.from('[Content_Types].xml')]);
+      const upload = (auth: string, bytes: Buffer, name: string) =>
+        http().post(`/deliveries/${delivery}/files`).set('Authorization', auth).attach('file', bytes, name);
+      const file = (await upload(stock, xlsx, 'dr.xlsx').expect(201)).body;
+      expect(file.mimeType).toMatch(/spreadsheetml/);
+      await upload(stock, Buffer.from('MZ\x90\x00 executable'), 'dr.xlsx').expect(400);
+      await upload(adminB, xlsx, 'dr.xlsx').expect(404);
+
+      const res = await http().get(`/deliveries/${delivery}/files/${file.id}`).set('Authorization', viewer).buffer(true).expect(200);
+      expect(res.headers['content-disposition']).toMatch(/^attachment/);
+      const detail = await get(viewer, `/deliveries/${delivery}`);
+      expect([detail.movements.length, detail.files.length]).toEqual([5, 1]);
+    });
+
+    it('links the JO’s serial text to the installed unit, and unlinks on reversal', async () => {
+      await stockCrew();
+      const jo = await resolvedJo();
+      await resolve(jo);
+      await prisma.jobOrder.update({ where: { id: jo }, data: { modemSerialNumber: ' sn-a ' } });
+      await post(dispatcher, `/job-orders/${jo}/usage`, { items: [{ materialId: modem, serialId: await serialId('SN-A') }] }).expect(201);
+      expect(await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo } })).toMatchObject({ modemSerialId: await serialId('SN-A'), bundleBoxSerialId: null });
+      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, {}).expect(200);
+      expect((await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo } })).modemSerialId).toBeNull();
+    });
+
+    it('summarizes usable stock by location type and non-usable serials by status', async () => {
+      await stockCrew();
+      const jo = await resolvedJo();
+      await resolve(jo);
+      await post(dispatcher, `/job-orders/${jo}/usage`, { items: [{ materialId: modem, serialId: await serialId('SN-A') }] }).expect(201);
+      const rows = await get(viewer, '/stock/summary');
+      expect(rows.find((r: { code: string }) => r.code === 'ONU-1')).toMatchObject({
+        usable: { warehouse: 1, crew: 1, other: 0 },
+        serials: { installed: 1, defective: 0, pulledOut: 0, terminated: 0 },
+      });
+      expect(rows.find((r: { code: string }) => r.code === 'DROP-1').usable).toEqual({ warehouse: 0, crew: 2000, other: 0 });
+      expect(await get(adminB, '/stock/summary')).toEqual([]);
+    });
+  });
+
   describe('recovered units', () => {
     it('receives a pulled-out unit once, as PULLED_OUT, and locks its serial text', async () => {
       await stockCrew();

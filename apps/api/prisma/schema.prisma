@@ -115,12 +115,14 @@ enum FileKind {
   BUDGET_ALLOCATION
   JO_EVIDENCE
   DECLARATION_EVIDENCE
+  DELIVERY_DOCUMENT
 }
 
 enum FileOwnerType {
   CUSTOMER_KYC
   JOB_ORDER
   TOOL_DECLARATION
+  DELIVERY
 }
 
 // Must match CALL_STATUSES in packages/shared/src/dispatch.ts. Legacy: Contacted, or Uncontacted + reason.
@@ -426,6 +428,9 @@ model JobOrder {
   napPortNumber         Int?               @map("nap_port_number")
   modemSerialNumber     String?            @map("modem_serial_number")
   bundleBoxSerialNumber String?            @map("bundle_box_serial_number")
+  // Linked when materials are encoded and the installed serial matches the text above (0008).
+  modemSerialId         String?            @map("modem_serial_id") @db.Uuid
+  bundleBoxSerialId     String?            @map("bundle_box_serial_id") @db.Uuid
   convergeJoNumber      String?            @map("converge_jo_number")
   qualityEvaluation     QualityEvaluation? @map("quality_evaluation")
   materialsEncodedAt    DateTime?          @map("materials_encoded_at") @db.Timestamptz(3)
@@ -461,6 +466,8 @@ model JobOrder {
   contactAttempts JobOrderContactAttempt[]
   modemPullOut    ModemPullOut?
   serials         Serial[]
+  modemSerial     Serial?                  @relation("JobOrderModemSerial", fields: [modemSerialId], references: [id])
+  bundleBoxSerial Serial?                  @relation("JobOrderBundleBoxSerial", fields: [bundleBoxSerialId], references: [id])
   usages          Usage[]
 
   @@unique([tenantId, joNumber])
@@ -1098,6 +1105,8 @@ model Serial {
 
   movements    StockMovement[]
   pullOut      ModemPullOut?
+  modemOf      JobOrder[]                     @relation("JobOrderModemSerial")
+  bundleBoxOf  JobOrder[]                     @relation("JobOrderBundleBoxSerial")
   terminations TerminatedSubscriberRecovery[]
 
   @@unique([tenantId, materialId, serialNo])

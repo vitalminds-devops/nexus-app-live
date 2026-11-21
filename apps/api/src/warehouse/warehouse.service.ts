@@ -1,7 +1,9 @@
+/// <reference types="multer" />
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
 import { tenantForCreate, tenantWhere } from '../common/tenant-scope.js';
+import { FilesService } from '../files/files.service.js';
 import type { Material, Prisma } from '../generated/prisma/client.js';
 import { JobOrdersService } from '../job-orders/job-orders.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -29,6 +31,7 @@ export class WarehouseService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jobOrders: JobOrdersService,
+    private readonly files: FilesService,
   ) {}
 
   /** Stock in from a supplier, into a WAREHOUSE location. Creates the serials and reels it brings. */
@@ -139,6 +142,9 @@ export class WarehouseService {
           data: { tenantId: jo.tenantId, jobOrderId, locationId: location.id, remarks: dto.remarks, createdById: user.id, updatedById: user.id },
         });
         const base = { tenantId: jo.tenantId, locationId: location.id, sourceType: 'USAGE' as const, sourceId: usage.id, actorId: user.id };
+        // 0008: the JO's serial text becomes a link once the matching unit is installed.
+        const links: { modemSerialId?: string; bundleBoxSerialId?: string } = {};
+        const same = (a: string | null, b: string) => !!a && a.trim().toLowerCase() === b.toLowerCase();
         for (const item of dto.items) {
           const material = materials.get(item.materialId)!;
           if (material.kind === 'SERIALIZED') {
@@ -149,6 +155,9 @@ export class WarehouseService {
             });
             if (count !== 1) throw new ConflictException(`The ${material.code} serial is not in stock at ${location.name}`);
             await move(tx, { ...base, type: 'USAGE', materialId: material.id, quantity: -1, serialId });
+            const { serialNo } = await tx.serial.findUniqueOrThrow({ where: { id: serialId } });
+            if (same(jo.modemSerialNumber, serialNo)) links.modemSerialId = serialId;
+            if (same(jo.bundleBoxSerialNumber, serialNo)) links.bundleBoxSerialId = serialId;
           } else if (material.kind === 'REEL') {
             const reelId = this.need(item.reelId, material, 'reelId');
             const meters = this.need(item.meters, material, 'meters');
@@ -173,7 +182,7 @@ export class WarehouseService {
             await move(tx, { ...base, type: 'PULL_OUT', materialId: old.materialId, quantity: 0, serialId: old.id });
           }
         }
-        await tx.jobOrder.update({ where: { id: jobOrderId }, data: { materialsEncodedAt: new Date(), updatedById: user.id } });
+        await tx.jobOrder.update({ where: { id: jobOrderId }, data: { ...links, materialsEncodedAt: new Date(), updatedById: user.id } });
         return usage;
       }, LONG_TX);
     } catch (e) {
@@ -226,7 +235,7 @@ export class WarehouseService {
           await move(tx, { ...base, type: 'USAGE_REVERSAL', materialId: m.materialId, locationId: m.locationId, quantity: 0, serialId: m.serialId });
         }
       }
-      await tx.jobOrder.update({ where: { id: jobOrderId }, data: { materialsEncodedAt: null, updatedById: user.id } });
+      await tx.jobOrder.update({ where: { id: jobOrderId }, data: { materialsEncodedAt: null, modemSerialId: null, bundleBoxSerialId: null, updatedById: user.id } });
       return tx.usage.findUniqueOrThrow({ where: { id: usage.id } });
     }, LONG_TX);
   }
@@ -316,6 +325,70 @@ export class WarehouseService {
         actorId: user.id,
       });
       return adjustment;
+    });
+  }
+
+  /** A delivery with its lines (the movements it posted) and documents. */
+  async delivery(user: AuthUser, id: string) {
+    const delivery = await this.prisma.delivery.findFirst({ where: { AND: [{ id }, tenantWhere(user)] }, include: { location: { select: { name: true } } } });
+    if (!delivery) throw new NotFoundException();
+    const [movements, files] = await Promise.all([
+      this.prisma.stockMovement.findMany({
+        where: { sourceType: 'DELIVERY', sourceId: id },
+        include: { material: { select: { code: true, description: true } }, serial: { select: { serialNo: true } }, reel: { select: { reelNo: true } } },
+        orderBy: { id: 'asc' },
+      }),
+      this.files.list('DELIVERY', id),
+    ]);
+    return { ...delivery, movements, files };
+  }
+
+  deliveries(user: AuthUser, q: MovementsQuery) {
+    return this.prisma.delivery.findMany({
+      where: { AND: [tenantWhere(user), q.after ? { id: { lt: q.after } } : {}], locationId: q.locationId },
+      orderBy: { id: 'desc' },
+      take: Math.min(q.limit ?? 50, 200),
+    });
+  }
+
+  /** Delivery documents (Inventory delivery_attachments): images, PDF, XLSX/XLS, DOCX, CSV; private like every file. */
+  async attachToDelivery(user: AuthUser, id: string, upload: Express.Multer.File | undefined) {
+    const { tenantId } = await this.delivery(user, id);
+    return this.files.store(user, { type: 'DELIVERY', id, tenantId }, 'DELIVERY_DOCUMENT', upload);
+  }
+
+  async deliveryFile(user: AuthUser, id: string, fileId: string) {
+    await this.delivery(user, id);
+    return this.files.download('DELIVERY', id, fileId);
+  }
+
+  async removeDeliveryFile(user: AuthUser, id: string, fileId: string) {
+    await this.delivery(user, id);
+    await this.files.remove(user, 'DELIVERY', id, fileId);
+  }
+
+  /**
+   * Inventory summary (I-F19; legacy columns UNKNOWN): per material, usable stock by location type, plus serials
+   * that are not usable stock, by status. Every number traces to the ledger and the serial records.
+   */
+  async summary(user: AuthUser) {
+    const [materials, balances, serials] = await Promise.all([
+      this.prisma.material.findMany({ where: { AND: [tenantWhere(user)], isActive: true }, orderBy: { code: 'asc' } }),
+      this.prisma.stockBalance.findMany({ where: { AND: [tenantWhere(user)] }, include: { location: { select: { type: true } } } }),
+      this.prisma.serial.groupBy({ by: ['materialId', 'status'], where: { AND: [tenantWhere(user)], status: { not: 'GOOD' } }, _count: true }),
+    ]);
+    return materials.map((m) => {
+      const usable = (type: string) =>
+        balances.filter((b) => b.materialId === m.id && b.location.type === type).reduce((sum, b) => sum + b.quantity, 0);
+      const count = (status: string) => serials.find((s) => s.materialId === m.id && s.status === status)?._count ?? 0;
+      return {
+        materialId: m.id,
+        code: m.code,
+        description: m.description,
+        kind: m.kind,
+        usable: { warehouse: usable('WAREHOUSE'), crew: usable('CREW'), other: usable('OTHER') },
+        serials: { installed: count('INSTALLED'), defective: count('DEFECTIVE'), pulledOut: count('PULLED_OUT'), terminated: count('TERMINATED') },
+      };
     });
   }
 

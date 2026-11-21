@@ -1,13 +1,14 @@
 /// <reference types="multer" />
 import { BadRequestException, Injectable, NotFoundException, StreamableFile } from '@nestjs/common';
-import { detectContentType, StorageDisk } from '@nestjs/storage';
+import { StorageDisk } from '@nestjs/storage';
 import { createHash, randomUUIDv7 } from 'node:crypto';
 import type { AuthUser } from '../auth/auth-user.js';
 import type { FileKind, FileOwnerType } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { DOCUMENTS, IMAGE_OR_PDF, sniff } from './sniff.js';
 
-/** 0006: KYC and JO evidence are JPEG, PNG or PDF, detected from the bytes, never from the name or the declared type. */
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
+/** 0006: allowed types per kind, detected from the bytes, never from the declared type. Everything else is JPEG, PNG or PDF. */
+const ALLOWED: Partial<Record<FileKind, string[]>> = { DELIVERY_DOCUMENT: DOCUMENTS };
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 const PUBLIC_FIELDS = { id: true, kind: true, originalName: true, mimeType: true, sizeBytes: true, createdAt: true, createdById: true } as const;
@@ -27,15 +28,18 @@ export class FilesService {
   ) {}
 
   /** The sniffed type of an acceptable upload; throws otherwise. Callers storing several files check them all first. */
-  check(upload: Express.Multer.File | undefined): string {
+  check(upload: Express.Multer.File | undefined, kind?: FileKind): string {
     if (!upload?.size) throw new BadRequestException('A non-empty file is required');
-    const mimeType = detectContentType(upload.buffer);
-    if (!mimeType || !ALLOWED_TYPES.includes(mimeType)) throw new BadRequestException('Only JPEG, PNG or PDF files are accepted');
+    const allowed = (kind && ALLOWED[kind]) ?? IMAGE_OR_PDF;
+    const mimeType = sniff(upload.buffer, upload.originalname);
+    if (!mimeType || !allowed.includes(mimeType)) {
+      throw new BadRequestException(allowed === IMAGE_OR_PDF ? 'Only JPEG, PNG or PDF files are accepted' : 'File type not accepted');
+    }
     return mimeType;
   }
 
   async store(user: AuthUser, owner: FileOwner, kind: FileKind, upload: Express.Multer.File | undefined) {
-    const mimeType = this.check(upload);
+    const mimeType = this.check(upload, kind);
     upload = upload!;
 
     const id = randomUUIDv7();
