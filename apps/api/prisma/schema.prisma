@@ -23,9 +23,12 @@ enum Role {
   VIEWER
 }
 
+// Must match CUSTOMER_STATUSES in packages/shared/src/business-center.ts. ADS/PDS per 0007 (proposed; Q0007-1).
 enum CustomerStatus {
   PROSPECT
   ACTIVE
+  ADS
+  PDS
   TERMINATED
 }
 
@@ -189,6 +192,13 @@ model Tenant {
   tools            Tool[]
   toolDeclarations ToolDeclaration[]
   terminations     TerminatedSubscriberRecovery[]
+  logOptions       LogOption[]
+  commLogs         CommunicationLog[]
+  outboundCalls    OutboundCallLog[]
+  surveyCalls      SurveyCallLog[]
+  cxLogs           CustomerExperienceLog[]
+  inquiries        Inquiry[]
+  outages          Outage[]
   auditLog         AuditLog[]
 
   @@map("tenants")
@@ -305,6 +315,16 @@ model User {
   declarationsCreated   ToolDeclaration[]              @relation("ToolDeclarationCreatedBy")
   declarationsUpdated   ToolDeclaration[]              @relation("ToolDeclarationUpdatedBy")
   terminationsCreated   TerminatedSubscriberRecovery[]
+  logOptionsCreated     LogOption[]                    @relation("LogOptionCreatedBy")
+  logOptionsUpdated     LogOption[]                    @relation("LogOptionUpdatedBy")
+  commLogsCreated       CommunicationLog[]             @relation("CommunicationLogCreatedBy")
+  commLogsUpdated       CommunicationLog[]             @relation("CommunicationLogUpdatedBy")
+  outboundCalls         OutboundCallLog[]
+  surveyCalls           SurveyCallLog[]
+  cxLogs                CustomerExperienceLog[]
+  inquiries             Inquiry[]
+  outagesCreated        Outage[]                       @relation("OutageCreatedBy")
+  outagesUpdated        Outage[]                       @relation("OutageUpdatedBy")
 
   @@index([tenantId, role])
   @@map("users")
@@ -379,6 +399,11 @@ model Customer {
   leads        Lead[]
   serials      Serial[]
   terminations TerminatedSubscriberRecovery[]
+  commLogs     CommunicationLog[]
+  outbound     OutboundCallLog[]
+  surveys      SurveyCallLog[]
+  cxLogs       CustomerExperienceLog[]
+  inquiries    Inquiry[]
 
   @@index([tenantId, lastName, firstName])
   @@map("customers")
@@ -469,6 +494,8 @@ model JobOrder {
   modemSerial     Serial?                  @relation("JobOrderModemSerial", fields: [modemSerialId], references: [id])
   bundleBoxSerial Serial?                  @relation("JobOrderBundleBoxSerial", fields: [bundleBoxSerialId], references: [id])
   usages          Usage[]
+  commLog         CommunicationLog?
+  surveys         SurveyCallLog[]
 
   @@unique([tenantId, joNumber])
   @@index([tenantId, status, type])
@@ -1323,4 +1350,225 @@ model ToolDeclarationItem {
 
   @@id([declarationId, toolId])
   @@map("tool_declaration_items")
+}
+
+// ---- Business center and network (Phase 5) ----
+
+// Must match the enums in packages/shared/src/business-center.ts.
+enum ServiceType {
+  TECHNICAL
+  NON_TECHNICAL
+  AFTER_SALES
+}
+
+enum CommunicationStatus {
+  RESOLVED
+  CALLBACK
+  FOR_JO
+  FOR_REQUEST
+}
+
+enum LogOptionKind {
+  CHANNEL
+  CONCERN
+  ACTION
+  CX_CATEGORY
+}
+
+enum OutboundCallType {
+  ADS
+  PDS
+}
+
+enum SurveyType {
+  PIS
+  PRS
+}
+
+enum InquiryType {
+  CLIENT
+  NON_CLIENT
+}
+
+enum OutageType {
+  REPORTED
+  UNREPORTED
+}
+
+// Per-tenant vocabularies (legacy CHECK lists on technical_logs and customer_experience_logs; values not in the audit).
+// The inbound validation matrix (docs/audit/crm/WORKFLOWS.md § 3.1) is data on these rows:
+// a CONCERN lists the ACTIONs allowed per service type (empty = no restriction), an ACTION may force FOR_JO.
+model LogOption {
+  id                    String        @id @default(uuid(7)) @db.Uuid
+  tenantId              String        @map("tenant_id") @db.Uuid
+  kind                  LogOptionKind
+  name                  String        @db.Citext
+  forcesJobOrder        Boolean       @default(false) @map("forces_job_order")
+  technicalActionIds    String[]      @default([]) @map("technical_action_ids") @db.Uuid
+  nonTechnicalActionIds String[]      @default([]) @map("non_technical_action_ids") @db.Uuid
+  isActive              Boolean       @default(true) @map("is_active")
+  createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById           String        @map("created_by") @db.Uuid
+  updatedById           String        @map("updated_by") @db.Uuid
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id])
+  createdBy User   @relation("LogOptionCreatedBy", fields: [createdById], references: [id])
+  updatedBy User   @relation("LogOptionUpdatedBy", fields: [updatedById], references: [id])
+
+  commChannel CommunicationLog[]      @relation("CommLogChannel")
+  commConcern CommunicationLog[]      @relation("CommLogConcern")
+  commAction  CommunicationLog[]      @relation("CommLogAction")
+  cxLogs      CustomerExperienceLog[]
+
+  @@unique([tenantId, kind, name])
+  @@map("log_options")
+}
+
+// Inbound contact (CRM technical_logs + non_technical_logs). FOR_JO opens a job order in the same transaction.
+// The log keeps FOR_JO; the job order carries the resolution (legacy behavior, WORKFLOWS § 3.2).
+model CommunicationLog {
+  id          String              @id @default(uuid(7)) @db.Uuid
+  tenantId    String              @map("tenant_id") @db.Uuid
+  customerId  String              @map("customer_id") @db.Uuid
+  channelId   String              @map("channel_id") @db.Uuid
+  serviceType ServiceType         @map("service_type")
+  concernId   String              @map("concern_id") @db.Uuid
+  actionId    String?             @map("action_id") @db.Uuid
+  status      CommunicationStatus
+  startedAt   DateTime            @map("started_at") @db.Timestamptz(3)
+  endedAt     DateTime?           @map("ended_at") @db.Timestamptz(3)
+  remarks     String?
+  jobOrderId  String?             @unique @map("job_order_id") @db.Uuid
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById String              @map("created_by") @db.Uuid
+  updatedById String              @map("updated_by") @db.Uuid
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id])
+  customer  Customer   @relation(fields: [customerId], references: [id])
+  channel   LogOption  @relation("CommLogChannel", fields: [channelId], references: [id])
+  concern   LogOption  @relation("CommLogConcern", fields: [concernId], references: [id])
+  action    LogOption? @relation("CommLogAction", fields: [actionId], references: [id])
+  jobOrder  JobOrder?  @relation(fields: [jobOrderId], references: [id])
+  createdBy User       @relation("CommunicationLogCreatedBy", fields: [createdById], references: [id])
+  updatedBy User       @relation("CommunicationLogUpdatedBy", fields: [updatedById], references: [id])
+
+  @@index([tenantId, startedAt])
+  @@index([customerId])
+  @@map("communication_logs")
+}
+
+// ADS/PDS call-out (CRM outbound_call_logs). Append-only.
+model OutboundCallLog {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  tenantId    String           @map("tenant_id") @db.Uuid
+  customerId  String           @map("customer_id") @db.Uuid
+  callType    OutboundCallType @map("call_type")
+  callStatus  CallStatus       @map("call_status")
+  calledAt    DateTime         @map("called_at") @db.Timestamptz(3)
+  endedAt     DateTime?        @map("ended_at") @db.Timestamptz(3)
+  remarks     String?
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdById String           @map("created_by") @db.Uuid
+
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  customer  Customer @relation(fields: [customerId], references: [id])
+  createdBy User     @relation(fields: [createdById], references: [id])
+
+  @@index([tenantId, calledAt])
+  @@index([customerId])
+  @@map("outbound_call_logs")
+}
+
+// Post-install / post-repair survey (CRM survey_call_logs). One per JO per type; append-only.
+// CHECK in the migration SQL: nine ratings 1–5 when CONTACTED, none otherwise (CRM D19).
+model SurveyCallLog {
+  id            String     @id @default(uuid(7)) @db.Uuid
+  tenantId      String     @map("tenant_id") @db.Uuid
+  jobOrderId    String     @map("job_order_id") @db.Uuid
+  customerId    String     @map("customer_id") @db.Uuid
+  type          SurveyType
+  callStatus    CallStatus @map("call_status")
+  calledAt      DateTime   @map("called_at") @db.Timestamptz(3)
+  endedAt       DateTime?  @map("ended_at") @db.Timestamptz(3)
+  // shortcut: the nine legacy rating columns as one array (question labels are not in the audit); name them when the form is known.
+  ratings       Int[]      @default([])
+  clientRemarks String?    @map("client_remarks")
+  remarks       String?
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdById   String     @map("created_by") @db.Uuid
+
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  jobOrder  JobOrder @relation(fields: [jobOrderId], references: [id])
+  customer  Customer @relation(fields: [customerId], references: [id])
+  createdBy User     @relation(fields: [createdById], references: [id])
+
+  @@unique([jobOrderId, type])
+  @@index([tenantId, calledAt])
+  @@map("survey_call_logs")
+}
+
+// Categorized CX touchpoint (CRM customer_experience_logs). Append-only.
+model CustomerExperienceLog {
+  id          String      @id @default(uuid(7)) @db.Uuid
+  tenantId    String      @map("tenant_id") @db.Uuid
+  customerId  String      @map("customer_id") @db.Uuid
+  categoryId  String      @map("category_id") @db.Uuid
+  surveyType  SurveyType? @map("survey_type")
+  occurredAt  DateTime    @map("occurred_at") @db.Timestamptz(3)
+  remarks     String?
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdById String      @map("created_by") @db.Uuid
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  customer  Customer  @relation(fields: [customerId], references: [id])
+  category  LogOption @relation(fields: [categoryId], references: [id])
+  createdBy User      @relation(fields: [createdById], references: [id])
+
+  @@index([tenantId, occurredAt])
+  @@index([customerId])
+  @@map("customer_experience_logs")
+}
+
+// CRM inquiries. CHECK in the migration SQL: CLIENT has a customer, NON_CLIENT has a name. Append-only.
+model Inquiry {
+  id          String      @id @default(uuid(7)) @db.Uuid
+  tenantId    String      @map("tenant_id") @db.Uuid
+  type        InquiryType
+  customerId  String?     @map("customer_id") @db.Uuid
+  name        String?
+  concern     String
+  occurredAt  DateTime    @map("occurred_at") @db.Timestamptz(3)
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdById String      @map("created_by") @db.Uuid
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  customer  Customer? @relation(fields: [customerId], references: [id])
+  createdBy User      @relation(fields: [createdById], references: [id])
+
+  @@index([tenantId, occurredAt])
+  @@map("inquiries")
+}
+
+// CRM outages. Resolved = resolved_at set (CHECK resolved_at >= started_at in the migration SQL).
+model Outage {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  tenantId    String     @map("tenant_id") @db.Uuid
+  type        OutageType
+  area        String
+  startedAt   DateTime   @map("started_at") @db.Timestamptz(3)
+  resolvedAt  DateTime?  @map("resolved_at") @db.Timestamptz(3)
+  remarks     String?
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById String     @map("created_by") @db.Uuid
+  updatedById String     @map("updated_by") @db.Uuid
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id])
+  createdBy User   @relation("OutageCreatedBy", fields: [createdById], references: [id])
+  updatedBy User   @relation("OutageUpdatedBy", fields: [updatedById], references: [id])
+
+  @@index([tenantId, startedAt])
+  @@map("outages")
 }

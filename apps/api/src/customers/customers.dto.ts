@@ -1,10 +1,9 @@
+import { CUSTOMER_STATUSES, type CustomerStatus } from '@nexus/shared';
 import { IsDateString, IsEmail, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import { OmitOnly } from '../common/validation.js';
 
-const STATUSES = ['PROSPECT', 'ACTIVE', 'TERMINATED'] as const;
-
 export class UpdateCustomerDto {
-  @OmitOnly() @IsIn(STATUSES) status?: (typeof STATUSES)[number];
+  @OmitOnly() @IsIn(CUSTOMER_STATUSES) status?: CustomerStatus;
   @OmitOnly() @IsString() @MinLength(1) @MaxLength(100) firstName?: string;
   @IsOptional() @IsString() @MaxLength(100) middleName?: string | null;
   @OmitOnly() @IsString() @MinLength(1) @MaxLength(100) lastName?: string;
@@ -29,4 +28,6 @@ export class CreateCustomerDto extends UpdateCustomerDto {
 
 export class ListCustomersQuery {
   @IsOptional() @IsString() @MaxLength(100) q?: string;
+  /** ADS / PDS = the business center call-out lists (CRM F16). */
+  @IsOptional() @IsIn(CUSTOMER_STATUSES) status?: CustomerStatus;
 }

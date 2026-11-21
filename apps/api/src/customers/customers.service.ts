@@ -47,6 +47,7 @@ export class CustomersService {
               }
             : {},
         ],
+        status: query.status,
         deletedAt: null,
       },
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],

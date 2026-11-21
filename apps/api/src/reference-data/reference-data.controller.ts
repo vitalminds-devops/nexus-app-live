@@ -3,6 +3,7 @@ import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser, Permission } from '../auth/decorators.js';
 import {
   CreateExternalAgentDto,
+  CreateLogOptionDto,
   CreateMaterialDto,
   CreateNamedDto,
   CreatePlanDto,
@@ -12,6 +13,7 @@ import {
   CreateToolDto,
   ListReferenceQuery,
   UpdateExternalAgentDto,
+  UpdateLogOptionDto,
   UpdateMaterialDto,
   UpdateNamedDto,
   UpdatePlanDto,
@@ -205,4 +207,22 @@ export class ReferenceDataController {
   updateTool(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateToolDto) {
     return this.settings.update(user, 'tool', id, dto);
   }
+
+  // Business center vocabularies (Phase 5): channels, concerns, actions, CX categories.
+  @Permission('BUSINESS_CENTER', 'R')
+  @Get('log-options')
+  listLogOptions(@CurrentUser() user: AuthUser, @Query() q: ListReferenceQuery) {
+    return this.settings.list(user, 'logOption', q.includeInactive);
+  }
+  @Permission('SETTINGS', 'C')
+  @Post('log-options')
+  createLogOption(@CurrentUser() user: AuthUser, @Body() dto: CreateLogOptionDto) {
+    return this.settings.create(user, 'logOption', dto);
+  }
+  @Permission('SETTINGS', 'U')
+  @Patch('log-options/:id')
+  updateLogOption(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateLogOptionDto) {
+    return this.settings.update(user, 'logOption', id, dto);
+  }
+
 }

@@ -1,12 +1,14 @@
 import { DynamicModule, Global, Module } from '@nestjs/common';
 import { S3Disk, StorageModule } from '@nestjs/storage';
 import { AuthModule } from './auth/auth.module.js';
+import { BusinessCenterModule } from './business-center/business-center.module.js';
 import { ENV, type Env } from './config/env.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { DispatchModule } from './dispatch/dispatch.module.js';
 import { FilesModule } from './files/files.module.js';
 import { JobOrdersModule } from './job-orders/job-orders.module.js';
 import { LeadsModule } from './leads/leads.module.js';
+import { NetworkModule } from './network/network.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RoleRestrictionsModule } from './role-restrictions/role-restrictions.module.js';
 import { ReferenceDataModule } from './reference-data/reference-data.module.js';
@@ -50,6 +52,8 @@ export class AppModule {
         DispatchModule,
         WarehouseModule,
         ToolDeclarationsModule,
+        BusinessCenterModule,
+        NetworkModule,
       ],
     };
   }

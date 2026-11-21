@@ -1,6 +1,19 @@
-import { KYC_KINDS, ROLES, SALES_STEPS, type KycKind, type Role, type SalesStep } from '@nexus/shared';
+import { KYC_KINDS, LOG_OPTION_KINDS, ROLES, SALES_STEPS, type KycKind, type LogOptionKind, type Role, type SalesStep } from '@nexus/shared';
 import { Transform } from 'class-transformer';
-import { ArrayUnique, IsBoolean, IsIn, IsInt, IsNumberString, IsOptional, IsString, IsUUID, MaxLength, Min, MinLength } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsNumberString,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 import { OmitOnly } from '../common/validation.js';
 
 // Updates take the same fields as creates, all optional. tenantId is SUPER_ADMIN only on create (0004).
@@ -106,6 +119,21 @@ export class UpdateToolDto {
   @OmitOnly() @IsBoolean() isActive?: boolean;
 }
 export class CreateToolDto extends UpdateToolDto {
+  @IsString() @MinLength(1) @MaxLength(100) declare name: string;
+  @IsOptional() @IsUUID() tenantId?: string;
+}
+
+export class UpdateLogOptionDto {
+  @OmitOnly() @IsString() @MinLength(1) @MaxLength(100) name?: string;
+  /** ACTION only: choosing it requires status FOR_JO (legacy Ticket Creation). */
+  @OmitOnly() @IsBoolean() forcesJobOrder?: boolean;
+  /** CONCERN only: ACTIONs allowed per service type; empty = any (WORKFLOWS § 3.1). */
+  @OmitOnly() @IsUUID(undefined, { each: true }) @ArrayUnique() @ArrayMaxSize(50) technicalActionIds?: string[];
+  @OmitOnly() @IsUUID(undefined, { each: true }) @ArrayUnique() @ArrayMaxSize(50) nonTechnicalActionIds?: string[];
+  @OmitOnly() @IsBoolean() isActive?: boolean;
+}
+export class CreateLogOptionDto extends UpdateLogOptionDto {
+  @IsIn(LOG_OPTION_KINDS) kind!: LogOptionKind;
   @IsString() @MinLength(1) @MaxLength(100) declare name: string;
   @IsOptional() @IsUUID() tenantId?: string;
 }

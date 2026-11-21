@@ -1,0 +1,230 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import type { LogOptionKind, SurveyType } from '@nexus/shared';
+import type { AuthUser } from '../auth/auth-user.js';
+import { rethrowUniqueViolation } from '../common/errors.js';
+import { tenantWhere } from '../common/tenant-scope.js';
+import type { CommunicationLog, JobOrderStatus, JobOrderType, Prisma } from '../generated/prisma/client.js';
+import { JobOrdersService } from '../job-orders/job-orders.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import type {
+  CreateCommunicationLogDto,
+  CreateCxLogDto,
+  CreateInquiryDto,
+  CreateOutboundCallDto,
+  CreateSurveyCallDto,
+  ListLogsQuery,
+  UpdateCommunicationLogDto,
+} from './business-center.dto.js';
+import { communicationError } from './communication-rules.js';
+
+const PERSON = { select: { id: true, firstName: true, lastName: true } } as const;
+const CUSTOMER = { select: { id: true, firstName: true, lastName: true, accountNumber: true, status: true } } as const;
+const OPTION = { select: { id: true, name: true } } as const;
+
+/** Job orders a survey of each type may be about (legacy eligible-job-orders query, now enforced on create). */
+const SURVEY_ELIGIBLE: Record<SurveyType, { type: JobOrderType; status: JobOrderStatus[] }> = {
+  PIS: { type: 'ACTIVATION', status: ['FOC_INSTALLED', 'ACTIVATED'] },
+  PRS: { type: 'REPAIR', status: ['RESOLVED'] },
+};
+
+/** Business center logs (CRM F8–F12). Actors come from the session (CRM D9); lists are paged on the server (D16, D17). */
+@Injectable()
+export class BusinessCenterService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jobOrders: JobOrdersService,
+  ) {}
+
+  // ---- Inbound communication logs ----
+
+  listCommunicationLogs(user: AuthUser, q: ListLogsQuery) {
+    const page = this.page(user, q);
+    return this.prisma.communicationLog.findMany({
+      ...page,
+      where: { ...page.where, status: q.status },
+      include: {
+        customer: CUSTOMER,
+        channel: OPTION,
+        concern: OPTION,
+        action: OPTION,
+        jobOrder: { select: { id: true, joNumber: true, type: true, status: true } },
+        createdBy: PERSON,
+      },
+    });
+  }
+
+  async createCommunicationLog(user: AuthUser, dto: CreateCommunicationLogDto) {
+    const { jobOrder, ...fields } = dto;
+    const customer = await this.customer(user, dto.customerId);
+    await this.checkCommunication(customer.tenantId, fields);
+    const data = { ...fields, tenantId: customer.tenantId, createdById: user.id, updatedById: user.id };
+    if (fields.status !== 'FOR_JO') {
+      if (jobOrder) throw new BadRequestException('Only a FOR_JO log opens a job order');
+      return this.prisma.communicationLog.create({ data });
+    }
+    if (!jobOrder) throw new BadRequestException('A FOR_JO log needs the job order to open');
+    // One transaction for the JO and the log (CRM D5: legacy inserted them on separate pool connections).
+    let log!: CommunicationLog;
+    await this.jobOrders.create(user, { ...jobOrder, customerId: customer.id }, async (tx, jo) => {
+      log = await tx.communicationLog.create({ data: { ...data, jobOrderId: jo.id } });
+    });
+    return log;
+  }
+
+  async updateCommunicationLog(user: AuthUser, id: string, dto: UpdateCommunicationLogDto) {
+    const log = await this.prisma.communicationLog.findFirst({ where: { AND: [{ id }, tenantWhere(user)] } });
+    if (!log) throw new NotFoundException();
+    const { jobOrder, ...fields } = dto;
+    // DTO instances carry absent fields as undefined keys; they must not overwrite the stored values.
+    const merged = { ...log, ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) };
+    // The JO carries the resolution from here; leaving FOR_JO would orphan it (legacy defect, WORKFLOWS § 3.2).
+    if (log.jobOrderId && merged.status !== 'FOR_JO') throw new ConflictException('The log opened a job order; resolve it there');
+    await this.checkCommunication(log.tenantId, merged);
+    const data = { ...fields, updatedById: user.id };
+
+    if (merged.status !== 'FOR_JO' || log.jobOrderId) {
+      if (jobOrder) throw new BadRequestException('Only a log becoming FOR_JO opens a job order');
+      return this.prisma.communicationLog.update({ where: { id }, data });
+    }
+    if (!jobOrder) throw new BadRequestException('A FOR_JO log needs the job order to open');
+    let updated!: CommunicationLog;
+    await this.jobOrders.create(user, { ...jobOrder, customerId: log.customerId }, async (tx, jo) => {
+      const { count } = await tx.communicationLog.updateMany({ where: { id, jobOrderId: null }, data: { ...data, jobOrderId: jo.id } });
+      if (count === 0) throw new ConflictException('The log already opened a job order');
+      updated = await tx.communicationLog.findUniqueOrThrow({ where: { id } });
+    });
+    return updated;
+  }
+
+  private async checkCommunication(
+    tenantId: string,
+    f: { channelId: string; concernId: string; actionId?: string | null; serviceType: CreateCommunicationLogDto['serviceType']; status: CreateCommunicationLogDto['status']; startedAt: Date; endedAt?: Date | null },
+  ) {
+    if (f.endedAt && f.endedAt < f.startedAt) throw new BadRequestException('endedAt cannot be earlier than startedAt');
+    await this.option(tenantId, 'CHANNEL', f.channelId);
+    const concern = await this.option(tenantId, 'CONCERN', f.concernId);
+    const action = f.actionId ? await this.option(tenantId, 'ACTION', f.actionId) : null;
+    const error = communicationError(f.serviceType, f.status, concern, action);
+    if (error) throw new BadRequestException(error);
+  }
+
+  // ---- Outbound ADS/PDS call-outs ----
+
+  listOutboundCalls(user: AuthUser, q: ListLogsQuery) {
+    return this.prisma.outboundCallLog.findMany({ ...this.page(user, q), include: { customer: CUSTOMER, createdBy: PERSON } });
+  }
+
+  async createOutboundCall(user: AuthUser, dto: CreateOutboundCallDto) {
+    this.denyInboundOnly(user);
+    const customer = await this.customer(user, dto.customerId);
+    if (customer.status !== dto.callType) throw new ConflictException(`The customer is ${customer.status}, not ${dto.callType}`);
+    if (dto.endedAt && dto.endedAt < dto.calledAt) throw new BadRequestException('endedAt cannot be earlier than calledAt');
+    return this.prisma.outboundCallLog.create({ data: { ...dto, tenantId: customer.tenantId, createdById: user.id } });
+  }
+
+  // ---- Surveys (PIS / PRS) ----
+
+  listSurveys(user: AuthUser, q: ListLogsQuery) {
+    return this.prisma.surveyCallLog.findMany({
+      ...this.page(user, q),
+      include: { customer: CUSTOMER, jobOrder: { select: { id: true, joNumber: true, type: true, status: true } }, createdBy: PERSON },
+    });
+  }
+
+  /** Job orders still waiting for a survey of this type. */
+  eligibleForSurvey(user: AuthUser, type: SurveyType) {
+    return this.prisma.jobOrder.findMany({
+      where: {
+        AND: [tenantWhere(user)],
+        type: SURVEY_ELIGIBLE[type].type,
+        status: { in: SURVEY_ELIGIBLE[type].status },
+        deletedAt: null,
+        surveys: { none: { type } },
+      },
+      select: { id: true, joNumber: true, type: true, status: true, completedAt: true, customer: CUSTOMER },
+      orderBy: { id: 'desc' },
+      // shortcut: newest 200; page it when the survey queue screen needs more.
+      take: 200,
+    });
+  }
+
+  async createSurvey(user: AuthUser, dto: CreateSurveyCallDto) {
+    this.denyInboundOnly(user);
+    const jo = await this.prisma.jobOrder.findFirst({ where: { AND: [{ id: dto.jobOrderId }, tenantWhere(user)], deletedAt: null } });
+    if (!jo) throw new BadRequestException('Unknown job order');
+    const eligible = SURVEY_ELIGIBLE[dto.type];
+    if (jo.type !== eligible.type || !eligible.status.includes(jo.status)) throw new ConflictException(`This job order is not eligible for ${dto.type}`);
+    // CRM D19: ratings exist exactly when the customer was reached.
+    const contacted = dto.callStatus === 'CONTACTED';
+    if (contacted !== (dto.ratings !== undefined)) throw new BadRequestException('Ratings are required when contacted, and only then');
+    if (contacted && dto.ratings!.length !== 9) throw new BadRequestException('Nine ratings are required');
+    if (dto.endedAt && dto.endedAt < dto.calledAt) throw new BadRequestException('endedAt cannot be earlier than calledAt');
+    try {
+      return await this.prisma.surveyCallLog.create({
+        data: { ...dto, ratings: dto.ratings ?? [], customerId: jo.customerId, tenantId: jo.tenantId, createdById: user.id },
+      });
+    } catch (e) {
+      rethrowUniqueViolation(e, `This job order already has a ${dto.type} survey`);
+    }
+  }
+
+  // ---- CX logs ----
+
+  listCxLogs(user: AuthUser, q: ListLogsQuery) {
+    return this.prisma.customerExperienceLog.findMany({ ...this.page(user, q), include: { customer: CUSTOMER, category: OPTION, createdBy: PERSON } });
+  }
+
+  async createCxLog(user: AuthUser, dto: CreateCxLogDto) {
+    this.denyInboundOnly(user);
+    const customer = await this.customer(user, dto.customerId);
+    await this.option(customer.tenantId, 'CX_CATEGORY', dto.categoryId);
+    return this.prisma.customerExperienceLog.create({ data: { ...dto, tenantId: customer.tenantId, createdById: user.id } });
+  }
+
+  // ---- Inquiries ----
+
+  listInquiries(user: AuthUser, q: ListLogsQuery) {
+    return this.prisma.inquiry.findMany({ ...this.page(user, q), include: { customer: CUSTOMER, createdBy: PERSON } });
+  }
+
+  async createInquiry(user: AuthUser, dto: CreateInquiryDto) {
+    this.denyInboundOnly(user);
+    if (dto.type === 'CLIENT') {
+      if (!dto.customerId || dto.name) throw new BadRequestException('A client inquiry names a customer, not a name');
+      const customer = await this.customer(user, dto.customerId);
+      return this.prisma.inquiry.create({ data: { ...dto, tenantId: customer.tenantId, createdById: user.id } });
+    }
+    if (!dto.name || dto.customerId) throw new BadRequestException('A non-client inquiry has a name, not a customer');
+    // Non-client inquiries have no customer to take the tenant from; SUPER_ADMIN has no tenant of their own.
+    if (!user.tenantId) throw new BadRequestException('A non-client inquiry needs a tenant user');
+    return this.prisma.inquiry.create({ data: { ...dto, tenantId: user.tenantId, createdById: user.id } });
+  }
+
+  // ---- helpers ----
+
+  /** 0003: Dispatch may log inbound contacts only. */
+  private denyInboundOnly(user: AuthUser) {
+    if (user.role === 'DISPATCH') throw new ForbiddenException();
+  }
+
+  private async customer(user: AuthUser, id: string) {
+    const customer = await this.prisma.customer.findFirst({ where: { AND: [{ id }, tenantWhere(user)], deletedAt: null } });
+    if (!customer) throw new BadRequestException('Unknown customer');
+    return customer;
+  }
+
+  /** An active vocabulary row of the given kind in the tenant. */
+  private async option(tenantId: string, kind: LogOptionKind, id: string) {
+    const option = await this.prisma.logOption.findFirst({ where: { id, tenantId, kind, isActive: true } });
+    if (!option) throw new BadRequestException(`Unknown ${kind.toLowerCase().replace('_', ' ')}`);
+    return option;
+  }
+
+  private page(user: AuthUser, q: ListLogsQuery) {
+    return {
+      where: { AND: [tenantWhere(user), q.after ? { id: { lt: q.after } } : {}], customerId: q.customerId } satisfies Prisma.CommunicationLogWhereInput,
+      orderBy: { id: 'desc' as const },
+      take: Math.min(q.limit ?? 50, 200),
+    };
+  }
+}

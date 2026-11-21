@@ -16,7 +16,8 @@ export type ReferenceModel =
   | 'category'
   | 'stockLocation'
   | 'material'
-  | 'tool';
+  | 'tool'
+  | 'logOption';
 
 const ORDER: Record<ReferenceModel, object> = {
   plan: [{ family: 'asc' }, { name: 'asc' }],
@@ -30,11 +31,12 @@ const ORDER: Record<ReferenceModel, object> = {
   stockLocation: [{ type: 'asc' }, { name: 'asc' }],
   material: { code: 'asc' },
   tool: { name: 'asc' },
+  logOption: [{ kind: 'asc' }, { name: 'asc' }],
 };
 
 /** Reference fields some models carry, and the model each must point at within the same tenant. */
 const REF_MODELS = { salesTeamId: 'salesTeam', unitId: 'unit', categoryId: 'category', stockLocationId: 'stockLocation' } as const;
-type Refs = Partial<Record<keyof typeof REF_MODELS | 'parentId', string | null>>;
+type Refs = Partial<Record<keyof typeof REF_MODELS | 'parentId', string | null>> & { technicalActionIds?: string[]; nonTechnicalActionIds?: string[] };
 
 // The delegates share this shape; Prisma's own types don't unify across models.
 interface Delegate {
@@ -84,6 +86,12 @@ export class ReferenceDataService {
     // Two levels only, like legacy: a parent must itself be a top-level classification of the tenant.
     if (refs.parentId && !(await this.prisma.remarkClassification.findFirst({ where: { id: refs.parentId, tenantId, parentId: null } }))) {
       throw new BadRequestException('Unknown parent classification');
+    }
+    // A concern's allowed actions must be ACTION options of the same tenant.
+    const actionIds = [...(refs.technicalActionIds ?? []), ...(refs.nonTechnicalActionIds ?? [])];
+    if (actionIds.length) {
+      const found = await this.prisma.logOption.count({ where: { id: { in: actionIds }, tenantId, kind: 'ACTION' } });
+      if (found !== new Set(actionIds).size) throw new BadRequestException('Unknown action');
     }
   }
 

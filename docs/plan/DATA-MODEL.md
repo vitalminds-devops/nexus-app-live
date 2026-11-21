@@ -317,6 +317,8 @@ As built: balances count **usable** stock only (GOOD serials, remaining reel met
 
 ### Business center, collections, network, targets (Phases 5–7)
 
+Phase 5 as built (2026-11-22, full fields in `schema.prisma`): vocabularies are `log_options` (kind CHANNEL / CONCERN / ACTION / CX_CATEGORY, `forces_job_order`, `technical_action_ids`, `non_technical_action_ids`); communication logs point at them by id. Outbound, survey, CX and inquiry logs are append-only (`created_by` only). Survey ratings are one `int[]` (CHECK: nine 1–5 values iff CONTACTED). Outbound and survey outcomes reuse `CallStatus`. `nap_ports` is deferred (not built); `outages` has no `affected_nap_port_id`.
+
 | Entity | Key fields | Notes |
 |---|---|---|
 | communication_logs | customer_id, channel, service_type, main_concern, action, status, transaction_type, job_order_id, created_by | CRM `technical_logs` + legacy `non_technical_logs`. The validation matrix is ported (`docs/audit/crm/WORKFLOWS.md § 3.1`). |

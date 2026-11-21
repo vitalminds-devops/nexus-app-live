@@ -5,9 +5,9 @@ import { ArrayMaxSize, IsBoolean, IsDate, IsIn, IsInt, IsOptional, IsString, IsU
 const SOURCES = ['INTERNAL', 'EXTERNAL_CLIENT', 'CONVERGE'] as const;
 const QUALITY = ['STANDARD', 'SUBSTANDARD'] as const;
 
-export class CreateJobOrderDto {
+/** Job order fields without the customer (a communication log supplies its own). */
+export class JobOrderFieldsDto {
   @IsIn(JOB_ORDER_TYPES) type!: JobOrderType;
-  @IsUUID() customerId!: string;
   @IsOptional() @IsIn(SOURCES) source?: (typeof SOURCES)[number];
   // Sales owner. Forced to the caller for SALES_AGENT.
   @IsOptional() @IsUUID() agentId?: string;
@@ -25,6 +25,10 @@ export class CreateJobOrderDto {
   @IsOptional() @IsString() @MaxLength(300) serviceStreet?: string;
   @IsOptional() @IsString() @MaxLength(50) convergeJoNumber?: string;
   @IsOptional() @IsString() @MaxLength(2000) dispatchRemarks?: string;
+}
+
+export class CreateJobOrderDto extends JobOrderFieldsDto {
+  @IsUUID() customerId!: string;
 }
 
 /** Crew for a dispatch (see dispatches.ts). Leader, driver and members default to the crew's. */
