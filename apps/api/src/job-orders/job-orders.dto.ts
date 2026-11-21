@@ -1,0 +1,60 @@
+import { HOLD_REASONS, JOB_ORDER_STATUSES, JOB_ORDER_TYPES, type HoldReason, type JobOrderStatus, type JobOrderType } from '@nexus/shared';
+import { Type } from 'class-transformer';
+import { IsBoolean, IsDate, IsIn, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min, MinLength } from 'class-validator';
+
+const SOURCES = ['INTERNAL', 'EXTERNAL_CLIENT', 'CONVERGE'] as const;
+const QUALITY = ['STANDARD', 'SUBSTANDARD'] as const;
+
+export class CreateJobOrderDto {
+  @IsIn(JOB_ORDER_TYPES) type!: JobOrderType;
+  @IsUUID() customerId!: string;
+  @IsOptional() @IsIn(SOURCES) source?: (typeof SOURCES)[number];
+  // Sales owner. Forced to the caller for SALES_AGENT.
+  @IsOptional() @IsUUID() agentId?: string;
+  @IsOptional() @IsString() @MaxLength(100) plan?: string;
+  @IsOptional() @IsString() @MaxLength(100) planType?: string;
+  @IsOptional() @IsString() @MaxLength(100) installationType?: string;
+  @IsOptional() @IsString() @MaxLength(100) sourceOfSales?: string;
+  @IsOptional() @IsBoolean() isComplementary?: boolean;
+  @IsOptional() @Type(() => Date) @IsDate() closedDealAt?: Date;
+  @IsOptional() @Type(() => Date) @IsDate() installationSchedule?: Date;
+  @IsOptional() @IsBoolean() instantInstall?: boolean;
+  @IsOptional() @IsString() @MaxLength(100) serviceProvince?: string;
+  @IsOptional() @IsString() @MaxLength(100) serviceCity?: string;
+  @IsOptional() @IsString() @MaxLength(100) serviceBarangay?: string;
+  @IsOptional() @IsString() @MaxLength(300) serviceStreet?: string;
+  @IsOptional() @IsString() @MaxLength(50) convergeJoNumber?: string;
+  @IsOptional() @IsString() @MaxLength(2000) dispatchRemarks?: string;
+}
+
+export class TransitionDto {
+  @IsIn(JOB_ORDER_STATUSES) to!: JobOrderStatus;
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(2000) note?: string;
+  @IsOptional() @Type(() => Date) @IsDate() installationSchedule?: Date;
+  @IsOptional() @Type(() => Date) @IsDate() dispatchedAt?: Date;
+  @IsOptional() @Type(() => Date) @IsDate() completedAt?: Date;
+  @IsOptional() @Type(() => Date) @IsDate() activatedAt?: Date;
+  @IsOptional() @IsString() @MaxLength(50) napCode?: string;
+  @IsOptional() @IsInt() @Min(0) napPortNumber?: number;
+  @IsOptional() @IsString() @MaxLength(100) modemSerialNumber?: string;
+  @IsOptional() @IsString() @MaxLength(100) bundleBoxSerialNumber?: string;
+  @IsOptional() @IsString() @MaxLength(50) convergeJoNumber?: string;
+  @IsOptional() @IsString() @MaxLength(50) accountNumber?: string;
+  @IsOptional() @IsString() @MaxLength(100) plan?: string;
+  @IsOptional() @IsIn(QUALITY) qualityEvaluation?: (typeof QUALITY)[number];
+}
+
+export class HoldDto {
+  // null releases the hold.
+  @IsOptional() @IsIn(HOLD_REASONS) holdReason!: HoldReason | null;
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(2000) note?: string;
+}
+
+export class ListJobOrdersQuery {
+  @IsOptional() @IsIn(JOB_ORDER_STATUSES) status?: JobOrderStatus;
+  @IsOptional() @IsIn(JOB_ORDER_TYPES) type?: JobOrderType;
+  @IsOptional() @IsUUID() customerId?: string;
+  /** Keyset cursor: the last id of the previous page (ids are time-ordered UUID v7). */
+  @IsOptional() @IsUUID() after?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) limit?: number;
+}

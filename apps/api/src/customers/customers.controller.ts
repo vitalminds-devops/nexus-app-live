@@ -1,0 +1,34 @@
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import type { AuthUser } from '../auth/auth-user.js';
+import { CurrentUser, Permission } from '../auth/decorators.js';
+import { CreateCustomerDto, ListCustomersQuery, UpdateCustomerDto } from './customers.dto.js';
+import { CustomersService } from './customers.service.js';
+
+@Controller('customers')
+export class CustomersController {
+  constructor(private readonly customers: CustomersService) {}
+
+  @Permission('JOB_ORDERS', 'C')
+  @Post()
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateCustomerDto) {
+    return this.customers.create(user, dto);
+  }
+
+  @Permission('JOB_ORDERS', 'R')
+  @Get()
+  list(@CurrentUser() user: AuthUser, @Query() query: ListCustomersQuery) {
+    return this.customers.list(user, query);
+  }
+
+  @Permission('JOB_ORDERS', 'R')
+  @Get(':id')
+  get(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.customers.get(user, id);
+  }
+
+  @Permission('JOB_ORDERS', 'U')
+  @Patch(':id')
+  update(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateCustomerDto) {
+    return this.customers.update(user, id, dto);
+  }
+}

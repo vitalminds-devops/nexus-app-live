@@ -1,0 +1,57 @@
+// Must match the Prisma enums of the same names (checked by a test in the API). See 0002 and 0009.
+
+export const JOB_ORDER_TYPES = [
+  'ACTIVATION',
+  'REPAIR',
+  'MODEM_PULL_OUT',
+  'SITE_TRANSFER',
+  'RELOCATION',
+  'VISIT',
+  'REWIRING',
+  'IPTV',
+  'OSP',
+] as const;
+export type JobOrderType = (typeof JOB_ORDER_TYPES)[number];
+
+export const JOB_ORDER_STATUSES = [
+  'FOR_VERIFICATION',
+  'FOR_VALIDATION',
+  'FOR_CONFIRMATION',
+  'BLACKLISTED',
+  'FOR_DISPATCH',
+  'DISPATCHED',
+  'PENDING',
+  'RESCHEDULED',
+  'OVERSPAN',
+  'FULL_NAP',
+  'FOC_INSTALLED',
+  'ACTIVATED',
+  'RESOLVED',
+  'CANCELLED',
+] as const;
+export type JobOrderStatus = (typeof JOB_ORDER_STATUSES)[number];
+
+export const HOLD_REASONS = ['FOR_COMPLIANCE', 'FOR_PAYMENT', 'FOR_CALLBACK', 'CUSTOMER_RESCHEDULED', 'UNREACHABLE'] as const;
+export type HoldReason = (typeof HOLD_REASONS)[number];
+
+/** Statuses each hold reason may be used with (0002). Mirrors the job_orders_hold_reason_status CHECK. */
+export const HOLD_REASON_STATUSES: Record<HoldReason, readonly JobOrderStatus[]> = {
+  FOR_COMPLIANCE: ['FOR_VERIFICATION', 'FOR_VALIDATION'],
+  FOR_PAYMENT: ['FOR_CONFIRMATION'],
+  FOR_CALLBACK: ['FOR_CONFIRMATION'],
+  CUSTOMER_RESCHEDULED: ['FOR_CONFIRMATION'],
+  UNREACHABLE: ['FOR_CONFIRMATION'],
+};
+
+/** Number prefix for new job orders: {PREFIX}-{YYYYMMDD}-{NNNN} (0009). */
+export const JOB_ORDER_NUMBER_PREFIX: Record<JobOrderType, string> = {
+  ACTIVATION: 'ACT',
+  REPAIR: 'REP',
+  MODEM_PULL_OUT: 'MPO',
+  SITE_TRANSFER: 'STR',
+  RELOCATION: 'REL',
+  VISIT: 'VIS',
+  REWIRING: 'RWR',
+  IPTV: 'IPT',
+  OSP: 'OSP',
+};

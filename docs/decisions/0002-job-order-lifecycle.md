@@ -1,6 +1,6 @@
 # 0002: Job order lifecycle
 
-**Status:** PROPOSED (the main machine is decided; four return paths need business answers, see the end)
+**Status:** ACCEPTED (2026-11-21)
 
 ## Context
 
@@ -57,7 +57,7 @@ These are the values evidenced in `docs/audit/crm/FEATURES.md § F6` and `docs/a
 | `FOC_INSTALLED` | Dispatch | FOC Installed |
 | `ACTIVATED` | — (terminal) | Activated |
 | `RESOLVED` | — (terminal) | Resolved |
-| `CANCELLED` | — (terminal, see Q0002-3) | Cancelled |
+| `CANCELLED` | — (terminal; an ACTIVATION JO can be reopened, Q0002-3) | Cancelled |
 
 `hold_reason` (nullable enum), allowed only with these statuses:
 
@@ -110,7 +110,7 @@ stateDiagram-v2
 
 ### Transition table
 
-`ADMIN` (own tenant) and `SUPER_ADMIN` may perform every transition. They are left out of the table. "Sales roles" means `SALES_SUPPORT` plus `SALES_AGENT` if [0003](0003-roles-and-permissions.md) adds it, limited to its own JOs.
+`ADMIN` (own tenant) and `SUPER_ADMIN` may perform every transition. They are left out of the table. "Sales roles" means `SALES_SUPPORT` plus `SALES_AGENT` ([0003](0003-roles-and-permissions.md)), the agent limited to its own JOs.
 
 | from → to | Allowed roles | Side effects and server checks |
 |---|---|---|
@@ -157,7 +157,7 @@ The transition map lives once, in the API job-orders module. The web app asks `G
 
 ## Questions for you
 
-- **Q0002-1:** When an activation JO is Rescheduled in the field, should it go back to CX (`FOR_CONFIRMATION`) as the CRM API does, or to OMD as the trigger does today in production? Proposed: CX.
-- **Q0002-2:** When an activation JO hits Full Nap, where should it go? CRM API says Sales Admin (`FOR_VERIFICATION`). The trigger (production behaviour) says OMD. Proposed: OMD (`FOR_VALIDATION`).
-- **Q0002-3:** Is a field-cancelled activation JO final, or can OMD reopen it (legacy reuses cancelled JOs, `docs/audit/crm/WORKFLOWS.md § 1.4`)? Proposed: reopen allowed, by `SALES_SUPPORT`, back to `FOR_VALIDATION`.
-- **Q0002-4:** The CRM API sends FOC Installed back to CX for confirmation (`docs/audit/crm/WORKFLOWS.md § 2.3`). Is that a real business step, or a bug? Proposed: drop it. FOC Installed only moves to Activated.
+- **Q0002-1:** Answered 2026-11-21: CX (`FOR_CONFIRMATION`). Original question: When an activation JO is Rescheduled in the field, should it go back to CX (`FOR_CONFIRMATION`) as the CRM API does, or to OMD as the trigger does today in production? Proposed: CX.
+- **Q0002-2:** Answered 2026-11-21: OMD (`FOR_VALIDATION`). Original question: When an activation JO hits Full Nap, where should it go? CRM API says Sales Admin (`FOR_VERIFICATION`). The trigger (production behaviour) says OMD. Proposed: OMD (`FOR_VALIDATION`).
+- **Q0002-3:** Answered 2026-11-21: reopen allowed. Original question: Is a field-cancelled activation JO final, or can OMD reopen it (legacy reuses cancelled JOs, `docs/audit/crm/WORKFLOWS.md § 1.4`)? Proposed: reopen allowed, by `SALES_SUPPORT`, back to `FOR_VALIDATION`.
+- **Q0002-4:** Answered 2026-11-21: dropped. Original question: The CRM API sends FOC Installed back to CX for confirmation (`docs/audit/crm/WORKFLOWS.md § 2.3`). Is that a real business step, or a bug? Proposed: drop it. FOC Installed only moves to Activated.

@@ -1,0 +1,228 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { HOLD_REASON_STATUSES, JOB_ORDER_NUMBER_PREFIX, permissionScope, type HoldReason, type Role } from '@nexus/shared';
+import type { AuthUser } from '../auth/auth-user.js';
+import { rethrowUniqueViolation } from '../common/errors.js';
+import { tenantWhere } from '../common/tenant-scope.js';
+import type { JobOrderStatus, Prisma } from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import type { CreateJobOrderDto, HoldDto, ListJobOrdersQuery, TransitionDto } from './job-orders.dto.js';
+import { businessDay, nextNumber } from './numbers.js';
+import { allowedTargets, findTransition, TransitionError, type TransitionInput } from './transitions.js';
+
+const ADMINS: readonly Role[] = ['SUPER_ADMIN', 'ADMIN'];
+/** 0002: who may open a job order in each starting queue. */
+const CREATE_SALES_ROLES: readonly Role[] = [...ADMINS, 'SALES_SUPPORT', 'SALES_AGENT', 'BC_OFFICER'];
+const CREATE_DISPATCH_ROLES: readonly Role[] = [...ADMINS, 'BC_OFFICER', 'DISPATCH'];
+const SALES_ROLES: readonly Role[] = ['SALES_SUPPORT', 'SALES_AGENT'];
+
+const CUSTOMER_SUMMARY = { select: { id: true, firstName: true, lastName: true, accountNumber: true, status: true } } as const;
+
+@Injectable()
+export class JobOrdersService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async create(user: AuthUser, dto: CreateJobOrderDto) {
+    const customer = await this.prisma.customer.findFirst({
+      where: { AND: [{ id: dto.customerId }, tenantWhere(user)], deletedAt: null },
+      include: { tenant: true },
+    });
+    if (!customer) throw new BadRequestException('Unknown customer');
+    const tenant = customer.tenant;
+
+    // Close deals start in Sales; everything else, and instant installs, start in Dispatch.
+    const salesDeal = dto.type === 'ACTIVATION' && !dto.instantInstall;
+    if (!(salesDeal ? CREATE_SALES_ROLES : CREATE_DISPATCH_ROLES).includes(user.role)) throw new ForbiddenException();
+    const status: JobOrderStatus = salesDeal ? 'FOR_VERIFICATION' : 'FOR_DISPATCH';
+
+    if (salesDeal) {
+      const missing = (['plan', 'installationType', 'sourceOfSales', 'closedDealAt'] as const).filter((k) => !dto[k]);
+      if (!dto.planType && dto.plan?.trim().toUpperCase() !== 'S2S') missing.push('planType' as never);
+      if (missing.length) throw new BadRequestException(`Required for a close deal: ${missing.join(', ')}`);
+      // shortcut: per-role source-of-sales subsets and required KYC files arrive with the Phase 2 sales module (0002).
+      this.checkLeadWindow(tenant);
+    }
+
+    const agentId = await this.resolveAgent(user, customer.tenantId, dto.agentId);
+    const now = new Date();
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const joNumber = await nextNumber(tx, tenant.id, JOB_ORDER_NUMBER_PREFIX[dto.type], businessDay(now, tenant.timezone));
+        const jo = await tx.jobOrder.create({
+          data: {
+            ...dto,
+            agentId,
+            tenantId: tenant.id,
+            joNumber,
+            status,
+            source: dto.source ?? 'INTERNAL',
+            joAt: now,
+            serviceProvince: dto.serviceProvince ?? customer.province,
+            serviceCity: dto.serviceCity ?? customer.city,
+            serviceBarangay: dto.serviceBarangay ?? customer.barangay,
+            serviceStreet: dto.serviceStreet ?? customer.street,
+            createdById: user.id,
+            updatedById: user.id,
+          },
+        });
+        await tx.jobOrderStatusHistory.create({
+          data: { tenantId: tenant.id, jobOrderId: jo.id, toStatus: status, origin: 'NEXUS', createdById: user.id, createdAt: now },
+        });
+        return jo;
+      });
+    } catch (e) {
+      rethrowUniqueViolation(e, 'Job order number collision, retry');
+    }
+  }
+
+  list(user: AuthUser, q: ListJobOrdersQuery) {
+    return this.prisma.jobOrder.findMany({
+      where: {
+        AND: [this.scope(user), q.after ? { id: { lt: q.after } } : {}],
+        status: q.status,
+        type: q.type,
+        customerId: q.customerId,
+        deletedAt: null,
+      },
+      include: { customer: CUSTOMER_SUMMARY },
+      orderBy: { id: 'desc' },
+      take: Math.min(q.limit ?? 50, 200),
+    });
+  }
+
+  async get(user: AuthUser, id: string) {
+    const jo = await this.prisma.jobOrder.findFirst({
+      where: { AND: [{ id }, this.scope(user)], deletedAt: null },
+      include: { customer: CUSTOMER_SUMMARY },
+    });
+    if (!jo) throw new NotFoundException();
+    return jo;
+  }
+
+  async history(user: AuthUser, id: string) {
+    await this.get(user, id);
+    return this.prisma.jobOrderStatusHistory.findMany({
+      where: { jobOrderId: id },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      include: { createdBy: { select: { id: true, firstName: true, lastName: true } } },
+    });
+  }
+
+  async transitions(user: AuthUser, id: string) {
+    return allowedTargets(await this.get(user, id), user.role);
+  }
+
+  async transition(user: AuthUser, id: string, dto: TransitionDto) {
+    const { customer: _, ...jo } = await this.get(user, id);
+    const rule = findTransition(jo, dto.to, user.role);
+    if (rule === 'invalid') throw new ConflictException(`Cannot move from ${jo.status} to ${dto.to}`);
+    if (rule === 'forbidden') throw new ForbiddenException();
+
+    const { to, ...input } = dto as TransitionDto & TransitionInput;
+    const missing = (rule.requires ?? []).filter((k) => input[k] === undefined || input[k] === null);
+    if (missing.length) throw new BadRequestException(`Required: ${missing.join(', ')}`);
+
+    const now = new Date();
+    let effect;
+    try {
+      effect = rule.effect?.(jo, input, user.id, now) ?? { jobOrder: {} };
+    } catch (e) {
+      if (e instanceof TransitionError) throw new BadRequestException(e.message);
+      throw e;
+    }
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        // Conditional on the status we checked: a concurrent change makes this a 409, not last-write-wins.
+        const { count } = await tx.jobOrder.updateMany({
+          where: { id, status: jo.status },
+          data: { ...(effect.jobOrder as Prisma.JobOrderUncheckedUpdateManyInput), status: to, holdReason: null, updatedById: user.id },
+        });
+        if (count === 0) throw new ConflictException('The job order changed meanwhile; reload and retry');
+        if (effect.customer) {
+          await tx.customer.update({ where: { id: jo.customerId }, data: { ...effect.customer, updatedById: user.id } });
+        }
+        await tx.jobOrderStatusHistory.create({
+          data: {
+            tenantId: jo.tenantId,
+            jobOrderId: id,
+            fromStatus: jo.status,
+            toStatus: to,
+            fromHoldReason: jo.holdReason,
+            note: input.note,
+            origin: 'NEXUS',
+            createdById: user.id,
+            createdAt: now,
+          },
+        });
+        return tx.jobOrder.findUniqueOrThrow({ where: { id }, include: { customer: CUSTOMER_SUMMARY } });
+      });
+    } catch (e) {
+      rethrowUniqueViolation(e, 'Account number already belongs to another customer');
+    }
+  }
+
+  /** Puts a job order on hold inside its queue, or releases it (0002 hold_reason). */
+  async hold(user: AuthUser, id: string, dto: HoldDto) {
+    const jo = await this.get(user, id);
+    const reason = dto.holdReason ?? null;
+    if (reason === jo.holdReason) return jo;
+
+    // FOR_COMPLIANCE is a Sales/OMD hold; the others are CX holds.
+    const governing: HoldReason | null = reason ?? jo.holdReason;
+    const roles: readonly Role[] = governing === 'FOR_COMPLIANCE' ? ['SALES_SUPPORT'] : ['SALES_SUPPORT', 'BC_OFFICER'];
+    if (!ADMINS.includes(user.role) && !roles.includes(user.role)) throw new ForbiddenException();
+    if (reason && !HOLD_REASON_STATUSES[reason].includes(jo.status)) {
+      throw new ConflictException(`${reason} is not allowed in ${jo.status}`);
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.jobOrder.updateMany({
+        where: { id, status: jo.status, holdReason: jo.holdReason },
+        data: { holdReason: reason, updatedById: user.id },
+      });
+      if (count === 0) throw new ConflictException('The job order changed meanwhile; reload and retry');
+      await tx.jobOrderStatusHistory.create({
+        data: {
+          tenantId: jo.tenantId,
+          jobOrderId: id,
+          fromStatus: jo.status,
+          toStatus: jo.status,
+          fromHoldReason: jo.holdReason,
+          toHoldReason: reason,
+          note: dto.note,
+          origin: 'NEXUS',
+          createdById: user.id,
+        },
+      });
+      return tx.jobOrder.findUniqueOrThrow({ where: { id }, include: { customer: CUSTOMER_SUMMARY } });
+    });
+  }
+
+  /** JOB_ORDERS read scope (0003): SALES_AGENT sees the JOs they own; TECHNICIAN the ones assigned to them. */
+  private scope(user: AuthUser): Prisma.JobOrderWhereInput {
+    if (permissionScope(user.role, 'JOB_ORDERS', 'R') !== 'own') return tenantWhere(user);
+    if (user.role === 'SALES_AGENT') return { AND: [tenantWhere(user), { agentId: user.id }] };
+    // shortcut: technician assignment comes with crews in Phase 3; until then technicians see none.
+    return { id: { in: [] } };
+  }
+
+  private async resolveAgent(user: AuthUser, tenantId: string, requested?: string): Promise<string | null> {
+    if (user.role === 'SALES_AGENT') return user.id;
+    if (!requested) return SALES_ROLES.includes(user.role) ? user.id : null;
+    const agent = await this.prisma.user.findFirst({
+      where: { id: requested, tenantId, role: { in: [...SALES_ROLES] }, isActive: true, deletedAt: null },
+    });
+    if (!agent) throw new BadRequestException('agentId must be an active sales user of the tenant');
+    return agent.id;
+  }
+
+  /** Optional per-tenant window for opening close deals (legacy hardcoded 08:00–22:00). */
+  private checkLeadWindow(tenant: { timezone: string; leadWindowStart: Date | null; leadWindowEnd: Date | null }) {
+    if (!tenant.leadWindowStart || !tenant.leadWindowEnd) return;
+    const hhmm = (d: Date) => d.toISOString().slice(11, 16);
+    const now = new Intl.DateTimeFormat('en-GB', { timeZone: tenant.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+    if (now < hhmm(tenant.leadWindowStart) || now >= hhmm(tenant.leadWindowEnd)) {
+      throw new BadRequestException(`Close deals can only be created between ${hhmm(tenant.leadWindowStart)} and ${hhmm(tenant.leadWindowEnd)}`);
+    }
+  }
+}

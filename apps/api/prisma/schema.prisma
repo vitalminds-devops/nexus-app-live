@@ -35,6 +35,9 @@ enum JobOrderType {
   MODEM_PULL_OUT
   SITE_TRANSFER
   RELOCATION
+  VISIT
+  REWIRING
+  IPTV
   OSP
 }
 
