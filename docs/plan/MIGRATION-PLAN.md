@@ -3,6 +3,8 @@
 Citation shorthand: `[C:FILE §x]` = `docs/audit/crm/FILE.md § x`, `[I:FILE §x]` = `docs/audit/inventory/FILE.md § x`.
 Feature IDs: **C-F#** = CRM feature [C:FEATURES], **I-F#** = Inventory feature [I:FEATURES].
 
+The web UI for every phase is planned in [WEB-UI.md](WEB-UI.md) (screens, build order, API gaps), with the visual language in [DESIGN-SYSTEM.md](../design/DESIGN-SYSTEM.md). It is built before Phase 7 because Cutover A needs the Phase 1–3 screens.
+
 How and when users switch to Nexus is set in [0012](../decisions/0012-cutover-strategy.md) (proposed): Phases 1–2 run only as rehearsal imports; Phases 1–3 go live together at Cutover A; later phases go live one by one.
 
 ## Phase overview

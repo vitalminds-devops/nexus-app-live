@@ -2,7 +2,7 @@
 
 Multi-tenant, white-label operations platform for MSPs (internet service providers). It replaces two legacy systems: the CRM (`crm-nextjs`) and the Inventory system (MSP-IVS). Verifi is **out of scope** until further notice.
 
-Read `docs/` before designing or building any module. The legacy audits describe what exists today. The decisions record what Nexus does instead.
+Read `docs/` before designing or building any module; web screens follow `docs/design/DESIGN-SYSTEM.md` and `docs/plan/WEB-UI.md`. The legacy audits describe what exists today. The decisions record what Nexus does instead.
 
 ## Stack
 
@@ -26,7 +26,9 @@ docs/
   audit/crm/            Legacy CRM audit (frozen, do not edit)
   audit/inventory/      Legacy Inventory audit (frozen, do not edit)
   decisions/            One file per decision: NNNN-short-title.md
-  plan/                 MIGRATION-PLAN.md, DATA-MAPPING.md
+  plan/                 MIGRATION-PLAN.md, DATA-MAPPING.md, WEB-UI.md
+  design/               DESIGN-SYSTEM.md (tokens, components, layouts for apps/web)
+  ui-mockup/, logo/     Reference mockups and platform logos
 docker-compose.yml
 ```
 

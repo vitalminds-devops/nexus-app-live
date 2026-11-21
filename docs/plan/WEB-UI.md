@@ -1,0 +1,165 @@
+# Nexus web UI plan
+
+Screens for `apps/web`, how they map to the API built in Phases 1–6, and the order to build them. The visual language (tokens, components, layouts) is in [`docs/design/DESIGN-SYSTEM.md`](../design/DESIGN-SYSTEM.md); the mockups are in [`docs/ui-mockup/`](../ui-mockup/).
+
+Status 2026-11-22: the API for Phases 1–6 is built and tested; `apps/web` is still the empty Next.js scaffold. Every phase in [MIGRATION-PLAN](MIGRATION-PLAN.md) lists its web UI as open. Cutover A ([0012](../decisions/0012-cutover-strategy.md)) needs the Phase 1–3 screens, so the UI comes before Phase 7.
+
+## 1. Architecture
+
+| Concern | Rule |
+|---|---|
+| Talking to the API | HTTP only (`CLAUDE.md § Structure`). One fetch wrapper adds `Authorization: Bearer`, retries once after `POST /auth/refresh` on a 401, and turns API errors into `{ status, message }`. No imports from `apps/api`. |
+| Session ([0005](../decisions/0005-auth.md)) | Access token in memory only (never `localStorage`). On load the app calls `POST /auth/refresh` (the `nx_rt` HttpOnly cookie) to get a token, then `GET /auth/me`. Logout calls `POST /auth/logout`. |
+| First login | If `/auth/me` says the password must change, every route redirects to the change-password screen until it's done (`POST /auth/change-password`). |
+| Permissions | Navigation, buttons and routes read `permissionScope(role, module, action)` from `@nexus/shared`, the same matrix the API enforces (CRM D23). The tenant's role restrictions narrow it further; `/auth/me` must return them (§ 6). Hiding is convenience: the API still answers 403. |
+| Landing page | By role, not one page for all (Inventory P2-2): § 3. |
+| Rendering | App Router. Route groups `(auth)` for login and password change, `(app)` for the shell, `(field)` for the technician layout. Data is fetched on the client, because the token lives in the browser's memory and never reaches the Next.js server. |
+| Server state | Proposed: TanStack Query (caching, retries, invalidation after mutations). Tables: TanStack Table under shadcn `table`. Forms: shadcn `form` (react-hook-form) with validation that mirrors the API DTOs. Decide when the shell is built; each is one dependency. |
+| Tenant | Regular users see their own tenant. `SUPER_ADMIN` has no tenant ([0004](../decisions/0004-tenancy.md)) and picks one from a switcher in the header; the choice is sent as `tenantId` where the API asks for it. |
+| Times | Shown in the tenant's timezone (`tenants.timezone`). "Today", "this day's board" and collection days are business days in that zone, as the API computes them. |
+| Money | Decimal strings from the API, formatted for display only (DESIGN-SYSTEM § 8). |
+| Files | Uploaded as `multipart/form-data`; downloaded through the API's authenticated file routes (0006), never by a public URL. |
+
+## 2. Mockup → Nexus
+
+| Mockup | Nexus screen | Module (0003) |
+|---|---|---|
+| Login | Login (form changes in DESIGN-SYSTEM § 9) | Auth |
+| Dashboard | Role landing now; real dashboards in Phase 7 | Reports |
+| Customers (list + detail panel) | Customers | Job orders / Sales |
+| Inventory (KPIs, table, stock overview panel) | Warehouse → Stock | Warehouse |
+| Orders | Job orders | Job orders |
+| Payments | Collections → Payments | Collections |
+| Purchases | Warehouse → Deliveries | Warehouse |
+| Suppliers | Not in scope | |
+| Analytics, Reports | Phase 7 | Reports |
+| Notifications, Help & support | Hidden (DESIGN-SYSTEM § 9) | |
+| Settings | Settings (users, role restrictions, reference data, tenant) | Settings |
+
+## 3. Navigation by role
+
+A nav item is shown when the role has `R` on its module (0003 matrix), minus the tenant's restrictions. Landing page = first row marked ★.
+
+| Nav item | SUPER_ADMIN | ADMIN | SALES_SUPPORT | SALES_AGENT | DISPATCH | BC_OFFICER | TECHNICIAN | INVENTORY_STAFF | VIEWER |
+|---|---|---|---|---|---|---|---|---|---|
+| Dashboard (Phase 7) | ★ | ★ | | | | | | | ★ |
+| Sales (leads, queues) | ✓ | ✓ | ★ | ★ (own) | ✓ (own) | ✓ | | | ✓ |
+| Customers | ✓ | ✓ | ✓ | ✓ (own) | ✓ | ✓ | | ✓ | ✓ |
+| Job orders | ✓ | ✓ | ✓ | ✓ (own) | ✓ | ✓ | | ✓ | ✓ |
+| Dispatch (board, crews) | ✓ | ✓ | ✓ | | ★ | ✓ | | ✓ | ✓ |
+| Warehouse | ✓ | ✓ | | | ✓ | | | ★ | ✓ |
+| Business center | ✓ | ✓ | ✓ | | ✓ | ★ | | | ✓ |
+| Collections | ✓ | ✓ | | | | ✓ | | | ✓ |
+| Outages | ✓ | ✓ | ✓ | | ✓ | ✓ | | | ✓ |
+| Settings | ✓ | ✓ | ✓ (reference data) | | | | | | |
+| Tenants | ✓ | | | | | | | | |
+| Today (field layout) | | | | | | | ★ | | |
+
+Until Phase 7 ships dashboards, ADMIN, SUPER_ADMIN and VIEWER land on Job orders.
+
+## 4. Screens
+
+Build order follows go-live order: the shell, then everything Cutover A needs, then the modules that go live one by one. Each line names the API it uses.
+
+### UI-1 Shell and auth (Phase 1)
+
+| Screen | API | Notes |
+|---|---|---|
+| Login | `POST /auth/login` | Login mockup. "Email or username". Shows the lockout message from the API. Nexus logo (the tenant is unknown before login). |
+| Change password (first login, and from the user menu) | `POST /auth/change-password` | Current password required. Shows the password policy errors from the API. |
+| App shell | `GET /auth/me` | Sidebar, header, user menu, tenant logo, role-filtered nav, SUPER_ADMIN tenant switcher. |
+| 403, 404, error pages | | Plain, with a way back to the landing page. |
+
+### UI-2 Sales (Phase 2)
+
+| Screen | API |
+|---|---|
+| Customers list + detail panel (customers mockup) | `GET/POST/PATCH /customers`, `GET /job-orders?customerId=`, KYC files under `/customers/:id/kyc-files` |
+| Leads list, lead form | `GET/POST/PATCH /leads` |
+| Close deal (form + KYC checklist from the plan's `required_kyc_kinds`) | `POST /leads/:id/close-deal` |
+| Verification, validation, confirmation queues | `GET /job-orders?status=…&holdReason=…`, `POST /job-orders/:id/transitions`, `POST /job-orders/:id/hold` |
+| Reference pickers | `/plans`, `/sales-sources`, `/isp-providers`, `/sales-teams`, `/external-agents` |
+
+### UI-3 Dispatch and field (Phase 3) → Cutover A
+
+| Screen | API |
+|---|---|
+| Job orders list (filters: status, type, hold) and detail | `GET /job-orders`, `/:id`, `/:id/history`, `/:id/transitions` (buttons come from the allowed targets) |
+| Transition dialogs (dispatch with crew, field result, activation with account no., NAP, serials) | `POST /job-orders/:id/transitions`, `PUT /job-orders/:id/dispatch` |
+| For-dispatch queue | `GET /job-orders?status=FOR_DISPATCH` |
+| Dispatch board by day: sequence (drag to reorder), municipality group | `GET /dispatches?date=`, `PUT /dispatches/sequence`, `PATCH /dispatches/:id` |
+| Crews | `GET/POST/PATCH /crews` |
+| JO tabs: dispatch attempts, contact attempts, attachments, modem pull-out | `/job-orders/:id/dispatches`, `/contact-attempts`, `/attachments`, `/modem-pull-out` |
+| Technician: today's job orders, job detail, attachments (field layout, phone first) | `GET /technician/today`, JO detail and attachments |
+
+### UI-4 Warehouse (Phase 4)
+
+| Screen | API |
+|---|---|
+| Stock (inventory mockup): KPIs, balances table, stock overview panel, recent movements | `GET /stock/summary`, `/stock/balances`, `/stock/movements` |
+| Materials, units, categories, locations | reference data routes |
+| Serials, reels | `GET /serials`, `/reels` |
+| Deliveries (with documents), transfers, adjustments | `/deliveries` (+ `/files`), `POST /transfers`, `POST /stock-adjustments` (transfers and adjustments are listed through `/stock/movements`) |
+| Usage encoding on a JO, reversal | `/job-orders/:id/usage`, `/usage/reverse` |
+| Pull-out receipt, terminated-subscriber recoveries | `POST /job-orders/:id/modem-pull-out/receive`, `/terminated-subscriber-recoveries` |
+| Tools; technician tool declarations (field layout) | `/tools`, `/tool-declarations` |
+
+### UI-5 Business center (Phase 5)
+
+| Screen | API |
+|---|---|
+| Communication logs: list, create (customer search, channel, service type, concern, action, status; job-order section appears when status is For JO) | `/communication-logs`, `/log-options` |
+| Outbound ADS/PDS: customer lists and call log | `GET /customers?status=ADS|PDS`, `/outbound-calls` |
+| Surveys: eligible JOs queue, survey form (nine ratings, shown only when Contacted) | `/surveys/eligible-job-orders`, `/surveys` |
+| CX logs, inquiries | `/cx-logs`, `/inquiries` |
+| Outages | `/outages` |
+
+### UI-6 Collections (Phase 6)
+
+| Screen | API |
+|---|---|
+| Payments list and form (net amount preview, bank required for types that need it) | `/payments` |
+| IBAS imports: upload with collection day, result (imported / skipped), rows | `/ibas-imports`, `/ibas-rows` |
+| Collection day: three totals with match flags, manual total, notes, evidence files, Verify / Approve / Reopen buttons by role and state | `/collection-days/:date` and its actions |
+
+### UI-7 Settings
+
+| Screen | API |
+|---|---|
+| Users (create, edit, deactivate, reset password) | `/users` |
+| Role restrictions per tenant | `GET/PUT /role-restrictions` |
+| Reference data and log options (one screen per list) | reference data routes |
+| Tenant: name, branding (colour with contrast check, logo), timezone, service area, lead window | `/tenants/:id` |
+| Tenants (SUPER_ADMIN) | `/tenants` |
+
+## 5. Lists and paging
+
+Nexus lists page with a cursor (`after` = last id, `limit` ≤ 200) and return no total count. The mockups' "Showing 1–10 of 242" and numbered pages assume totals. The UI uses:
+- **Previous / Next** (keeping the cursors it has seen) for logs, job orders, payments and other growing lists.
+- **Client-side paging** only for small reference lists (plans, crews, options) that the API returns whole.
+
+Filtering and search always go to the server (CRM D16, D17: legacy lists were capped and filtered in the browser).
+
+## 6. API gaps the UI needs
+
+| Gap | Needed by | Proposal |
+|---|---|---|
+| `/auth/me` returns the user, role and `mustChangePassword`, but not the tenant (name, logo, colour, timezone) or the tenant role restrictions | Shell, permissions | Add both to the response |
+| Tenant logo download | Shell | Authenticated `GET /tenants/:id/logo` (0006), upload on the tenant settings screen |
+| Customers list is capped at 100, no cursor | Customers | Add keyset paging like the other lists (the code's own `shortcut:` comment) |
+| Customer summary (JO count, last JO, payments total) | Customer detail panel | One `GET /customers/:id/summary`, or compose from existing lists |
+| Global search (`⌘K`) across customers and JOs | Shell | `GET /search?q=` returning a few of each; until then the box searches customers only |
+| Totals for KPI cards outside the warehouse | Landing pages | Phase 7 dashboards |
+| Low-stock threshold | Stock badges | Per-material threshold as tenant data, if the business wants it |
+
+## 7. Not in the web UI
+
+- Self-service password reset, MFA, notifications (MIGRATION-PLAN § Not planned).
+- NAP port registry and map (deferred 2026-11-22).
+- Import/Export buttons except where the API supports them (IBAS import now; Excel exports come with Phase 7 reports).
+
+## 8. Open questions
+
+- **QUI-1:** Before login, which brand does the login page show? Users are unique across tenants, so the tenant is unknown until login. Proposed: the Nexus logo; per-tenant login pages would need a subdomain or slug in the URL, which no decision covers.
+- **QUI-2:** Does the business want the mockups' customer fields (credit limit, payment terms, tax ID, assigned to)? None exists in the data model or in the legacy audit. Proposed: leave them out.
+- **QUI-3:** Mobile scope: only the technician screens, or also dispatch (crews on the road)? Proposed: technician screens phone-first, everything else desktop-first and usable on a tablet.
