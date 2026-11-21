@@ -109,8 +109,9 @@ Conflicts the report lists:
 | CRM `partners` (text) | — | dropped | Legacy dual-write [C:DATABASE §3] |
 | CRM `call_card_tracker.agent` | `agent_id` | via user map | |
 | CRM `call_card_tracker.freelance_id` | `external_agent_id` | Phase 2 | |
-| CRM `call_card_tracker.plan`, `plan_type` | `plan`, `plan_type` | Inventory value wins if it later edited them [I:WORKFLOWS §W6] | Inventory stores `plan|type` pipe strings [I:DATABASE §8 #2] → split |
-| CRM `call_card_tracker.installation_type`, `source_of_sales`, `is_complementary`, `installation_schedule`, `instant_installation`, `datetime_of_closed_deal` | `installation_type`, `source_of_sales`, `is_complementary`, `installation_schedule`, `instant_install`, `closed_deal_at` | Manila → UTC | |
+| CRM `call_card_tracker.plan`, `plan_type` | `plan_id` (via `plans` by family + name) | Inventory value wins if it later edited them [I:WORKFLOWS §W6]; unmatched names reported | Inventory stores `plan|type` pipe strings [I:DATABASE §8 #2] → split |
+| CRM `call_card_tracker.source_of_sales` | `sales_source_id` (via `sales_sources` by name) | | Unmatched names reported |
+| CRM `call_card_tracker.installation_type`, `is_complementary`, `installation_schedule`, `instant_installation`, `datetime_of_closed_deal` | `installation_type`, `is_complementary`, `installation_schedule`, `instant_install`, `closed_deal_at` | Manila → UTC | |
 | CRM `sales_verified_by/at`, `omd_validated_by/at`, `cx_called_by/at` | `verified_*`, `validated_*`, `confirmed_*` | via user map | No FK in legacy [C:DATABASE §2.2] |
 | CRM `province/city/barangay` / Inventory address fields | `service_*` | Inventory wins when set | |
 | CRM / Inventory `datetime_of_dispatch`, `datetime_of_completion`, `datetime_of_activation` | `dispatched_at`, `completed_at`, `activated_at` | Inventory wins; zero dates → NULL | [I:DATABASE §8 #1] |

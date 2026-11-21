@@ -10,6 +10,7 @@ const hours = (h: number) => new Date(T0.getTime() + h * 3_600_000);
 
 // Every field any transition may require, consistent with the seeded dates below.
 let accountSeq = 0;
+let planA = '';
 const fullInput = () => ({
   note: 'because',
   installationSchedule: hours(48).toISOString(),
@@ -22,7 +23,7 @@ const fullInput = () => ({
   bundleBoxSerialNumber: 'BOX-1',
   convergeJoNumber: 'CV-1',
   accountNumber: `ACC-${++accountSeq}`,
-  plan: 'Fiber 100',
+  planId: planA,
   qualityEvaluation: 'STANDARD',
 });
 
@@ -33,6 +34,7 @@ describe('job orders (0002, 0009)', () => {
   let tenantB: string;
   let customerA: string;
   let customerB: string;
+  let sourceA: string;
   const users = {} as Record<Role, { id: string; auth: string }>;
   let adminB: string;
   let seq = 0;
@@ -56,6 +58,10 @@ describe('job orders (0002, 0009)', () => {
       });
     customerA = (await customer(tenantA)).id;
     customerB = (await customer(tenantB)).id;
+    planA = (
+      await prisma.plan.create({ data: { tenantId: tenantA, family: 'Fiber', name: 'Fiber 100', createdById: root.id, updatedById: root.id } })
+    ).id;
+    sourceA = (await prisma.salesSource.create({ data: { tenantId: tenantA, name: 'Walk-in', createdById: root.id, updatedById: root.id } })).id;
   });
   afterAll(() => app.close());
 
@@ -124,10 +130,9 @@ describe('job orders (0002, 0009)', () => {
         .send({
           type: 'ACTIVATION',
           customerId: customerA,
-          plan: 'Fiber 100',
-          planType: 'Residential',
+          planId: planA,
           installationType: 'New',
-          sourceOfSales: 'Walk-in',
+          salesSourceId: sourceA,
           closedDealAt: new Date().toISOString(),
           agentId: users.SALES_SUPPORT.id,
         })
@@ -141,11 +146,11 @@ describe('job orders (0002, 0009)', () => {
     it('rejects incomplete close deals and close deals from Dispatch', async () => {
       const auth = users.SALES_SUPPORT.auth;
       const res = await http().post('/job-orders').set('Authorization', auth).send({ type: 'ACTIVATION', customerId: customerA }).expect(400);
-      expect(res.body.message).toMatch(/plan, installationType, sourceOfSales, closedDealAt, planType/);
+      expect(res.body.message).toMatch(/planId, installationType, salesSourceId, closedDealAt/);
       await http()
         .post('/job-orders')
         .set('Authorization', users.DISPATCH.auth)
-        .send({ type: 'ACTIVATION', customerId: customerA, plan: 'S2S', installationType: 'x', sourceOfSales: 'x', closedDealAt: new Date() })
+        .send({ type: 'ACTIVATION', customerId: customerA, planId: planA, installationType: 'x', salesSourceId: sourceA, closedDealAt: new Date() })
         .expect(403);
     });
 

@@ -174,10 +174,10 @@ Index: `(tenant_id, last_name, first_name)`.
 | jo_at | timestamptz | NOT NULL | Legacy `datetime_of_jo` |
 | **Sales** | | | NULL for non-sales types |
 | agent_id | uuid | FK users, NULL | Sales owner. "Own records" check uses it. |
-| external_agent_id | uuid | NULL | FK to `external_agents` (Later) |
-| plan, plan_type | text | NULL | shortcut: text like legacy; becomes FK to `plans` when the catalogue exists |
+| external_agent_id | uuid | FK external_agents, NULL | Phase 2 |
+| plan_id | uuid | FK plans, NULL | Phase 2. Replaces the legacy `plan` (family) + `plan_type` (SKU) text pair: a plan row is the SKU and carries its family. |
 | installation_type | text | NULL | Legacy values not listed in the audit |
-| source_of_sales | text | NULL | 12 legacy values (CHECK in CRM, list not in audit). Becomes an enum after data profiling. |
+| sales_source_id | uuid | FK sales_sources, NULL | Phase 2. The 12 legacy values become per-tenant rows (list not in audit). |
 | is_complementary | boolean | NOT NULL, default false | |
 | closed_deal_at | timestamptz | NULL | |
 | installation_schedule | timestamptz | NULL | |
@@ -266,15 +266,16 @@ Indexes: `(tenant_id, created_at)`, `(entity, entity_id)`.
 
 Key fields only. Every table also gets `id`, `tenant_id` and the audit columns from Conventions.
 
-### Sales (Phase 2)
+### Sales (Phase 2, built 2026-11-21; see `apps/api/prisma/schema.prisma` for the full fields)
 
 | Entity | Key fields | Notes |
 |---|---|---|
-| leads | customer_id, agent_id, external_agent_id, agent_status (Leads, Opportunity, Financial Concern, Not Interested, Connected with Other ISP, Others), existing_isp_id, remarks, job_order_id (set on close deal) | Call cards that are not (yet) close deals. Legacy `call_card_tracker` (`docs/audit/crm/WORKFLOWS.md § 1.2`). |
+| leads | customer_id, agent_id, external_agent_id, status (LEAD, OPPORTUNITY, FINANCIAL_CONCERN, NOT_INTERESTED, CONNECTED_WITH_OTHER_ISP, OTHERS), existing_isp_id, remarks, job_order_id (set on close deal) | Call cards that are not (yet) close deals. Legacy `call_card_tracker` (`docs/audit/crm/WORKFLOWS.md § 1.2`). |
 | sales_teams | name (unique per tenant) | [0011](../decisions/0011-teams-and-workforce.md) |
 | external_agents | first_name, last_name, sales_step, sales_team_id, is_active | Freelance agents, no login (Q0011-1) |
 | isp_providers | name (unique per tenant), is_active | |
-| plans | code, family (Bida/FiberX/SME/S2S…), name, points, is_active | Replaces the frontend SKU list, `plan_points` and the plan CHECK |
+| plans | family, name (unique per tenant), points, required_kyc_kinds (FileKind[]), is_active | Replaces the frontend SKU list, `plan_points` and the plan CHECK. `required_kyc_kinds` replaces the hardcoded "KYC unless S2S" rule: S2S plans have none, SME plans add BUDGET_ALLOCATION. |
+| sales_sources | name (unique per tenant), roles (Role[]; empty = any role that may close deals), is_active | Source of sales as data. `roles` replaces the legacy BC Officer and agent subsets, enforced on the server (0002). |
 | files | owner_type, owner_id, kind, original_name, mime_type, size_bytes, sha256, storage_key, deleted_at | [0006](../decisions/0006-file-storage.md). KYC files are `owner_type = CUSTOMER_KYC`. |
 
 ### Dispatch and field (Phase 3)

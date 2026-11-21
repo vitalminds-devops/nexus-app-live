@@ -1,4 +1,5 @@
 import type { INestApplication, Type } from '@nestjs/common';
+import { InMemoryDisk, STORAGE_MODULE_OPTIONS } from '@nestjs/storage';
 import { Test } from '@nestjs/testing';
 import bcrypt from 'bcryptjs';
 import request from 'supertest';
@@ -14,13 +15,18 @@ export const testEnv: Env = {
   cookieDomain: 'localhost',
   webOrigin: 'http://localhost:3001',
   port: 0,
+  s3: { bucket: 'test', accessKeyId: 'test', secretAccessKey: 'test' },
 };
 
 export async function createApp(extraControllers: Type[] = []): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule.forRoot(testEnv)],
     controllers: extraControllers,
-  }).compile();
+  })
+    // Uploads go to memory; S3 itself is the storage library's concern.
+    .overrideProvider(STORAGE_MODULE_OPTIONS)
+    .useValue({ disks: { private: new InMemoryDisk() } })
+    .compile();
   const app = moduleRef.createNestApplication();
   configureApp(app, testEnv);
   await app.init();

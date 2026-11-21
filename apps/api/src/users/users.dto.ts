@@ -1,4 +1,4 @@
-import { ROLES, type Role } from '@nexus/shared';
+import { ROLES, SALES_STEPS, type Role, type SalesStep } from '@nexus/shared';
 import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength } from 'class-validator';
 import { OmitOnly } from '../common/validation.js';
 
@@ -12,6 +12,11 @@ export class UpdateUserDto {
   @IsOptional() @IsString() @MaxLength(100) position?: string | null;
   @IsOptional() @IsString() @MaxLength(100) department?: string | null;
   @IsOptional() @IsString() @MaxLength(30) mobileNumber?: string | null;
+  // Sales workforce attributes (0011).
+  @IsOptional() @IsUUID() salesTeamId?: string | null;
+  @IsOptional() @IsIn(SALES_STEPS) salesStep?: SalesStep | null;
+  @IsOptional() @IsString() @MaxLength(50) employmentType?: string | null;
+  @IsOptional() @IsString() @MaxLength(100) office?: string | null;
   @OmitOnly() @IsBoolean() isActive?: boolean;
 }
 

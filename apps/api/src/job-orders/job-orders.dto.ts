@@ -11,10 +11,10 @@ export class CreateJobOrderDto {
   @IsOptional() @IsIn(SOURCES) source?: (typeof SOURCES)[number];
   // Sales owner. Forced to the caller for SALES_AGENT.
   @IsOptional() @IsUUID() agentId?: string;
-  @IsOptional() @IsString() @MaxLength(100) plan?: string;
-  @IsOptional() @IsString() @MaxLength(100) planType?: string;
+  @IsOptional() @IsUUID() externalAgentId?: string;
+  @IsOptional() @IsUUID() planId?: string;
   @IsOptional() @IsString() @MaxLength(100) installationType?: string;
-  @IsOptional() @IsString() @MaxLength(100) sourceOfSales?: string;
+  @IsOptional() @IsUUID() salesSourceId?: string;
   @IsOptional() @IsBoolean() isComplementary?: boolean;
   @IsOptional() @Type(() => Date) @IsDate() closedDealAt?: Date;
   @IsOptional() @Type(() => Date) @IsDate() installationSchedule?: Date;
@@ -40,7 +40,7 @@ export class TransitionDto {
   @IsOptional() @IsString() @MaxLength(100) bundleBoxSerialNumber?: string;
   @IsOptional() @IsString() @MaxLength(50) convergeJoNumber?: string;
   @IsOptional() @IsString() @MaxLength(50) accountNumber?: string;
-  @IsOptional() @IsString() @MaxLength(100) plan?: string;
+  @IsOptional() @IsUUID() planId?: string;
   @IsOptional() @IsIn(QUALITY) qualityEvaluation?: (typeof QUALITY)[number];
 }
 
@@ -52,6 +52,7 @@ export class HoldDto {
 
 export class ListJobOrdersQuery {
   @IsOptional() @IsIn(JOB_ORDER_STATUSES) status?: JobOrderStatus;
+  @IsOptional() @IsIn(HOLD_REASONS) holdReason?: HoldReason;
   @IsOptional() @IsIn(JOB_ORDER_TYPES) type?: JobOrderType;
   @IsOptional() @IsUUID() customerId?: string;
   /** Keyset cursor: the last id of the previous page (ids are time-ordered UUID v7). */

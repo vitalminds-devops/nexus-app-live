@@ -14,7 +14,7 @@ export interface TransitionInput {
   bundleBoxSerialNumber?: string;
   convergeJoNumber?: string;
   accountNumber?: string;
-  plan?: string;
+  planId?: string;
   qualityEvaluation?: QualityEvaluation;
 }
 
@@ -127,10 +127,10 @@ export const TRANSITIONS: readonly TransitionRule[] = [
     to: 'FOC_INSTALLED',
     roles: ['DISPATCH'],
     activation: true,
-    requires: ['completedAt', 'plan', 'qualityEvaluation'],
+    requires: ['completedAt', 'planId', 'qualityEvaluation'],
     // shortcut: substandard item details arrive with job_order_quality_items in Phase 3.
     effect: (jo, i) =>
-      set({ completedAt: after(jo.dispatchedAt, i.completedAt!, 'completedAt'), plan: i.plan, qualityEvaluation: i.qualityEvaluation }),
+      set({ completedAt: after(jo.dispatchedAt, i.completedAt!, 'completedAt'), planId: i.planId, qualityEvaluation: i.qualityEvaluation }),
   },
   {
     from: ['DISPATCHED', 'FOC_INSTALLED'],

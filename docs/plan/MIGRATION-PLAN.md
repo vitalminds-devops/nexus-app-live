@@ -36,6 +36,7 @@ flowchart LR
 |---|---|
 | **Modules** | Leads (call cards that are not close deals). Close deal → JO. Verification, OMD and CX queues (status queries). KYC uploads with private storage ([0006](../decisions/0006-file-storage.md)). Customers full ([0007](../decisions/0007-customer-identity.md)), account-number entry after activation. Sales teams, external agents ([0011](../decisions/0011-teams-and-workforce.md)). ISP providers. Plan catalogue. |
 | **Depends on** | Phase 1. Q0007-1 (CRM `subscribers` DDL), Q0011-1, Q0006-1 (retention; until answered nothing is purged). |
+| **Status** | 2026-11-21: built on the proposed defaults (external agents without login, purge nothing): plans, sales sources, ISP providers, sales teams, external agents, user workforce fields, leads + close deal, KYC upload/download/soft delete, queue filters (`status`, `holdReason`). **Open:** full customers and account-number entry (wait on Q0007-1, Q0007-2); the Phase 1 importer (waits on production schema introspection); web UI. |
 | **Data import** | Rehearsal: call cards → leads/JOs, `client_requirements` files → bucket, teams, freelance agents, ISP providers, plans. |
 | **Replaces** | C-F1 Call Card Tracker, C-F2 Sales verification, C-F3 OMD validation, C-F4 CX confirmation and JO creation, C-F5 Client requirements, C-F7 Sales Client, C-F29 Teams and freelance agents, C-F32 Reference data (ISP providers; locations as PSGC table). |
 

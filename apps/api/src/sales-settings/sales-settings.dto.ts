@@ -1,0 +1,57 @@
+import { KYC_KINDS, ROLES, SALES_STEPS, type KycKind, type Role, type SalesStep } from '@nexus/shared';
+import { Transform } from 'class-transformer';
+import { ArrayUnique, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min, MinLength } from 'class-validator';
+import { OmitOnly } from '../common/validation.js';
+
+// Updates take the same fields as creates, all optional. tenantId is SUPER_ADMIN only on create (0004).
+
+export class UpdatePlanDto {
+  @OmitOnly() @IsString() @MinLength(1) @MaxLength(100) family?: string;
+  @OmitOnly() @IsString() @MinLength(1) @MaxLength(100) name?: string;
+  @OmitOnly() @IsInt() @Min(0) points?: number;
+  @OmitOnly() @IsIn(KYC_KINDS, { each: true }) @ArrayUnique() requiredKycKinds?: KycKind[];
+  @OmitOnly() @IsBoolean() isActive?: boolean;
+}
+export class CreatePlanDto extends UpdatePlanDto {
+  @IsString() @MinLength(1) @MaxLength(100) declare family: string;
+  @IsString() @MinLength(1) @MaxLength(100) declare name: string;
+  @IsOptional() @IsUUID() tenantId?: string;
+}
+
+export class UpdateSalesSourceDto {
+  @OmitOnly() @IsString() @MinLength(1) @MaxLength(100) name?: string;
+  @OmitOnly() @IsIn(ROLES, { each: true }) @ArrayUnique() roles?: Role[];
+  @OmitOnly() @IsBoolean() isActive?: boolean;
+}
+export class CreateSalesSourceDto extends UpdateSalesSourceDto {
+  @IsString() @MinLength(1) @MaxLength(100) declare name: string;
+  @IsOptional() @IsUUID() tenantId?: string;
+}
+
+/** ISP providers and sales teams: a name and an active flag. */
+export class UpdateNamedDto {
+  @OmitOnly() @IsString() @MinLength(1) @MaxLength(100) name?: string;
+  @OmitOnly() @IsBoolean() isActive?: boolean;
+}
+export class CreateNamedDto extends UpdateNamedDto {
+  @IsString() @MinLength(1) @MaxLength(100) declare name: string;
+  @IsOptional() @IsUUID() tenantId?: string;
+}
+
+export class UpdateExternalAgentDto {
+  @OmitOnly() @IsString() @MinLength(1) @MaxLength(100) firstName?: string;
+  @OmitOnly() @IsString() @MinLength(1) @MaxLength(100) lastName?: string;
+  @IsOptional() @IsIn(SALES_STEPS) salesStep?: SalesStep | null;
+  @IsOptional() @IsUUID() salesTeamId?: string | null;
+  @OmitOnly() @IsBoolean() isActive?: boolean;
+}
+export class CreateExternalAgentDto extends UpdateExternalAgentDto {
+  @IsString() @MinLength(1) @MaxLength(100) declare firstName: string;
+  @IsString() @MinLength(1) @MaxLength(100) declare lastName: string;
+  @IsOptional() @IsUUID() tenantId?: string;
+}
+
+export class ListReferenceQuery {
+  /** Inactive rows are hidden unless asked for (pickers show active ones only). */
+  @IsOptional() @Transform(({ value }) => value === 'true' || value === true) @IsBoolean() includeInactive?: boolean;
+}

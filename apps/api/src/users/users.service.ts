@@ -9,6 +9,7 @@ import { rethrowUniqueViolation } from '../common/errors.js';
 import { tenantForCreate, tenantWhere } from '../common/tenant-scope.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SalesSettingsService } from '../sales-settings/sales-settings.service.js';
 import type { CreateUserDto, ListUsersQuery, UpdateUserDto } from './users.dto.js';
 
 // Never select password_hash or lockout internals.
@@ -23,6 +24,10 @@ const PUBLIC_FIELDS = {
   position: true,
   department: true,
   mobileNumber: true,
+  salesTeamId: true,
+  salesStep: true,
+  employmentType: true,
+  office: true,
   isActive: true,
   mustChangePassword: true,
   lastLoginAt: true,
@@ -35,7 +40,10 @@ const temporaryPassword = () => randomBytes(12).toString('base64url');
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly salesSettings: SalesSettingsService,
+  ) {}
 
   list(user: AuthUser, query: ListUsersQuery) {
     return this.prisma.user.findMany({
@@ -72,6 +80,8 @@ export class UsersService {
         throw new BadRequestException('Unknown tenant');
       });
     }
+    if (dto.salesTeamId && !tenantId) throw new BadRequestException('Platform users have no sales team');
+    if (tenantId) await this.salesSettings.checkTeam(tenantId, dto.salesTeamId);
 
     const password = temporaryPassword();
     const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
@@ -102,6 +112,8 @@ export class UsersService {
     const email = dto.email === undefined ? target.email : dto.email;
     const username = dto.username === undefined ? target.username : dto.username;
     if (!email && !username) throw new BadRequestException('email or username is required');
+    if (target.tenantId) await this.salesSettings.checkTeam(target.tenantId, dto.salesTeamId);
+    else if (dto.salesTeamId) throw new BadRequestException('Platform users have no sales team');
 
     const roleChanged = dto.role !== undefined && dto.role !== target.role;
     const deactivated = dto.isActive === false && target.isActive;

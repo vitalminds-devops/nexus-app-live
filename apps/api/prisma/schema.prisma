@@ -87,6 +87,38 @@ enum LegacySystem {
   INVENTORY
 }
 
+// Must match LEAD_STATUSES in packages/shared/src/sales.ts.
+enum LeadStatus {
+  LEAD
+  OPPORTUNITY
+  FINANCIAL_CONCERN
+  NOT_INTERESTED
+  CONNECTED_WITH_OTHER_ISP
+  OTHERS
+}
+
+enum SalesStep {
+  TEAM_LEADER
+  STEP_1
+  STEP_2
+  STEP_3
+}
+
+// KYC kinds must match KYC_KINDS in packages/shared/src/sales.ts. Later phases add evidence and signature kinds.
+enum FileKind {
+  ID_FRONT
+  ID_BACK
+  PROOF_OF_BILLING
+  PROPERTY_PICTURE
+  SAF_FRONT
+  SAF_BACK
+  BUDGET_ALLOCATION
+}
+
+enum FileOwnerType {
+  CUSTOMER_KYC
+}
+
 model Tenant {
   id              String    @id @default(uuid(7)) @db.Uuid
   slug            String    @unique @db.Citext
@@ -107,43 +139,55 @@ model Tenant {
   createdBy User @relation("TenantCreatedBy", fields: [createdById], references: [id])
   updatedBy User @relation("TenantUpdatedBy", fields: [updatedById], references: [id])
 
-  users               User[]                   @relation("TenantUsers")
-  roleRestrictions    RoleModuleRestriction[]
-  customers           Customer[]
-  jobOrders           JobOrder[]
-  jobOrderHistory     JobOrderStatusHistory[]
-  numberSequences     NumberSequence[]
-  legacyIds           LegacyIdMap[]
-  auditLog            AuditLog[]
+  users            User[]                  @relation("TenantUsers")
+  roleRestrictions RoleModuleRestriction[]
+  customers        Customer[]
+  jobOrders        JobOrder[]
+  jobOrderHistory  JobOrderStatusHistory[]
+  numberSequences  NumberSequence[]
+  legacyIds        LegacyIdMap[]
+  plans            Plan[]
+  salesSources     SalesSource[]
+  ispProviders     IspProvider[]
+  salesTeams       SalesTeam[]
+  externalAgents   ExternalAgent[]
+  leads            Lead[]
+  files            File[]
+  auditLog         AuditLog[]
 
   @@map("tenants")
 }
 
 model User {
-  id                 String    @id @default(uuid(7)) @db.Uuid
-  tenantId           String?   @map("tenant_id") @db.Uuid
+  id                 String     @id @default(uuid(7)) @db.Uuid
+  tenantId           String?    @map("tenant_id") @db.Uuid
   role               Role
-  email              String?   @unique @db.Citext
-  username           String?   @unique @db.Citext
-  passwordHash       String    @map("password_hash")
-  mustChangePassword Boolean   @default(true) @map("must_change_password")
-  failedLoginCount   Int       @default(0) @map("failed_login_count")
-  lockedUntil        DateTime? @map("locked_until") @db.Timestamptz(3)
-  tokenVersion       Int       @default(0) @map("token_version")
-  firstName          String    @map("first_name")
-  lastName           String    @map("last_name")
+  email              String?    @unique @db.Citext
+  username           String?    @unique @db.Citext
+  passwordHash       String     @map("password_hash")
+  mustChangePassword Boolean    @default(true) @map("must_change_password")
+  failedLoginCount   Int        @default(0) @map("failed_login_count")
+  lockedUntil        DateTime?  @map("locked_until") @db.Timestamptz(3)
+  tokenVersion       Int        @default(0) @map("token_version")
+  firstName          String     @map("first_name")
+  lastName           String     @map("last_name")
   position           String?
   department         String?
-  mobileNumber       String?   @map("mobile_number")
-  isActive           Boolean   @default(true) @map("is_active")
-  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz(3)
-  isSystem           Boolean   @default(false) @map("is_system")
-  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  mobileNumber       String?    @map("mobile_number")
+  isActive           Boolean    @default(true) @map("is_active")
+  lastLoginAt        DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  isSystem           Boolean    @default(false) @map("is_system")
+  // Sales workforce attributes (0011); NULL for non-sales users.
+  salesTeamId        String?    @map("sales_team_id") @db.Uuid
+  salesStep          SalesStep? @map("sales_step")
+  employmentType     String?    @map("employment_type")
+  office             String?
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   // NULL only for the first seeded SUPER_ADMIN.
-  createdById        String?   @map("created_by") @db.Uuid
-  updatedById        String?   @map("updated_by") @db.Uuid
-  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(3)
+  createdById        String?    @map("created_by") @db.Uuid
+  updatedById        String?    @map("updated_by") @db.Uuid
+  deletedAt          DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
   tenant    Tenant? @relation("TenantUsers", fields: [tenantId], references: [id])
   createdBy User?   @relation("UserCreatedBy", fields: [createdById], references: [id])
@@ -152,21 +196,37 @@ model User {
   refreshTokens RefreshToken[]
 
   // Back-relations for audit columns on other tables.
-  usersCreated            User[]                  @relation("UserCreatedBy")
-  usersUpdated            User[]                  @relation("UserUpdatedBy")
-  tenantsCreated          Tenant[]                @relation("TenantCreatedBy")
-  tenantsUpdated          Tenant[]                @relation("TenantUpdatedBy")
-  restrictionsCreated     RoleModuleRestriction[]
-  customersCreated        Customer[]              @relation("CustomerCreatedBy")
-  customersUpdated        Customer[]              @relation("CustomerUpdatedBy")
-  jobOrdersCreated        JobOrder[]              @relation("JobOrderCreatedBy")
-  jobOrdersUpdated        JobOrder[]              @relation("JobOrderUpdatedBy")
-  jobOrdersAsAgent        JobOrder[]              @relation("JobOrderAgent")
-  jobOrdersVerified       JobOrder[]              @relation("JobOrderVerifiedBy")
-  jobOrdersValidated      JobOrder[]              @relation("JobOrderValidatedBy")
-  jobOrdersConfirmed      JobOrder[]              @relation("JobOrderConfirmedBy")
-  jobOrderHistory         JobOrderStatusHistory[]
-  auditLog                AuditLog[]
+  usersCreated          User[]                  @relation("UserCreatedBy")
+  usersUpdated          User[]                  @relation("UserUpdatedBy")
+  tenantsCreated        Tenant[]                @relation("TenantCreatedBy")
+  tenantsUpdated        Tenant[]                @relation("TenantUpdatedBy")
+  restrictionsCreated   RoleModuleRestriction[]
+  customersCreated      Customer[]              @relation("CustomerCreatedBy")
+  customersUpdated      Customer[]              @relation("CustomerUpdatedBy")
+  jobOrdersCreated      JobOrder[]              @relation("JobOrderCreatedBy")
+  jobOrdersUpdated      JobOrder[]              @relation("JobOrderUpdatedBy")
+  jobOrdersAsAgent      JobOrder[]              @relation("JobOrderAgent")
+  jobOrdersVerified     JobOrder[]              @relation("JobOrderVerifiedBy")
+  jobOrdersValidated    JobOrder[]              @relation("JobOrderValidatedBy")
+  jobOrdersConfirmed    JobOrder[]              @relation("JobOrderConfirmedBy")
+  jobOrderHistory       JobOrderStatusHistory[]
+  auditLog              AuditLog[]
+  salesTeam             SalesTeam?              @relation("SalesTeamMembers", fields: [salesTeamId], references: [id])
+  plansCreated          Plan[]                  @relation("PlanCreatedBy")
+  plansUpdated          Plan[]                  @relation("PlanUpdatedBy")
+  salesSourcesCreated   SalesSource[]           @relation("SalesSourceCreatedBy")
+  salesSourcesUpdated   SalesSource[]           @relation("SalesSourceUpdatedBy")
+  ispProvidersCreated   IspProvider[]           @relation("IspProviderCreatedBy")
+  ispProvidersUpdated   IspProvider[]           @relation("IspProviderUpdatedBy")
+  salesTeamsCreated     SalesTeam[]             @relation("SalesTeamCreatedBy")
+  salesTeamsUpdated     SalesTeam[]             @relation("SalesTeamUpdatedBy")
+  externalAgentsCreated ExternalAgent[]         @relation("ExternalAgentCreatedBy")
+  externalAgentsUpdated ExternalAgent[]         @relation("ExternalAgentUpdatedBy")
+  leadsAsAgent          Lead[]                  @relation("LeadAgent")
+  leadsCreated          Lead[]                  @relation("LeadCreatedBy")
+  leadsUpdated          Lead[]                  @relation("LeadUpdatedBy")
+  filesCreated          File[]                  @relation("FileCreatedBy")
+  filesUpdated          File[]                  @relation("FileUpdatedBy")
 
   @@index([tenantId, role])
   @@map("users")
@@ -238,6 +298,7 @@ model Customer {
   updatedBy User   @relation("CustomerUpdatedBy", fields: [updatedById], references: [id])
 
   jobOrders JobOrder[]
+  leads     Lead[]
 
   @@index([tenantId, lastName, firstName])
   @@map("customers")
@@ -257,11 +318,9 @@ model JobOrder {
   // Sales
   agentId              String?   @map("agent_id") @db.Uuid
   externalAgentId      String?   @map("external_agent_id") @db.Uuid
-  // shortcut: text like legacy; becomes an FK to `plans` when the catalogue exists.
-  plan                 String?
-  planType             String?   @map("plan_type")
+  planId               String?   @map("plan_id") @db.Uuid
   installationType     String?   @map("installation_type")
-  sourceOfSales        String?   @map("source_of_sales")
+  salesSourceId        String?   @map("sales_source_id") @db.Uuid
   isComplementary      Boolean   @default(false) @map("is_complementary")
   closedDealAt         DateTime? @map("closed_deal_at") @db.Timestamptz(3)
   installationSchedule DateTime? @map("installation_schedule") @db.Timestamptz(3)
@@ -312,7 +371,12 @@ model JobOrder {
   createdBy   User     @relation("JobOrderCreatedBy", fields: [createdById], references: [id])
   updatedBy   User     @relation("JobOrderUpdatedBy", fields: [updatedById], references: [id])
 
+  plan          Plan?          @relation(fields: [planId], references: [id])
+  salesSource   SalesSource?   @relation(fields: [salesSourceId], references: [id])
+  externalAgent ExternalAgent? @relation(fields: [externalAgentId], references: [id])
+
   history JobOrderStatusHistory[]
+  lead    Lead?
 
   @@unique([tenantId, joNumber])
   @@index([tenantId, status, type])
@@ -390,4 +454,177 @@ model LegacyIdMap {
   @@unique([system, legacyTable, legacyId])
   @@index([entity, nexusId])
   @@map("legacy_id_map")
+}
+
+// ---- Sales (Phase 2). Reference data is per tenant and deactivated, never deleted. ----
+
+model Plan {
+  id               String     @id @default(uuid(7)) @db.Uuid
+  tenantId         String     @map("tenant_id") @db.Uuid
+  // Legacy plan family (a bundle line or a level); the plan itself is the SKU.
+  family           String
+  name             String     @db.Citext
+  points           Int        @default(0)
+  // KYC files a close deal on this plan needs (0002). Empty = none.
+  requiredKycKinds FileKind[] @default([]) @map("required_kyc_kinds")
+  isActive         Boolean    @default(true) @map("is_active")
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById      String     @map("created_by") @db.Uuid
+  updatedById      String     @map("updated_by") @db.Uuid
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id])
+  createdBy User   @relation("PlanCreatedBy", fields: [createdById], references: [id])
+  updatedBy User   @relation("PlanUpdatedBy", fields: [updatedById], references: [id])
+
+  jobOrders JobOrder[]
+
+  @@unique([tenantId, name])
+  @@map("plans")
+}
+
+model SalesSource {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  name        String   @db.Citext
+  // Roles that may use this source on a close deal, besides ADMIN and SUPER_ADMIN. Empty = every role that may close deals.
+  roles       Role[]   @default([])
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById String   @map("created_by") @db.Uuid
+  updatedById String   @map("updated_by") @db.Uuid
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id])
+  createdBy User   @relation("SalesSourceCreatedBy", fields: [createdById], references: [id])
+  updatedBy User   @relation("SalesSourceUpdatedBy", fields: [updatedById], references: [id])
+
+  jobOrders JobOrder[]
+
+  @@unique([tenantId, name])
+  @@map("sales_sources")
+}
+
+model IspProvider {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  name        String   @db.Citext
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById String   @map("created_by") @db.Uuid
+  updatedById String   @map("updated_by") @db.Uuid
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id])
+  createdBy User   @relation("IspProviderCreatedBy", fields: [createdById], references: [id])
+  updatedBy User   @relation("IspProviderUpdatedBy", fields: [updatedById], references: [id])
+
+  leads Lead[]
+
+  @@unique([tenantId, name])
+  @@map("isp_providers")
+}
+
+model SalesTeam {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  name        String   @db.Citext
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById String   @map("created_by") @db.Uuid
+  updatedById String   @map("updated_by") @db.Uuid
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id])
+  createdBy User   @relation("SalesTeamCreatedBy", fields: [createdById], references: [id])
+  updatedBy User   @relation("SalesTeamUpdatedBy", fields: [updatedById], references: [id])
+
+  members        User[]          @relation("SalesTeamMembers")
+  externalAgents ExternalAgent[]
+
+  @@unique([tenantId, name])
+  @@map("sales_teams")
+}
+
+// Freelance agents without a login (0011, proposed answer to Q0011-1).
+model ExternalAgent {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  tenantId    String     @map("tenant_id") @db.Uuid
+  firstName   String     @map("first_name")
+  lastName    String     @map("last_name")
+  salesStep   SalesStep? @map("sales_step")
+  salesTeamId String?    @map("sales_team_id") @db.Uuid
+  isActive    Boolean    @default(true) @map("is_active")
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById String     @map("created_by") @db.Uuid
+  updatedById String     @map("updated_by") @db.Uuid
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id])
+  salesTeam SalesTeam? @relation(fields: [salesTeamId], references: [id])
+  createdBy User       @relation("ExternalAgentCreatedBy", fields: [createdById], references: [id])
+  updatedBy User       @relation("ExternalAgentUpdatedBy", fields: [updatedById], references: [id])
+
+  leads     Lead[]
+  jobOrders JobOrder[]
+
+  @@index([tenantId, lastName, firstName])
+  @@map("external_agents")
+}
+
+// A call card that is not (yet) a close deal. Closing it creates an ACTIVATION job order (0002).
+model Lead {
+  id              String     @id @default(uuid(7)) @db.Uuid
+  tenantId        String     @map("tenant_id") @db.Uuid
+  customerId      String     @map("customer_id") @db.Uuid
+  agentId         String?    @map("agent_id") @db.Uuid
+  externalAgentId String?    @map("external_agent_id") @db.Uuid
+  status          LeadStatus
+  existingIspId   String?    @map("existing_isp_id") @db.Uuid
+  remarks         String?
+  jobOrderId      String?    @unique @map("job_order_id") @db.Uuid
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById     String     @map("created_by") @db.Uuid
+  updatedById     String     @map("updated_by") @db.Uuid
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id])
+  customer      Customer       @relation(fields: [customerId], references: [id])
+  agent         User?          @relation("LeadAgent", fields: [agentId], references: [id])
+  externalAgent ExternalAgent? @relation(fields: [externalAgentId], references: [id])
+  existingIsp   IspProvider?   @relation(fields: [existingIspId], references: [id])
+  jobOrder      JobOrder?      @relation(fields: [jobOrderId], references: [id])
+  createdBy     User           @relation("LeadCreatedBy", fields: [createdById], references: [id])
+  updatedBy     User           @relation("LeadUpdatedBy", fields: [updatedById], references: [id])
+
+  @@index([tenantId, status])
+  @@index([agentId])
+  @@index([customerId])
+  @@map("leads")
+}
+
+// Upload metadata (0006). The bytes live in the private bucket under storage_key.
+model File {
+  id           String        @id @default(uuid(7)) @db.Uuid
+  tenantId     String        @map("tenant_id") @db.Uuid
+  ownerType    FileOwnerType @map("owner_type")
+  ownerId      String        @map("owner_id") @db.Uuid
+  kind         FileKind
+  originalName String        @map("original_name")
+  mimeType     String        @map("mime_type")
+  sizeBytes    Int           @map("size_bytes")
+  sha256       String
+  storageKey   String        @unique @map("storage_key")
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById  String        @map("created_by") @db.Uuid
+  updatedById  String        @map("updated_by") @db.Uuid
+  deletedAt    DateTime?     @map("deleted_at") @db.Timestamptz(3)
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id])
+  createdBy User   @relation("FileCreatedBy", fields: [createdById], references: [id])
+  updatedBy User   @relation("FileUpdatedBy", fields: [updatedById], references: [id])
+
+  @@index([ownerType, ownerId])
+  @@map("files")
 }

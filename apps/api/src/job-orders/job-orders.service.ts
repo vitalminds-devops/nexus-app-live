@@ -3,7 +3,8 @@ import { HOLD_REASON_STATUSES, JOB_ORDER_NUMBER_PREFIX, permissionScope, type Ho
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
 import { tenantWhere } from '../common/tenant-scope.js';
-import type { JobOrderStatus, Prisma } from '../generated/prisma/client.js';
+import { FilesService } from '../files/files.service.js';
+import type { JobOrder, JobOrderStatus, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateJobOrderDto, HoldDto, ListJobOrdersQuery, TransitionDto } from './job-orders.dto.js';
 import { businessDay, nextNumber } from './numbers.js';
@@ -19,9 +20,13 @@ const CUSTOMER_SUMMARY = { select: { id: true, firstName: true, lastName: true, 
 
 @Injectable()
 export class JobOrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly files: FilesService,
+  ) {}
 
-  async create(user: AuthUser, dto: CreateJobOrderDto) {
+  /** `onCreated` runs inside the creating transaction (a lead's close deal links itself there). */
+  async create(user: AuthUser, dto: CreateJobOrderDto, onCreated?: (tx: Prisma.TransactionClient, jo: JobOrder) => Promise<unknown>) {
     const customer = await this.prisma.customer.findFirst({
       where: { AND: [{ id: dto.customerId }, tenantWhere(user)], deletedAt: null },
       include: { tenant: true },
@@ -35,11 +40,20 @@ export class JobOrdersService {
     const status: JobOrderStatus = salesDeal ? 'FOR_VERIFICATION' : 'FOR_DISPATCH';
 
     if (salesDeal) {
-      const missing = (['plan', 'installationType', 'sourceOfSales', 'closedDealAt'] as const).filter((k) => !dto[k]);
-      if (!dto.planType && dto.plan?.trim().toUpperCase() !== 'S2S') missing.push('planType' as never);
+      const missing = (['planId', 'installationType', 'salesSourceId', 'closedDealAt'] as const).filter((k) => !dto[k]);
       if (missing.length) throw new BadRequestException(`Required for a close deal: ${missing.join(', ')}`);
-      // shortcut: per-role source-of-sales subsets and required KYC files arrive with the Phase 2 sales module (0002).
       this.checkLeadWindow(tenant);
+    }
+    const plan = await this.activePlan(tenant.id, dto.planId);
+    await this.checkSalesSource(user, tenant.id, dto.salesSourceId);
+    if (dto.externalAgentId) {
+      const agent = await this.prisma.externalAgent.findFirst({ where: { id: dto.externalAgentId, tenantId: tenant.id, isActive: true } });
+      if (!agent) throw new BadRequestException('Unknown external agent');
+    }
+    if (salesDeal && plan) {
+      // 0002: KYC files are required on the server; which ones is the plan's setting.
+      const missing = await this.files.missingKyc(customer.id, plan.requiredKycKinds);
+      if (missing.length) throw new BadRequestException(`Missing KYC files: ${missing.join(', ')}`);
     }
 
     const agentId = await this.resolveAgent(user, customer.tenantId, dto.agentId);
@@ -67,6 +81,7 @@ export class JobOrdersService {
         await tx.jobOrderStatusHistory.create({
           data: { tenantId: tenant.id, jobOrderId: jo.id, toStatus: status, origin: 'NEXUS', createdById: user.id, createdAt: now },
         });
+        await onCreated?.(tx, jo);
         return jo;
       });
     } catch (e) {
@@ -79,6 +94,7 @@ export class JobOrdersService {
       where: {
         AND: [this.scope(user), q.after ? { id: { lt: q.after } } : {}],
         status: q.status,
+        holdReason: q.holdReason,
         type: q.type,
         customerId: q.customerId,
         deletedAt: null,
@@ -120,6 +136,7 @@ export class JobOrdersService {
     const { to, ...input } = dto as TransitionDto & TransitionInput;
     const missing = (rule.requires ?? []).filter((k) => input[k] === undefined || input[k] === null);
     if (missing.length) throw new BadRequestException(`Required: ${missing.join(', ')}`);
+    await this.activePlan(jo.tenantId, input.planId);
 
     const now = new Date();
     let effect;
@@ -206,7 +223,8 @@ export class JobOrdersService {
     return { id: { in: [] } };
   }
 
-  private async resolveAgent(user: AuthUser, tenantId: string, requested?: string): Promise<string | null> {
+  /** The sales owner: the caller if they are a SALES_AGENT, else an active sales user of the tenant. */
+  async resolveAgent(user: AuthUser, tenantId: string, requested?: string): Promise<string | null> {
     if (user.role === 'SALES_AGENT') return user.id;
     if (!requested) return SALES_ROLES.includes(user.role) ? user.id : null;
     const agent = await this.prisma.user.findFirst({
@@ -214,6 +232,23 @@ export class JobOrdersService {
     });
     if (!agent) throw new BadRequestException('agentId must be an active sales user of the tenant');
     return agent.id;
+  }
+
+  private async activePlan(tenantId: string, planId: string | undefined) {
+    if (!planId) return null;
+    const plan = await this.prisma.plan.findFirst({ where: { id: planId, tenantId, isActive: true } });
+    if (!plan) throw new BadRequestException('Unknown or inactive plan');
+    return plan;
+  }
+
+  /** 0002: the per-role source-of-sales subset is enforced here, not only in the UI. The subset is tenant data. */
+  private async checkSalesSource(user: AuthUser, tenantId: string, salesSourceId: string | undefined) {
+    if (!salesSourceId) return;
+    const source = await this.prisma.salesSource.findFirst({ where: { id: salesSourceId, tenantId, isActive: true } });
+    if (!source) throw new BadRequestException('Unknown or inactive sales source');
+    if (source.roles.length && !ADMINS.includes(user.role) && !source.roles.includes(user.role)) {
+      throw new ForbiddenException('This sales source is not available to your role');
+    }
   }
 
   /** Optional per-tenant window for opening close deals (legacy hardcoded 08:00–22:00). */
