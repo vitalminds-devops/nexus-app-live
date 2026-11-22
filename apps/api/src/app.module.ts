@@ -1,5 +1,6 @@
 import { DynamicModule, Global, Module } from '@nestjs/common';
-import { S3Disk, StorageModule } from '@nestjs/storage';
+import { LocalDisk, S3Disk, StorageModule } from '@nestjs/storage';
+import { resolve } from 'node:path';
 import { AuthModule } from './auth/auth.module.js';
 import { CollectionsModule } from './collections/collections.module.js';
 import { BusinessCenterModule } from './business-center/business-center.module.js';
@@ -27,20 +28,24 @@ class EnvModule {
   }
 }
 
+function privateDisk(env: Env) {
+  if (env.uploadsDir) return new LocalDisk({ root: resolve(env.uploadsDir) });
+  const { bucket, accessKeyId, secretAccessKey, endpoint, region } = env.s3!;
+  return new S3Disk({ bucket, region, endpoint, forcePathStyle: !!endpoint, credentials: { accessKeyId, secretAccessKey } });
+}
+
 @Module({})
 export class AppModule {
   static forRoot(env: Env): DynamicModule {
-    const { bucket, accessKeyId, secretAccessKey, endpoint, region } = env.s3;
     return {
       module: AppModule,
       imports: [
         EnvModule.forRoot(env),
         PrismaModule,
-        // One private bucket (0006). A custom endpoint means MinIO or another self-hosted store, which needs path-style URLs.
+        // One private disk (0006): a local directory when UPLOADS_DIR is set, else the S3 bucket. Never served statically;
+        // files only leave through the authenticated download routes. A custom S3 endpoint (MinIO) needs path-style URLs.
         StorageModule.forRootAsync({
-          useFactory: () => ({
-            disks: { private: new S3Disk({ bucket, region, endpoint, forcePathStyle: !!endpoint, credentials: { accessKeyId, secretAccessKey } }) },
-          }),
+          useFactory: () => ({ disks: { private: privateDisk(env) } }),
         }),
         AuthModule,
         TenantsModule,

@@ -23,4 +23,10 @@ describe('loadEnv', () => {
   it('loads a valid env', () => {
     expect(loadEnv(valid).port).toBe(3000);
   });
+
+  it('UPLOADS_DIR switches to local disk and drops the S3 requirement', () => {
+    const { S3_BUCKET: _b, S3_ACCESS_KEY_ID: _k, S3_SECRET_ACCESS_KEY: _s, ...noS3 } = valid;
+    expect(() => loadEnv(noS3)).toThrow(/S3_BUCKET.*UPLOADS_DIR/);
+    expect(loadEnv({ ...noS3, UPLOADS_DIR: './uploads' })).toMatchObject({ uploadsDir: './uploads', s3: undefined });
+  });
 });

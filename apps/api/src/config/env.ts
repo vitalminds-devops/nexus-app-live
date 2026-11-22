@@ -5,15 +5,20 @@ export interface Env {
   cookieDomain: string;
   webOrigin: string;
   port: number;
-  /** Private S3-compatible bucket for uploads (0006). `endpoint` is unset for AWS itself. */
-  s3: { bucket: string; accessKeyId: string; secretAccessKey: string; endpoint?: string; region?: string };
+  /** Private S3-compatible bucket for uploads (0006). `endpoint` is unset for AWS itself. Absent when `uploadsDir` is set. */
+  s3?: { bucket: string; accessKeyId: string; secretAccessKey: string; endpoint?: string; region?: string };
+  // shortcut: local-disk uploads for development and single-server setups; use S3 when the API runs on more than one host.
+  uploadsDir?: string;
 }
 
-const REQUIRED = ['DATABASE_URL', 'JWT_SECRET', 'COOKIE_DOMAIN', 'WEB_ORIGIN', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'];
+const REQUIRED = ['DATABASE_URL', 'JWT_SECRET', 'COOKIE_DOMAIN', 'WEB_ORIGIN'];
+const S3_REQUIRED = ['S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'];
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const missing = REQUIRED.filter((k) => !source[k]);
-  if (missing.length) throw new Error(`Missing required env: ${missing.join(', ')}`);
+  // Storage is chosen explicitly: UPLOADS_DIR means local disk, otherwise every S3 variable is required.
+  const uploadsDir = source.UPLOADS_DIR || undefined;
+  const missing = [...REQUIRED, ...(uploadsDir ? [] : S3_REQUIRED)].filter((k) => !source[k]);
+  if (missing.length) throw new Error(`Missing required env: ${missing.join(', ')}${uploadsDir ? '' : ' (or set UPLOADS_DIR for local-disk storage)'}`);
   if (Buffer.byteLength(source.JWT_SECRET!) < 32) throw new Error('JWT_SECRET must be at least 32 bytes');
   return {
     databaseUrl: source.DATABASE_URL!,
@@ -21,13 +26,16 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     cookieDomain: source.COOKIE_DOMAIN!,
     webOrigin: source.WEB_ORIGIN!,
     port: Number(source.PORT ?? 3000),
-    s3: {
-      bucket: source.S3_BUCKET!,
-      accessKeyId: source.S3_ACCESS_KEY_ID!,
-      secretAccessKey: source.S3_SECRET_ACCESS_KEY!,
-      endpoint: source.S3_ENDPOINT || undefined,
-      region: source.S3_REGION || undefined,
-    },
+    uploadsDir,
+    s3: uploadsDir
+      ? undefined
+      : {
+          bucket: source.S3_BUCKET!,
+          accessKeyId: source.S3_ACCESS_KEY_ID!,
+          secretAccessKey: source.S3_SECRET_ACCESS_KEY!,
+          endpoint: source.S3_ENDPOINT || undefined,
+          region: source.S3_REGION || undefined,
+        },
   };
 }
 
