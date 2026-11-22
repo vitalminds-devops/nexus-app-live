@@ -121,6 +121,7 @@ enum FileKind {
   DELIVERY_DOCUMENT
   COLLECTION_EVIDENCE
   IBAS_EXPORT
+  REPORT_EXPORT
 }
 
 enum FileOwnerType {
@@ -130,6 +131,7 @@ enum FileOwnerType {
   DELIVERY
   DAILY_COLLECTION
   IBAS_IMPORT
+  REPORT
 }
 
 // Must match CALL_STATUSES in packages/shared/src/dispatch.ts. Legacy: Contacted, or Uncontacted + reason.
@@ -207,6 +209,8 @@ model Tenant {
   ibasImports      IbasImport[]
   ibasRows         IbasAuditRow[]
   collectionDays   DailyCollectionSummary[]
+  targets          ActivationTarget[]
+  reportJobs       ReportJob[]
   auditLog         AuditLog[]
 
   @@map("tenants")
@@ -341,6 +345,9 @@ model User {
   summariesApproved     DailyCollectionSummary[]       @relation("SummaryApprovedBy")
   summariesCreated      DailyCollectionSummary[]       @relation("SummaryCreatedBy")
   summariesUpdated      DailyCollectionSummary[]       @relation("SummaryUpdatedBy")
+  targetsCreated        ActivationTarget[]             @relation("ActivationTargetCreatedBy")
+  targetsUpdated        ActivationTarget[]             @relation("ActivationTargetUpdatedBy")
+  reportJobs            ReportJob[]
 
   @@index([tenantId, role])
   @@map("users")
@@ -762,6 +769,7 @@ model File {
   updatedBy User   @relation("FileUpdatedBy", fields: [updatedById], references: [id])
 
   ibasImport IbasImport?
+  reportJob  ReportJob?
 
   @@index([ownerType, ownerId])
   @@map("files")
@@ -1709,4 +1717,61 @@ model DailyCollectionSummary {
 
   @@unique([tenantId, summaryDate])
   @@map("daily_collection_summaries")
+}
+
+// ---- Dashboards, reports, targets (Phase 7) ----
+
+// Monthly activation target, one row per plan family and JO source (CRM activation_targets had one column per product).
+// `month` is the first day of the month. CHECK target >= 0 and month = first of month are in the migration SQL.
+model ActivationTarget {
+  id          String         @id @default(uuid(7)) @db.Uuid
+  tenantId    String         @map("tenant_id") @db.Uuid
+  month       DateTime       @db.Date
+  planFamily  String         @map("plan_family") @db.Citext
+  source      JobOrderSource
+  target      Int
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById String         @map("created_by") @db.Uuid
+  updatedById String         @map("updated_by") @db.Uuid
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id])
+  createdBy User   @relation("ActivationTargetCreatedBy", fields: [createdById], references: [id])
+  updatedBy User   @relation("ActivationTargetUpdatedBy", fields: [updatedById], references: [id])
+
+  @@unique([tenantId, month, planFamily, source])
+  @@map("activation_targets")
+}
+
+enum ReportStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+}
+
+// Excel report requests, run by the in-process worker (FOR UPDATE SKIP LOCKED). The workbook is a private file.
+model ReportJob {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  tenantId    String       @map("tenant_id") @db.Uuid
+  // A key of REPORTS in apps/api/src/reports/definitions.ts.
+  type        String
+  // { from, to } business days, inclusive.
+  params      Json
+  status      ReportStatus @default(QUEUED)
+  rowCount    Int?         @map("row_count")
+  fileId      String?      @unique @map("file_id") @db.Uuid
+  error       String?
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  startedAt   DateTime?    @map("started_at") @db.Timestamptz(3)
+  finishedAt  DateTime?    @map("finished_at") @db.Timestamptz(3)
+  createdById String       @map("created_by") @db.Uuid
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id])
+  file      File?  @relation(fields: [fileId], references: [id])
+  createdBy User   @relation(fields: [createdById], references: [id])
+
+  @@index([status, createdAt])
+  @@index([tenantId, createdById])
+  @@map("report_jobs")
 }

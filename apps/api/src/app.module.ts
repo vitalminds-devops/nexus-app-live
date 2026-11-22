@@ -10,6 +10,7 @@ import { FilesModule } from './files/files.module.js';
 import { JobOrdersModule } from './job-orders/job-orders.module.js';
 import { LeadsModule } from './leads/leads.module.js';
 import { NetworkModule } from './network/network.module.js';
+import { ReportsModule } from './reports/reports.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RoleRestrictionsModule } from './role-restrictions/role-restrictions.module.js';
 import { ReferenceDataModule } from './reference-data/reference-data.module.js';
@@ -56,6 +57,7 @@ export class AppModule {
         BusinessCenterModule,
         NetworkModule,
         CollectionsModule,
+        ReportsModule,
       ],
     };
   }

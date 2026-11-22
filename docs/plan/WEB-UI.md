@@ -55,7 +55,7 @@ A nav item is shown when the role has `R` on its module (0003 matrix), minus the
 | Tenants | ✓ | | | | | | | | |
 | Today (field layout) | | | | | | | ★ | | |
 
-Until Phase 7 ships dashboards, ADMIN, SUPER_ADMIN and VIEWER land on Job orders.
+Phase 7 dashboards exist in the API (`/dashboards/sales`, `/dispatch`, `/business-center`); the Dashboard landing uses the ones the role can read.
 
 ## 4. Screens
 
@@ -149,7 +149,7 @@ Filtering and search always go to the server (CRM D16, D17: legacy lists were ca
 | Customers list is capped at 100, no cursor | Customers | Add keyset paging like the other lists (the code's own `shortcut:` comment) |
 | Customer summary (JO count, last JO, payments total) | Customer detail panel | One `GET /customers/:id/summary`, or compose from existing lists |
 | Global search (`⌘K`) across customers and JOs | Shell | `GET /search?q=` returning a few of each; until then the box searches customers only |
-| Totals for KPI cards outside the warehouse | Landing pages | Phase 7 dashboards |
+| Totals for KPI cards outside the warehouse | Landing pages | Built: Phase 7 dashboards |
 | Low-stock threshold | Stock badges | Per-material threshold as tenant data, if the business wants it |
 
 ## 7. Not in the web UI

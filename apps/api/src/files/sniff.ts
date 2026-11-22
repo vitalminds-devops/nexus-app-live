@@ -1,7 +1,7 @@
 import { detectContentType } from '@nestjs/storage';
 
 export const IMAGE_OR_PDF = ['image/jpeg', 'image/png', 'application/pdf'];
-const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+export const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const XLS = 'application/vnd.ms-excel';
 const CSV = 'text/csv';

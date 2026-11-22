@@ -331,5 +331,6 @@ Phase 5 as built (2026-11-22, full fields in `schema.prisma`): vocabularies are 
 | daily_collection_summaries | summary_date (unique per tenant), manual_total, notes, verified_by/at, approved_by/at (approver ≠ verifier) | Sign-off on the server; evidence = `files` (`DAILY_COLLECTION`). Built 2026-11-22. |
 | nap_ports | code (unique per tenant), olt_code, lcp_id, location, lat/lng, deployed_ports, rfs_date | Merge of CRM `nap_ports` + Inventory `naps` |
 | outages | started_at, resolved_at (CHECK after start), area, affected_nap_port_id, type | |
-| activation_targets | month, plan family, channel, target | Rows, not one column per product |
+| activation_targets | month (first day), plan_family, source (JobOrderSource), target | Rows, not one column per product. Built 2026-11-22. |
+| report_jobs | type, params (from, to, agentId), status (QUEUED / RUNNING / DONE / FAILED), row_count, file_id, error | Report queue; the workbook is a `files` row (`owner_type = REPORT`). Built 2026-11-22. |
 | psgc_locations | code, name, level, parent_code | Shared location reference |
