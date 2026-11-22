@@ -10,11 +10,12 @@ import {
   type JobOrderStatus,
 } from "@nexus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MoreHorizontal } from "lucide-react";
+import { ChevronDown, MoreHorizontal } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { Field } from "@/components/customer-form";
+import { JobOrderSheet } from "@/components/job-order-sheet";
 import { StatusBadge } from "@/components/status-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -46,6 +47,7 @@ export function JobOrderQueue({ status, empty }: { status: JobOrderStatus; empty
   const me = useMe();
   const cursor = useCursor();
   const [move, setMove] = useState<{ jo: JobOrderSummary; t: AllowedTransition } | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const list = useQuery({
     queryKey: ["job-orders", { status }, cursor.after],
     queryFn: () => api<JobOrderSummary[]>("GET", `/job-orders${qs({ status, after: cursor.after, limit: PAGE_SIZE })}`),
@@ -75,7 +77,7 @@ export function JobOrderQueue({ status, empty }: { status: JobOrderStatus; empty
               </TableRow>
             )}
             {list.data?.map((jo) => (
-              <TableRow key={jo.id}>
+              <TableRow key={jo.id} className="cursor-pointer" onClick={() => setOpen(jo.id)}>
                 <TableCell className="pl-4">
                   <div className="font-medium">{jo.joNumber}</div>
                   <div className="text-xs text-muted-foreground">{JOB_ORDER_TYPE_LABEL[jo.type]}</div>
@@ -89,8 +91,8 @@ export function JobOrderQueue({ status, empty }: { status: JobOrderStatus; empty
                 </TableCell>
                 <TableCell className="hidden lg:table-cell">{dateTime(jo.joAt, tz)}</TableCell>
                 {canAct && (
-                  <TableCell className="pr-3 text-right">
-                    <RowActions jo={jo} onMove={(t) => setMove({ jo, t })} />
+                  <TableCell className="pr-3 text-right" onClick={(e) => e.stopPropagation()}>
+                    <JobOrderActions jo={jo} onMove={(t) => setMove({ jo, t })} />
                   </TableCell>
                 )}
               </TableRow>
@@ -107,11 +109,13 @@ export function JobOrderQueue({ status, empty }: { status: JobOrderStatus; empty
       </Card>
       <CursorPager cursor={cursor} rows={list.data} />
       {move && <TransitionDialog jo={move.jo} transition={move.t} onClose={() => setMove(null)} />}
+      <JobOrderSheet id={open} onClose={() => setOpen(null)} />
     </>
   );
 }
 
-function RowActions({ jo, onMove }: { jo: JobOrderSummary; onMove: (t: AllowedTransition) => void }) {
+/** Moves and holds for one job order. `button` shows a labelled button (detail sheet) instead of the row icon. */
+export function JobOrderActions({ jo, onMove, button }: { jo: JobOrderSummary; onMove: (t: AllowedTransition) => void; button?: boolean }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   // Loaded when the menu opens: the server decides which moves this user may make (0002).
@@ -125,6 +129,7 @@ function RowActions({ jo, onMove }: { jo: JobOrderSummary; onMove: (t: AllowedTr
     onSuccess: (_, reason) => {
       toast.success(reason ? `On hold: ${HOLD_REASON_LABEL[reason]}` : "Hold released");
       void qc.invalidateQueries({ queryKey: ["job-orders"] });
+      void qc.invalidateQueries({ queryKey: ["job-order", jo.id] });
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : "Could not change the hold"),
   });
@@ -133,9 +138,15 @@ function RowActions({ jo, onMove }: { jo: JobOrderSummary; onMove: (t: AllowedTr
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={`Actions for ${jo.joNumber}`}>
-          <MoreHorizontal />
-        </Button>
+        {button ? (
+          <Button>
+            Move or hold <ChevronDown />
+          </Button>
+        ) : (
+          <Button variant="ghost" size="icon" aria-label={`Actions for ${jo.joNumber}`}>
+            <MoreHorizontal />
+          </Button>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel>Move to</DropdownMenuLabel>
@@ -159,7 +170,7 @@ function RowActions({ jo, onMove }: { jo: JobOrderSummary; onMove: (t: AllowedTr
   );
 }
 
-function TransitionDialog({ jo, transition, onClose }: { jo: JobOrderSummary; transition: AllowedTransition; onClose: () => void }) {
+export function TransitionDialog({ jo, transition, onClose }: { jo: JobOrderSummary; transition: AllowedTransition; onClose: () => void }) {
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const unsupported = transition.requires.filter((r) => !SUPPORTED.has(r));
@@ -172,6 +183,8 @@ function TransitionDialog({ jo, transition, onClose }: { jo: JobOrderSummary; tr
     onSuccess: () => {
       toast.success(`${jo.joNumber}: ${JOB_ORDER_STATUS_LABEL[transition.to]}`);
       void qc.invalidateQueries({ queryKey: ["job-orders"] });
+      void qc.invalidateQueries({ queryKey: ["job-order", jo.id] });
+      void qc.invalidateQueries({ queryKey: ["leads"] });
       onClose();
     },
     onError: (e) => setError(e instanceof ApiError ? e.message : "Could not move the job order"),

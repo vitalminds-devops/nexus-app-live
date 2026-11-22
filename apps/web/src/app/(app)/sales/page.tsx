@@ -1,13 +1,14 @@
 "use client";
 
-import { JOB_ORDER_STATUS_LABEL, LEAD_STATUS_LABEL, LEAD_STATUSES, type LeadStatus } from "@nexus/shared";
+import { JOB_ORDER_STATUS_LABEL, JOB_ORDER_STATUS_TONE, LEAD_STATUS_LABEL, LEAD_STATUSES, type LeadStatus } from "@nexus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Handshake, MoreHorizontal, Pencil, Plus, Search } from "lucide-react";
+import { CheckCircle2, ChevronRight, Handshake, Pencil, Plus, Search } from "lucide-react";
 import { useDeferredValue, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { Field, selectClass } from "@/components/customer-form";
 import { JobOrderQueue } from "@/components/job-order-queue";
+import { JobOrderSheet } from "@/components/job-order-sheet";
 import { KycFiles, useKycFiles } from "@/components/kyc-files";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
@@ -16,7 +17,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -70,6 +70,7 @@ function LeadsTab() {
   const [status, setStatus] = useState("");
   const [closed, setClosed] = useState("false");
   const [dialog, setDialog] = useState<{ kind: "new" } | { kind: "edit" | "close"; lead: Lead } | null>(null);
+  const [openJo, setOpenJo] = useState<string | null>(null);
   const list = useQuery({
     queryKey: ["leads", status, closed, cursor.after],
     queryFn: () => api<Lead[]>("GET", `/leads${qs({ status, closed, after: cursor.after, limit: PAGE_SIZE })}`),
@@ -93,11 +94,24 @@ function LeadsTab() {
             </option>
           ))}
         </select>
-        <select aria-label="Open or closed" value={closed} onChange={(e) => reset(setClosed)(e.target.value)} className={`${selectClass} h-10 w-auto rounded-full`}>
-          <option value="false">Open leads</option>
-          <option value="true">Closed deals</option>
-          <option value="">All</option>
-        </select>
+        {/* Open leads are the work list; closed deals are followed through their job order. */}
+        <div role="group" aria-label="Show" className="inline-flex rounded-full border bg-background p-1">
+          {[
+            ["false", "Open leads"],
+            ["true", "Closed deals"],
+            ["", "All"],
+          ].map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={closed === value}
+              onClick={() => reset(setClosed)(value)}
+              className={`rounded-full px-3 py-1 text-sm ${closed === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         {canCreate && (
           <Button className="ml-auto" onClick={() => setDialog({ kind: "new" })}>
             <Plus /> New lead
@@ -124,49 +138,59 @@ function LeadsTab() {
                 </TableCell>
               </TableRow>
             )}
-            {list.data?.map((lead) => (
-              <TableRow key={lead.id}>
-                <TableCell className="pl-4">
-                  <div className="font-medium">{fullName(lead.customer)}</div>
-                  <div className="text-xs text-muted-foreground">{lead.customer.mobileNumber ?? "—"}</div>
-                </TableCell>
-                <TableCell>
-                  <StatusBadge tone={lead.jobOrder ? "success" : LEAD_TONE(lead.status)}>{lead.jobOrder ? "Close deal" : LEAD_STATUS_LABEL[lead.status]}</StatusBadge>
-                </TableCell>
-                <TableCell className="hidden md:table-cell">
-                  {lead.jobOrder ? (
-                    <span>
-                      {lead.jobOrder.joNumber} <span className="text-muted-foreground">· {JOB_ORDER_STATUS_LABEL[lead.jobOrder.status]}</span>
-                    </span>
-                  ) : (
-                    "—"
-                  )}
-                </TableCell>
-                <TableCell className="hidden max-w-64 truncate lg:table-cell">{lead.remarks ?? "—"}</TableCell>
-                <TableCell className="hidden sm:table-cell">{date(lead.createdAt, tz)}</TableCell>
-                <TableCell className="pr-3 text-right">
-                  {!lead.jobOrder && (canEdit || canCreate) && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" aria-label="Lead actions">
-                          <MoreHorizontal />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        {canEdit && (
-                          <DropdownMenuItem onSelect={() => setDialog({ kind: "edit", lead })}>
-                            <Pencil /> Edit
-                          </DropdownMenuItem>
+            {list.data?.map((lead) => {
+              const jo = lead.jobOrder;
+              return (
+                // A closed deal opens its job order: that is where the deal moves on (0002).
+                <TableRow key={lead.id} className={jo ? "cursor-pointer" : undefined} onClick={jo ? () => setOpenJo(jo.id) : undefined}>
+                  <TableCell className="pl-4">
+                    <div className="font-medium">{fullName(lead.customer)}</div>
+                    <div className="text-xs text-muted-foreground">{lead.customer.mobileNumber ?? "—"}</div>
+                  </TableCell>
+                  <TableCell>
+                    {jo ? (
+                      <span className="inline-flex items-center gap-1 text-sm font-medium text-success">
+                        <CheckCircle2 className="size-4" aria-hidden /> Closed deal
+                      </span>
+                    ) : (
+                      <StatusBadge tone={LEAD_TONE(lead.status)}>{LEAD_STATUS_LABEL[lead.status]}</StatusBadge>
+                    )}
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">
+                    {jo ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">{jo.joNumber}</span>
+                        <StatusBadge tone={JOB_ORDER_STATUS_TONE[jo.status]}>{JOB_ORDER_STATUS_LABEL[jo.status]}</StatusBadge>
+                      </div>
+                    ) : (
+                      <span className="text-muted-foreground">Not closed yet</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="hidden max-w-64 truncate lg:table-cell">{lead.remarks ?? "—"}</TableCell>
+                  <TableCell className="hidden sm:table-cell">{date(lead.createdAt, tz)}</TableCell>
+                  <TableCell className="pr-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    {jo ? (
+                      <Button variant="outline" size="sm" onClick={() => setOpenJo(jo.id)}>
+                        View job order <ChevronRight />
+                      </Button>
+                    ) : (
+                      <div className="inline-flex items-center gap-1">
+                        {canCreate && (
+                          <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "close", lead })}>
+                            <Handshake /> Close deal
+                          </Button>
                         )}
-                        <DropdownMenuItem onSelect={() => setDialog({ kind: "close", lead })}>
-                          <Handshake /> Close deal
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
+                        {canEdit && (
+                          <Button variant="ghost" size="icon" aria-label={`Edit lead of ${fullName(lead.customer)}`} onClick={() => setDialog({ kind: "edit", lead })}>
+                            <Pencil />
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
             {list.data?.length === 0 && (
               <TableRow>
                 <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">
@@ -180,7 +204,8 @@ function LeadsTab() {
       <CursorPager cursor={cursor} rows={list.data} />
       {dialog?.kind === "new" && <LeadDialog onClose={() => setDialog(null)} />}
       {dialog?.kind === "edit" && <LeadDialog lead={dialog.lead} onClose={() => setDialog(null)} />}
-      {dialog?.kind === "close" && <CloseDealDialog lead={dialog.lead} onClose={() => setDialog(null)} />}
+      {dialog?.kind === "close" && <CloseDealDialog lead={dialog.lead} onClose={() => setDialog(null)} onClosed={setOpenJo} />}
+      <JobOrderSheet id={openJo} onClose={() => setOpenJo(null)} />
     </>
   );
 }
@@ -355,7 +380,7 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
 }
 
 /** Close deal: opens the ACTIVATION job order in For verification. KYC the plan needs is checked here and on the server (0002). */
-function CloseDealDialog({ lead, onClose }: { lead: Lead; onClose: () => void }) {
+function CloseDealDialog({ lead, onClose, onClosed }: { lead: Lead; onClose: () => void; onClosed: (jobOrderId: string) => void }) {
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [planId, setPlanId] = useState("");
@@ -367,9 +392,11 @@ function CloseDealDialog({ lead, onClose }: { lead: Lead; onClose: () => void })
   const missing = plan?.requiredKycKinds.filter((k) => !files.data?.some((f) => f.kind === k)) ?? [];
 
   const save = useMutation({
-    mutationFn: (body: object) => api("POST", `/leads/${lead.id}/close-deal`, body),
-    onSuccess: () => {
-      toast.success("Close deal created: the job order is in For verification");
+    mutationFn: (body: object) => api<Lead>("POST", `/leads/${lead.id}/close-deal`, body),
+    onSuccess: (closed) => {
+      toast.success(`Deal closed: ${closed.jobOrder?.joNumber ?? "job order"} is waiting for verification`);
+      // Show the new job order right away; the lead itself leaves the open list.
+      if (closed.jobOrder) onClosed(closed.jobOrder.id);
       void qc.invalidateQueries({ queryKey: ["leads"] });
       void qc.invalidateQueries({ queryKey: ["job-orders"] });
       onClose();

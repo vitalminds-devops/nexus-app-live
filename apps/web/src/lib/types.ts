@@ -82,3 +82,30 @@ export interface AllowedTransition {
   to: JobOrderStatus;
   requires: string[];
 }
+
+export interface JobOrderDetail extends JobOrderSummary {
+  planId: string | null;
+  salesSourceId: string | null;
+  agentId: string | null;
+  installationType: string | null;
+  closedDealAt: string | null;
+  isComplementary: boolean;
+  verifiedAt: string | null;
+  validatedAt: string | null;
+  confirmedAt: string | null;
+  serviceProvince: string | null;
+  serviceCity: string | null;
+  serviceBarangay: string | null;
+  serviceStreet: string | null;
+}
+
+export interface StatusHistoryEntry {
+  id: string;
+  fromStatus: JobOrderStatus | null;
+  toStatus: JobOrderStatus;
+  fromHoldReason: HoldReason | null;
+  toHoldReason: HoldReason | null;
+  note: string | null;
+  createdAt: string;
+  createdBy: { id: string; firstName: string; lastName: string };
+}

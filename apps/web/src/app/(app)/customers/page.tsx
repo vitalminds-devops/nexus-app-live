@@ -7,6 +7,7 @@ import { useDeferredValue, useState } from "react";
 import { initials } from "@/components/app-sidebar";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { CustomerForm, selectClass } from "@/components/customer-form";
+import { JobOrderSheet } from "@/components/job-order-sheet";
 import { KycFiles } from "@/components/kyc-files";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
@@ -168,6 +169,7 @@ export default function CustomersPage() {
 function CustomerDetail({ customer, onClose, onChanged }: { customer: Customer; onClose: () => void; onChanged: (c: Customer) => void }) {
   const me = useMe();
   const [editing, setEditing] = useState(false);
+  const [openJo, setOpenJo] = useState<string | null>(null);
   const tz = me.tenant?.timezone;
   const jobOrders = useQuery({
     queryKey: ["job-orders", { customerId: customer.id }],
@@ -234,7 +236,7 @@ function CustomerDetail({ customer, onClose, onChanged }: { customer: Customer; 
         <TabsContent value="job-orders" className="space-y-2 pt-3">
           {jobOrders.data?.length === 0 && <p className="text-sm text-muted-foreground">No job orders.</p>}
           {jobOrders.data?.map((jo) => (
-            <div key={jo.id} className="flex items-center gap-3 text-sm">
+            <button type="button" key={jo.id} onClick={() => setOpenJo(jo.id)} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted">
               <div className="min-w-0 flex-1">
                 <div className="font-medium">{jo.joNumber}</div>
                 <div className="text-xs text-muted-foreground">
@@ -242,7 +244,7 @@ function CustomerDetail({ customer, onClose, onChanged }: { customer: Customer; 
                 </div>
               </div>
               <StatusBadge tone={JOB_ORDER_STATUS_TONE[jo.status]}>{JOB_ORDER_STATUS_LABEL[jo.status]}</StatusBadge>
-            </div>
+            </button>
           ))}
         </TabsContent>
         <TabsContent value="kyc" className="pt-3">
@@ -250,6 +252,7 @@ function CustomerDetail({ customer, onClose, onChanged }: { customer: Customer; 
         </TabsContent>
       </Tabs>
       <CustomerForm open={editing} onOpenChange={setEditing} customer={customer} onSaved={onChanged} />
+      <JobOrderSheet id={openJo} onClose={() => setOpenJo(null)} />
     </Card>
   );
 }
