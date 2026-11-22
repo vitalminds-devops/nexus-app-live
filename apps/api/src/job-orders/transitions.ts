@@ -23,7 +23,7 @@ export interface TransitionInput extends CrewInput {
 export interface TransitionEffect {
   jobOrder: Partial<JobOrder>;
   /** Fields to write on the customer in the same transaction. */
-  customer?: { accountNumber?: string; status?: 'ACTIVE'; province?: string | null; city?: string | null; barangay?: string | null; street?: string | null };
+  customer?: { accountNumber?: string; status?: 'ACTIVE'; province?: string | null; city?: string | null; barangay?: string | null; street?: string | null; provinceCode?: string | null; cityCode?: string | null; barangayCode?: string | null };
 }
 
 export interface TransitionRule {
@@ -180,7 +180,15 @@ export const TRANSITIONS: readonly TransitionRule[] = [
           accountNumber: i.accountNumber,
           // A site transfer moves the customer to the job order's service address.
           ...(jo.type === 'SITE_TRANSFER'
-            ? { province: jo.serviceProvince, city: jo.serviceCity, barangay: jo.serviceBarangay, street: jo.serviceStreet }
+            ? {
+                province: jo.serviceProvince,
+                city: jo.serviceCity,
+                barangay: jo.serviceBarangay,
+                street: jo.serviceStreet,
+                provinceCode: jo.serviceProvinceCode,
+                cityCode: jo.serviceCityCode,
+                barangayCode: jo.serviceBarangayCode,
+              }
             : {}),
         },
       ),

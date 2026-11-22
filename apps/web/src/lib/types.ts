@@ -22,6 +22,9 @@ export interface Customer {
   city: string | null;
   barangay: string | null;
   street: string | null;
+  provinceCode: string | null;
+  cityCode: string | null;
+  barangayCode: string | null;
   accountNumber: string | null;
   ibasAccountNumber: string | null;
   orderNumber: string | null;
@@ -54,7 +57,7 @@ export interface Lead {
   remarks: string | null;
   createdAt: string;
   customer: { id: string; firstName: string; lastName: string; mobileNumber: string | null };
-  jobOrder: { id: string; joNumber: string; status: JobOrderStatus } | null;
+  jobOrder: { id: string; joNumber: string; status: JobOrderStatus; plan: Pick<Plan, "family" | "name"> | null } | null;
 }
 
 export interface Plan {

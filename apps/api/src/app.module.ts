@@ -10,6 +10,7 @@ import { DispatchModule } from './dispatch/dispatch.module.js';
 import { FilesModule } from './files/files.module.js';
 import { JobOrdersModule } from './job-orders/job-orders.module.js';
 import { LeadsModule } from './leads/leads.module.js';
+import { LocationsModule } from './locations/locations.module.js';
 import { NetworkModule } from './network/network.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -55,6 +56,7 @@ export class AppModule {
         JobOrdersModule,
         ReferenceDataModule,
         LeadsModule,
+        LocationsModule,
         FilesModule,
         DispatchModule,
         WarehouseModule,

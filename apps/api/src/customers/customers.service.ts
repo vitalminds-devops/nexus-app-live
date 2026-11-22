@@ -4,6 +4,7 @@ import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
 import { tenantForCreate, tenantWhere } from '../common/tenant-scope.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { LocationsService, type AddressCodes } from '../locations/locations.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateCustomerDto, ListCustomersQuery, UpdateCustomerDto } from './customers.dto.js';
 
@@ -12,16 +13,21 @@ const ASSIGNEE = { assignedTo: { select: { id: true, firstName: true, lastName: 
 
 @Injectable()
 export class CustomersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly locations: LocationsService,
+  ) {}
 
   async create(user: AuthUser, dto: CreateCustomerDto) {
     const { tenantId: requested, ...fields } = dto;
     const tenantId = tenantForCreate(user, requested);
     await this.checkAssignee(tenantId, fields.assignedToId);
+    const address = await this.address(tenantId, fields);
     try {
       return await this.prisma.customer.create({
         data: {
           ...fields,
+          ...address,
           status: fields.status ?? 'PROSPECT',
           birthday: toDate(fields.birthday),
           tenantId,
@@ -73,15 +79,22 @@ export class CustomersService {
   async update(user: AuthUser, id: string, dto: UpdateCustomerDto) {
     const customer = await this.get(user, id);
     await this.checkAssignee(customer.tenantId, dto.assignedToId);
+    const address = await this.address(customer.tenantId, dto);
     try {
       return await this.prisma.customer.update({
         where: { id },
-        data: { ...dto, birthday: toDate(dto.birthday), updatedById: user.id },
+        data: { ...dto, ...address, birthday: toDate(dto.birthday), updatedById: user.id },
         include: ASSIGNEE,
       });
     } catch (e) {
       rethrowUniqueViolation(e, 'Account number already in use');
     }
+  }
+
+  /** Any PSGC code sent replaces the whole province/city/barangay; none sent leaves it as stored. */
+  private async address(tenantId: string, { provinceCode, cityCode, barangayCode }: AddressCodes) {
+    if (provinceCode === undefined && cityCode === undefined && barangayCode === undefined) return {};
+    return this.locations.resolve(tenantId, { provinceCode, cityCode, barangayCode });
   }
 
   private async checkAssignee(tenantId: string, id: string | null | undefined) {

@@ -399,11 +399,14 @@ model Customer {
   birthday          DateTime?      @db.Date
   email             String?        @db.Citext
   mobileNumber      String?        @map("mobile_number")
-  // shortcut: free text like legacy; PSGC code columns come with the location reference table.
+  // Names are copied from psgc_locations when the codes are set; legacy rows have names only (DATA-MAPPING #3).
   province          String?
   city              String?
   barangay          String?
   street            String?
+  provinceCode      String?        @map("province_code")
+  cityCode          String?        @map("city_code")
+  barangayCode      String?        @map("barangay_code")
   // Partial unique indexes (where not null) are in the migration SQL.
   accountNumber     String?        @map("account_number")
   ibasAccountNumber String?        @map("ibas_account_number")
@@ -424,6 +427,10 @@ model Customer {
   createdBy  User   @relation("CustomerCreatedBy", fields: [createdById], references: [id])
   updatedBy  User   @relation("CustomerUpdatedBy", fields: [updatedById], references: [id])
   assignedTo User?  @relation("CustomerAssignedTo", fields: [assignedToId], references: [id])
+
+  provinceRef PsgcLocation? @relation("CustomerProvince", fields: [provinceCode], references: [code])
+  cityRef     PsgcLocation? @relation("CustomerCity", fields: [cityCode], references: [code])
+  barangayRef PsgcLocation? @relation("CustomerBarangay", fields: [barangayCode], references: [code])
 
   jobOrders    JobOrder[]
   leads        Lead[]
@@ -469,10 +476,13 @@ model JobOrder {
   confirmedAt          DateTime? @map("confirmed_at") @db.Timestamptz(3)
 
   // Service address
-  serviceProvince String? @map("service_province")
-  serviceCity     String? @map("service_city")
-  serviceBarangay String? @map("service_barangay")
-  serviceStreet   String? @map("service_street")
+  serviceProvince     String? @map("service_province")
+  serviceCity         String? @map("service_city")
+  serviceBarangay     String? @map("service_barangay")
+  serviceStreet       String? @map("service_street")
+  serviceProvinceCode String? @map("service_province_code")
+  serviceCityCode     String? @map("service_city_code")
+  serviceBarangayCode String? @map("service_barangay_code")
 
   // Execution
   dispatchedAt          DateTime?          @map("dispatched_at") @db.Timestamptz(3)
@@ -515,6 +525,10 @@ model JobOrder {
   plan          Plan?          @relation(fields: [planId], references: [id])
   salesSource   SalesSource?   @relation(fields: [salesSourceId], references: [id])
   externalAgent ExternalAgent? @relation(fields: [externalAgentId], references: [id])
+
+  serviceProvinceRef PsgcLocation? @relation("JobOrderServiceProvince", fields: [serviceProvinceCode], references: [code])
+  serviceCityRef     PsgcLocation? @relation("JobOrderServiceCity", fields: [serviceCityCode], references: [code])
+  serviceBarangayRef PsgcLocation? @relation("JobOrderServiceBarangay", fields: [serviceBarangayCode], references: [code])
 
   history         JobOrderStatusHistory[]
   lead            Lead?
@@ -1781,4 +1795,32 @@ model ReportJob {
   @@index([status, createdAt])
   @@index([tenantId, createdById])
   @@map("report_jobs")
+}
+
+enum PsgcLevel {
+  PROVINCE
+  CITY
+  BARANGAY
+}
+
+// Philippine Standard Geographic Code reference, seeded by its migration. Platform-wide, not tenant-owned.
+// 10-digit codes. Metro Manila is one PROVINCE row with the NCR region code (NCR has no provinces).
+model PsgcLocation {
+  code       String    @id
+  name       String
+  level      PsgcLevel
+  parentCode String?   @map("parent_code")
+
+  parent   PsgcLocation?  @relation("PsgcParent", fields: [parentCode], references: [code])
+  children PsgcLocation[] @relation("PsgcParent")
+
+  customerProvinces Customer[] @relation("CustomerProvince")
+  customerCities    Customer[] @relation("CustomerCity")
+  customerBarangays Customer[] @relation("CustomerBarangay")
+  jobOrderProvinces JobOrder[] @relation("JobOrderServiceProvince")
+  jobOrderCities    JobOrder[] @relation("JobOrderServiceCity")
+  jobOrderBarangays JobOrder[] @relation("JobOrderServiceBarangay")
+
+  @@index([parentCode, name])
+  @@map("psgc_locations")
 }

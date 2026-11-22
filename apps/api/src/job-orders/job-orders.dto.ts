@@ -1,6 +1,7 @@
 import { HOLD_REASONS, JOB_ORDER_STATUSES, JOB_ORDER_TYPES, type HoldReason, type JobOrderStatus, type JobOrderType } from '@nexus/shared';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsBoolean, IsDate, IsIn, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min, MinLength } from 'class-validator';
+import { ArrayMaxSize, IsBoolean, IsDate, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, MaxLength, Min, MinLength } from 'class-validator';
+import { PSGC_CODE } from '../locations/locations.dto.js';
 
 const SOURCES = ['INTERNAL', 'EXTERNAL_CLIENT', 'CONVERGE'] as const;
 const QUALITY = ['STANDARD', 'SUBSTANDARD'] as const;
@@ -19,9 +20,10 @@ export class JobOrderFieldsDto {
   @IsOptional() @Type(() => Date) @IsDate() closedDealAt?: Date;
   @IsOptional() @Type(() => Date) @IsDate() installationSchedule?: Date;
   @IsOptional() @IsBoolean() instantInstall?: boolean;
-  @IsOptional() @IsString() @MaxLength(100) serviceProvince?: string;
-  @IsOptional() @IsString() @MaxLength(100) serviceCity?: string;
-  @IsOptional() @IsString() @MaxLength(100) serviceBarangay?: string;
+  // PSGC codes. Without any of them, the service address is the customer's.
+  @IsOptional() @Matches(PSGC_CODE) serviceProvinceCode?: string;
+  @IsOptional() @Matches(PSGC_CODE) serviceCityCode?: string;
+  @IsOptional() @Matches(PSGC_CODE) serviceBarangayCode?: string;
   @IsOptional() @IsString() @MaxLength(300) serviceStreet?: string;
   @IsOptional() @IsString() @MaxLength(50) convergeJoNumber?: string;
   @IsOptional() @IsString() @MaxLength(2000) dispatchRemarks?: string;

@@ -2,6 +2,7 @@ import { CUSTOMER_STATUSES, type CustomerStatus } from '@nexus/shared';
 import { Type } from 'class-transformer';
 import { IsDateString, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, MaxLength, Min, MinLength } from 'class-validator';
 import { OmitOnly } from '../common/validation.js';
+import { PSGC_CODE } from '../locations/locations.dto.js';
 
 export class UpdateCustomerDto {
   @OmitOnly() @IsIn(CUSTOMER_STATUSES) status?: CustomerStatus;
@@ -11,9 +12,10 @@ export class UpdateCustomerDto {
   @IsOptional() @IsDateString({ strict: true }) birthday?: string | null;
   @IsOptional() @IsEmail() @MaxLength(254) email?: string | null;
   @IsOptional() @IsString() @MaxLength(30) mobileNumber?: string | null;
-  @IsOptional() @IsString() @MaxLength(100) province?: string | null;
-  @IsOptional() @IsString() @MaxLength(100) city?: string | null;
-  @IsOptional() @IsString() @MaxLength(100) barangay?: string | null;
+  // PSGC codes; the names are copied from psgc_locations. Sending any of the three replaces all three.
+  @IsOptional() @Matches(PSGC_CODE) provinceCode?: string | null;
+  @IsOptional() @Matches(PSGC_CODE) cityCode?: string | null;
+  @IsOptional() @Matches(PSGC_CODE) barangayCode?: string | null;
   @IsOptional() @IsString() @MaxLength(300) street?: string | null;
   @IsOptional() @IsString() @MaxLength(50) accountNumber?: string | null;
   @IsOptional() @IsString() @MaxLength(50) ibasAccountNumber?: string | null;

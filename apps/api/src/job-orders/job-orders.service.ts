@@ -5,6 +5,7 @@ import { rethrowUniqueViolation } from '../common/errors.js';
 import { tenantWhere } from '../common/tenant-scope.js';
 import { FilesService } from '../files/files.service.js';
 import type { JobOrder, JobOrderStatus, Prisma } from '../generated/prisma/client.js';
+import { LocationsService } from '../locations/locations.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { closeDispatch, recordDispatch, resolveCrew, type CrewInput } from './dispatches.js';
 import type { CreateJobOrderDto, CrewDto, HoldDto, ListJobOrdersQuery, TransitionDto } from './job-orders.dto.js';
@@ -24,6 +25,7 @@ export class JobOrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly files: FilesService,
+    private readonly locations: LocationsService,
   ) {}
 
   /** `onCreated` runs inside the creating transaction (a lead's close deal links itself there). */
@@ -58,6 +60,8 @@ export class JobOrdersService {
     }
 
     const agentId = await this.resolveAgent(user, customer.tenantId, dto.agentId);
+    const { serviceProvinceCode: provinceCode, serviceCityCode: cityCode, serviceBarangayCode: barangayCode } = dto;
+    const address = provinceCode || cityCode || barangayCode ? await this.locations.resolve(tenant.id, { provinceCode, cityCode, barangayCode }) : customer;
     const now = new Date();
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -71,9 +75,12 @@ export class JobOrdersService {
             status,
             source: dto.source ?? 'INTERNAL',
             joAt: now,
-            serviceProvince: dto.serviceProvince ?? customer.province,
-            serviceCity: dto.serviceCity ?? customer.city,
-            serviceBarangay: dto.serviceBarangay ?? customer.barangay,
+            serviceProvince: address.province,
+            serviceCity: address.city,
+            serviceBarangay: address.barangay,
+            serviceProvinceCode: address.provinceCode,
+            serviceCityCode: address.cityCode,
+            serviceBarangayCode: address.barangayCode,
             serviceStreet: dto.serviceStreet ?? customer.street,
             createdById: user.id,
             updatedById: user.id,

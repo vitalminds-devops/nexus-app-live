@@ -2,9 +2,10 @@
 
 import { JOB_ORDER_STATUS_LABEL, JOB_ORDER_STATUS_TONE, LEAD_STATUS_LABEL, LEAD_STATUSES, type LeadStatus } from "@nexus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, ChevronRight, Handshake, Pencil, Plus, Search } from "lucide-react";
+import { CheckCircle2, FileText, Handshake, MoreHorizontal, Pencil, Plus, Search } from "lucide-react";
 import { useDeferredValue, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { AddressFields } from "@/components/address-fields";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { Field, selectClass } from "@/components/customer-form";
 import { JobOrderQueue } from "@/components/job-order-queue";
@@ -17,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -125,6 +127,8 @@ function LeadsTab() {
               <TableHead className="pl-4">Customer</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="hidden md:table-cell">Job order</TableHead>
+              <TableHead className="hidden md:table-cell">JO status</TableHead>
+              <TableHead className="hidden lg:table-cell">Plan</TableHead>
               <TableHead className="hidden lg:table-cell">Remarks</TableHead>
               <TableHead className="hidden sm:table-cell">Created</TableHead>
               <TableHead className="w-12" />
@@ -133,7 +137,7 @@ function LeadsTab() {
           <TableBody>
             {list.isPending && (
               <TableRow>
-                <TableCell colSpan={6} className="pl-4">
+                <TableCell colSpan={8} className="pl-4">
                   <Skeleton className="h-8 w-full" />
                 </TableCell>
               </TableRow>
@@ -156,36 +160,44 @@ function LeadsTab() {
                       <StatusBadge tone={LEAD_TONE(lead.status)}>{LEAD_STATUS_LABEL[lead.status]}</StatusBadge>
                     )}
                   </TableCell>
+                  <TableCell className="hidden font-medium whitespace-nowrap md:table-cell">{jo ? jo.joNumber : <span className="font-normal text-muted-foreground">—</span>}</TableCell>
                   <TableCell className="hidden md:table-cell">
-                    {jo ? (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium">{jo.joNumber}</span>
-                        <StatusBadge tone={JOB_ORDER_STATUS_TONE[jo.status]}>{JOB_ORDER_STATUS_LABEL[jo.status]}</StatusBadge>
-                      </div>
-                    ) : (
-                      <span className="text-muted-foreground">Not closed yet</span>
-                    )}
+                    {jo ? <StatusBadge tone={JOB_ORDER_STATUS_TONE[jo.status]}>{JOB_ORDER_STATUS_LABEL[jo.status]}</StatusBadge> : <span className="text-muted-foreground">—</span>}
                   </TableCell>
+                  {/* The plan is chosen at close deal, so open leads have none (DATA-MAPPING § job orders). */}
+                  <TableCell className="hidden whitespace-nowrap lg:table-cell">{jo?.plan ? `${jo.plan.family} · ${jo.plan.name}` : <span className="text-muted-foreground">—</span>}</TableCell>
                   <TableCell className="hidden max-w-64 truncate lg:table-cell">{lead.remarks ?? "—"}</TableCell>
                   <TableCell className="hidden sm:table-cell">{date(lead.createdAt, tz)}</TableCell>
-                  <TableCell className="pr-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                    {jo ? (
-                      <Button variant="outline" size="sm" onClick={() => setOpenJo(jo.id)}>
-                        View job order <ChevronRight />
-                      </Button>
-                    ) : (
-                      <div className="inline-flex items-center gap-1">
-                        {canCreate && (
-                          <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "close", lead })}>
-                            <Handshake /> Close deal
+                  {/* Same row menu as the job order queues. */}
+                  <TableCell className="pr-3 text-right" onClick={(e) => e.stopPropagation()}>
+                    {(jo || canCreate || canEdit) && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" aria-label={`Actions for ${fullName(lead.customer)}`}>
+                            <MoreHorizontal />
                           </Button>
-                        )}
-                        {canEdit && (
-                          <Button variant="ghost" size="icon" aria-label={`Edit lead of ${fullName(lead.customer)}`} onClick={() => setDialog({ kind: "edit", lead })}>
-                            <Pencil />
-                          </Button>
-                        )}
-                      </div>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-48">
+                          {jo ? (
+                            <DropdownMenuItem onSelect={() => setOpenJo(jo.id)}>
+                              <FileText /> View job order
+                            </DropdownMenuItem>
+                          ) : (
+                            <>
+                              {canCreate && (
+                                <DropdownMenuItem onSelect={() => setDialog({ kind: "close", lead })}>
+                                  <Handshake /> Close deal
+                                </DropdownMenuItem>
+                              )}
+                              {canEdit && (
+                                <DropdownMenuItem onSelect={() => setDialog({ kind: "edit", lead })}>
+                                  <Pencil /> Edit lead
+                                </DropdownMenuItem>
+                              )}
+                            </>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     )}
                   </TableCell>
                 </TableRow>
@@ -193,7 +205,7 @@ function LeadsTab() {
             })}
             {list.data?.length === 0 && (
               <TableRow>
-                <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">
+                <TableCell colSpan={8} className="py-12 text-center text-muted-foreground">
                   No leads here.
                 </TableCell>
               </TableRow>
@@ -256,7 +268,9 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
         const created = await api<Customer>("POST", "/customers", {
           firstName: String(form.get("firstName")).trim(),
           lastName: String(form.get("lastName")).trim(),
-          mobileNumber: String(form.get("mobileNumber") ?? "").trim() || undefined,
+          ...Object.fromEntries(
+            ["mobileNumber", "birthday", "provinceCode", "cityCode", "barangayCode", "street"].map((k) => [k, String(form.get(k) ?? "").trim() || undefined]),
+          ),
           tenantId: tenantId ?? undefined,
         });
         customerId = created.id;
@@ -324,9 +338,13 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
               <Field label="Last name" htmlFor="lastName">
                 <Input id="lastName" name="lastName" required />
               </Field>
-              <Field label="Mobile number" htmlFor="mobileNumber" className="sm:col-span-2">
+              <Field label="Mobile number" htmlFor="mobileNumber">
                 <Input id="mobileNumber" name="mobileNumber" inputMode="tel" />
               </Field>
+              <Field label="Birthday" htmlFor="birthday">
+                <Input id="birthday" name="birthday" type="date" />
+              </Field>
+              <AddressFields />
             </div>
           )}
           <div className="grid gap-3 sm:grid-cols-2">

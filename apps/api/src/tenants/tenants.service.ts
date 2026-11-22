@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
+import { LocationsService } from '../locations/locations.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateTenantDto, UpdateTenantDto } from './tenants.dto.js';
 
@@ -9,9 +10,13 @@ const toTime = (v: string | null | undefined) => (v == null ? v : new Date(`1970
 
 @Injectable()
 export class TenantsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly locations: LocationsService,
+  ) {}
 
   async create(user: AuthUser, dto: CreateTenantDto) {
+    await this.locations.checkServiceArea(dto.serviceArea);
     try {
       return await this.prisma.tenant.create({
         data: {
@@ -41,6 +46,7 @@ export class TenantsService {
   async update(user: AuthUser, id: string, dto: UpdateTenantDto) {
     await this.get(user, id);
     if (dto.isActive !== undefined && user.role !== 'SUPER_ADMIN') throw new ForbiddenException();
+    await this.locations.checkServiceArea(dto.serviceArea);
     return this.prisma.tenant.update({
       where: { id },
       data: {

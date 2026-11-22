@@ -4,6 +4,7 @@ import { CUSTOMER_STATUS_LABEL, CUSTOMER_STATUSES } from "@nexus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
+import { AddressFields } from "@/components/address-fields";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -21,9 +22,9 @@ const TEXT_FIELDS = [
   "birthday",
   "email",
   "mobileNumber",
-  "province",
-  "city",
-  "barangay",
+  "provinceCode",
+  "cityCode",
+  "barangayCode",
   "street",
   "accountNumber",
   "creditLimit",
@@ -88,6 +89,8 @@ export function CustomerForm({
       if (v) body[k] = v;
       else if (customer && k !== "firstName" && k !== "lastName" && k !== "status") body[k] = null;
     }
+    // An imported text-only address stays as it is until a province is picked.
+    if (customer && !customer.provinceCode && !body.provinceCode) for (const k of ["provinceCode", "cityCode", "barangayCode"]) delete body[k];
     // SUPER_ADMIN has no tenant and names the one they are working in (0004).
     if (!customer && tenantId) body.tenantId = tenantId;
     save.mutate(body);
@@ -125,18 +128,7 @@ export function CustomerForm({
           <Field label="Birthday" htmlFor="birthday" className="sm:col-span-2">
             <Input id="birthday" name="birthday" type="date" defaultValue={v("birthday").slice(0, 10)} />
           </Field>
-          <Field label="Province" htmlFor="province" className="sm:col-span-3">
-            <Input id="province" name="province" defaultValue={v("province")} />
-          </Field>
-          <Field label="City / municipality" htmlFor="city" className="sm:col-span-3">
-            <Input id="city" name="city" defaultValue={v("city")} />
-          </Field>
-          <Field label="Barangay" htmlFor="barangay" className="sm:col-span-3">
-            <Input id="barangay" name="barangay" defaultValue={v("barangay")} />
-          </Field>
-          <Field label="Street" htmlFor="street" className="sm:col-span-3">
-            <Input id="street" name="street" defaultValue={v("street")} />
-          </Field>
+          <AddressFields value={customer} className="sm:col-span-3" />
           {customer && (
             <>
               <Field label="Status" htmlFor="status" className="sm:col-span-3">

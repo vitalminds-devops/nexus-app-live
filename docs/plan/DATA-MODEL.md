@@ -150,7 +150,8 @@ Phase 1 needs customers because every job order points at one. Fields that depen
 | birthday | date | NULL | |
 | email | citext | NULL | |
 | mobile_number | text | NULL | |
-| province, city, barangay, street | text | NULL | shortcut: free text like legacy. PSGC code columns added with the location reference table (Later). |
+| province, city, barangay, street | text | NULL | Names copied from `psgc_locations` on save. Imported rows have names only until re-picked. |
+| province_code, city_code, barangay_code | text | NULL → psgc_locations | One chain (barangay in city in province), province inside the tenant `service_area`. Checked by the API. Built 2026-11-22. |
 | account_number | text | NULL | UNIQUE (tenant_id, account_number) where not null |
 | ibas_account_number | text | NULL | UNIQUE (tenant_id, ibas_account_number) where not null |
 | order_number | text | NULL | |
@@ -187,6 +188,7 @@ Index: `(tenant_id, last_name, first_name)`.
 | confirmed_by, confirmed_at | uuid, timestamptz | NULL | |
 | **Service address** | | | |
 | service_province, service_city, service_barangay, service_street | text | NULL | Defaults to the customer address. Differs for site transfer and relocation. |
+| service_province_code, service_city_code, service_barangay_code | text | NULL → psgc_locations | Same rules as the customer codes. |
 | **Execution** | | | Written only by Dispatch transitions |
 | dispatched_at, completed_at, activated_at | timestamptz | NULL | |
 | dispatch_remarks | text | NULL | |
@@ -333,4 +335,4 @@ Phase 5 as built (2026-11-22, full fields in `schema.prisma`): vocabularies are 
 | outages | started_at, resolved_at (CHECK after start), area, affected_nap_port_id, type | |
 | activation_targets | month (first day), plan_family, source (JobOrderSource), target | Rows, not one column per product. Built 2026-11-22. |
 | report_jobs | type, params (from, to, agentId), status (QUEUED / RUNNING / DONE / FAILED), row_count, file_id, error | Report queue; the workbook is a `files` row (`owner_type = REPORT`). Built 2026-11-22. |
-| psgc_locations | code, name, level, parent_code | Shared location reference |
+| psgc_locations | code (10-digit PSGC), name, level (PROVINCE / CITY / BARANGAY), parent_code | Platform reference, seeded by its migration (psgc.cloud, 2026-11-22). Metro Manila is one PROVINCE row (`1300000000`); Isabela City and Cotabato City sit under Basilan and Maguindanao del Norte. Built 2026-11-22. |

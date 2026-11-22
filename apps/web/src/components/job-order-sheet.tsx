@@ -93,7 +93,7 @@ function Stepper({ status, history }: { status: JobOrderStatus; history?: Status
               <span className={`h-0.5 flex-1 ${i === STEPS.length - 1 ? "invisible" : i < step ? "bg-success" : "bg-border"}`} />
             </div>
             <span
-              className={`w-full px-0.5 text-xs leading-tight break-words ${
+              className={`w-max text-[11px] leading-tight tracking-tight whitespace-nowrap ${
                 state === "current" ? "font-semibold text-info" : state === "stopped" ? "font-semibold text-destructive" : state === "todo" ? "text-muted-foreground" : "font-medium"
               }`}
             >
@@ -138,7 +138,7 @@ export function JobOrderSheet({ id, onClose }: { id: string | null; onClose: () 
 
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full gap-0 overflow-y-auto p-0 sm:max-w-lg">
+      <SheetContent className="w-full gap-0 overflow-y-auto p-0 sm:max-w-xl">
         {/* pr-12 keeps the title clear of the sheet's close button. */}
         <SheetHeader className="gap-3 border-b px-6 pt-6 pb-5 pr-12">
           <div className="space-y-1">

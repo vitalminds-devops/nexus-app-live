@@ -10,7 +10,7 @@ import type { CloseDealDto, CreateLeadDto, ListLeadsQuery, UpdateLeadDto } from 
 
 const INCLUDE = {
   customer: { select: { id: true, firstName: true, lastName: true, mobileNumber: true } },
-  jobOrder: { select: { id: true, joNumber: true, status: true } },
+  jobOrder: { select: { id: true, joNumber: true, status: true, plan: { select: { family: true, name: true } } } },
 } as const;
 
 @Injectable()

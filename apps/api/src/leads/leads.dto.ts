@@ -1,7 +1,8 @@
 import { LEAD_STATUSES, type LeadStatus } from '@nexus/shared';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsDate, IsIn, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsDate, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, MaxLength, Min } from 'class-validator';
 import { OmitOnly } from '../common/validation.js';
+import { PSGC_CODE } from '../locations/locations.dto.js';
 
 export class UpdateLeadDto {
   @OmitOnly() @IsIn(LEAD_STATUSES) status?: LeadStatus;
@@ -25,9 +26,9 @@ export class CloseDealDto {
   @Type(() => Date) @IsDate() closedDealAt!: Date;
   @IsOptional() @IsBoolean() isComplementary?: boolean;
   @IsOptional() @Type(() => Date) @IsDate() installationSchedule?: Date;
-  @IsOptional() @IsString() @MaxLength(100) serviceProvince?: string;
-  @IsOptional() @IsString() @MaxLength(100) serviceCity?: string;
-  @IsOptional() @IsString() @MaxLength(100) serviceBarangay?: string;
+  @IsOptional() @Matches(PSGC_CODE) serviceProvinceCode?: string;
+  @IsOptional() @Matches(PSGC_CODE) serviceCityCode?: string;
+  @IsOptional() @Matches(PSGC_CODE) serviceBarangayCode?: string;
   @IsOptional() @IsString() @MaxLength(300) serviceStreet?: string;
 }
 
