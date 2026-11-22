@@ -77,8 +77,9 @@ export class AuthController {
   @Roles(...ROLES)
   @AllowPasswordChangePending()
   @Get('me')
-  me(@CurrentUser() user: AuthUser) {
-    return this.prisma.user.findUniqueOrThrow({
+  /** Everything the web shell needs: who, which tenant (branding, timezone), and the modules the tenant switched off for this role (0003). */
+  async me(@CurrentUser() user: AuthUser) {
+    const me = await this.prisma.user.findUniqueOrThrow({
       where: { id: user.id },
       select: {
         id: true,
@@ -89,8 +90,13 @@ export class AuthController {
         firstName: true,
         lastName: true,
         mustChangePassword: true,
+        tenant: { select: { id: true, name: true, primaryColor: true, logoFileId: true, timezone: true } },
       },
     });
+    const restrictedModules = me.tenantId
+      ? (await this.prisma.roleModuleRestriction.findMany({ where: { tenantId: me.tenantId, role: me.role }, select: { module: true } })).map((r) => r.module)
+      : [];
+    return { ...me, restrictedModules };
   }
 
   private respond(res: Response, tokens: IssuedTokens) {

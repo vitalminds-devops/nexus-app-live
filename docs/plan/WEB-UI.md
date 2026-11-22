@@ -2,7 +2,7 @@
 
 Screens for `apps/web`, how they map to the API built in Phases 1–6, and the order to build them. The visual language (tokens, components, layouts) is in [`docs/design/DESIGN-SYSTEM.md`](../design/DESIGN-SYSTEM.md); the mockups are in [`docs/ui-mockup/`](../ui-mockup/).
 
-Status 2026-11-22: the API for Phases 1–6 is built and tested; `apps/web` is still the empty Next.js scaffold. Every phase in [MIGRATION-PLAN](MIGRATION-PLAN.md) lists its web UI as open. Cutover A ([0012](../decisions/0012-cutover-strategy.md)) needs the Phase 1–3 screens, so the UI comes before Phase 7.
+Status 2026-11-22: the API for Phases 1–7 is built and tested. **UI-1 built:** shadcn/ui (Radix, Nova preset) with the design-system tokens, API client (token in memory, single-flight refresh), session restore, login, forced and voluntary password change, dark collapsible sidebar with role-filtered navigation (matrix + tenant restrictions from `/auth/me`), landing by role, SUPER_ADMIN tenant switcher, tenant colour on `--primary`, one placeholder for screens not built yet. Every phase in [MIGRATION-PLAN](MIGRATION-PLAN.md) lists its web UI as open. Cutover A ([0012](../decisions/0012-cutover-strategy.md)) needs the Phase 1–3 screens, so the UI comes before Phase 7.
 
 ## 1. Architecture
 
@@ -144,7 +144,7 @@ Filtering and search always go to the server (CRM D16, D17: legacy lists were ca
 
 | Gap | Needed by | Proposal |
 |---|---|---|
-| `/auth/me` returns the user, role and `mustChangePassword`, but not the tenant (name, logo, colour, timezone) or the tenant role restrictions | Shell, permissions | Add both to the response |
+| ~~`/auth/me` lacks the tenant and the role restrictions~~ | Shell, permissions | Done in UI-1 (`tenant`, `restrictedModules`) |
 | Tenant logo download | Shell | Authenticated `GET /tenants/:id/logo` (0006), upload on the tenant settings screen |
 | Customers list is capped at 100, no cursor | Customers | Add keyset paging like the other lists (the code's own `shortcut:` comment) |
 | Customer summary (JO count, last JO, payments total) | Customer detail panel | One `GET /customers/:id/summary`, or compose from existing lists |
@@ -160,6 +160,6 @@ Filtering and search always go to the server (CRM D16, D17: legacy lists were ca
 
 ## 8. Open questions
 
-- **QUI-1:** Before login, which brand does the login page show? Users are unique across tenants, so the tenant is unknown until login. Proposed: the Nexus logo; per-tenant login pages would need a subdomain or slug in the URL, which no decision covers.
-- **QUI-2:** Does the business want the mockups' customer fields (credit limit, payment terms, tax ID, assigned to)? None exists in the data model or in the legacy audit. Proposed: leave them out.
-- **QUI-3:** Mobile scope: only the technician screens, or also dispatch (crews on the road)? Proposed: technician screens phone-first, everything else desktop-first and usable on a tablet.
+- **QUI-1 (answered 2026-11-22):** the login page shows `nexus-one-line-dark.svg`.
+- **QUI-2 (answered 2026-11-22): yes.** Customers get credit limit, payment terms, tax ID / VAT and assigned-to. Schema change and API come with UI-2 (customers).
+- **QUI-3 (answered 2026-11-22):** technician screens phone-first; everything else desktop-first and usable on a tablet.

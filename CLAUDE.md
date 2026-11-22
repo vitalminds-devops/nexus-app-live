@@ -80,7 +80,7 @@ Defined once in `packages/shared` and as a Prisma enum. Never redefine them else
 
 ## Commands
 
-pnpm workspace, Node 24. Env: copy `apps/api/.env.example` to `apps/api/.env`.
+pnpm workspace, Node 24. Env: copy `apps/api/.env.example` to `apps/api/.env` and `apps/web/.env.example` to `apps/web/.env.local`.
 
 ```bash
 pnpm install

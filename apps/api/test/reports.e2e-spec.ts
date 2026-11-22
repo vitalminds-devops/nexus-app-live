@@ -163,6 +163,11 @@ describe('dashboards, reports, targets (Phase 7)', () => {
       expect((await get(bc, '/reports/types').expect(200)).body.map((t: { type: string }) => t.type)).toContain('payments');
       await http().put('/role-restrictions').set('Authorization', admin).send({ role: 'BC_OFFICER', module: 'COLLECTIONS', restricted: true }).expect(200);
       expect((await get(bc, '/reports/types').expect(200)).body.map((t: { type: string }) => t.type)).not.toContain('payments');
+      // The web shell reads the same restriction (and the tenant's branding) from /auth/me.
+      expect((await get(bc, '/auth/me').expect(200)).body).toMatchObject({
+        restrictedModules: ['COLLECTIONS'],
+        tenant: { id: tenantA, timezone: 'Asia/Manila' },
+      });
       await post(bc, '/reports', { type: 'payments', ...RANGE }).expect(403);
     });
   });
