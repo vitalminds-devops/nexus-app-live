@@ -4,6 +4,7 @@ import { Building2, ChevronsUpDown, KeyRound, LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Credit } from "@/components/credit";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -195,6 +196,7 @@ export function AppSidebar() {
             <UserMenu />
           </SidebarMenuItem>
         </SidebarMenu>
+        <Credit className="px-1 pt-1 text-sidebar-foreground/50 group-data-[collapsible=icon]:hidden" />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

@@ -1,4 +1,5 @@
 import { ClipboardList, Truck, Wallet } from "lucide-react";
+import { Credit } from "@/components/credit";
 
 // Login mockup layout (DESIGN-SYSTEM § 5.2): form left, brand panel right (hidden below 1024 px).
 // The tenant is unknown before login, so this is the Nexus brand (QUI-1).
@@ -10,6 +11,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
           {/* eslint-disable-next-line @next/next/no-img-element -- static SVG, no optimisation needed */}
           <img src="/brand/nexus-one-line-dark.svg" alt="Nexus" className="mb-12 h-9 w-auto" />
           {children}
+          <Credit className="mt-12 text-center text-muted-foreground" />
         </div>
       </main>
       <aside className="hidden flex-col justify-center gap-6 bg-canvas px-16 lg:flex">
