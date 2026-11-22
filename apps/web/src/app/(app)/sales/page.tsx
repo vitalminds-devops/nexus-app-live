@@ -1,0 +1,460 @@
+"use client";
+
+import { JOB_ORDER_STATUS_LABEL, LEAD_STATUS_LABEL, LEAD_STATUSES, type LeadStatus } from "@nexus/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Handshake, MoreHorizontal, Pencil, Plus, Search } from "lucide-react";
+import { useDeferredValue, useState, type FormEvent } from "react";
+import { toast } from "sonner";
+import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
+import { Field, selectClass } from "@/components/customer-form";
+import { JobOrderQueue } from "@/components/job-order-queue";
+import { KycFiles, useKycFiles } from "@/components/kyc-files";
+import { PageHeader } from "@/components/page-header";
+import { StatusBadge } from "@/components/status-badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { api, ApiError } from "@/lib/api";
+import { date, fromLocalInput, fullName, nowLocalInput, qs } from "@/lib/format";
+import { can } from "@/lib/nav";
+import { useMe, useSession } from "@/lib/session";
+import type { Customer, Lead, Named, Person, Plan } from "@/lib/types";
+
+const QUEUES = [
+  { status: "FOR_VERIFICATION", empty: "Nothing to verify." },
+  { status: "FOR_VALIDATION", empty: "Nothing to validate." },
+  { status: "FOR_CONFIRMATION", empty: "Nothing to confirm." },
+] as const;
+
+/** Sales pipeline (CRM F1–F4): leads, close deal, and the verification → validation → confirmation queues (0002). */
+export default function PipelinePage() {
+  return (
+    <>
+      <PageHeader title="Pipeline" description="Leads and close deals, then verification, validation and confirmation before dispatch." />
+      <Tabs defaultValue="leads">
+        <TabsList className="mb-4 h-auto flex-wrap">
+          <TabsTrigger value="leads">Leads</TabsTrigger>
+          {QUEUES.map((q) => (
+            <TabsTrigger key={q.status} value={q.status}>
+              {JOB_ORDER_STATUS_LABEL[q.status].replace("For ", "")}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="leads">
+          <LeadsTab />
+        </TabsContent>
+        {QUEUES.map((q) => (
+          <TabsContent key={q.status} value={q.status}>
+            <JobOrderQueue status={q.status} empty={q.empty} />
+          </TabsContent>
+        ))}
+      </Tabs>
+    </>
+  );
+}
+
+const LEAD_TONE = (s: LeadStatus) => (s === "OPPORTUNITY" ? "info" : s === "LEAD" ? "neutral" : "warning");
+
+function LeadsTab() {
+  const me = useMe();
+  const cursor = useCursor();
+  const [status, setStatus] = useState("");
+  const [closed, setClosed] = useState("false");
+  const [dialog, setDialog] = useState<{ kind: "new" } | { kind: "edit" | "close"; lead: Lead } | null>(null);
+  const list = useQuery({
+    queryKey: ["leads", status, closed, cursor.after],
+    queryFn: () => api<Lead[]>("GET", `/leads${qs({ status, closed, after: cursor.after, limit: PAGE_SIZE })}`),
+  });
+  const canCreate = can(me, "SALES", "C");
+  const canEdit = can(me, "SALES", "U");
+  const tz = me.tenant?.timezone;
+  const reset = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v);
+    cursor.reset();
+  };
+
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <select aria-label="Lead status" value={status} onChange={(e) => reset(setStatus)(e.target.value)} className={`${selectClass} h-10 w-auto rounded-full`}>
+          <option value="">All statuses</option>
+          {LEAD_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {LEAD_STATUS_LABEL[s]}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Open or closed" value={closed} onChange={(e) => reset(setClosed)(e.target.value)} className={`${selectClass} h-10 w-auto rounded-full`}>
+          <option value="false">Open leads</option>
+          <option value="true">Closed deals</option>
+          <option value="">All</option>
+        </select>
+        {canCreate && (
+          <Button className="ml-auto" onClick={() => setDialog({ kind: "new" })}>
+            <Plus /> New lead
+          </Button>
+        )}
+      </div>
+      <Card className="overflow-hidden p-0">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="pl-4">Customer</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="hidden md:table-cell">Job order</TableHead>
+              <TableHead className="hidden lg:table-cell">Remarks</TableHead>
+              <TableHead className="hidden sm:table-cell">Created</TableHead>
+              <TableHead className="w-12" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {list.isPending && (
+              <TableRow>
+                <TableCell colSpan={6} className="pl-4">
+                  <Skeleton className="h-8 w-full" />
+                </TableCell>
+              </TableRow>
+            )}
+            {list.data?.map((lead) => (
+              <TableRow key={lead.id}>
+                <TableCell className="pl-4">
+                  <div className="font-medium">{fullName(lead.customer)}</div>
+                  <div className="text-xs text-muted-foreground">{lead.customer.mobileNumber ?? "—"}</div>
+                </TableCell>
+                <TableCell>
+                  <StatusBadge tone={lead.jobOrder ? "success" : LEAD_TONE(lead.status)}>{lead.jobOrder ? "Close deal" : LEAD_STATUS_LABEL[lead.status]}</StatusBadge>
+                </TableCell>
+                <TableCell className="hidden md:table-cell">
+                  {lead.jobOrder ? (
+                    <span>
+                      {lead.jobOrder.joNumber} <span className="text-muted-foreground">· {JOB_ORDER_STATUS_LABEL[lead.jobOrder.status]}</span>
+                    </span>
+                  ) : (
+                    "—"
+                  )}
+                </TableCell>
+                <TableCell className="hidden max-w-64 truncate lg:table-cell">{lead.remarks ?? "—"}</TableCell>
+                <TableCell className="hidden sm:table-cell">{date(lead.createdAt, tz)}</TableCell>
+                <TableCell className="pr-3 text-right">
+                  {!lead.jobOrder && (canEdit || canCreate) && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" aria-label="Lead actions">
+                          <MoreHorizontal />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        {canEdit && (
+                          <DropdownMenuItem onSelect={() => setDialog({ kind: "edit", lead })}>
+                            <Pencil /> Edit
+                          </DropdownMenuItem>
+                        )}
+                        <DropdownMenuItem onSelect={() => setDialog({ kind: "close", lead })}>
+                          <Handshake /> Close deal
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+            {list.data?.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">
+                  No leads here.
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </Card>
+      <CursorPager cursor={cursor} rows={list.data} />
+      {dialog?.kind === "new" && <LeadDialog onClose={() => setDialog(null)} />}
+      {dialog?.kind === "edit" && <LeadDialog lead={dialog.lead} onClose={() => setDialog(null)} />}
+      {dialog?.kind === "close" && <CloseDealDialog lead={dialog.lead} onClose={() => setDialog(null)} />}
+    </>
+  );
+}
+
+function ErrorAlert({ error }: { error: string | null }) {
+  return error ? (
+    <Alert variant="destructive">
+      <AlertDescription>{error}</AlertDescription>
+    </Alert>
+  ) : null;
+}
+
+/** New lead (pick a customer or add a prospect) or edit an open lead. Agents always own their leads (server rule). */
+function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
+  const me = useMe();
+  const { tenantId } = useSession();
+  const qc = useQueryClient();
+  const [error, setError] = useState<string | null>(null);
+  const [customer, setCustomer] = useState<Pick<Customer, "id" | "firstName" | "lastName"> | null>(null);
+  const [newProspect, setNewProspect] = useState(false);
+  const [search, setSearch] = useState("");
+  const q = useDeferredValue(search.trim());
+  const matches = useQuery({
+    queryKey: ["customers", q, "", "pick"],
+    queryFn: () => api<Customer[]>("GET", `/customers${qs({ q, limit: 6 })}`),
+    enabled: !lead && !customer && !newProspect && q.length >= 2,
+  });
+  const pickAgent = me.role !== "SALES_AGENT";
+  const agents = useQuery({
+    queryKey: ["people", tenantId, "SALES_AGENT"],
+    queryFn: () => api<Person[]>("GET", `/users/lookup${qs({ role: "SALES_AGENT", tenantId })}`),
+    enabled: pickAgent,
+  });
+  const isps = useQuery({ queryKey: ["isp-providers"], queryFn: () => api<Named[]>("GET", "/isp-providers") });
+
+  const save = useMutation({
+    mutationFn: async (form: FormData) => {
+      const opt = (k: string) => String(form.get(k) ?? "").trim() || (lead ? null : undefined);
+      const fields = {
+        status: String(form.get("status")),
+        remarks: opt("remarks"),
+        existingIspId: opt("existingIspId"),
+        agentId: pickAgent ? String(form.get("agentId") ?? "") || undefined : undefined,
+      };
+      if (lead) return api<Lead>("PATCH", `/leads/${lead.id}`, fields);
+      let customerId = customer?.id;
+      if (!customerId) {
+        const created = await api<Customer>("POST", "/customers", {
+          firstName: String(form.get("firstName")).trim(),
+          lastName: String(form.get("lastName")).trim(),
+          mobileNumber: String(form.get("mobileNumber") ?? "").trim() || undefined,
+          tenantId: tenantId ?? undefined,
+        });
+        customerId = created.id;
+      }
+      return api<Lead>("POST", "/leads", { ...fields, customerId });
+    },
+    onSuccess: () => {
+      toast.success(lead ? "Lead updated" : "Lead created");
+      void qc.invalidateQueries({ queryKey: ["leads"] });
+      void qc.invalidateQueries({ queryKey: ["customers"] });
+      onClose();
+    },
+    onError: (e) => setError(e instanceof ApiError ? e.message : "Could not save the lead"),
+  });
+
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    if (!lead && !customer && !newProspect) return setError("Pick a customer or add a new prospect.");
+    save.mutate(new FormData(e.currentTarget));
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{lead ? "Edit lead" : "New lead"}</DialogTitle>
+          <DialogDescription>{lead ? fullName(lead.customer) : "A call card that is not a close deal yet."}</DialogDescription>
+        </DialogHeader>
+        <form id="lead-form" onSubmit={submit} className="space-y-4">
+          <ErrorAlert error={error} />
+          {!lead && !customer && !newProspect && (
+            <div className="space-y-2">
+              <Label htmlFor="customer-search">Customer</Label>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                <Input id="customer-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, mobile or account no." className="pl-9" />
+              </div>
+              <div className="rounded-lg border">
+                {matches.data?.map((c) => (
+                  <button type="button" key={c.id} className="flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => setCustomer(c)}>
+                    <span className="font-medium">{fullName(c)}</span>
+                    <span className="text-muted-foreground">{c.mobileNumber ?? c.accountNumber ?? ""}</span>
+                  </button>
+                ))}
+                <button type="button" className="w-full px-3 py-2 text-left text-sm font-medium text-primary hover:bg-muted" onClick={() => setNewProspect(true)}>
+                  + Add a new prospect
+                </button>
+              </div>
+            </div>
+          )}
+          {customer && (
+            <div className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
+              <span className="font-medium">{fullName(customer)}</span>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setCustomer(null)}>
+                Change
+              </Button>
+            </div>
+          )}
+          {newProspect && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="First name" htmlFor="firstName">
+                <Input id="firstName" name="firstName" required />
+              </Field>
+              <Field label="Last name" htmlFor="lastName">
+                <Input id="lastName" name="lastName" required />
+              </Field>
+              <Field label="Mobile number" htmlFor="mobileNumber" className="sm:col-span-2">
+                <Input id="mobileNumber" name="mobileNumber" inputMode="tel" />
+              </Field>
+            </div>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Status" htmlFor="status">
+              <select id="status" name="status" defaultValue={lead?.status ?? "LEAD"} className={selectClass}>
+                {LEAD_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {LEAD_STATUS_LABEL[s]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Current ISP" htmlFor="existingIspId">
+              <select id="existingIspId" name="existingIspId" defaultValue={lead?.existingIspId ?? ""} className={selectClass}>
+                <option value="">None / unknown</option>
+                {isps.data?.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {pickAgent && (
+              <Field label="Agent" htmlFor="agentId" className="sm:col-span-2">
+                <select id="agentId" name="agentId" defaultValue={lead?.agentId ?? ""} className={selectClass}>
+                  <option value="">No agent</option>
+                  {agents.data?.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.firstName} {a.lastName}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+          </div>
+          <Field label="Remarks" htmlFor="remarks">
+            <Textarea id="remarks" name="remarks" rows={3} maxLength={2000} defaultValue={lead?.remarks ?? ""} />
+          </Field>
+        </form>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="lead-form" disabled={save.isPending}>
+            {save.isPending ? "Saving…" : "Save"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Close deal: opens the ACTIVATION job order in For verification. KYC the plan needs is checked here and on the server (0002). */
+function CloseDealDialog({ lead, onClose }: { lead: Lead; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [error, setError] = useState<string | null>(null);
+  const [planId, setPlanId] = useState("");
+  const [complementary, setComplementary] = useState(false);
+  const plans = useQuery({ queryKey: ["plans"], queryFn: () => api<Plan[]>("GET", "/plans") });
+  const sources = useQuery({ queryKey: ["sales-sources"], queryFn: () => api<Named[]>("GET", "/sales-sources") });
+  const files = useKycFiles(lead.customerId);
+  const plan = plans.data?.find((p) => p.id === planId);
+  const missing = plan?.requiredKycKinds.filter((k) => !files.data?.some((f) => f.kind === k)) ?? [];
+
+  const save = useMutation({
+    mutationFn: (body: object) => api("POST", `/leads/${lead.id}/close-deal`, body),
+    onSuccess: () => {
+      toast.success("Close deal created: the job order is in For verification");
+      void qc.invalidateQueries({ queryKey: ["leads"] });
+      void qc.invalidateQueries({ queryKey: ["job-orders"] });
+      onClose();
+    },
+    onError: (e) => setError(e instanceof ApiError ? e.message : "Could not close the deal"),
+  });
+
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    const form = new FormData(e.currentTarget);
+    save.mutate({
+      planId,
+      salesSourceId: String(form.get("salesSourceId")),
+      installationType: String(form.get("installationType")).trim(),
+      closedDealAt: fromLocalInput(String(form.get("closedDealAt"))),
+      installationSchedule: fromLocalInput(String(form.get("installationSchedule") ?? "")),
+      isComplementary: complementary,
+    });
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Close deal</DialogTitle>
+          <DialogDescription>{fullName(lead.customer)} · creates an activation job order for verification.</DialogDescription>
+        </DialogHeader>
+        <form id="close-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <ErrorAlert error={error} />
+          </div>
+          <Field label="Plan" htmlFor="planId">
+            <select id="planId" required value={planId} onChange={(e) => setPlanId(e.target.value)} className={selectClass}>
+              <option value="">Choose a plan</option>
+              {plans.data?.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.family} · {p.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Sales source" htmlFor="salesSourceId">
+            <select id="salesSourceId" name="salesSourceId" required defaultValue="" className={selectClass}>
+              <option value="" disabled>
+                Choose a source
+              </option>
+              {sources.data?.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Installation type" htmlFor="installationType">
+            <Input id="installationType" name="installationType" required maxLength={100} placeholder="e.g. New installation" />
+          </Field>
+          <Field label="Closed at" htmlFor="closedDealAt">
+            <Input id="closedDealAt" name="closedDealAt" type="datetime-local" required defaultValue={nowLocalInput()} />
+          </Field>
+          <Field label="Installation schedule (optional)" htmlFor="installationSchedule">
+            <Input id="installationSchedule" name="installationSchedule" type="datetime-local" />
+          </Field>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm">
+            <Checkbox checked={complementary} onCheckedChange={(v) => setComplementary(v === true)} /> Complementary
+          </label>
+          {plan && (
+            <div className="space-y-2 sm:col-span-2">
+              <div className="text-sm font-medium">
+                KYC documents for {plan.name}
+                {plan.requiredKycKinds.length === 0 && <span className="font-normal text-muted-foreground"> · none required</span>}
+              </div>
+              {plan.requiredKycKinds.length > 0 && <KycFiles customerId={lead.customerId} required={plan.requiredKycKinds} />}
+            </div>
+          )}
+        </form>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="close-form" disabled={save.isPending || !plan || missing.length > 0}>
+            {missing.length ? `${missing.length} KYC file${missing.length > 1 ? "s" : ""} missing` : save.isPending ? "Saving…" : "Close deal"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -66,6 +66,20 @@ export async function api<T>(method: string, path: string, body?: Body): Promise
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
 
+/**
+ * Downloads a private file (0006: files are never public) with the session token and hands it to the browser.
+ * A plain link can't carry the Authorization header.
+ */
+export async function downloadFile(path: string, fileName: string) {
+  let res = await send("GET", path, undefined);
+  if (res.status === 401 && (await refreshSession())) res = await send("GET", path, undefined);
+  if (!res.ok) throw new ApiError(res.status, "The file could not be downloaded");
+  const url = URL.createObjectURL(await res.blob());
+  const a = Object.assign(document.createElement("a"), { href: url, download: fileName });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 export async function login(login: string, password: string) {
   const tokens = await api<Tokens>("POST", "/auth/login", { login, password });
   setAccessToken(tokens.accessToken);

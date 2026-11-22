@@ -1,6 +1,7 @@
 "use client";
 
 import type { Module, Role } from "@nexus/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import * as client from "./api";
 
@@ -38,6 +39,7 @@ const SessionContext = createContext<SessionApi | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session>({ status: "loading" });
   const [pickedTenant, setPickedTenant] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const loadMe = useCallback(async () => {
     setSession({ status: "authenticated", me: await client.api<Me>("GET", "/auth/me") });
@@ -65,11 +67,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
       logout: async () => {
         await client.logout();
+        // Cached data belongs to the user who signed out.
+        queryClient.clear();
         setPickedTenant(null);
         setSession({ status: "anonymous" });
       },
     }),
-    [session, loadMe, pickedTenant],
+    [session, loadMe, pickedTenant, queryClient],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

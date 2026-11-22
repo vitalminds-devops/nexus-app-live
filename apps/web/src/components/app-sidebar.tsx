@@ -29,21 +29,10 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { ROLE_LABEL } from "@nexus/shared";
 import { api } from "@/lib/api";
 import { visibleNav, type NavSection } from "@/lib/nav";
 import { useMe, useSession } from "@/lib/session";
-
-const ROLE_LABEL: Record<string, string> = {
-  SUPER_ADMIN: "Super Administrator",
-  ADMIN: "Administrator",
-  SALES_SUPPORT: "Sales Support",
-  SALES_AGENT: "Sales Agent",
-  DISPATCH: "Dispatch",
-  BC_OFFICER: "BC Officer",
-  TECHNICIAN: "Technician",
-  INVENTORY_STAFF: "Inventory Staff",
-  VIEWER: "Viewer",
-};
 
 export const initials = (first: string, last: string) => `${first[0] ?? ""}${last[0] ?? ""}`.toUpperCase();
 

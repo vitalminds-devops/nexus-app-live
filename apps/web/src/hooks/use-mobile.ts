@@ -13,3 +13,15 @@ function subscribe(onChange: () => void) {
 export function useIsMobile() {
   return React.useSyncExternalStore(subscribe, () => window.matchMedia(QUERY).matches, () => false)
 }
+
+const LARGE = "(min-width: 1024px)"
+function subscribeLarge(onChange: () => void) {
+  const mql = window.matchMedia(LARGE)
+  mql.addEventListener("change", onChange)
+  return () => mql.removeEventListener("change", onChange)
+}
+
+/** ≥ 1024 px: detail panels sit beside the list instead of in a sheet (DESIGN-SYSTEM § 5.1). */
+export function useIsLarge() {
+  return React.useSyncExternalStore(subscribeLarge, () => window.matchMedia(LARGE).matches, () => true)
+}

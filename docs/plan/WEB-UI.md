@@ -2,7 +2,7 @@
 
 Screens for `apps/web`, how they map to the API built in Phases 1–6, and the order to build them. The visual language (tokens, components, layouts) is in [`docs/design/DESIGN-SYSTEM.md`](../design/DESIGN-SYSTEM.md); the mockups are in [`docs/ui-mockup/`](../ui-mockup/).
 
-Status 2026-11-22: the API for Phases 1–7 is built and tested. **UI-1 built:** shadcn/ui (Radix, Nova preset) with the design-system tokens, API client (token in memory, single-flight refresh), session restore, login, forced and voluntary password change, dark collapsible sidebar with role-filtered navigation (matrix + tenant restrictions from `/auth/me`), landing by role, SUPER_ADMIN tenant switcher, tenant colour on `--primary`, one placeholder for screens not built yet. Every phase in [MIGRATION-PLAN](MIGRATION-PLAN.md) lists its web UI as open. Cutover A ([0012](../decisions/0012-cutover-strategy.md)) needs the Phase 1–3 screens, so the UI comes before Phase 7.
+Status 2026-11-22: the API for Phases 1–7 is built and tested. **UI-1 built:** shadcn/ui (Radix, Nova preset) with the design-system tokens, API client (token in memory, single-flight refresh), session restore, login, forced and voluntary password change, dark collapsible sidebar with role-filtered navigation (matrix + tenant restrictions from `/auth/me`), landing by role, SUPER_ADMIN tenant switcher, tenant colour on `--primary`, one placeholder for screens not built yet. **UI-2 built (2026-11-22):** Customers (search, status filter, keyset paging, detail panel with overview, job orders and KYC files; create and edit including credit limit, payment terms, tax ID and assigned-to) and Pipeline (leads with new-prospect quick add, edit, close deal with the plan's KYC checklist, and the verification / validation / confirmation queues whose actions come from `GET /job-orders/:id/transitions`, plus holds). Server state with TanStack Query; display labels and status tones in `packages/shared/src/labels.ts`. Not yet: external-agent and service-address fields on close deal (API accepts them), a JO detail page (UI-3). Every phase in [MIGRATION-PLAN](MIGRATION-PLAN.md) lists its web UI as open. Cutover A ([0012](../decisions/0012-cutover-strategy.md)) needs the Phase 1–3 screens, so the UI comes before Phase 7.
 
 ## 1. Architecture
 
@@ -146,7 +146,7 @@ Filtering and search always go to the server (CRM D16, D17: legacy lists were ca
 |---|---|---|
 | ~~`/auth/me` lacks the tenant and the role restrictions~~ | Shell, permissions | Done in UI-1 (`tenant`, `restrictedModules`) |
 | Tenant logo download | Shell | Authenticated `GET /tenants/:id/logo` (0006), upload on the tenant settings screen |
-| Customers list is capped at 100, no cursor | Customers | Add keyset paging like the other lists (the code's own `shortcut:` comment) |
+| ~~Customers list capped at 100~~ | Customers | Done in UI-2 (`after`, `limit`) |
 | Customer summary (JO count, last JO, payments total) | Customer detail panel | One `GET /customers/:id/summary`, or compose from existing lists |
 | Global search (`⌘K`) across customers and JOs | Shell | `GET /search?q=` returning a few of each; until then the box searches customers only |
 | Totals for KPI cards outside the warehouse | Landing pages | Built: Phase 7 dashboards |

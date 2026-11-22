@@ -1,4 +1,4 @@
-import { permissionScope, type Module, type Role } from "@nexus/shared";
+import { permissionScope, type Action, type Module, type Role } from "@nexus/shared";
 import {
   Building2,
   CalendarCheck,
@@ -94,6 +94,11 @@ const LANDING: Record<Role, string> = {
   INVENTORY_STAFF: "/warehouse",
   TECHNICIAN: "/today",
 };
+
+/** Whether to show an action: the 0003 matrix minus tenant restrictions. The API decides; this only hides buttons. */
+export function can(me: Me, module: Module, action: Action) {
+  return !!permissionScope(me.role, module, action) && !me.restrictedModules.includes(module);
+}
 
 /** The 0003 matrix, narrowed by the tenant's restrictions: the same rule the API guard applies. */
 export function canRead(me: Me, item: NavItem) {
