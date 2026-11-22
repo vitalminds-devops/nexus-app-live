@@ -40,10 +40,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     <SidebarProvider style={style}>
       <AppSidebar />
       <SidebarInset className="bg-canvas">
-        <div className="flex h-12 items-center border-b bg-background px-4 md:hidden">
-          <SidebarTrigger aria-label="Open menu" />
-        </div>
-        <div className="flex-1 px-6 py-8 lg:px-8">{children}</div>
+        {/* Phones: the sidebar is a drawer, opened from this sticky bar (same 768 px breakpoint as the sidebar). */}
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b bg-background px-4 md:hidden">
+          <SidebarTrigger aria-label="Open menu" className="size-10" />
+          {/* eslint-disable-next-line @next/next/no-img-element -- static SVG */}
+          <img src="/brand/nexus-one-line-dark.svg" alt="Nexus" className="h-6 w-auto" />
+          {session.me.tenant && <span className="ml-auto truncate text-xs text-muted-foreground">{session.me.tenant.name}</span>}
+        </header>
+        <div className="min-w-0 flex-1 px-4 py-6 sm:px-6 md:py-8 lg:px-8">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   );

@@ -28,26 +28,60 @@ export interface NavItem {
   allScope?: boolean;
 }
 
-export const NAV: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, module: "REPORTS", step: "UI-8" },
-  { href: "/sales", label: "Sales", icon: ShoppingBag, module: "SALES", step: "UI-2" },
-  { href: "/customers", label: "Customers", icon: Users, module: "JOB_ORDERS", step: "UI-2" },
-  { href: "/job-orders", label: "Job orders", icon: Wrench, module: "JOB_ORDERS", step: "UI-3" },
-  { href: "/dispatch", label: "Dispatch", icon: Truck, module: "DISPATCH", step: "UI-3" },
-  { href: "/warehouse", label: "Warehouse", icon: Package, module: "WAREHOUSE", step: "UI-4" },
-  { href: "/business-center", label: "Business center", icon: Headset, module: "BUSINESS_CENTER", step: "UI-5" },
-  { href: "/outages", label: "Outages", icon: WifiOff, module: "NETWORK", step: "UI-5" },
-  { href: "/collections", label: "Collections", icon: Wallet, module: "COLLECTIONS", step: "UI-6" },
-  { href: "/reports", label: "Reports", icon: FileSpreadsheet, module: "REPORTS", step: "UI-8" },
-];
+export interface NavSection {
+  label: string;
+  items: NavItem[];
+}
 
-export const NAV_FOOTER: NavItem[] = [
-  { href: "/settings", label: "Settings", icon: Settings, module: "SETTINGS", step: "UI-7" },
-  { href: "/tenants", label: "Tenants", icon: Building2, module: "TENANTS", step: "UI-7", allScope: true },
+/** Sidebar sections in work order: sell, deliver, support, collect, administer. A section with no readable item is hidden. */
+export const NAV: NavSection[] = [
+  {
+    label: "Overview",
+    items: [
+      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, module: "REPORTS", step: "UI-8" },
+      { href: "/reports", label: "Reports", icon: FileSpreadsheet, module: "REPORTS", step: "UI-8" },
+    ],
+  },
+  {
+    label: "Sales",
+    items: [
+      { href: "/sales", label: "Pipeline", icon: ShoppingBag, module: "SALES", step: "UI-2" },
+      { href: "/customers", label: "Customers", icon: Users, module: "JOB_ORDERS", step: "UI-2" },
+    ],
+  },
+  {
+    label: "Operations",
+    items: [
+      { href: "/job-orders", label: "Job orders", icon: Wrench, module: "JOB_ORDERS", step: "UI-3" },
+      { href: "/dispatch", label: "Dispatch", icon: Truck, module: "DISPATCH", step: "UI-3" },
+      { href: "/warehouse", label: "Warehouse", icon: Package, module: "WAREHOUSE", step: "UI-4" },
+    ],
+  },
+  {
+    label: "Customer care",
+    items: [
+      { href: "/business-center", label: "Business center", icon: Headset, module: "BUSINESS_CENTER", step: "UI-5" },
+      { href: "/outages", label: "Outages", icon: WifiOff, module: "NETWORK", step: "UI-5" },
+    ],
+  },
+  {
+    label: "Finance",
+    items: [{ href: "/collections", label: "Collections", icon: Wallet, module: "COLLECTIONS", step: "UI-6" }],
+  },
+  {
+    label: "Administration",
+    items: [
+      { href: "/settings", label: "Settings", icon: Settings, module: "SETTINGS", step: "UI-7" },
+      { href: "/tenants", label: "Tenants", icon: Building2, module: "TENANTS", step: "UI-7", allScope: true },
+    ],
+  },
 ];
 
 /** Technicians get the field layout only (WEB-UI § 3, QUI-3). */
-const FIELD_NAV: NavItem[] = [{ href: "/today", label: "Today", icon: CalendarCheck, module: "TECHNICIAN_PORTAL", step: "UI-3" }];
+const FIELD_NAV: NavSection[] = [
+  { label: "Field", items: [{ href: "/today", label: "Today", icon: CalendarCheck, module: "TECHNICIAN_PORTAL", step: "UI-3" }] },
+];
+const ALL_ITEMS = [...NAV, ...FIELD_NAV].flatMap((s) => s.items);
 
 const LANDING: Record<Role, string> = {
   SUPER_ADMIN: "/dashboard",
@@ -68,18 +102,18 @@ export function canRead(me: Me, item: NavItem) {
   return !item.allScope || scope === "all";
 }
 
-export function visibleNav(me: Me) {
-  if (me.role === "TECHNICIAN") return { main: FIELD_NAV.filter((i) => canRead(me, i)), footer: [] };
-  return { main: NAV.filter((i) => canRead(me, i)), footer: NAV_FOOTER.filter((i) => canRead(me, i)) };
+export function visibleNav(me: Me): NavSection[] {
+  return (me.role === "TECHNICIAN" ? FIELD_NAV : NAV)
+    .map((s) => ({ ...s, items: s.items.filter((i) => canRead(me, i)) }))
+    .filter((s) => s.items.length > 0);
 }
 
 /** Landing page by role (Inventory P2-2), falling back to the first screen the role can open. */
 export function landing(me: Me): string {
-  const { main, footer } = visibleNav(me);
-  const items = [...main, ...footer];
+  const items = visibleNav(me).flatMap((s) => s.items);
   return items.find((i) => i.href === LANDING[me.role])?.href ?? items[0]?.href ?? "/no-access";
 }
 
 export function navItem(pathname: string): NavItem | undefined {
-  return [...NAV, ...NAV_FOOTER, ...FIELD_NAV].find((i) => pathname === i.href || pathname.startsWith(`${i.href}/`));
+  return ALL_ITEMS.find((i) => pathname === i.href || pathname.startsWith(`${i.href}/`));
 }
