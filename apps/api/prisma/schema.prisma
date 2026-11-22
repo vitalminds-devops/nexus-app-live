@@ -261,6 +261,7 @@ model User {
   restrictionsCreated   RoleModuleRestriction[]
   customersCreated      Customer[]                     @relation("CustomerCreatedBy")
   customersUpdated      Customer[]                     @relation("CustomerUpdatedBy")
+  customersAssigned     Customer[]                     @relation("CustomerAssignedTo")
   jobOrdersCreated      JobOrder[]                     @relation("JobOrderCreatedBy")
   jobOrdersUpdated      JobOrder[]                     @relation("JobOrderUpdatedBy")
   jobOrdersAsAgent      JobOrder[]                     @relation("JobOrderAgent")
@@ -408,15 +409,21 @@ model Customer {
   ibasAccountNumber String?        @map("ibas_account_number")
   orderNumber       String?        @map("order_number")
   needsReview       Boolean        @default(false) @map("needs_review")
+  // Account terms (QUI-2, 2026-11-22). CHECK credit_limit >= 0 in the migration SQL.
+  creditLimit       Decimal?       @map("credit_limit") @db.Decimal(12, 2)
+  paymentTerms      String?        @map("payment_terms")
+  taxId             String?        @map("tax_id")
+  assignedToId      String?        @map("assigned_to") @db.Uuid
   createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
   createdById       String         @map("created_by") @db.Uuid
   updatedById       String         @map("updated_by") @db.Uuid
   deletedAt         DateTime?      @map("deleted_at") @db.Timestamptz(3)
 
-  tenant    Tenant @relation(fields: [tenantId], references: [id])
-  createdBy User   @relation("CustomerCreatedBy", fields: [createdById], references: [id])
-  updatedBy User   @relation("CustomerUpdatedBy", fields: [updatedById], references: [id])
+  tenant     Tenant @relation(fields: [tenantId], references: [id])
+  createdBy  User   @relation("CustomerCreatedBy", fields: [createdById], references: [id])
+  updatedBy  User   @relation("CustomerUpdatedBy", fields: [updatedById], references: [id])
+  assignedTo User?  @relation("CustomerAssignedTo", fields: [assignedToId], references: [id])
 
   jobOrders    JobOrder[]
   leads        Lead[]

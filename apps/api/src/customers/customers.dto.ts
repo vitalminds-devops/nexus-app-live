@@ -1,5 +1,6 @@
 import { CUSTOMER_STATUSES, type CustomerStatus } from '@nexus/shared';
-import { IsDateString, IsEmail, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsDateString, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, MaxLength, Min, MinLength } from 'class-validator';
 import { OmitOnly } from '../common/validation.js';
 
 export class UpdateCustomerDto {
@@ -17,6 +18,12 @@ export class UpdateCustomerDto {
   @IsOptional() @IsString() @MaxLength(50) accountNumber?: string | null;
   @IsOptional() @IsString() @MaxLength(50) ibasAccountNumber?: string | null;
   @IsOptional() @IsString() @MaxLength(50) orderNumber?: string | null;
+  /** Pesos as a decimal string (QUI-2). */
+  @IsOptional() @Matches(/^\d{1,10}(\.\d{1,2})?$/) creditLimit?: string | null;
+  @IsOptional() @IsString() @MaxLength(100) paymentTerms?: string | null;
+  @IsOptional() @IsString() @MaxLength(50) taxId?: string | null;
+  /** An active user of the same tenant who looks after the account. */
+  @IsOptional() @IsUUID() assignedToId?: string | null;
 }
 
 export class CreateCustomerDto extends UpdateCustomerDto {
@@ -30,4 +37,7 @@ export class ListCustomersQuery {
   @IsOptional() @IsString() @MaxLength(100) q?: string;
   /** ADS / PDS = the business center call-out lists (CRM F16). */
   @IsOptional() @IsIn(CUSTOMER_STATUSES) status?: CustomerStatus;
+  /** Keyset cursor: the last id of the previous page (newest first). */
+  @IsOptional() @IsUUID() after?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) limit?: number;
 }

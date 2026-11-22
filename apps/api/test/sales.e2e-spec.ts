@@ -76,6 +76,32 @@ describe('sales pipeline (Phase 2: 0002, 0006, 0011)', () => {
     });
   });
 
+  describe('customers (UI-2)', () => {
+    const get = (auth: string, url: string) => http().get(url).set('Authorization', auth);
+
+    it('keep account terms, assign only active users of the tenant, and page newest first', async () => {
+      const people = (await get(support, '/users/lookup?role=SALES_AGENT').expect(200)).body;
+      expect(people.map((p: { id: string }) => p.id)).toContain(agentId);
+      expect(Object.keys(people[0]).sort()).toEqual(['firstName', 'id', 'lastName', 'role']);
+      expect((await get(adminB, '/users/lookup?role=SALES_AGENT').expect(200)).body).toEqual([]);
+
+      const terms = { firstName: 'Ana', lastName: 'Terms', creditLimit: '25000.00', paymentTerms: 'Net 30', taxId: '123-456-789', assignedToId: agentId };
+      const c = (await post(support, '/customers', terms).expect(201)).body;
+      expect(c).toMatchObject({ paymentTerms: 'Net 30', taxId: '123-456-789', assignedTo: { id: agentId } });
+      expect(Number(c.creditLimit)).toBe(25000);
+      await post(support, '/customers', { ...terms, creditLimit: '-1' }).expect(400);
+      const userB = await prisma.user.findFirstOrThrow({ where: { tenantId: { not: tenantA }, role: 'ADMIN' } });
+      await post(support, '/customers', { ...terms, assignedToId: userB.id }).expect(400);
+      await http().patch(`/customers/${c.id}`).set('Authorization', support).send({ assignedToId: null }).expect(200);
+
+      for (let i = 0; i < 3; i++) await post(support, '/customers', { firstName: `P${i}`, lastName: 'Page' }).expect(201);
+      const first = (await get(support, '/customers?limit=2').expect(200)).body;
+      const next = (await get(support, `/customers?limit=2&after=${first[1].id}`).expect(200)).body;
+      expect(first.map((x: { firstName: string }) => x.firstName)).toEqual(['P2', 'P1']);
+      expect(next.map((x: { firstName: string }) => x.firstName)).toEqual(['P0', 'Ana']);
+    });
+  });
+
   describe('leads and close deal', () => {
     it('an agent sees only their own leads', async () => {
       const { lead } = await setup();

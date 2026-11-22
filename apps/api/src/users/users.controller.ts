@@ -14,6 +14,13 @@ export class UsersController {
     return this.users.list(user, query);
   }
 
+  /** Names of active colleagues for pickers (lead agent, customer assignee). Sales roles can't list users themselves (0003 USERS R:own). */
+  @Permission('SALES', 'R')
+  @Get('lookup')
+  lookup(@CurrentUser() user: AuthUser, @Query() query: ListUsersQuery) {
+    return this.users.lookup(user, query);
+  }
+
   @Permission('USERS', 'R')
   @Get(':id')
   get(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {

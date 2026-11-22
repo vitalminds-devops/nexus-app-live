@@ -58,6 +58,22 @@ export class UsersService {
     });
   }
 
+  /** id, name and role only: no contact details or login names leave through the picker. */
+  lookup(user: AuthUser, query: ListUsersQuery) {
+    return this.prisma.user.findMany({
+      where: {
+        AND: [user.role === 'SUPER_ADMIN' && query.tenantId ? { tenantId: query.tenantId } : tenantWhere(user)],
+        tenantId: { not: null },
+        role: query.role,
+        isActive: true,
+        deletedAt: null,
+        isSystem: false,
+      },
+      select: { id: true, firstName: true, lastName: true, role: true },
+      orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+    });
+  }
+
   async get(user: AuthUser, id: string) {
     const found = await this.prisma.user.findFirst({
       // AND, not spread: readScope() may key on `id` and would overwrite the requested one.

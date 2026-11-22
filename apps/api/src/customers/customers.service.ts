@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { permissionScope } from '@nexus/shared';
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateCustomerDto, ListCustomersQuery, UpdateCustomerDto } from './customers.dto.js';
 
 const toDate = (v: string | null | undefined) => (v == null ? v : new Date(v));
+const ASSIGNEE = { assignedTo: { select: { id: true, firstName: true, lastName: true } } } as const;
 
 @Injectable()
 export class CustomersService {
@@ -15,16 +16,19 @@ export class CustomersService {
 
   async create(user: AuthUser, dto: CreateCustomerDto) {
     const { tenantId: requested, ...fields } = dto;
+    const tenantId = tenantForCreate(user, requested);
+    await this.checkAssignee(tenantId, fields.assignedToId);
     try {
       return await this.prisma.customer.create({
         data: {
           ...fields,
           status: fields.status ?? 'PROSPECT',
           birthday: toDate(fields.birthday),
-          tenantId: tenantForCreate(user, requested),
+          tenantId,
           createdById: user.id,
           updatedById: user.id,
         },
+        include: ASSIGNEE,
       });
     } catch (e) {
       rethrowUniqueViolation(e, 'Account number already in use');
@@ -43,34 +47,46 @@ export class CustomersService {
                   { lastName: { contains: q, mode: 'insensitive' } },
                   { firstName: { contains: q, mode: 'insensitive' } },
                   { accountNumber: q },
+                  { mobileNumber: { contains: q } },
+                  { email: q },
                 ],
               }
             : {},
+          query.after ? { id: { lt: query.after } } : {},
         ],
         status: query.status,
         deletedAt: null,
       },
-      orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
-      // shortcut: first 100 only; add keyset pagination when the customer screen needs it.
-      take: 100,
+      include: ASSIGNEE,
+      // Newest first, paged by id (UUID v7 is time-ordered), like the other lists (WEB-UI § 5).
+      orderBy: { id: 'desc' },
+      take: Math.min(query.limit ?? 50, 200),
     });
   }
 
   async get(user: AuthUser, id: string) {
-    const customer = await this.prisma.customer.findFirst({ where: { AND: [{ id }, this.scope(user)], deletedAt: null } });
+    const customer = await this.prisma.customer.findFirst({ where: { AND: [{ id }, this.scope(user)], deletedAt: null }, include: ASSIGNEE });
     if (!customer) throw new NotFoundException();
     return customer;
   }
 
   async update(user: AuthUser, id: string, dto: UpdateCustomerDto) {
-    await this.get(user, id);
+    const customer = await this.get(user, id);
+    await this.checkAssignee(customer.tenantId, dto.assignedToId);
     try {
       return await this.prisma.customer.update({
         where: { id },
         data: { ...dto, birthday: toDate(dto.birthday), updatedById: user.id },
+        include: ASSIGNEE,
       });
     } catch (e) {
       rethrowUniqueViolation(e, 'Account number already in use');
+    }
+  }
+
+  private async checkAssignee(tenantId: string, id: string | null | undefined) {
+    if (id && !(await this.prisma.user.findFirst({ where: { id, tenantId, isActive: true, deletedAt: null } }))) {
+      throw new BadRequestException('Unknown user for assignedToId');
     }
   }
 
