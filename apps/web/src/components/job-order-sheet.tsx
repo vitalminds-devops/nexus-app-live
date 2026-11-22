@@ -8,7 +8,7 @@ import {
   type JobOrderStatus,
 } from "@nexus/shared";
 import { useQuery } from "@tanstack/react-query";
-import { Check, CircleDot, X } from "lucide-react";
+import { ArrowRightCircle, Check, CircleDot, X } from "lucide-react";
 import { useState } from "react";
 import { JobOrderActions, TransitionDialog } from "@/components/job-order-queue";
 import { StatusBadge } from "@/components/status-badge";
@@ -20,8 +20,12 @@ import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
 import type { AllowedTransition, JobOrderDetail, Named, Plan, StatusHistoryEntry } from "@/lib/types";
 
+/** Small uppercase section title (DESIGN-SYSTEM § 3, panel label). */
+const SECTION = "mb-3 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase";
+
 /** The road a close deal travels (0002). Each status maps to the step it sits on. */
-const STEPS = ["Close deal", "Verification", "Validation", "Confirmation", "Dispatch", "Installed"] as const;
+// Short verbs: six steps share the panel's width (full words like "Confirmation" ran into each other).
+const STEPS = ["Deal", "Verify", "Validate", "Confirm", "Dispatch", "Install"] as const;
 const STEP_OF: Partial<Record<JobOrderStatus, number>> = {
   FOR_VERIFICATION: 1,
   FOR_VALIDATION: 2,
@@ -70,7 +74,7 @@ function Stepper({ status, history }: { status: JobOrderStatus; history?: Status
       {STEPS.map((label, i) => {
         const state = i < step || (i === step && done) ? "done" : i === step ? (stopped ? "stopped" : "current") : "todo";
         return (
-          <li key={label} className="flex flex-1 flex-col items-center gap-1.5 text-center" aria-current={state === "current" ? "step" : undefined}>
+          <li key={label} className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center" aria-current={state === "current" ? "step" : undefined}>
             <div className="flex w-full items-center">
               <span className={`h-0.5 flex-1 ${i === 0 ? "invisible" : i <= step ? "bg-success" : "bg-border"}`} />
               <span
@@ -88,7 +92,13 @@ function Stepper({ status, history }: { status: JobOrderStatus; history?: Status
               </span>
               <span className={`h-0.5 flex-1 ${i === STEPS.length - 1 ? "invisible" : i < step ? "bg-success" : "bg-border"}`} />
             </div>
-            <span className={`text-[11px] leading-tight ${state === "todo" ? "text-muted-foreground" : "font-medium"}`}>{label}</span>
+            <span
+              className={`w-full px-0.5 text-xs leading-tight break-words ${
+                state === "current" ? "font-semibold text-info" : state === "stopped" ? "font-semibold text-destructive" : state === "todo" ? "text-muted-foreground" : "font-medium"
+              }`}
+            >
+              {label}
+            </span>
           </li>
         );
       })}
@@ -115,7 +125,7 @@ export function JobOrderSheet({ id, onClose }: { id: string | null; onClose: () 
   const address = j && [j.serviceStreet, j.serviceBarangay, j.serviceCity, j.serviceProvince].filter(Boolean).join(", ");
   const details: [string, string][] = j
     ? [
-        ["Customer", `${fullName(j.customer)}${j.customer.accountNumber ? ` · ${j.customer.accountNumber}` : ""}`],
+        ["Account number", j.customer.accountNumber ?? "Not yet (set at activation)"],
         ["Plan", plan ? `${plan.family} · ${plan.name}` : "—"],
         ["Sales source", sources.data?.find((s) => s.id === j.salesSourceId)?.name ?? "—"],
         ["Installation type", j.installationType ?? "—"],
@@ -129,19 +139,18 @@ export function JobOrderSheet({ id, onClose }: { id: string | null; onClose: () 
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="w-full gap-0 overflow-y-auto p-0 sm:max-w-lg">
-        <SheetHeader className="border-b p-5">
-          <SheetTitle className="text-xl">{j?.joNumber ?? "Job order"}</SheetTitle>
-          <SheetDescription asChild>
+        {/* pr-12 keeps the title clear of the sheet's close button. */}
+        <SheetHeader className="gap-3 border-b px-6 pt-6 pb-5 pr-12">
+          <div className="space-y-1">
+            <SheetTitle className="text-xl font-semibold tracking-tight">{j?.joNumber ?? "Job order"}</SheetTitle>
+            <SheetDescription>{j ? `${JOB_ORDER_TYPE_LABEL[j.type]} · ${fullName(j.customer)}` : "Loading…"}</SheetDescription>
+          </div>
+          {j && (
             <div className="flex flex-wrap items-center gap-2">
-              {j && (
-                <>
-                  <span>{JOB_ORDER_TYPE_LABEL[j.type]}</span>
-                  <StatusBadge tone={JOB_ORDER_STATUS_TONE[j.status]}>{JOB_ORDER_STATUS_LABEL[j.status]}</StatusBadge>
-                  {j.holdReason && <StatusBadge tone="warning">{`On hold: ${HOLD_REASON_LABEL[j.holdReason]}`}</StatusBadge>}
-                </>
-              )}
+              <StatusBadge tone={JOB_ORDER_STATUS_TONE[j.status]}>{JOB_ORDER_STATUS_LABEL[j.status]}</StatusBadge>
+              {j.holdReason && <StatusBadge tone="warning">{`On hold: ${HOLD_REASON_LABEL[j.holdReason]}`}</StatusBadge>}
             </div>
-          </SheetDescription>
+          )}
         </SheetHeader>
 
         {!j ? (
@@ -150,28 +159,40 @@ export function JobOrderSheet({ id, onClose }: { id: string | null; onClose: () 
             <Skeleton className="h-40 w-full" />
           </div>
         ) : (
-          <div className="space-y-6 p-5">
-            {j.type === "ACTIVATION" && <Stepper status={j.status} history={history.data} />}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-canvas p-3 text-sm">
-              <span>{NEXT[j.status]}</span>
+          <div className="space-y-8 px-6 py-6">
+            {j.type === "ACTIVATION" && (
+              <section>
+                <h3 className={SECTION}>Progress</h3>
+                <Stepper status={j.status} history={history.data} />
+              </section>
+            )}
+            <div className="space-y-3 rounded-lg border bg-canvas p-4">
+              <p className="flex items-start gap-2 text-sm leading-relaxed">
+                <ArrowRightCircle className="mt-0.5 size-4 shrink-0 text-info" aria-hidden />
+                {NEXT[j.status]}
+              </p>
               {can(me, "JOB_ORDERS", "U") && <JobOrderActions jo={j} onMove={setMove} button />}
             </div>
 
-            <dl className="space-y-2.5 text-sm">
-              {details.map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-4">
-                  <dt className="shrink-0 text-muted-foreground">{k}</dt>
-                  <dd className="text-right font-medium">{v}</dd>
-                </div>
-              ))}
-            </dl>
+            <section>
+              <h3 className={SECTION}>Details</h3>
+              <dl className="divide-y text-sm">
+                {details.map(([k, v]) => (
+                  <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 py-2.5">
+                    <dt className="text-muted-foreground">{k}</dt>
+                    <dd className="text-right font-medium break-words">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
 
             <section>
-              <h3 className="mb-3 text-sm font-semibold">History</h3>
-              <ol className="space-y-4 border-l pl-4">
+              <h3 className={SECTION}>History</h3>
+              <ol className="ml-1.5 space-y-5 border-l pl-5">
                 {history.data?.toReversed().map((h) => (
                   <li key={h.id} className="relative text-sm">
-                    <span className="absolute top-1.5 -left-[21px] size-2.5 rounded-full border-2 border-background bg-muted-foreground" />
+                    {/* Centred on the 1 px line: pl-5 (20 px) + half the 10 px dot. */}
+                    <span className="absolute top-1 -left-[25.5px] size-2.5 rounded-full bg-muted-foreground ring-4 ring-background" aria-hidden />
                     <div className="font-medium">
                       {h.fromStatus === h.toStatus
                         ? h.toHoldReason
@@ -181,10 +202,10 @@ export function JobOrderSheet({ id, onClose }: { id: string | null; onClose: () 
                           ? `${JOB_ORDER_STATUS_LABEL[h.fromStatus]} → ${JOB_ORDER_STATUS_LABEL[h.toStatus]}`
                           : `Created in ${JOB_ORDER_STATUS_LABEL[h.toStatus]}`}
                     </div>
-                    <div className="text-xs text-muted-foreground">
+                    <div className="mt-0.5 text-xs text-muted-foreground">
                       {fullName(h.createdBy)} · {dateTime(h.createdAt, tz)}
                     </div>
-                    {h.note && <p className="mt-1 rounded-md bg-muted px-2 py-1.5 text-sm">{h.note}</p>}
+                    {h.note && <p className="mt-2 rounded-md bg-muted px-3 py-2 text-sm">{h.note}</p>}
                   </li>
                 ))}
               </ol>
