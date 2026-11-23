@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Field, selectClass } from "@/components/customer-form";
 import { Button } from "@/components/ui/button";
@@ -42,6 +42,10 @@ function AdjustForm({ onDone, materialId: m0, locationId: l0 }: { onDone: () => 
   const [delta, setDelta] = useState("");
   const [reason, setReason] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const confirmText = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (confirming) confirmText.current?.focus();
+  }, [confirming]);
 
   const material = refs.materials.get(materialId);
   const location = refs.locations.get(locationId);
@@ -76,7 +80,7 @@ function AdjustForm({ onDone, materialId: m0, locationId: l0 }: { onDone: () => 
         <DialogDescription>Correct the count of a bulk material at one location. Serialized units and reels are changed by their own documents.</DialogDescription>
       </DialogHeader>
       {confirming ? (
-        <p className="text-sm">
+        <p ref={confirmText} tabIndex={-1} className="text-sm outline-none">
           {n < 0 ? "Remove" : "Add"} {Math.abs(n)} {unit} of {material?.code} {n < 0 ? "from" : "to"} {location?.name}?
         </p>
       ) : (
@@ -107,7 +111,9 @@ function AdjustForm({ onDone, materialId: m0, locationId: l0 }: { onDone: () => 
           </Field>
           <Field label={`Change${unit ? ` (${unit})` : ""}`} htmlFor="adj-delta">
             <Input id="adj-delta" type="number" step={1} value={delta} onChange={(e) => setDelta(e.target.value)} placeholder="-5 removes, 5 adds" />
-            {delta !== "" && (!Number.isInteger(n) || n === 0) && <p className="text-xs text-destructive">Enter a whole number other than 0.</p>}
+            {delta !== "" && (!Number.isInteger(n) || n === 0 || Math.abs(n) > 1_000_000) && (
+              <p className="text-xs text-destructive">{Math.abs(n) > 1_000_000 ? "Enter a number between -1,000,000 and 1,000,000." : "Enter a whole number other than 0."}</p>
+            )}
           </Field>
           <Field label="Reason" htmlFor="adj-reason">
             <Textarea id="adj-reason" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -115,10 +121,10 @@ function AdjustForm({ onDone, materialId: m0, locationId: l0 }: { onDone: () => 
         </>
       )}
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={confirming ? () => setConfirming(false) : onDone}>
+        <Button key={confirming ? "back" : "cancel"} type="button" variant="outline" onClick={confirming ? () => setConfirming(false) : onDone}>
           {confirming ? "Back" : "Cancel"}
         </Button>
-        <Button type="submit" disabled={!valid || save.isPending}>
+        <Button key={confirming ? "confirm" : "next"} type="submit" disabled={!valid || save.isPending}>
           {confirming ? "Confirm adjustment" : "Adjust stock"}
         </Button>
       </DialogFooter>

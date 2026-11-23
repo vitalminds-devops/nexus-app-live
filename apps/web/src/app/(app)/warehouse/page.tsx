@@ -100,7 +100,9 @@ export default function StockPage() {
         />
 
         <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {summary.isPending || refs.isPending
+          {summary.isError
+            ? null
+            : summary.isPending || refs.isPending
             ? Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-[108px] rounded-xl" />)
             : kpis.map((k) => (
                 <Card key={k.label} className="gap-1 p-5">
@@ -122,7 +124,17 @@ export default function StockPage() {
               ))}
         </div>
 
-        {rows?.length === 0 ? (
+        {summary.isError ? (
+          <Card>
+            <CardContent className="flex flex-col items-center gap-3 py-16 text-center" role="alert">
+              <CircleAlert className="size-8 text-muted-foreground" aria-hidden />
+              <p className="max-w-md text-muted-foreground">{summary.error instanceof Error ? summary.error.message : "Could not load stock."}</p>
+              <Button variant="outline" onClick={() => void summary.refetch()}>
+                Retry
+              </Button>
+            </CardContent>
+          </Card>
+        ) : rows?.length === 0 ? (
           <Card>
             <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
               <Package className="size-8 text-muted-foreground" aria-hidden />
@@ -183,12 +195,14 @@ export default function StockPage() {
                       </TableRow>
                     ))}
                   {filtered.map((r) => (
-                    <TableRow key={r.materialId} data-state={selectedId === r.materialId ? "selected" : undefined} className="cursor-pointer" onClick={() => setSelectedId(r.materialId)}>
+                    <TableRow key={r.materialId} data-state={selectedId === r.materialId ? "selected" : undefined} aria-current={selectedId === r.materialId ? "true" : undefined} className="cursor-pointer" onClick={() => setSelectedId(r.materialId)}>
                       <TableCell className="pl-4">
                         <div className="flex items-center gap-3">
                           <div className={`${tile} size-8 text-xs`}>{r.code.slice(0, 2).toUpperCase()}</div>
                           <div className="min-w-0">
-                            <div className="truncate font-medium">{r.code}</div>
+                            <button type="button" aria-pressed={selectedId === r.materialId} onClick={() => setSelectedId(r.materialId)} className="block max-w-full truncate rounded-sm text-left font-medium focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+                              {r.code}
+                            </button>
                             <div className="max-w-64 truncate text-xs text-muted-foreground">{r.description}</div>
                           </div>
                         </div>
@@ -259,8 +273,30 @@ function StockPanel({ selected, onClose, unitOf }: { selected: SummaryRow | null
               <X />
             </Button>
           </div>
+          {selected.kind === "SERIALIZED" && (
+            <Section title="Serialized units">
+              <dl className="space-y-2.5 text-sm">
+                {(
+                  [
+                    ["Installed", selected.serials.installed],
+                    ["Defective", selected.serials.defective],
+                    ["Pulled out", selected.serials.pulledOut],
+                  ] as const
+                ).map(([k, v]) => (
+                  <div key={k} className="flex justify-between gap-4">
+                    <dt className="text-muted-foreground">{k}</dt>
+                    <dd className="font-medium tabular-nums">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Section>
+          )}
           <Section title="Balances by location">
-            {balances.isPending ? (
+            {balances.isError ? (
+              <p role="alert" className="text-sm text-destructive">
+                Could not load balances.
+              </p>
+            ) : balances.isPending ? (
               <Skeleton className="h-16 w-full" />
             ) : balances.data?.length ? (
               <dl className="space-y-2.5 text-sm">
@@ -288,7 +324,11 @@ function StockPanel({ selected, onClose, unitOf }: { selected: SummaryRow | null
           </Link>
         }
       >
-        {movements.isPending ? (
+        {movements.isError ? (
+          <p role="alert" className="text-sm text-destructive">
+            Could not load movements.
+          </p>
+        ) : movements.isPending ? (
           <Skeleton className="h-24 w-full" />
         ) : movements.data?.length ? (
           <ul>
