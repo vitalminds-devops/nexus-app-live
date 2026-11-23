@@ -6,7 +6,7 @@ import { Plus } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field, pillSelectClass, selectClass } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -53,7 +53,7 @@ export default function RecoveriesPage() {
             cursor.reset();
             setLocationId(e.target.value);
           }}
-          className={`${selectClass} h-10 w-auto max-w-56 rounded-full`}
+          className={`${pillSelectClass} max-w-56`}
         >
           <option value="">All locations</option>
           {refs.locationList.map((l) => (

@@ -1,12 +1,12 @@
 "use client";
 
 import { CircleAlert } from "lucide-react";
-import { selectClass } from "@/components/customer-form";
+import { pillSelectClass } from "@/components/customer-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useRefs } from "@/lib/warehouse";
 
-const pill = `${selectClass} h-10 w-auto max-w-56 rounded-full`;
+const pill = `${pillSelectClass} max-w-56`;
 
 /** Material and location pickers for the ledger-style lists. Inactive rows stay pickable so old data can be filtered. */
 export function MaterialLocationFilters({ materialId, locationId, onMaterial, onLocation }: { materialId: string; locationId: string; onMaterial: (id: string) => void; onLocation: (id: string) => void }) {

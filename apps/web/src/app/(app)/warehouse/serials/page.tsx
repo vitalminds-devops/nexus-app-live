@@ -3,7 +3,7 @@
 import { SERIAL_STATUSES, SERIAL_STATUS_LABEL, SERIAL_STATUS_TONE } from "@nexus/shared";
 import { Search } from "lucide-react";
 import { useDeferredValue, useState } from "react";
-import { selectClass } from "@/components/customer-form";
+import { pillSelectClass } from "@/components/customer-form";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
@@ -76,7 +76,7 @@ function Serials() {
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input value={search} onChange={(e) => set(setSearch)(e.target.value)} placeholder="Search by serial number" className="h-10 bg-background pl-9" aria-label="Search serial numbers" />
         </div>
-        <select aria-label="Status" value={status} onChange={(e) => set(setStatus)(e.target.value)} className={`${selectClass} h-10 w-auto rounded-full`}>
+        <select aria-label="Status" value={status} onChange={(e) => set(setStatus)(e.target.value)} className={pillSelectClass}>
           <option value="">All statuses</option>
           {SERIAL_STATUSES.map((s) => (
             <option key={s} value={s}>

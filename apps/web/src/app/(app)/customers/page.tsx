@@ -6,7 +6,7 @@ import { Mail, MapPin, Pencil, Phone, Plus, Search, X } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 import { initials } from "@/components/app-sidebar";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
-import { CustomerForm, selectClass } from "@/components/customer-form";
+import { CustomerForm, pillSelectClass } from "@/components/customer-form";
 import { JobOrderSheet } from "@/components/job-order-sheet";
 import { KycFiles } from "@/components/kyc-files";
 import { PageHeader } from "@/components/page-header";
@@ -78,7 +78,7 @@ export default function CustomersPage() {
               setStatus(e.target.value);
               cursor.reset();
             }}
-            className={`${selectClass} h-10 w-auto rounded-full`}
+            className={pillSelectClass}
           >
             <option value="">All statuses</option>
             {CUSTOMER_STATUSES.map((s) => (

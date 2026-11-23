@@ -4,7 +4,7 @@ import { LOCATION_TYPE_LABEL, MATERIAL_KIND_LABEL, MATERIAL_KINDS, MOVEMENT_TYPE
 import { ArrowDownLeft, ArrowUpRight, CircleAlert, Minus, Package, Plus, Search, Truck, Undo2, Warehouse, X } from "lucide-react";
 import Link from "next/link";
 import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
-import { selectClass } from "@/components/customer-form";
+import { pillSelectClass } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -153,7 +153,7 @@ export default function StockPage() {
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
                 <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by code or description" className="h-10 bg-background pl-9" aria-label="Search materials" />
               </div>
-              <select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)} className={`${selectClass} h-10 w-auto rounded-full`}>
+              <select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)} className={pillSelectClass}>
                 <option value="">All kinds</option>
                 {MATERIAL_KINDS.map((k) => (
                   <option key={k} value={k}>
@@ -161,7 +161,7 @@ export default function StockPage() {
                   </option>
                 ))}
               </select>
-              <select aria-label="Category" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={`${selectClass} h-10 w-auto rounded-full`}>
+              <select aria-label="Category" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={pillSelectClass}>
                 <option value="">All categories</option>
                 {refs.categoryList
                   .filter((c) => c.isActive)

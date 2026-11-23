@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { selectClass } from "@/components/customer-form";
+import { pillSelectClass } from "@/components/customer-form";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -64,7 +64,7 @@ function Deliveries() {
             setLocationId(e.target.value);
             cursor.reset();
           }}
-          className={`${selectClass} h-10 w-auto max-w-56 rounded-full`}
+          className={`${pillSelectClass} max-w-56`}
         >
           <option value="">All locations</option>
           {refs.locationList.map((l) => (
