@@ -53,11 +53,15 @@ export class CreateDeliveryDto {
   @IsOptional() @IsUUID() tenantId?: string;
 }
 
+const trimmed = ({ value }: { value: unknown }) => (Array.isArray(value) ? value.map((v) => (typeof v === 'string' ? v.trim() : v)) : value);
+
 export class TransferItemDto {
   @IsUUID() materialId!: string;
   @IsOptional() @IsInt() @Min(1) quantity?: number;
   @IsOptional() @IsUUID(undefined, { each: true }) @ArrayUnique() @ArrayMaxSize(2000) serialIds?: string[];
   @IsOptional() @IsUUID(undefined, { each: true }) @ArrayUnique() @ArrayMaxSize(500) reelIds?: string[];
+  @IsOptional() @Transform(trimmed) @IsString({ each: true }) @MinLength(1, { each: true }) @MaxLength(100, { each: true }) @ArrayUnique() @ArrayMaxSize(2000) serialNos?: string[];
+  @IsOptional() @Transform(trimmed) @IsString({ each: true }) @MinLength(1, { each: true }) @MaxLength(100, { each: true }) @ArrayUnique() @ArrayMaxSize(500) reelNos?: string[];
 }
 
 export class CreateTransferDto {
@@ -125,7 +129,6 @@ export class CreateRecoveryDto {
   @IsOptional() @IsString() @MaxLength(2000) remarks?: string;
 }
 
-const trimmed = ({ value }: { value: unknown }) => (Array.isArray(value) ? value.map((v) => (typeof v === 'string' ? v.trim() : v)) : value);
 
 export class SerialLookupDto {
   @IsOptional() @Transform(trimmed) @IsString({ each: true }) @MinLength(1, { each: true }) @MaxLength(100, { each: true }) @ArrayUnique() @ArrayMaxSize(2000) serialNos?: string[];

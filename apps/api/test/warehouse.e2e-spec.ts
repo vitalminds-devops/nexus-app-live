@@ -138,6 +138,41 @@ describe('warehouse (Phase 4, 0008)', () => {
     });
   });
 
+  describe('transfers by number', () => {
+    it('moves serials and reels named by number', async () => {
+      await stockMain();
+      await post(stock, '/transfers', { fromLocationId: main, toLocationId: crewLoc, remarks: 'Issue', items: [
+        { materialId: modem, serialNos: ['SN-A', 'SN-B'] }, { materialId: cable, reelNos: ['R-1'] },
+      ] }).expect(201);
+      expect(await balance(modem, crewLoc)).toBe(2);
+    });
+
+    it('rejects the whole transfer and names every bad number with its reason', async () => {
+      await stockCrew(); // SN-A, SN-B now at crewLoc
+      await prisma.serial.update({ where: { id: await serialId('SN-C') }, data: { status: 'DEFECTIVE' } });
+      const r = await post(stock, '/transfers', { fromLocationId: main, toLocationId: crewLoc, remarks: 'x', items: [
+        { materialId: modem, serialNos: ['SN-A', 'SN-C', 'NOPE'] },
+      ] }).expect(409);
+      expect(r.body.message).toBe('3 item(s) are not in stock at the source location');
+      expect(r.body.invalid).toHaveLength(3);
+      expect(r.body.invalid).toEqual(expect.arrayContaining([
+        { value: 'SN-A', reason: 'WRONG_LOCATION', locationId: crewLoc },
+        { value: 'SN-C', reason: 'NOT_GOOD' },
+        { value: 'NOPE', reason: 'NOT_FOUND' },
+      ]));
+      expect(await balance(modem, crewLoc)).toBe(2); // nothing moved
+    });
+
+    it('returns the same body shape on the ID path, and refuses both forms or duplicates in one item', async () => {
+      await stockCrew();
+      const a = await serialId('SN-A');
+      const r = await post(stock, '/transfers', { fromLocationId: main, toLocationId: crewLoc, remarks: 'x', items: [{ materialId: modem, serialIds: [a] }] }).expect(409);
+      expect(r.body.invalid).toEqual([{ value: a, reason: 'WRONG_LOCATION', locationId: crewLoc }]);
+      await post(stock, '/transfers', { fromLocationId: main, toLocationId: crewLoc, remarks: 'x', items: [{ materialId: modem, serialIds: [a], serialNos: ['SN-C'] }] }).expect(400);
+      await post(stock, '/transfers', { fromLocationId: main, toLocationId: crewLoc, remarks: 'x', items: [{ materialId: modem, serialNos: ['SN-C', 'SN-C'] }] }).expect(400);
+    });
+  });
+
   describe('usage', () => {
     it('draws from the crew’s location once the job is done, and reverses without deleting', async () => {
       await stockCrew();

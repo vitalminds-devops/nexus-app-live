@@ -1,5 +1,6 @@
 /// <reference types="multer" />
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import type { TransferRejection } from '@nexus/shared';
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
 import { tenantForCreate, tenantRead, tenantWhere } from '../common/tenant-scope.js';
@@ -27,6 +28,7 @@ import type {
 const USAGE_STATUSES = ['FOC_INSTALLED', 'ACTIVATED', 'RESOLVED'];
 const DEFAULT_REEL_METERS = 2000;
 // Documents can carry thousands of serials; each is a few statements.
+type Row = { id: string; serialNo?: string; reelNo?: string; status?: string; locationId: string | null };
 const LONG_TX = { timeout: 60_000 };
 
 @Injectable()
@@ -88,6 +90,27 @@ export class WarehouseService {
     const materials = await this.materials(tenantId, dto.items.map((i) => i.materialId));
 
     return this.prisma.$transaction(async (tx) => {
+      // Resolve serials and reels (by id or number) first, so one 409 lists every bad entry of the request.
+      const rejected: TransferRejection[] = [];
+      const resolved = new Map<(typeof dto.items)[number], { id: string; value: string }[]>();
+      for (const item of dto.items) {
+        const material = materials.get(item.materialId)!;
+        if (material.kind !== 'SERIALIZED' && material.kind !== 'REEL') continue;
+        const serial = material.kind === 'SERIALIZED';
+        const [ids, nos] = serial ? [item.serialIds, item.serialNos] : [item.reelIds, item.reelNos];
+        if (ids && nos) throw new BadRequestException(`${material.code}: send ${serial ? 'serialIds or serialNos' : 'reelIds or reelNos'}, not both`);
+        const values = this.need(nos ?? ids, material, serial ? 'serialIds or serialNos' : 'reelIds or reelNos');
+        const key = nos ? (serial ? 'serialNo' : 'reelNo') : 'id';
+        const where = { tenantId, materialId: material.id, [key]: { in: values } };
+        const rows: Row[] = serial
+          ? await tx.serial.findMany({ where, select: { id: true, serialNo: true, status: true, locationId: true } })
+          : await tx.reel.findMany({ where, select: { id: true, reelNo: true, locationId: true } });
+        const found = new Map(rows.map((r) => [key === 'id' ? r.id : (r.serialNo ?? r.reelNo)!, r]));
+        rejected.push(...this.classify(values.map((value) => ({ value, row: found.get(value) })), from.id));
+        resolved.set(item, values.flatMap((value) => (found.has(value) ? [{ id: found.get(value)!.id, value }] : [])));
+      }
+      if (rejected.length) throw this.notInStock(rejected);
+
       const transfer = await tx.transfer.create({
         data: { tenantId, fromLocationId: from.id, toLocationId: to.id, remarks: dto.remarks, createdById: user.id, updatedById: user.id },
       });
@@ -96,23 +119,30 @@ export class WarehouseService {
       for (const item of dto.items) {
         const material = materials.get(item.materialId)!;
         if (material.kind === 'SERIALIZED') {
-          const ids = this.need(item.serialIds, material, 'serialIds');
+          const entries = resolved.get(item)!;
+          const ids = entries.map((e) => e.id);
           const { count } = await tx.serial.updateMany({
             where: { id: { in: ids }, tenantId, materialId: material.id, status: 'GOOD', locationId: from.id },
             data: { locationId: to.id, updatedById: user.id },
           });
-          if (count !== ids.length) throw new ConflictException(`Some ${material.code} serials are not in stock at the source location`);
+          if (count !== ids.length) {
+            const now = new Map((await tx.serial.findMany({ where: { id: { in: ids } }, select: { id: true, status: true, locationId: true } })).map((r) => [r.id, r]));
+            throw this.notInStock(this.classify(entries.map((e) => ({ value: e.value, row: now.get(e.id) })), from.id));
+          }
           for (const serialId of ids) {
             await move(tx, { ...out, materialId: material.id, quantity: -1, serialId });
             await move(tx, { ...into, materialId: material.id, quantity: 1, serialId });
           }
         } else if (material.kind === 'REEL') {
-          for (const reelId of this.need(item.reelIds, material, 'reelIds')) {
+          for (const { id: reelId, value } of resolved.get(item)!) {
             const { count } = await tx.reel.updateMany({
               where: { id: reelId, tenantId, materialId: material.id, locationId: from.id },
               data: { locationId: to.id, updatedById: user.id },
             });
-            if (count !== 1) throw new ConflictException(`A ${material.code} reel is not at the source location`);
+            if (count !== 1) {
+              const row = await tx.reel.findUnique({ where: { id: reelId }, select: { locationId: true } });
+              throw this.notInStock(this.classify([{ value, row: row ?? undefined }], from.id));
+            }
             const { remainingMeters } = await tx.reel.findUniqueOrThrow({ where: { id: reelId } });
             await move(tx, { ...out, materialId: material.id, quantity: -remainingMeters, reelId });
             await move(tx, { ...into, materialId: material.id, quantity: remainingMeters, reelId });
@@ -473,6 +503,19 @@ export class WarehouseService {
   }
 
   /** The field an item needs for its material's kind. Arrays must be non-empty. */
+  /** The bad entries only. `locationId` is left out unless the unit is in stock somewhere else. */
+  private classify(entries: { value: string; row?: { locationId: string | null; status?: string } }[], fromId: string): TransferRejection[] {
+    return entries.flatMap(({ value, row }): TransferRejection[] => {
+      if (!row) return [{ value, reason: 'NOT_FOUND' }];
+      if (row.locationId !== fromId) return [row.locationId ? { value, reason: 'WRONG_LOCATION', locationId: row.locationId } : { value, reason: 'WRONG_LOCATION' }];
+      return row.status && row.status !== 'GOOD' ? [{ value, reason: 'NOT_GOOD' }] : [];
+    });
+  }
+
+  private notInStock(invalid: TransferRejection[]) {
+    return new ConflictException({ message: `${invalid.length} item(s) are not in stock at the source location`, invalid });
+  }
+
   private need<T>(value: T | undefined, material: Material, field: string): T {
     if (value === undefined || value === null || (Array.isArray(value) && value.length === 0)) {
       throw new BadRequestException(`${material.code} is ${material.kind}: ${field} is required`);
