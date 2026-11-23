@@ -88,12 +88,41 @@ The MinIO console is at http://localhost:9001.
      node --env-file=.env dist/scripts/create-super-admin.js
    ```
 
-6. Run the API and the web app in two terminals:
+6. Run the API (http://localhost:3000) and the web app (http://localhost:3001) together in one terminal:
 
    ```bash
-   pnpm --filter @nexus/api start:dev   # http://localhost:3000
-   pnpm --filter @nexus/web dev         # http://localhost:3001
+   pnpm dev
    ```
+
+   Ctrl+C stops both. To restart one without the other, run them in two terminals instead:
+
+   ```bash
+   pnpm --filter @nexus/api start:dev
+   pnpm --filter @nexus/web dev
+   ```
+
+   Neither rebuilds `packages/shared`. After you edit it, run `pnpm --filter @nexus/shared build` again.
+
+## Seeding plans and sales sources
+
+`apps/api/seed-data/sales-catalog.json` lists a tenant's plans (grouped by family) and sales sources. Load it into one tenant by its slug. The tenant and a Super Administrator must already exist. You can re-run it safely: names the tenant already has are skipped, never overwritten.
+
+Locally, from `apps/api` after `pnpm --filter @nexus/api build`:
+
+```bash
+TENANT_SLUG=your-tenant node --env-file=.env dist/scripts/seed-sales-catalog.js seed-data/sales-catalog.json
+```
+
+In PowerShell, set the slug first: `$env:TENANT_SLUG = "your-tenant"`, then run the `node` command.
+
+With Docker (Option A), copy the file into the container, then run the script:
+
+```bash
+docker compose cp apps/api/seed-data/sales-catalog.json api:/app/sales-catalog.json
+docker compose exec -e TENANT_SLUG=your-tenant api node dist/scripts/seed-sales-catalog.js sales-catalog.json
+```
+
+It seeds whichever database `DATABASE_URL` points at, so check that before you run it.
 
 ## Checks
 
