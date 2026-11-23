@@ -75,7 +75,7 @@ export default function StockPage() {
       <div className="min-w-0 flex-1">
         <PageHeader
           title="Stock"
-          description="What is on hand in warehouses and with crews, by material."
+          description="What warehouses and crews hold, by material."
           actions={
             <>
               {can(me, "WAREHOUSE", "C") && (
