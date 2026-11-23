@@ -70,6 +70,35 @@ export interface Plan {
 export interface Crew {
   id: string;
   name: string;
+  area: string | null;
+  leaderId: string | null;
+  driverId: string | null;
+  isActive: boolean;
+  leader: Person | null;
+  driver: Person | null;
+  members: { user: Person }[];
+}
+
+/** One row of the dispatch board (GET /dispatches?date=): a job order's attempt on that day, with its crew snapshot. */
+export interface DispatchRow {
+  id: string;
+  dispatchedAt: string;
+  sequence: number | null;
+  municipalityGroup: string | null;
+  statusAtEnd: JobOrderStatus | null;
+  remarks: string | null;
+  jobOrder: {
+    id: string;
+    joNumber: string;
+    type: JobOrderType;
+    status: JobOrderStatus;
+    installationSchedule: string | null;
+    serviceCity: string | null;
+    serviceBarangay: string | null;
+    serviceStreet: string | null;
+    customer: { id: string; firstName: string; lastName: string; mobileNumber: string | null; accountNumber: string | null };
+  };
+  crew: { id: string; name: string } | null;
   leader: Person | null;
   members: { user: Person }[];
 }

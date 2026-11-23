@@ -52,6 +52,7 @@ export function TransitionDialog({ jo, transition, onClose }: { jo: JobOrderSumm
       void qc.invalidateQueries({ queryKey: ["job-orders"] });
       void qc.invalidateQueries({ queryKey: ["job-order", jo.id] });
       void qc.invalidateQueries({ queryKey: ["leads"] });
+      void qc.invalidateQueries({ queryKey: ["dispatches"] });
       onClose();
     },
     onError: (e) => setError(e instanceof ApiError ? e.message : "Could not move the job order"),
