@@ -75,7 +75,8 @@ function problemOf(hit: Found | undefined, from: string, refs: Refs) {
 function applyLookup(item: Item, found: Found[], from: string, refs: Refs): Item {
   const materials = new Set(found.map((f) => f.materialId));
   if (!item.materialId && materials.size === 1) return { ...item, materialId: [...materials][0] }; // re-checked under it
-  const hits = Map.groupBy(found, (f) => lower(f.serialNo));
+  const hits = new Map<string, Found[]>(); // not Map.groupBy: Safari < 17.4 lacks it
+  for (const f of found) hits.set(lower(f.serialNo), [...(hits.get(lower(f.serialNo)) ?? []), f]);
   return {
     ...item,
     serials: item.serials.map(({ serialNo }) => {
@@ -85,6 +86,23 @@ function applyLookup(item: Item, found: Found[], from: string, refs: Refs): Item
       return { serialNo, serialId: mine[0]?.id, problem: problemOf(mine[0], from, refs) };
     }),
   };
+}
+
+/** Serials of `extra` not already in `into`, compared case-insensitively. */
+const without = (into: SerialRow[], extra: SerialRow[]) => {
+  const seen = new Set(into.map((r) => lower(r.serialNo)));
+  return extra.filter((r) => !seen.has(lower(r.serialNo)));
+};
+
+/**
+ * When line `key` now has a material another line already holds, its serials join that line and it goes away,
+ * so no serial is sent in two items (the second would be refused as already moved).
+ */
+function absorb(xs: Item[], key: string): Item[] {
+  const line = xs.find((x) => x.key === key);
+  const other = line?.materialId ? xs.find((x) => x.key !== key && x.materialId === line.materialId) : undefined;
+  if (!line || !other) return xs;
+  return xs.flatMap((x) => (x === line ? [] : x === other ? [{ ...x, serials: [...without(x.serials, line.serials), ...x.serials] }] : [x]));
 }
 
 function rejectionText(r: TransferRejection, refs: Refs) {
@@ -102,7 +120,7 @@ export default function NewTransferPage() {
   const [to, setTo] = useState("");
   const [remarks, setRemarks] = useState("");
   const [items, setItems] = useState<Item[]>([]);
-  const update = useCallback<Update>((key, fn) => setItems((xs) => xs.map((x) => (x.key === key ? fn(x) : x))), []);
+  const update = useCallback<Update>((key, fn) => setItems((xs) => absorb(xs.map((x) => (x.key === key ? fn(x) : x)), key)), []);
 
   const kindOf = (i: Item) => (i.materialId ? refs.materials.get(i.materialId)?.kind : "SERIALIZED");
   const itemValid = (i: Item) => {
@@ -113,13 +131,23 @@ export default function NewTransferPage() {
   };
   const valid = !!from && !!to && from !== to && !!remarks.trim() && items.length > 0 && items.length <= MAX_ITEMS && items.every(itemValid);
 
+  // Final guard: one item per material, so a serial is never sent twice.
+  const merged = () => {
+    const byMaterial = new Map<string, Item>();
+    for (const i of items) {
+      const prev = byMaterial.get(i.materialId);
+      byMaterial.set(i.materialId, prev ? { ...prev, serials: [...prev.serials, ...without(prev.serials, i.serials)] } : i);
+    }
+    return [...byMaterial.values()];
+  };
+
   const save = useMutation({
     mutationFn: () =>
       api("POST", "/transfers", {
         fromLocationId: from,
         toLocationId: to,
         remarks: remarks.trim(),
-        items: items.map((i) => {
+        items: merged().map((i) => {
           const kind = kindOf(i);
           if (kind === "SERIALIZED") return { materialId: i.materialId, serialNos: i.serials.map((r) => r.serialNo) };
           if (kind === "REEL") return { materialId: i.materialId, reelNos: i.reels.map((r) => r.reelNo) };
@@ -230,7 +258,7 @@ export default function NewTransferPage() {
                     >
                       <option value="">Pick the material, or scan to find it</option>
                       {refs.materialList
-                        .filter((x) => x.isActive && x.kind === "SERIALIZED")
+                        .filter((x) => x.isActive && x.kind === "SERIALIZED" && !picked.has(x.id))
                         .map((x) => (
                           <option key={x.id} value={x.id}>
                             {x.code} · {x.description}
