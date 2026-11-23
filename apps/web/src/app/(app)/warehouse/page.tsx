@@ -14,6 +14,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AdjustDialog } from "@/components/warehouse/adjust-dialog";
+import { Qty } from "@/components/warehouse/list-parts";
 import { useIsLarge } from "@/hooks/use-mobile";
 import { dateTime } from "@/lib/format";
 import { can } from "@/lib/nav";
@@ -29,7 +30,6 @@ const KPIS = [
 
 const tile = "flex shrink-0 items-center justify-center rounded-md bg-muted font-medium";
 const panelLabel = "text-[13px] font-semibold uppercase tracking-[0.04em] text-muted-foreground";
-const qty = (n: number, unit: string) => `${n} ${unit}`.trim();
 
 export default function StockPage() {
   const me = useMe();
@@ -207,11 +207,19 @@ export default function StockPage() {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell>{MATERIAL_KIND_LABEL[r.kind]}</TableCell>
-                      <TableCell className="text-right tabular-nums">{qty(r.usable.warehouse, unitOf(r.materialId))}</TableCell>
-                      <TableCell className="text-right tabular-nums">{qty(r.usable.crew, unitOf(r.materialId))}</TableCell>
-                      <TableCell className="hidden text-right tabular-nums lg:table-cell">{qty(r.usable.other, unitOf(r.materialId))}</TableCell>
-                      <TableCell className="hidden pr-4 text-right tabular-nums xl:table-cell">{r.kind === "SERIALIZED" ? r.serials.installed : "—"}</TableCell>
+                      <TableCell>
+                        <StatusBadge tone="neutral">{MATERIAL_KIND_LABEL[r.kind]}</StatusBadge>
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        <Qty n={r.usable.warehouse} unit={unitOf(r.materialId)} />
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        <Qty n={r.usable.crew} unit={unitOf(r.materialId)} />
+                      </TableCell>
+                      <TableCell className="hidden text-right tabular-nums lg:table-cell">
+                        <Qty n={r.usable.other} unit={unitOf(r.materialId)} />
+                      </TableCell>
+                      <TableCell className="hidden pr-4 text-right tabular-nums xl:table-cell">{r.kind === "SERIALIZED" ? <Qty n={r.serials.installed} unit={unitOf(r.materialId)} /> : "—"}</TableCell>
                     </TableRow>
                   ))}
                   {summary.data && filtered.length === 0 && (
@@ -306,7 +314,9 @@ function StockPanel({ selected, onClose, unitOf }: { selected: SummaryRow | null
                       {b.location.name}
                       <div className="text-xs">{LOCATION_TYPE_LABEL[b.location.type]}</div>
                     </dt>
-                    <dd className="font-medium tabular-nums">{qty(b.quantity, unit)}</dd>
+                    <dd className="font-medium tabular-nums">
+                      <Qty n={b.quantity} unit={unit} />
+                    </dd>
                   </div>
                 ))}
               </dl>
@@ -340,13 +350,15 @@ function StockPanel({ selected, onClose, unitOf }: { selected: SummaryRow | null
                     <Icon className="size-4" aria-hidden />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-medium">{MOVEMENT_TYPE_LABEL[m.type]}</div>
+                    <div className="truncate text-sm font-medium">{MOVEMENT_TYPE_LABEL[m.type]}</div>
                     <div className="truncate text-xs text-muted-foreground">
                       {refs.materials.get(m.materialId)?.code ?? "—"} · {refs.locations.get(m.locationId)?.name ?? "—"}
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="text-sm font-medium tabular-nums">{qty(m.quantity, unitOf(m.materialId))}</div>
+                  <div className="shrink-0 text-right whitespace-nowrap">
+                    <div className="text-sm font-medium tabular-nums">
+                      <Qty n={m.quantity} unit={unitOf(m.materialId)} signed />
+                    </div>
                     <div className="text-xs text-muted-foreground">{dateTime(m.createdAt, tz)}</div>
                   </div>
                 </li>
