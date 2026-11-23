@@ -126,7 +126,9 @@ function SetupList({ spec }: { spec: Spec }) {
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const list = useWarehouseQuery<Row[]>(spec.path, { includeInactive: inactive || undefined });
   const rows = list.data ?? [];
-  const shown = rows.slice(page * PAGE, (page + 1) * PAGE);
+  const pages = Math.ceil(rows.length / PAGE);
+  const p = Math.min(page, Math.max(pages - 1, 0)); // the list can shrink under the page (filter, deactivation)
+  const shown = rows.slice(p * PAGE, (p + 1) * PAGE);
   const canC = can(me, "WAREHOUSE", "C");
   const canU = can(me, "WAREHOUSE", "U");
   const cols = spec.columns.length + 2;
@@ -209,13 +211,13 @@ function SetupList({ spec }: { spec: Spec }) {
           {rows.length > PAGE && (
             <div className="flex items-center justify-between gap-3 pt-4 text-sm text-muted-foreground">
               <span>
-                Page {page + 1} of {Math.ceil(rows.length / PAGE)}
+                Page {p + 1} of {pages}
               </span>
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>
+                <Button variant="outline" size="sm" disabled={p === 0} onClick={() => setPage(p - 1)}>
                   <ChevronLeft /> Previous
                 </Button>
-                <Button variant="outline" size="sm" disabled={(page + 1) * PAGE >= rows.length} onClick={() => setPage(page + 1)}>
+                <Button variant="outline" size="sm" disabled={p + 1 >= pages} onClick={() => setPage(p + 1)}>
                   Next <ChevronRight />
                 </Button>
               </div>
