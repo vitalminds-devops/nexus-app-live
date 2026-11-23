@@ -240,7 +240,7 @@ export default function StockPage() {
         <aside className="w-90 shrink-0">{panel}</aside>
       ) : (
         <Sheet open={!!selected} onOpenChange={(o) => !o && setSelectedId(null)}>
-          <SheetContent className="w-full overflow-y-auto p-0 sm:max-w-md">
+          <SheetContent showCloseButton={false} className="overflow-y-auto p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
             <SheetTitle className="sr-only">Material stock</SheetTitle>
             {panel}
           </SheetContent>
@@ -277,7 +277,7 @@ function StockPanel({ selected, onClose, unitOf }: { selected: SummaryRow | null
                 <StatusBadge tone="neutral">{MATERIAL_KIND_LABEL[selected.kind]}</StatusBadge>
               </div>
             </div>
-            <Button variant="ghost" size="icon" aria-label="Close" onClick={onClose} className="hidden lg:inline-flex">
+            <Button variant="ghost" size="icon" aria-label="Close" onClick={onClose}>
               <X />
             </Button>
           </div>

@@ -71,7 +71,7 @@ export function DeliverySheet({ id, onClose }: { id: string | null; onClose: () 
 
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full gap-0 overflow-y-auto p-0 sm:max-w-xl">
+      <SheetContent className="gap-0 overflow-y-auto p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
         <SheetHeader className="gap-1 border-b p-5 pr-12">
           <SheetTitle className="text-xl font-semibold tracking-tight">{d ? (d.mrfNumber ? `MRF ${d.mrfNumber}` : "Delivery") : "Delivery"}</SheetTitle>
           <SheetDescription>{d ? `${date(d.deliveryDate, "UTC")} · ${d.location.name}` : detail.isError ? "Could not load" : "Loading…"}</SheetDescription>
