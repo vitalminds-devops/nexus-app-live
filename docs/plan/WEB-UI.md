@@ -108,6 +108,8 @@ Build order follows go-live order: the shell, then everything Cutover A needs, t
 | Terminated-subscriber recoveries | `/terminated-subscriber-recoveries` |
 | Tools (Setup) | `/tools` |
 
+**Open:** BC officers have TERMINATED_SUBSCRIBERS RC but no WAREHOUSE access, so they can't reach the Recoveries screen or the serial lookup; decide before Cutover A whether BC gets WAREHOUSE R (0003 amendment) or a recoveries entry under Business center (UI-5). Rate limits: `POST /serials/lookup` has its own 600/min limit (global default 120/min). Signed-in callers are tracked per user, so a proxy does not merge them; login is tracked per `req.ip` + login name, and `trust proxy` is not set, so behind a reverse proxy every login shares the proxy's IP part. Decide the proxy setting at deployment.
+
 ### UI-5 Business center (Phase 5)
 
 | Screen | API |
