@@ -100,14 +100,16 @@ export class WarehouseService {
         const [ids, nos] = serial ? [item.serialIds, item.serialNos] : [item.reelIds, item.reelNos];
         if (ids && nos) throw new BadRequestException(`${material.code}: send ${serial ? 'serialIds or serialNos' : 'reelIds or reelNos'}, not both`);
         const values = this.need(nos ?? ids, material, serial ? 'serialIds or serialNos' : 'reelIds or reelNos');
+        // serial_no and reel_no are citext: match and de-duplicate case-insensitively.
+        if (nos && new Set(nos.map((n) => n.toLowerCase())).size !== nos.length) throw new BadRequestException(`${material.code}: duplicate numbers`);
         const key = nos ? (serial ? 'serialNo' : 'reelNo') : 'id';
         const where = { tenantId, materialId: material.id, [key]: { in: values } };
         const rows: Row[] = serial
           ? await tx.serial.findMany({ where, select: { id: true, serialNo: true, status: true, locationId: true } })
           : await tx.reel.findMany({ where, select: { id: true, reelNo: true, locationId: true } });
-        const found = new Map(rows.map((r) => [key === 'id' ? r.id : (r.serialNo ?? r.reelNo)!, r]));
-        rejected.push(...this.classify(values.map((value) => ({ value, row: found.get(value) })), from.id));
-        resolved.set(item, values.flatMap((value) => (found.has(value) ? [{ id: found.get(value)!.id, value }] : [])));
+        const found = new Map(rows.map((r) => [(key === 'id' ? r.id : (r.serialNo ?? r.reelNo)!).toLowerCase(), r]));
+        rejected.push(...this.classify(values.map((value) => ({ value, row: found.get(value.toLowerCase()) })), from.id));
+        resolved.set(item, values.flatMap((value) => (found.has(value.toLowerCase()) ? [{ id: found.get(value.toLowerCase())!.id, value }] : [])));
       }
       if (rejected.length) throw this.notInStock(rejected);
 
@@ -121,13 +123,18 @@ export class WarehouseService {
         if (material.kind === 'SERIALIZED') {
           const entries = resolved.get(item)!;
           const ids = entries.map((e) => e.id);
-          const { count } = await tx.serial.updateMany({
+          const moved = await tx.serial.updateManyAndReturn({
             where: { id: { in: ids }, tenantId, materialId: material.id, status: 'GOOD', locationId: from.id },
             data: { locationId: to.id, updatedById: user.id },
+            select: { id: true },
           });
-          if (count !== ids.length) {
-            const now = new Map((await tx.serial.findMany({ where: { id: { in: ids } }, select: { id: true, status: true, locationId: true } })).map((r) => [r.id, r]));
-            throw this.notInStock(this.classify(entries.map((e) => ({ value: e.value, row: now.get(e.id) })), from.id));
+          if (moved.length !== ids.length) {
+            // Only the ids that did not move; the moved ones now sit at the destination.
+            const done = new Set(moved.map((m) => m.id));
+            const left = entries.filter((e) => !done.has(e.id));
+            const now = new Map((await tx.serial.findMany({ where: { id: { in: left.map((e) => e.id) } }, select: { id: true, status: true, locationId: true } })).map((r) => [r.id, r]));
+            const bad = this.classify(left.map((e) => ({ value: e.value, row: now.get(e.id) })), from.id);
+            throw this.notInStock(bad.length ? bad : left.map((e) => ({ value: e.value, reason: 'NOT_GOOD' as const })));
           }
           for (const serialId of ids) {
             await move(tx, { ...out, materialId: material.id, quantity: -1, serialId });
@@ -449,8 +456,8 @@ export class WarehouseService {
       },
       select: { id: true, serialNo: true, macAddress: true, materialId: true, locationId: true, status: true },
     });
-    const have = new Set(found.map((s) => s.serialNo));
-    return { found, missing: serialNos.filter((n) => !have.has(n)) };
+    const have = new Set(found.map((s) => s.serialNo.toLowerCase())); // serial_no is citext
+    return { found, missing: serialNos.filter((n) => !have.has(n.toLowerCase())) };
   }
 
   movements(user: AuthUser, q: MovementsQuery) {

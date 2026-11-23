@@ -173,6 +173,19 @@ describe('warehouse (Phase 4, 0008)', () => {
     });
   });
 
+  describe('number matching ignores case', () => {
+    it('moves a serial sent in other case, refuses case-only duplicates, and looks it up', async () => {
+      await stockMain();
+      const t = { fromLocationId: main, toLocationId: crewLoc, remarks: 'x' };
+      await post(stock, '/transfers', { ...t, items: [{ materialId: modem, serialNos: ['SN-A', 'sn-a'] }] }).expect(400);
+      await post(stock, '/transfers', { ...t, items: [{ materialId: modem, serialNos: ['sn-a'] }] }).expect(201);
+      expect((await prisma.serial.findFirstOrThrow({ where: { serialNo: 'SN-A' } })).locationId).toBe(crewLoc);
+      const r = await post(stock, '/serials/lookup', { serialNos: ['sn-c'] }).expect(200);
+      expect(r.body.found.map((x: any) => x.serialNo)).toEqual(['SN-C']);
+      expect(r.body.missing).toEqual([]);
+    });
+  });
+
   describe('usage', () => {
     it('draws from the crew’s location once the job is done, and reverses without deleting', async () => {
       await stockCrew();
