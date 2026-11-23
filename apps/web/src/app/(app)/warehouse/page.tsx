@@ -115,7 +115,7 @@ export default function StockPage() {
                   ) : (
                     k.lines.map(([unit, n]) => (
                       <div key={unit} className="text-[28px] leading-8 font-semibold tabular-nums">
-                        {n} {unit && <span className="text-base font-medium text-muted-foreground">{unit}</span>}
+                        {n.toLocaleString("en-US")} {unit && <span className="text-base font-medium text-muted-foreground">{unit}</span>}
                       </div>
                     ))
                   )}
@@ -293,7 +293,7 @@ function StockPanel({ selected, onClose, unitOf }: { selected: SummaryRow | null
                 ).map(([k, v]) => (
                   <div key={k} className="flex justify-between gap-4">
                     <dt className="text-muted-foreground">{k}</dt>
-                    <dd className="font-medium tabular-nums">{v}</dd>
+                    <dd className="font-medium tabular-nums">{v.toLocaleString("en-US")}</dd>
                   </div>
                 ))}
               </dl>

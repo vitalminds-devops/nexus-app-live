@@ -125,7 +125,7 @@ export function SerialEntry({ rows, onChange, withMac, label }: { rows: SerialRo
         <div className="rounded-lg border">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b bg-muted/50 px-3 py-2 text-sm">
             <span className="font-medium tabular-nums">
-              {rows.length} {rows.length === 1 ? "serial" : "serials"}
+              {rows.length.toLocaleString("en-US")} {rows.length === 1 ? "serial" : "serials"}
             </span>
             {problems > 0 && (
               <span className="flex items-center gap-1.5 text-destructive">
