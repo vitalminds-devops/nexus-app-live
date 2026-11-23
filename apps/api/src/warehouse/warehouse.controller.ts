@@ -1,5 +1,6 @@
 /// <reference types="multer" />
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, ParseUUIDPipe, Post, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser, Permission } from '../auth/decorators.js';
 import { uploadInterceptor } from '../files/files.controller.js';
@@ -79,6 +80,8 @@ export class WarehouseController {
   }
 
   // Exact batch match for scan checks; keep it ahead of any serials/:id route.
+  // A scanner fires a lookup per batch; 120/min (global default) is too few for a fast scan session.
+  @Throttle({ default: { limit: 600, ttl: 60_000 } })
   @Permission('WAREHOUSE', 'R')
   @Post('serials/lookup')
   @HttpCode(200)

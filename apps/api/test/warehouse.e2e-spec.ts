@@ -385,5 +385,10 @@ describe('warehouse (Phase 4, 0008)', () => {
       expect((await post(adminB, '/serials/lookup', { serialNos: ['SN-A'] }).expect(200)).body.missing).toEqual(['SN-A']);
       await post(stock, '/serials/lookup', {}).expect(400);
     });
+
+    it('allows more scans per minute than the global limit', async () => {
+      const scanner = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'INVENTORY_STAFF' }));
+      for (let i = 0; i < 130; i++) await post(scanner, '/serials/lookup', { serialNos: [`SN-${i}`] }).expect(200);
+    });
   });
 });
