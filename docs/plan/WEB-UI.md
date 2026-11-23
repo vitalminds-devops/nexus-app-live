@@ -91,8 +91,13 @@ Build order follows go-live order: the shell, then everything Cutover A needs, t
 | Crews | `GET/POST/PATCH /crews` |
 | JO tabs: dispatch attempts, contact attempts, attachments, modem pull-out | `/job-orders/:id/dispatches`, `/contact-attempts`, `/attachments`, `/modem-pull-out` |
 | Technician: today's job orders, job detail, attachments (field layout, phone first) | `GET /technician/today`, JO detail and attachments |
+| Usage encoding on a JO, reversal (moved from UI-4) | `/job-orders/:id/usage`, `/usage/reverse` |
+| Modem pull-out receipt (moved from UI-4) | `POST /job-orders/:id/modem-pull-out/receive` |
+| Technician tool declarations, field layout (moved from UI-4) | `/tool-declarations` |
 
 ### UI-4 Warehouse (Phase 4)
+
+**Built 2026-11-23.** Tabs Stock, Deliveries, Movements, Serials & reels, Recoveries, Setup, plus New delivery and New transfer. Deliveries and transfers are entered by scanning or pasting serial numbers, checked through `POST /serials/lookup`; transfers send numbers, not IDs. SUPER_ADMIN works on the tenant picked in the sidebar (`tenantId` on warehouse reads). Usage encoding, the pull-out receipt and technician tool declarations live on the JO and technician screens, so they moved to UI-3.
 
 | Screen | API |
 |---|---|
@@ -100,9 +105,8 @@ Build order follows go-live order: the shell, then everything Cutover A needs, t
 | Materials, units, categories, locations | reference data routes |
 | Serials, reels | `GET /serials`, `/reels` |
 | Deliveries (with documents), transfers, adjustments | `/deliveries` (+ `/files`), `POST /transfers`, `POST /stock-adjustments` (transfers and adjustments are listed through `/stock/movements`) |
-| Usage encoding on a JO, reversal | `/job-orders/:id/usage`, `/usage/reverse` |
-| Pull-out receipt, terminated-subscriber recoveries | `POST /job-orders/:id/modem-pull-out/receive`, `/terminated-subscriber-recoveries` |
-| Tools; technician tool declarations (field layout) | `/tools`, `/tool-declarations` |
+| Terminated-subscriber recoveries | `/terminated-subscriber-recoveries` |
+| Tools (Setup) | `/tools` |
 
 ### UI-5 Business center (Phase 5)
 
