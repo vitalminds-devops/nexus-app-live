@@ -24,3 +24,7 @@
 - **Legacy import.** Only the legacy home organization's data is imported, into one tenant created for it at import. Users, technicians, teams and job orders that belong to any other legacy partner are **not** imported; their count is listed in the reconciliation report. Legacy partner tables and columns are dropped (DATA-MAPPING).
 - Legacy partner-scoping defects (scoping in 2 of 4 lists, ID mismatch, JOs without partner) disappear with the concept.
 - If a tenant later needs subcontractor crews with limited visibility, that is a new decision, not a revival of legacy partners.
+
+## Amendments
+
+- 2026-11-23: on warehouse reads (stock, serials, reels, movements, deliveries, recoveries, warehouse reference lists, serial lookup) a `SUPER_ADMIN` names the tenant with `tenantId`, which is required; other roles' `tenantId` is ignored. Collection days already work this way. Other reads are unchanged.

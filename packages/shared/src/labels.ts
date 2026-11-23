@@ -3,6 +3,7 @@ import type { CustomerStatus } from './business-center.js';
 import type { HoldReason, JobOrderStatus, JobOrderType } from './job-orders.js';
 import type { Role } from './roles.js';
 import type { KycKind, LeadStatus } from './sales.js';
+import type { LocationType, MaterialKind, MovementType, SerialStatus } from './warehouse.js';
 
 export const ROLE_LABEL: Record<Role, string> = {
   SUPER_ADMIN: 'Super Administrator',
@@ -106,4 +107,43 @@ export const CUSTOMER_STATUS_TONE: Record<CustomerStatus, Tone> = {
   ADS: 'warning',
   PDS: 'warning',
   TERMINATED: 'danger',
+};
+
+export const MATERIAL_KIND_LABEL: Record<MaterialKind, string> = {
+  SERIALIZED: 'Serialized',
+  REEL: 'Reel',
+  BULK: 'Bulk',
+};
+
+export const LOCATION_TYPE_LABEL: Record<LocationType, string> = {
+  WAREHOUSE: 'Warehouse',
+  CREW: 'Crew',
+  OTHER: 'Other',
+};
+
+export const SERIAL_STATUS_LABEL: Record<SerialStatus, string> = {
+  GOOD: 'Good',
+  INSTALLED: 'Installed',
+  DEFECTIVE: 'Defective',
+  PULLED_OUT: 'Pulled out',
+  TERMINATED: 'Terminated',
+};
+
+export const SERIAL_STATUS_TONE: Record<SerialStatus, Tone> = {
+  GOOD: 'success',
+  PULLED_OUT: 'warning',
+  DEFECTIVE: 'danger',
+  INSTALLED: 'neutral',
+  TERMINATED: 'neutral',
+};
+
+export const MOVEMENT_TYPE_LABEL: Record<MovementType, string> = {
+  DELIVERY: 'Delivery',
+  TRANSFER_OUT: 'Transfer out',
+  TRANSFER_IN: 'Transfer in',
+  USAGE: 'Usage',
+  USAGE_REVERSAL: 'Usage reversal',
+  PULL_OUT: 'Pull-out',
+  TERMINATION: 'Termination',
+  ADJUSTMENT: 'Adjustment',
 };

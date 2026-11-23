@@ -1,4 +1,17 @@
-import { KYC_KINDS, LOG_OPTION_KINDS, ROLES, SALES_STEPS, type KycKind, type LogOptionKind, type Role, type SalesStep } from '@nexus/shared';
+import {
+  KYC_KINDS,
+  LOCATION_TYPES,
+  LOG_OPTION_KINDS,
+  MATERIAL_KINDS,
+  ROLES,
+  SALES_STEPS,
+  type KycKind,
+  type LocationType,
+  type LogOptionKind,
+  type MaterialKind,
+  type Role,
+  type SalesStep,
+} from '@nexus/shared';
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -80,17 +93,14 @@ export class CreateRemarkClassificationDto extends UpdateRemarkClassificationDto
   @IsOptional() @IsUUID() tenantId?: string;
 }
 
-const LOCATION_TYPES = ['WAREHOUSE', 'CREW', 'OTHER'] as const;
-const MATERIAL_KINDS = ['SERIALIZED', 'REEL', 'BULK'] as const;
-
 export class UpdateStockLocationDto {
   @OmitOnly() @IsString() @MinLength(1) @MaxLength(100) name?: string;
-  @OmitOnly() @IsIn(LOCATION_TYPES) type?: (typeof LOCATION_TYPES)[number];
+  @OmitOnly() @IsIn(LOCATION_TYPES) type?: LocationType;
   @OmitOnly() @IsBoolean() isActive?: boolean;
 }
 export class CreateStockLocationDto extends UpdateStockLocationDto {
   @IsString() @MinLength(1) @MaxLength(100) declare name: string;
-  @IsIn(LOCATION_TYPES) declare type: (typeof LOCATION_TYPES)[number];
+  @IsIn(LOCATION_TYPES) declare type: LocationType;
   @IsOptional() @IsUUID() tenantId?: string;
 }
 
@@ -107,7 +117,7 @@ export class CreateMaterialDto extends UpdateMaterialDto {
   @IsString() @MinLength(1) @MaxLength(300) declare description: string;
   @IsUUID() declare unitId: string;
   // Fixed at creation: how stock of it is counted (0008).
-  @IsIn(MATERIAL_KINDS) kind!: (typeof MATERIAL_KINDS)[number];
+  @IsIn(MATERIAL_KINDS) kind!: MaterialKind;
   @IsOptional() @IsUUID() tenantId?: string;
 }
 

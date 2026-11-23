@@ -1,3 +1,4 @@
+import { SERIAL_STATUSES, type SerialStatus } from '@nexus/shared';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -19,7 +20,6 @@ import {
 } from 'class-validator';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const SERIAL_STATUSES = ['GOOD', 'INSTALLED', 'DEFECTIVE', 'PULLED_OUT', 'TERMINATED'] as const;
 
 // Each item carries what its material kind needs: SERIALIZED → serials, REEL → reels / meters, BULK → quantity.
 // The service checks the combination against the material.
@@ -104,7 +104,7 @@ export class MovementsQuery extends StockQuery {
 }
 
 export class SerialsQuery extends MovementsQuery {
-  @IsOptional() @IsIn(SERIAL_STATUSES) status?: (typeof SERIAL_STATUSES)[number];
+  @IsOptional() @IsIn(SERIAL_STATUSES) status?: SerialStatus;
   @IsOptional() @IsString() @MaxLength(100) serialNo?: string;
 }
 
