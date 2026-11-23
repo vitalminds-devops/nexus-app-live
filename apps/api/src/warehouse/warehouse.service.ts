@@ -476,7 +476,7 @@ export class WarehouseService {
         materialId: q.materialId,
         locationId: q.locationId,
         status: q.status,
-        serialNo: q.serialNo ? { contains: q.serialNo } : undefined,
+        serialNo: q.serialNo ? { contains: q.serialNo, mode: 'insensitive' } : undefined,
       },
       orderBy: { id: 'desc' },
       take: Math.min(q.limit ?? 100, 500),

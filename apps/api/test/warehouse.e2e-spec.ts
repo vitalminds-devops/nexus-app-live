@@ -349,6 +349,7 @@ describe('warehouse (Phase 4, 0008)', () => {
       expect(await get(root, `/serials?tenantId=${tenantB}`)).toEqual([]);
       expect(await get(root, `/serials?tenantId=${tenantA}`)).toHaveLength(3);
       expect(await get(stock, `/serials?tenantId=${tenantB}`)).toHaveLength(3); // ignored for tenant users
+      expect((await get(stock, '/serials?serialNo=sn-')).map((s: any) => s.serialNo)).toContain('SN-A'); // search ignores case
       expect(await get(root, '/plans')).toBeDefined(); // non-warehouse reads unchanged
     });
 
