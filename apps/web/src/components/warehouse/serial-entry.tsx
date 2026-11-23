@@ -121,7 +121,7 @@ export function SerialEntry({ rows, onChange, withMac, label }: { rows: SerialRo
           </div>
           <ul className="max-h-96 divide-y overflow-y-auto">
             {rows.map((r, i) => (
-              <li key={r.serialNo.toLowerCase()} className="flex min-h-10 items-center gap-3 px-3 py-1 text-sm">
+              <li key={r.serialNo.toLowerCase()} data-problem={r.problem ? "" : undefined} className="flex min-h-10 items-center gap-3 px-3 py-1 text-sm">
                 <span className="w-8 shrink-0 text-right text-xs text-muted-foreground tabular-nums">{rows.length - i}</span>
                 {/* Wraps the badge under the number on phones instead of squeezing the number out. */}
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
