@@ -7,7 +7,6 @@ import { pillSelectClass } from "@/components/customer-form";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -104,7 +103,7 @@ function Serials() {
                 {list.isPending && <Loading cols={4} />}
                 {list.data?.map((s) => (
                   <TableRow key={s.id}>
-                    <TableCell className="pl-4 font-medium">{s.serialNo}</TableCell>
+                    <TableCell className="pl-4 font-mono text-[13px]">{s.serialNo}</TableCell>
                     <TableCell>{refs.materials.get(s.materialId)?.code ?? "—"}</TableCell>
                     <TableCell>
                       <StatusBadge tone={SERIAL_STATUS_TONE[s.status]}>{SERIAL_STATUS_LABEL[s.status]}</StatusBadge>
@@ -133,20 +132,13 @@ function Reels() {
   const refs = useRefs();
   const [materialId, setMaterialId] = useState("");
   const [locationId, setLocationId] = useState("");
-  const [page, setPage] = useState(0);
+  // Whole list, unpaged (direction § 5).
   const list = useWarehouseQuery<Reel[]>("/reels", { materialId: materialId || undefined, locationId: locationId || undefined });
-  const rows = list.data ?? [];
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-  const shown = rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
-  const set = (fn: (v: string) => void) => (v: string) => {
-    fn(v);
-    setPage(0);
-  };
 
   return (
     <>
       <div className="mb-4 flex flex-wrap gap-3">
-        <MaterialLocationFilters materialId={materialId} locationId={locationId} onMaterial={set(setMaterialId)} onLocation={set(setLocationId)} />
+        <MaterialLocationFilters materialId={materialId} locationId={locationId} onMaterial={setMaterialId} onLocation={setLocationId} />
       </div>
       {list.isError ? (
         <LoadError error={list.error} onRetry={() => void list.refetch()} />
@@ -164,9 +156,9 @@ function Reels() {
               </TableHeader>
               <TableBody>
                 {list.isPending && <Loading cols={4} />}
-                {shown.map((r) => (
+                {list.data?.map((r) => (
                   <TableRow key={r.id}>
-                    <TableCell className="pl-4 font-medium">{r.reelNo}</TableCell>
+                    <TableCell className="pl-4 font-mono text-[13px]">{r.reelNo}</TableCell>
                     <TableCell>{refs.materials.get(r.materialId)?.code ?? "—"}</TableCell>
                     <TableCell>{refs.locations.get(r.locationId)?.name ?? "—"}</TableCell>
                     <TableCell className="pr-4 text-right tabular-nums">
@@ -184,21 +176,6 @@ function Reels() {
               </TableBody>
             </Table>
           </Card>
-          {pages > 1 && (
-            <div className="flex items-center justify-between gap-3 pt-4 text-sm text-muted-foreground">
-              <span>
-                Page {page + 1} of {pages}
-              </span>
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}>
-                  Previous
-                </Button>
-                <Button variant="outline" size="sm" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>
-                  Next
-                </Button>
-              </div>
-            </div>
-          )}
         </>
       )}
     </>
