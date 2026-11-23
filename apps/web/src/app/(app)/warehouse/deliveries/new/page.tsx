@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Field, selectClass } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
@@ -88,11 +88,18 @@ export default function NewDeliveryPage() {
   const [shippingNumber, setShippingNumber] = useState("");
   const [remarks, setRemarks] = useState("");
   const [items, setItems] = useState<Item[]>([]);
+  const recheck = useRef(false);
   const update = useCallback<Update>((key, fn) => setItems((xs) => xs.map((x) => (x.key === key ? fn(x) : x))), []);
 
   const kindOf = (i: Item) => refs.materials.get(i.materialId)?.kind;
   const problems = items.some((i) => i.serials.some((r) => r.problem));
   const checking = items.some(needsCheck);
+  // After a refused save, the serials are checked again; show the first one that is now flagged.
+  useEffect(() => {
+    if (!recheck.current || checking) return;
+    recheck.current = false;
+    document.querySelector("[data-problem]")?.scrollIntoView({ block: "nearest" });
+  }, [checking]);
   const valid = !!locationId && !!deliveryDate && items.length > 0 && items.length <= MAX_ITEMS && items.every((i) => itemValid(i, kindOf(i)));
 
   const save = useMutation({
@@ -118,7 +125,14 @@ export default function NewDeliveryPage() {
       toast.success("Delivery saved. Attach its documents here.");
       router.push(`/warehouse/deliveries?open=${d.id}`);
     },
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Could not save the delivery"),
+    onError: (e) => {
+      toast.error(e instanceof ApiError ? e.message : "Could not save the delivery");
+      // The 409 names no rows: look the serials up again so the taken ones get flagged.
+      if (e instanceof ApiError && e.status === 409 && items.some((i) => i.serials.length)) {
+        recheck.current = true;
+        setItems((xs) => xs.map((x) => ({ ...x, checked: "" })));
+      }
+    },
   });
 
   const submit = (e: FormEvent) => {

@@ -2,9 +2,10 @@
 
 import { parseSerialLines } from "@nexus/shared";
 import { CircleAlert, ClipboardPaste, ScanBarcode, X } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,6 +14,8 @@ export interface SerialRow {
   serialNo: string;
   macAddress?: string;
   problem?: string;
+  /** Badge tone for `problem`: danger by default; warning for units that exist but are elsewhere or not good. */
+  tone?: "danger" | "warning";
   serialId?: string;
 }
 
@@ -27,6 +30,12 @@ export function SerialEntry({ rows, onChange, withMac, label }: { rows: SerialRo
   const [pasting, setPasting] = useState(false);
   const [paste, setPaste] = useState("");
   const [twice, setTwice] = useState<string[]>([]);
+  const [onlyProblems, setOnlyProblems] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const confirmText = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (confirmClear) confirmText.current?.focus();
+  }, [confirmClear]);
 
   const add = (text: string) => {
     const seen = new Set(rows.map((r) => r.serialNo.toLowerCase()));
@@ -44,6 +53,11 @@ export function SerialEntry({ rows, onChange, withMac, label }: { rows: SerialRo
     if (added.length) onChange([...added.reverse(), ...rows]);
   };
   const problems = rows.filter((r) => r.problem).length;
+  const shown = rows.map((r, i) => ({ r, n: rows.length - i })).filter(({ r }) => !(onlyProblems && problems > 0) || r.problem);
+  const clear = () => {
+    setConfirmClear(false);
+    onChange([]);
+  };
 
   return (
     <div className="space-y-3">
@@ -118,16 +132,40 @@ export function SerialEntry({ rows, onChange, withMac, label }: { rows: SerialRo
                 <CircleAlert className="size-4" aria-hidden /> {problems} need attention
               </span>
             )}
+            {problems > 0 && (
+              <label className="flex items-center gap-2">
+                <Checkbox checked={onlyProblems} onCheckedChange={(on) => setOnlyProblems(on === true)} /> Show problems only
+              </label>
+            )}
+            <div className="ml-auto flex items-center gap-2">
+              {confirmClear ? (
+                <>
+                  <span ref={confirmText} tabIndex={-1} className="outline-none">
+                    Remove all {rows.length} serials?
+                  </span>
+                  <Button key="confirm-clear" type="button" variant="destructive" size="sm" onClick={clear}>
+                    Clear list
+                  </Button>
+                  <Button key="keep" type="button" variant="ghost" size="sm" onClick={() => setConfirmClear(false)}>
+                    Keep
+                  </Button>
+                </>
+              ) : (
+                <Button key="clear" type="button" variant="ghost" size="sm" onClick={() => (rows.length > 20 ? setConfirmClear(true) : clear())}>
+                  Clear
+                </Button>
+              )}
+            </div>
           </div>
           <ul className="max-h-96 divide-y overflow-y-auto">
-            {rows.map((r, i) => (
+            {shown.map(({ r, n }) => (
               <li key={r.serialNo.toLowerCase()} data-problem={r.problem ? "" : undefined} className="flex min-h-10 items-center gap-3 px-3 py-1 text-sm">
-                <span className="w-8 shrink-0 text-right text-xs text-muted-foreground tabular-nums">{rows.length - i}</span>
+                <span className="w-8 shrink-0 text-right text-xs text-muted-foreground tabular-nums">{n}</span>
                 {/* Wraps the badge under the number on phones instead of squeezing the number out. */}
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{r.serialNo}</span>
                   {r.macAddress && <span className="hidden font-mono text-[13px] text-muted-foreground sm:block">{r.macAddress}</span>}
-                  {r.problem && <StatusBadge tone="danger">{r.problem}</StatusBadge>}
+                  {r.problem && <StatusBadge tone={r.tone ?? "danger"}>{r.problem}</StatusBadge>}
                 </div>
                 <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" aria-label={`Remove ${r.serialNo}`} onClick={() => onChange(rows.filter((x) => x !== r))}>
                   <X />
