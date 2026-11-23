@@ -29,6 +29,7 @@ const MAX_REELS = 500;
 interface ReelPick {
   reelNo: string;
   problem?: string;
+  tone?: SerialRow["tone"];
 }
 
 interface Item {
@@ -62,13 +63,15 @@ const nextKey = () => String(++seq);
 const whole = (v: string) => /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= Number.MAX_SAFE_INTEGER;
 const list = new Intl.ListFormat("en", { type: "conjunction" });
 
-/** Why one looked-up unit can't leave `from`; undefined when it can. Same order as the server's check. */
-function problemOf(hit: Found | undefined, from: string, refs: Refs) {
-  if (!hit) return "Not found";
-  if (hit.locationId && hit.locationId !== from) return `At ${refs.locations.get(hit.locationId)?.name ?? "another location"}`;
-  if (hit.status === "INSTALLED") return SERIAL_STATUS_LABEL.INSTALLED;
-  if (hit.status !== "GOOD") return `${SERIAL_STATUS_LABEL[hit.status]}, not good`;
-  return undefined;
+type Problem = Pick<SerialRow, "problem" | "tone">;
+
+/** Why one looked-up unit can't leave `from`; empty when it can. Same order as the server's check. */
+function problemOf(hit: Found | undefined, from: string, refs: Refs): Problem {
+  if (!hit) return { problem: "Not found", tone: "danger" };
+  if (hit.locationId && hit.locationId !== from) return { problem: `At ${refs.locations.get(hit.locationId)?.name ?? "another location"}`, tone: "warning" };
+  if (hit.status === "INSTALLED") return { problem: SERIAL_STATUS_LABEL.INSTALLED, tone: "warning" };
+  if (hit.status !== "GOOD") return { problem: `${SERIAL_STATUS_LABEL[hit.status]}, not good`, tone: "warning" };
+  return {};
 }
 
 /** Marks each row from the lookup. A line without a material takes the one material every match shares. */
@@ -80,10 +83,14 @@ function applyLookup(item: Item, found: Found[], from: string, refs: Refs): Item
   return {
     ...item,
     serials: item.serials.map(({ serialNo }) => {
-      const mine = hits.get(lower(serialNo)) ?? [];
-      const codes = [...new Set(mine.map((f) => f.materialId))].map((id) => refs.materials.get(id)?.code ?? "another material");
-      if (codes.length > 1) return { serialNo, problem: `Pick the material: this number exists under ${list.format(codes)}` };
-      return { serialNo, serialId: mine[0]?.id, problem: problemOf(mine[0], from, refs) };
+      const all = hits.get(lower(serialNo)) ?? [];
+      const code = (id: string) => refs.materials.get(id)?.code ?? "another material";
+      // A line with a material only takes units of it; a hit under another one is named, not used.
+      const mine = item.materialId ? all.filter((f) => f.materialId === item.materialId) : all;
+      if (item.materialId && !mine.length && all.length) return { serialNo, problem: `Under ${list.format([...new Set(all.map((f) => code(f.materialId)))])}`, tone: "warning" };
+      const codes = [...new Set(mine.map((f) => f.materialId))].map(code);
+      if (codes.length > 1) return { serialNo, problem: `Pick the material: this number exists under ${list.format(codes)}`, tone: "warning" };
+      return { serialNo, serialId: mine[0]?.id, ...problemOf(mine[0], from, refs) };
     }),
   };
 }
@@ -105,11 +112,11 @@ function absorb(xs: Item[], key: string): Item[] {
   return xs.flatMap((x) => (x === line ? [] : x === other ? [{ ...x, serials: [...without(x.serials, line.serials), ...x.serials] }] : [x]));
 }
 
-function rejectionText(r: TransferRejection, refs: Refs) {
-  if (r.reason === "NOT_FOUND") return "Not found";
-  if (r.reason === "NOT_GOOD") return "Not good";
+function rejectionProblem(r: TransferRejection, refs: Refs): Problem {
+  if (r.reason === "NOT_FOUND") return { problem: "Not found", tone: "danger" };
+  if (r.reason === "NOT_GOOD") return { problem: "Not good", tone: "warning" };
   // WRONG_LOCATION without a location: the unit is installed at a customer.
-  return r.locationId ? `At ${refs.locations.get(r.locationId)?.name ?? "another location"}` : SERIAL_STATUS_LABEL.INSTALLED;
+  return { problem: r.locationId ? `At ${refs.locations.get(r.locationId)?.name ?? "another location"}` : SERIAL_STATUS_LABEL.INSTALLED, tone: "warning" };
 }
 
 export default function NewTransferPage() {
@@ -161,10 +168,10 @@ export default function NewTransferPage() {
     },
     onError: (e) => {
       toast.error(e instanceof ApiError ? e.message : "Could not save the transfer");
-      const bad = new Map(rejections(e).map((r) => [lower(r.value), rejectionText(r, refs)]));
+      const bad = new Map(rejections(e).map((r) => [lower(r.value), rejectionProblem(r, refs)]));
       if (!bad.size) return;
       // Only the rejected rows change; every other row keeps its state.
-      const mark = <T extends { problem?: string }>(row: T, no: string): T => (bad.has(lower(no)) ? { ...row, problem: bad.get(lower(no)) } : row);
+      const mark = <T extends Problem>(row: T, no: string): T => (bad.has(lower(no)) ? { ...row, ...bad.get(lower(no)) } : row);
       setItems((xs) => xs.map((x) => ({ ...x, serials: x.serials.map((r) => mark(r, r.serialNo)), reels: x.reels.map((r) => mark(r, r.reelNo)) })));
       setTimeout(() => document.querySelector("[data-problem]")?.scrollIntoView({ block: "nearest" }));
     },
@@ -326,9 +333,10 @@ function SerialItem({ item, label, from, refs, update }: { item: Item; label: st
     let live = true;
     const answer = (fn: (x: Item) => Item) => live && update(itemKey, (x) => (checkKey(x, from) === key ? fn({ ...x, checked: key }) : x));
     const timer = setTimeout(() => {
-      const ask = (body: { serialNos: string[]; locationId?: string }) =>
-        api<{ found: Found[]; missing: string[] }>("POST", "/serials/lookup", { ...body, materialId: materialId || undefined, tenantId: tenantId ?? undefined });
-      ask({ serialNos: serials.map((r) => r.serialNo), locationId: from })
+      const ask = (body: { serialNos: string[]; locationId?: string; materialId?: string }) =>
+        api<{ found: Found[]; missing: string[] }>("POST", "/serials/lookup", { ...body, tenantId: tenantId ?? undefined });
+      // Misses are looked up under every material, so a unit filed under another one is named.
+      ask({ serialNos: serials.map((r) => r.serialNo), locationId: from, materialId: materialId || undefined })
         .then(async (at) => (at.missing.length ? [...at.found, ...(await ask({ serialNos: at.missing })).found] : at.found))
         .then((found) => answer((x) => applyLookup(x, found, from, refs)))
         .catch((e: unknown) => {
@@ -416,7 +424,7 @@ function ReelItem({ item, from, fromName, update }: { item: Item; from: string; 
                 <label htmlFor={id} className="min-w-0 flex-1 truncate font-mono text-[13px]">
                   {r.reelNo}
                 </label>
-                {pick?.problem && <StatusBadge tone="danger">{pick.problem}</StatusBadge>}
+                {pick?.problem && <StatusBadge tone={pick.tone ?? "danger"}>{pick.problem}</StatusBadge>}
                 {r.meters !== undefined && (
                   <span className="tabular-nums">
                     {r.meters} <span className="text-muted-foreground">m</span>
