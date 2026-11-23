@@ -67,6 +67,23 @@ export interface Plan {
   requiredKycKinds: KycKind[];
 }
 
+/** A user as the Users screen sees it (GET /users): no password fields ever leave the API. */
+export interface UserAccount {
+  id: string;
+  tenantId: string | null;
+  role: Role;
+  email: string | null;
+  username: string | null;
+  firstName: string;
+  lastName: string;
+  position: string | null;
+  department: string | null;
+  mobileNumber: string | null;
+  isActive: boolean;
+  mustChangePassword: boolean;
+  lastLoginAt: string | null;
+}
+
 export interface Crew {
   id: string;
   name: string;
