@@ -1,5 +1,6 @@
 import type { INestApplication, Type } from '@nestjs/common';
 import { InMemoryDisk, STORAGE_MODULE_OPTIONS } from '@nestjs/storage';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import bcrypt from 'bcryptjs';
 import request from 'supertest';
@@ -27,7 +28,7 @@ export async function createApp(extraControllers: Type[] = []): Promise<INestApp
     .overrideProvider(STORAGE_MODULE_OPTIONS)
     .useValue({ disks: { private: new InMemoryDisk() } })
     .compile();
-  const app = moduleRef.createNestApplication();
+  const app = moduleRef.createNestApplication<NestExpressApplication>();
   configureApp(app, testEnv);
   await app.init();
   return app;

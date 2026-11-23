@@ -110,6 +110,13 @@ describe('warehouse (Phase 4, 0008)', () => {
       await post(stock, '/deliveries', { locationId: main, deliveryDate: '2026-11-21', items: [{ materialId: modem, quantity: 2 }] }).expect(400);
       await post(viewer, '/deliveries', dup).expect(403);
     });
+
+    it('accept a 2,000-serial delivery with MACs (body over the 100 KB default)', async () => {
+      const hex = (i: number) => i.toString(16).toUpperCase().padStart(4, '0');
+      const serials = Array.from({ length: 2000 }, (_, i) => ({ serialNo: `HWTC5A3C${hex(i)}`, macAddress: `A4:7E:39:00:${hex(i).slice(0, 2)}:${hex(i).slice(2)}` }));
+      await post(stock, '/deliveries', { locationId: main, deliveryDate: '2026-11-21', items: [{ materialId: modem, serials }] }).expect(201);
+      expect(await balance(modem, main)).toBe(2000);
+    }, 60_000);
   });
 
   describe('transfers', () => {
