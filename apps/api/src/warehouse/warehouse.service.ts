@@ -509,7 +509,6 @@ export class WarehouseService {
     return last?.crew?.stockLocationId ?? null;
   }
 
-  /** The field an item needs for its material's kind. Arrays must be non-empty. */
   /** The bad entries only. `locationId` is left out unless the unit is in stock somewhere else. */
   private classify(entries: { value: string; row?: { locationId: string | null; status?: string } }[], fromId: string): TransferRejection[] {
     return entries.flatMap(({ value, row }): TransferRejection[] => {
@@ -523,6 +522,7 @@ export class WarehouseService {
     return new ConflictException({ message: `${invalid.length} item(s) are not in stock at the source location`, invalid });
   }
 
+  /** The field an item needs for its material's kind. Arrays must be non-empty. */
   private need<T>(value: T | undefined, material: Material, field: string): T {
     if (value === undefined || value === null || (Array.isArray(value) && value.length === 0)) {
       throw new BadRequestException(`${material.code} is ${material.kind}: ${field} is required`);
