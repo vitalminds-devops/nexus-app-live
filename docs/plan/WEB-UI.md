@@ -78,6 +78,7 @@ Build order follows go-live order: the shell, then everything Cutover A needs, t
 | Leads list, lead form | `GET/POST/PATCH /leads` |
 | Close deal (form + KYC checklist from the plan's `required_kyc_kinds`) | `POST /leads/:id/close-deal` |
 | Verification, validation, confirmation queues | `GET /job-orders?status=…&holdReason=…`, `POST /job-orders/:id/transitions`, `POST /job-orders/:id/hold` |
+| Queue counts on the pipeline tabs | `GET /job-orders/counts` |
 | Reference pickers | `/plans`, `/sales-sources`, `/isp-providers`, `/sales-teams`, `/external-agents` |
 
 ### UI-3 Dispatch and field (Phase 3) → Cutover A

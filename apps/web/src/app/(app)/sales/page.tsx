@@ -2,13 +2,14 @@
 
 import { JOB_ORDER_STATUS_LABEL, JOB_ORDER_STATUS_TONE, LEAD_STATUS_LABEL, LEAD_STATUSES, type LeadStatus } from "@nexus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FileText, Handshake, MoreHorizontal, Pencil, Plus, Search } from "lucide-react";
-import { useDeferredValue, useState, type FormEvent } from "react";
+import { CheckCircle2, ChevronRight, FileText, Handshake, MoreHorizontal, Pencil, Plus, Search, Users } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Fragment, Suspense, useDeferredValue, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AddressFields } from "@/components/address-fields";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { Field, selectClass } from "@/components/customer-form";
-import { JobOrderQueue } from "@/components/job-order-queue";
+import { JobOrderQueue, useJobOrderCounts } from "@/components/job-order-queue";
 import { JobOrderSheet } from "@/components/job-order-sheet";
 import { KycFiles, useKycFiles } from "@/components/kyc-files";
 import { PageHeader } from "@/components/page-header";
@@ -32,35 +33,101 @@ import { useMe, useSession } from "@/lib/session";
 import type { Customer, Lead, Named, Person, Plan } from "@/lib/types";
 
 const QUEUES = [
-  { status: "FOR_VERIFICATION", empty: "Nothing to verify." },
-  { status: "FOR_VALIDATION", empty: "Nothing to validate." },
-  { status: "FOR_CONFIRMATION", empty: "Nothing to confirm." },
+  { status: "FOR_VERIFICATION", empty: "Nothing to verify.", hint: "Sales support checks the close deal and its KYC, then sends it to validation." },
+  {
+    status: "FOR_VALIDATION",
+    empty: "Nothing to validate.",
+    hint: "The account is validated before confirmation. A deal can go back to verification or be blacklisted.",
+  },
+  { status: "FOR_CONFIRMATION", empty: "Nothing to confirm.", hint: "The installation schedule is confirmed with the customer, then the job order goes to dispatch." },
 ] as const;
+
+const TABS = ["leads", ...QUEUES.map((q) => q.status)] as const;
+type Tab = (typeof TABS)[number];
+
+const tabClass =
+  "h-11 flex-none gap-2 rounded-none px-3 text-muted-foreground data-active:text-foreground group-data-horizontal/tabs:after:bottom-[-1px]";
 
 /** Sales pipeline (CRM F1–F4): leads, close deal, and the verification → validation → confirmation queues (0002). */
 export default function PipelinePage() {
   return (
+    // useSearchParams needs a boundary under Cache Components.
+    <Suspense>
+      <Pipeline />
+    </Suspense>
+  );
+}
+
+function Pipeline() {
+  const me = useMe();
+  const router = useRouter();
+  const params = useSearchParams();
+  const [newLead, setNewLead] = useState(false);
+  const counts = useJobOrderCounts();
+  // The open tab lives in the URL so it survives a refresh and can be linked to.
+  const param = params.get("tab");
+  const tab: Tab = TABS.includes(param as Tab) ? (param as Tab) : "leads";
+  const select = (value: string) => router.replace(`?tab=${value}`, { scroll: false });
+
+  return (
     <>
-      <PageHeader title="Pipeline" description="Leads and close deals, then verification, validation and confirmation before dispatch." />
-      <Tabs defaultValue="leads">
-        <TabsList className="mb-4 h-auto flex-wrap">
-          <TabsTrigger value="leads">Leads</TabsTrigger>
-          {QUEUES.map((q) => (
-            <TabsTrigger key={q.status} value={q.status}>
-              {JOB_ORDER_STATUS_LABEL[q.status].replace("For ", "")}
+      <PageHeader
+        title="Pipeline"
+        description="Leads and close deals, then verification, validation and confirmation before dispatch."
+        actions={
+          can(me, "SALES", "C") && (
+            <Button
+              onClick={() => {
+                select("leads"); // where the new lead will appear
+                setNewLead(true);
+              }}
+            >
+              <Plus /> New lead
+            </Button>
+          )
+        }
+      />
+      <Tabs value={tab} onValueChange={select} className="gap-6">
+        {/* Scrolls inside itself on phones; the page never scrolls sideways (DESIGN-SYSTEM § 5.1). */}
+        <div className="overflow-x-auto border-b">
+          <TabsList variant="line" aria-label="Pipeline views" className="h-11 gap-0 p-0">
+            <TabsTrigger value="leads" className={tabClass}>
+              <Users aria-hidden /> Leads
             </TabsTrigger>
-          ))}
-        </TabsList>
+            {QUEUES.map((q) => (
+              <Fragment key={q.status}>
+                {/* The stages in order: a deal moves left to right. */}
+                <ChevronRight aria-hidden className="size-4 flex-none text-gray-300" />
+                <TabsTrigger value={q.status} className={tabClass}>
+                  {JOB_ORDER_STATUS_LABEL[q.status].replace("For ", "")}
+                  <TabCount value={counts.data ? (counts.data[q.status] ?? 0) : undefined} />
+                </TabsTrigger>
+              </Fragment>
+            ))}
+          </TabsList>
+        </div>
         <TabsContent value="leads">
           <LeadsTab />
         </TabsContent>
         {QUEUES.map((q) => (
           <TabsContent key={q.status} value={q.status}>
+            <p className="mb-4 text-sm text-muted-foreground">{q.hint}</p>
             <JobOrderQueue status={q.status} empty={q.empty} />
           </TabsContent>
         ))}
       </Tabs>
+      {newLead && <LeadDialog onClose={() => setNewLead(false)} />}
     </>
+  );
+}
+
+function TabCount({ value }: { value: number | undefined }) {
+  if (value === undefined) return null;
+  return (
+    <span className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+      {value}
+      <span className="sr-only"> job orders</span>
+    </span>
   );
 }
 
@@ -71,7 +138,7 @@ function LeadsTab() {
   const cursor = useCursor();
   const [status, setStatus] = useState("");
   const [closed, setClosed] = useState("false");
-  const [dialog, setDialog] = useState<{ kind: "new" } | { kind: "edit" | "close"; lead: Lead } | null>(null);
+  const [dialog, setDialog] = useState<{ kind: "edit" | "close"; lead: Lead } | null>(null);
   const [openJo, setOpenJo] = useState<string | null>(null);
   const list = useQuery({
     queryKey: ["leads", status, closed, cursor.after],
@@ -114,11 +181,6 @@ function LeadsTab() {
             </button>
           ))}
         </div>
-        {canCreate && (
-          <Button className="ml-auto" onClick={() => setDialog({ kind: "new" })}>
-            <Plus /> New lead
-          </Button>
-        )}
       </div>
       <Card className="overflow-hidden p-0">
         <Table>
@@ -214,7 +276,6 @@ function LeadsTab() {
         </Table>
       </Card>
       <CursorPager cursor={cursor} rows={list.data} />
-      {dialog?.kind === "new" && <LeadDialog onClose={() => setDialog(null)} />}
       {dialog?.kind === "edit" && <LeadDialog lead={dialog.lead} onClose={() => setDialog(null)} />}
       {dialog?.kind === "close" && <CloseDealDialog lead={dialog.lead} onClose={() => setDialog(null)} onClosed={setOpenJo} />}
       <JobOrderSheet id={openJo} onClose={() => setOpenJo(null)} />

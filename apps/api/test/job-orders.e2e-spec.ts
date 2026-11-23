@@ -250,6 +250,26 @@ describe('job orders (0002, 0009)', () => {
       await move(users.VIEWER.auth, other.id, { to: 'DISPATCHED' }).expect(403);
     });
 
+    it('counts per status within the caller’s scope and tenant', async () => {
+      const countsFor = async (auth: string) =>
+        (await http().get('/job-orders/counts').set('Authorization', auth).expect(200)).body as Record<string, number>;
+      const [agentBefore, supportBefore, tenantBBefore] = await Promise.all([
+        countsFor(users.SALES_AGENT.auth),
+        countsFor(users.SALES_SUPPORT.auth),
+        countsFor(adminB),
+      ]);
+      await seedJobOrder('FOR_VALIDATION', 'ACTIVATION');
+      const other = await seedJobOrder('FOR_VALIDATION', 'ACTIVATION');
+      await prisma.jobOrder.update({ where: { id: other.id }, data: { agentId: null } });
+      const deleted = await seedJobOrder('FOR_VALIDATION', 'ACTIVATION');
+      await prisma.jobOrder.update({ where: { id: deleted.id }, data: { deletedAt: new Date() } });
+
+      const before = (c: Record<string, number>) => c.FOR_VALIDATION ?? 0;
+      expect(before(await countsFor(users.SALES_AGENT.auth))).toBe(before(agentBefore) + 1);
+      expect(before(await countsFor(users.SALES_SUPPORT.auth))).toBe(before(supportBefore) + 2);
+      expect(await countsFor(adminB)).toEqual(tenantBBefore);
+    });
+
     it('isolates tenants on every job order and customer endpoint', async () => {
       const jo = await seedJobOrder('FOR_DISPATCH', 'REPAIR');
       const as = () => http();

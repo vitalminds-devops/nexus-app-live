@@ -39,6 +39,14 @@ import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
 import type { AllowedTransition, JobOrderSummary } from "@/lib/types";
 
+/** Job orders per status in the caller's scope. Under the "job-orders" key so every move or hold refreshes it. */
+export function useJobOrderCounts() {
+  return useQuery({
+    queryKey: ["job-orders", "counts"],
+    queryFn: () => api<Partial<Record<JobOrderStatus, number>>>("GET", "/job-orders/counts"),
+  });
+}
+
 /** Fields this dialog can collect; other `requires` belong to the dispatch screens (UI-3). */
 const SUPPORTED = new Set(["note", "installationSchedule"]);
 

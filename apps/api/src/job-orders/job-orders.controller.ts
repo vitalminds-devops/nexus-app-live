@@ -21,6 +21,13 @@ export class JobOrdersController {
     return this.jobOrders.list(user, query);
   }
 
+  // Declared before ':id' so "counts" is not taken for an id.
+  @Permission('JOB_ORDERS', 'R')
+  @Get('counts')
+  counts(@CurrentUser() user: AuthUser) {
+    return this.jobOrders.counts(user);
+  }
+
   @Permission('JOB_ORDERS', 'R')
   @Get(':id')
   get(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
