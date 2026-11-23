@@ -17,7 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { LoadError } from "@/components/warehouse/list-parts";
 import { api, ApiError } from "@/lib/api";
-import { date, fromLocalInput, fullName, nowLocalInput } from "@/lib/format";
+import { date, fromLocalInput, fullName, nowLocalInput, qs } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe, useSession } from "@/lib/session";
 import type { Customer } from "@/lib/types";
@@ -156,7 +156,12 @@ function RecordForm({ onDone }: { onDone: () => void }) {
   const [remarks, setRemarks] = useState("");
 
   const q = useDebounced(search.trim());
-  const customers = useWarehouseQuery<Customer[]>("/customers", { q, limit: 6 }, q.length >= 2 && !customer);
+  // Not useWarehouseQuery: /customers takes no tenantId (it rejects one) and scopes by the caller.
+  const customers = useQuery({
+    queryKey: ["/customers", q],
+    queryFn: () => api<Customer[]>("GET", `/customers${qs({ q, limit: 6 })}`),
+    enabled: q.length >= 2 && !customer,
+  });
   const no = useDebounced(serialNo.trim());
   const lookup = useQuery({
     queryKey: ["/serials/lookup", no, tenantId],
