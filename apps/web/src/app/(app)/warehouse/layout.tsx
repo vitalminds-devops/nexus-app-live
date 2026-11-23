@@ -1,11 +1,12 @@
 "use client";
 
-import { Building2 } from "lucide-react";
+import { Building2, Construction } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
-import { can } from "@/lib/nav";
+import { can, canRead, landing, navItem } from "@/lib/nav";
 import { useMe, useSession } from "@/lib/session";
 
 /** Warehouse sections (UI-4): one route each, behind a tab bar above the page's own header. */
@@ -21,6 +22,24 @@ export default function WarehouseLayout({ children }: { children: ReactNode }) {
     ...(can(me, "TERMINATED_SUBSCRIBERS", "R") ? [{ href: "/warehouse/recoveries", label: "Recoveries" }] : []),
     { href: "/warehouse/setup", label: "Setup" },
   ];
+  const item = navItem("/warehouse");
+  // Same answer as the catch-all placeholder for a screen the role can't open.
+  if (!item || !canRead(me, item)) {
+    return (
+      <>
+        <PageHeader title="Page not found" />
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
+            <Construction className="size-8 text-muted-foreground" aria-hidden />
+            <p className="max-w-md text-muted-foreground">This page does not exist, or your role cannot open it.</p>
+            <Link href={landing(me)} className="text-sm underline underline-offset-4">
+              Go to your start page
+            </Link>
+          </CardContent>
+        </Card>
+      </>
+    );
+  }
   const active = (href: string) => (href === "/warehouse" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
 
   return (
