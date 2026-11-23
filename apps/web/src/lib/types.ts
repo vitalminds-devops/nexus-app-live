@@ -67,6 +67,13 @@ export interface Plan {
   requiredKycKinds: KycKind[];
 }
 
+export interface Crew {
+  id: string;
+  name: string;
+  leader: Person | null;
+  members: { user: Person }[];
+}
+
 export interface Named {
   id: string;
   name: string;
@@ -100,6 +107,16 @@ export interface JobOrderDetail extends JobOrderSummary {
   serviceCity: string | null;
   serviceBarangay: string | null;
   serviceStreet: string | null;
+  dispatchedAt: string | null;
+  completedAt: string | null;
+  activatedAt: string | null;
+  napCode: string | null;
+  napPortNumber: number | null;
+  modemSerialNumber: string | null;
+  bundleBoxSerialNumber: string | null;
+  convergeJoNumber: string | null;
+  qualityEvaluation: "STANDARD" | "SUBSTANDARD" | null;
+  qualityItems: string[];
 }
 
 export interface StatusHistoryEntry {

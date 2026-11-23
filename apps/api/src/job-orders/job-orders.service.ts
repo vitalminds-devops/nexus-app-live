@@ -113,7 +113,7 @@ export class JobOrdersService {
     });
   }
 
-  /** Job orders per status in the caller's read scope, for the pipeline board's column headers. */
+  /** Job orders per status in the caller's read scope, for the counts on the pipeline tabs. */
   async counts(user: AuthUser): Promise<Partial<Record<JobOrderStatus, number>>> {
     const rows = await this.prisma.jobOrder.groupBy({ by: ['status'], where: { AND: [this.scope(user)], deletedAt: null }, _count: { _all: true } });
     return Object.fromEntries(rows.map((r) => [r.status, r._count._all]));

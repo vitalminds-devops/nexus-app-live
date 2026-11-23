@@ -10,8 +10,9 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRightCircle, Check, CircleDot, X } from "lucide-react";
 import { useState } from "react";
-import { JobOrderActions, TransitionDialog } from "@/components/job-order-queue";
+import { JobOrderActions } from "@/components/job-order-queue";
 import { StatusBadge } from "@/components/status-badge";
+import { TransitionDialog } from "@/components/transition-dialog";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
@@ -135,6 +136,21 @@ export function JobOrderSheet({ id, onClose }: { id: string | null; onClose: () 
         ...(j.isComplementary ? ([["Complementary", "Yes"]] as [string, string][]) : []),
       ]
     : [];
+  // Field data appears as the job order collects it (dispatch, field result, activation).
+  const field: [string, string][] = j
+    ? (
+        [
+          ["Dispatched", j.dispatchedAt && dateTime(j.dispatchedAt, tz)],
+          ["Completed", j.completedAt && dateTime(j.completedAt, tz)],
+          ["Activated", j.activatedAt && dateTime(j.activatedAt, tz)],
+          ["NAP", j.napCode && (j.napPortNumber === null ? j.napCode : `${j.napCode} · port ${j.napPortNumber}`)],
+          ["Modem serial", j.modemSerialNumber],
+          ["Bundle box serial", j.bundleBoxSerialNumber],
+          ["Converge JO", j.convergeJoNumber],
+          ["Quality", j.qualityEvaluation && (j.qualityEvaluation === "STANDARD" ? "Standard" : `Substandard: ${j.qualityItems.join(", ")}`)],
+        ] as [string, string | null][]
+      ).filter((row): row is [string, string] => !!row[1])
+    : [];
 
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
@@ -185,6 +201,20 @@ export function JobOrderSheet({ id, onClose }: { id: string | null; onClose: () 
                 ))}
               </dl>
             </section>
+
+            {field.length > 0 && (
+              <section>
+                <h3 className={SECTION}>Field</h3>
+                <dl className="divide-y text-sm">
+                  {field.map(([k, v]) => (
+                    <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 py-2.5">
+                      <dt className="text-muted-foreground">{k}</dt>
+                      <dd className="text-right font-medium break-words">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
 
             <section>
               <h3 className={SECTION}>History</h3>
