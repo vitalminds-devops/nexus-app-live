@@ -18,6 +18,7 @@ import type {
   CreateUsageDto,
   MovementsQuery,
   ReceivePullOutDto,
+  SerialLookupDto,
   SerialsQuery,
   StockQuery,
 } from './warehouse.dto.js';
@@ -402,6 +403,24 @@ export class WarehouseService {
       include: { material: { select: { code: true, description: true, kind: true } }, location: { select: { name: true, type: true } } },
       orderBy: [{ locationId: 'asc' }, { materialId: 'asc' }],
     });
+  }
+
+  async lookupSerials(user: AuthUser, dto: SerialLookupDto) {
+    const serialNos = dto.serialNos ?? [];
+    const macAddresses = dto.macAddresses ?? [];
+    if (!serialNos.length && !macAddresses.length) throw new BadRequestException('Provide serialNos or macAddresses');
+    const found = await this.prisma.serial.findMany({
+      where: {
+        AND: [tenantRead(user, dto.tenantId)],
+        OR: [
+          ...(serialNos.length ? [{ serialNo: { in: serialNos }, materialId: dto.materialId, locationId: dto.locationId }] : []),
+          ...(macAddresses.length ? [{ macAddress: { in: macAddresses } }] : []),
+        ],
+      },
+      select: { id: true, serialNo: true, macAddress: true, materialId: true, locationId: true, status: true },
+    });
+    const have = new Set(found.map((s) => s.serialNo));
+    return { found, missing: serialNos.filter((n) => !have.has(n)) };
   }
 
   movements(user: AuthUser, q: MovementsQuery) {

@@ -306,4 +306,28 @@ describe('warehouse (Phase 4, 0008)', () => {
       expect((await get(stock, '/deliveries'))[0].createdBy.firstName).toEqual(expect.any(String));
     });
   });
+  describe('serial lookup', () => {
+    it('matches exactly, by material and location, and reports what is missing in order', async () => {
+      await stockMain();
+      const r = await post(stock, '/serials/lookup', { serialNos: ['SN-C', 'SN', 'SN-A', 'NOPE'], materialId: modem }).expect(200);
+      expect(r.body.found.map((s: any) => s.serialNo).sort()).toEqual(['SN-A', 'SN-C']);
+      expect(r.body.missing).toEqual(['SN', 'NOPE']);
+      expect((await post(stock, '/serials/lookup', { serialNos: ['SN-A'], locationId: crewLoc }).expect(200)).body.missing).toEqual(['SN-A']);
+    });
+
+    it('returns every material holding the same number, and finds MAC clashes', async () => {
+      await stockMain();
+      const unit2 = (await prisma.material.findFirstOrThrow({ where: { id: modem } })).unitId;
+      const box = await id(post(stock, '/materials', { code: 'BOX-1', description: 'Box', unitId: unit2, kind: 'SERIALIZED' }));
+      await post(stock, '/deliveries', { locationId: main, deliveryDate: '2026-11-21', items: [{ materialId: box, serials: [{ serialNo: 'SN-A' }] }] }).expect(201);
+      expect((await post(stock, '/serials/lookup', { serialNos: ['SN-A'] }).expect(200)).body.found).toHaveLength(2);
+      expect((await post(stock, '/serials/lookup', { macAddresses: ['AA:01'] }).expect(200)).body.found[0].serialNo).toBe('SN-A');
+    });
+
+    it('stays in the tenant and needs warehouse read', async () => {
+      await stockMain();
+      expect((await post(adminB, '/serials/lookup', { serialNos: ['SN-A'] }).expect(200)).body.missing).toEqual(['SN-A']);
+      await post(stock, '/serials/lookup', {}).expect(400);
+    });
+  });
 });

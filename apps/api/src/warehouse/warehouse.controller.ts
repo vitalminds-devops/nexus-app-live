@@ -11,6 +11,7 @@ import {
   CreateUsageDto,
   MovementsQuery,
   ReceivePullOutDto,
+  SerialLookupDto,
   SerialsQuery,
   StockQuery,
 } from './warehouse.dto.js';
@@ -75,6 +76,14 @@ export class WarehouseController {
   @Get('serials')
   serials(@CurrentUser() user: AuthUser, @Query() q: SerialsQuery) {
     return this.warehouse.serials(user, q);
+  }
+
+  // Exact batch match for scan checks; keep it ahead of any serials/:id route.
+  @Permission('WAREHOUSE', 'R')
+  @Post('serials/lookup')
+  @HttpCode(200)
+  lookupSerials(@CurrentUser() user: AuthUser, @Body() dto: SerialLookupDto) {
+    return this.warehouse.lookupSerials(user, dto);
   }
 
   @Permission('WAREHOUSE', 'R')

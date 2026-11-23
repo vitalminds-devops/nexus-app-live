@@ -1,5 +1,5 @@
 import { SERIAL_STATUSES, type SerialStatus } from '@nexus/shared';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -123,4 +123,14 @@ export class CreateRecoveryDto {
   @IsOptional() @IsString() @MaxLength(100) crewName?: string;
   @IsOptional() @IsString() @MaxLength(50) napCode?: string;
   @IsOptional() @IsString() @MaxLength(2000) remarks?: string;
+}
+
+const trimmed = ({ value }: { value: unknown }) => (Array.isArray(value) ? value.map((v) => (typeof v === 'string' ? v.trim() : v)) : value);
+
+export class SerialLookupDto {
+  @IsOptional() @Transform(trimmed) @IsString({ each: true }) @MinLength(1, { each: true }) @MaxLength(100, { each: true }) @ArrayUnique() @ArrayMaxSize(2000) serialNos?: string[];
+  @IsOptional() @Transform(trimmed) @IsString({ each: true }) @MinLength(1, { each: true }) @MaxLength(100, { each: true }) @ArrayUnique() @ArrayMaxSize(2000) macAddresses?: string[];
+  @IsOptional() @IsUUID() materialId?: string;
+  @IsOptional() @IsUUID() locationId?: string;
+  @IsOptional() @IsUUID() tenantId?: string;
 }
