@@ -1,6 +1,6 @@
 "use client";
 
-import { LOCATION_TYPE_LABEL, LOCATION_TYPES, MATERIAL_KIND_LABEL } from "@nexus/shared";
+import { MATERIAL_KIND_LABEL } from "@nexus/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
 import Link from "next/link";
@@ -140,17 +140,14 @@ export default function NewDeliveryPage() {
             <Field label="Location" htmlFor="dl-location">
               <select id="dl-location" required value={locationId} onChange={(e) => setLocationId(e.target.value)} className={selectClass}>
                 <option value="">Select a location</option>
-                {LOCATION_TYPES.map((t) => (
-                  <optgroup key={t} label={LOCATION_TYPE_LABEL[t]}>
-                    {refs.locationList
-                      .filter((l) => l.isActive && l.type === t)
-                      .map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.name}
-                        </option>
-                      ))}
-                  </optgroup>
-                ))}
+                {/* The API takes deliveries into WAREHOUSE locations only. */}
+                {refs.locationList
+                  .filter((l) => l.isActive && l.type === "WAREHOUSE")
+                  .map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
               </select>
             </Field>
             <Field label="Delivery date" htmlFor="dl-date">
