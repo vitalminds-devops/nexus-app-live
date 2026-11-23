@@ -33,6 +33,17 @@ export function MaterialLocationFilters({ materialId, locationId, onMaterial, on
   );
 }
 
+/** A quantity with its unit muted after it; zero is muted. `signed`: +30 / −5 (U+2212), positive in success (direction § 5). */
+export function Qty({ n, unit, signed }: { n: number; unit: string; signed?: boolean }) {
+  const text = signed && n > 0 ? `+${n}` : n < 0 ? `−${-n}` : String(n);
+  return (
+    <span className={n === 0 ? "text-muted-foreground" : signed && n > 0 ? "text-success" : undefined}>
+      {text}
+      {unit && <span className="text-muted-foreground"> {unit}</span>}
+    </span>
+  );
+}
+
 export function LoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   return (
     <Card>

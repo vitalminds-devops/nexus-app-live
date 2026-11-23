@@ -12,7 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AdjustDialog } from "@/components/warehouse/adjust-dialog";
-import { LoadError, MaterialLocationFilters } from "@/components/warehouse/list-parts";
+import { LoadError, MaterialLocationFilters, Qty } from "@/components/warehouse/list-parts";
 import { dateTime } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
@@ -100,15 +100,17 @@ function Movements() {
                     </TableCell>
                     <TableCell>{refs.materials.get(m.materialId)?.code ?? "—"}</TableCell>
                     <TableCell>{refs.locations.get(m.locationId)?.name ?? "—"}</TableCell>
-                    <TableCell className="text-right tabular-nums">{`${m.quantity > 0 ? "+" : ""}${m.quantity} ${unitOf(m.materialId)}`.trim()}</TableCell>
-                    <TableCell>{m.serial?.serialNo ?? m.reel?.reelNo ?? "—"}</TableCell>
+                    <TableCell className="text-right whitespace-nowrap tabular-nums">
+                      <Qty n={m.quantity} unit={unitOf(m.materialId)} signed />
+                    </TableCell>
+                    <TableCell className={m.serial || m.reel ? "font-mono text-[13px]" : undefined}>{m.serial?.serialNo ?? m.reel?.reelNo ?? "—"}</TableCell>
                     <TableCell>
                       {m.sourceType === "DELIVERY" ? (
                         <Link href={`/warehouse/deliveries?open=${m.sourceId}`} className="font-medium underline-offset-4 hover:underline">
                           Delivery
                         </Link>
                       ) : (
-                        MOVEMENT_TYPE_LABEL[m.type]
+                        "—"
                       )}
                     </TableCell>
                     <TableCell className="pr-4">{`${m.createdBy.firstName} ${m.createdBy.lastName}`}</TableCell>
