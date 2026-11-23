@@ -92,6 +92,7 @@ export class CreateAdjustmentDto {
 }
 
 export class StockQuery {
+  @IsOptional() @IsUUID() tenantId?: string;
   @IsOptional() @IsUUID() materialId?: string;
   @IsOptional() @IsUUID() locationId?: string;
 }

@@ -78,6 +78,7 @@ export class CreateExternalAgentDto extends UpdateExternalAgentDto {
 }
 
 export class ListReferenceQuery {
+  @IsOptional() @IsUUID() tenantId?: string;
   /** Inactive rows are hidden unless asked for (pickers show active ones only). */
   @IsOptional() @Transform(({ value }) => value === 'true' || value === true) @IsBoolean() includeInactive?: boolean;
 }

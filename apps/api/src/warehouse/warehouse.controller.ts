@@ -138,7 +138,7 @@ export class WarehouseController {
 
   @Permission('WAREHOUSE', 'R')
   @Get('stock/summary')
-  summary(@CurrentUser() user: AuthUser) {
-    return this.warehouse.summary(user);
+  summary(@CurrentUser() user: AuthUser, @Query() q: StockQuery) {
+    return this.warehouse.summary(user, q);
   }
 }

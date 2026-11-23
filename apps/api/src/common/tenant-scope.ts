@@ -19,3 +19,8 @@ export function tenantForCreate(user: AuthUser, requested?: string): string {
   if (!requested) throw new BadRequestException('tenantId is required');
   return requested;
 }
+
+/** Scope for warehouse reads: SUPER_ADMIN must name the tenant; everyone else gets their own. */
+export function tenantRead(user: AuthUser, requested?: string): { tenantId: string } {
+  return { tenantId: tenantForCreate(user, requested) };
+}

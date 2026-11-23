@@ -18,6 +18,9 @@ describe('warehouse (Phase 4, 0008)', () => {
   let connector: string;
   let crewId: string;
   let customer: string;
+  let root: string;
+  let tenantA: string;
+  let tenantB: string;
 
   beforeAll(async () => {
     app = await createApp();
@@ -32,9 +35,10 @@ describe('warehouse (Phase 4, 0008)', () => {
 
   beforeEach(async () => {
     await resetDb(prisma);
-    const root = await createSuperAdmin(prisma);
-    const tenantA = (await createTenant(prisma, root.id)).id;
-    const tenantB = (await createTenant(prisma, root.id)).id;
+    const rootUser = await createSuperAdmin(prisma);
+    root = await bearer(app, rootUser);
+    tenantA = (await createTenant(prisma, rootUser.id)).id;
+    tenantB = (await createTenant(prisma, rootUser.id)).id;
     admin = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'ADMIN' }));
     stock = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'INVENTORY_STAFF' }));
     dispatcher = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'DISPATCH' }));
@@ -278,6 +282,28 @@ describe('warehouse (Phase 4, 0008)', () => {
       expect(await get(adminB, '/stock/balances')).toEqual([]);
       expect(await get(adminB, '/serials')).toEqual([]);
       expect(await get(stock, `/stock/movements?materialId=${connector}`)).toHaveLength(2);
+    });
+  });
+
+  describe('super admin tenant and names', () => {
+    it('requires a super admin to name the tenant on warehouse reads, and scopes to it', async () => {
+      await stockMain();
+      for (const url of ['/stock/summary', '/stock/movements', '/serials', '/deliveries', '/materials', '/stock-locations', '/terminated-subscriber-recoveries']) {
+        await http().get(url).set('Authorization', root).expect(400);
+      }
+      expect(await get(root, `/serials?tenantId=${tenantB}`)).toEqual([]);
+      expect(await get(root, `/serials?tenantId=${tenantA}`)).toHaveLength(3);
+      expect(await get(stock, `/serials?tenantId=${tenantB}`)).toHaveLength(3); // ignored for tenant users
+      expect(await get(root, '/plans')).toBeDefined(); // non-warehouse reads unchanged
+    });
+
+    it('names the serial, reel and creator on movements, deliveries and recoveries', async () => {
+      await stockMain();
+      const moves = await get(stock, '/stock/movements');
+      expect(moves.find((m: any) => m.serialId).serial.serialNo).toMatch(/^SN-/);
+      expect(moves.find((m: any) => m.reelId).reel.reelNo).toBe('R-1');
+      expect(moves[0].createdBy).toEqual({ firstName: expect.any(String), lastName: expect.any(String) });
+      expect((await get(stock, '/deliveries'))[0].createdBy.firstName).toEqual(expect.any(String));
     });
   });
 });

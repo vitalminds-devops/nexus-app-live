@@ -2,12 +2,14 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
-import { tenantForCreate, tenantWhere } from '../common/tenant-scope.js';
+import { tenantForCreate, tenantRead, tenantWhere } from '../common/tenant-scope.js';
 import { FilesService } from '../files/files.service.js';
 import type { Material, Prisma } from '../generated/prisma/client.js';
 import { JobOrdersService } from '../job-orders/job-orders.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { move } from './stock.js';
+
+const NAME = { select: { firstName: true, lastName: true } } as const;
 import type {
   CreateAdjustmentDto,
   CreateDeliveryDto,
@@ -290,8 +292,8 @@ export class WarehouseService {
 
   recoveries(user: AuthUser, q: MovementsQuery) {
     return this.prisma.terminatedSubscriberRecovery.findMany({
-      where: { AND: [tenantWhere(user), q.after ? { id: { lt: q.after } } : {}], locationId: q.locationId },
-      include: { customer: { select: { id: true, firstName: true, lastName: true, accountNumber: true } }, serial: { select: { serialNo: true } } },
+      where: { AND: [tenantRead(user, q.tenantId), q.after ? { id: { lt: q.after } } : {}], locationId: q.locationId },
+      include: { createdBy: NAME, customer: { select: { id: true, firstName: true, lastName: true, accountNumber: true } }, serial: { select: { serialNo: true } } },
       orderBy: { id: 'desc' },
       take: Math.min(q.limit ?? 100, 500),
     });
@@ -345,7 +347,8 @@ export class WarehouseService {
 
   deliveries(user: AuthUser, q: MovementsQuery) {
     return this.prisma.delivery.findMany({
-      where: { AND: [tenantWhere(user), q.after ? { id: { lt: q.after } } : {}], locationId: q.locationId },
+      where: { AND: [tenantRead(user, q.tenantId), q.after ? { id: { lt: q.after } } : {}], locationId: q.locationId },
+      include: { createdBy: NAME },
       orderBy: { id: 'desc' },
       take: Math.min(q.limit ?? 50, 200),
     });
@@ -371,11 +374,12 @@ export class WarehouseService {
    * Inventory summary (I-F19; legacy columns UNKNOWN): per material, usable stock by location type, plus serials
    * that are not usable stock, by status. Every number traces to the ledger and the serial records.
    */
-  async summary(user: AuthUser) {
+  async summary(user: AuthUser, q: StockQuery) {
+    const scope = tenantRead(user, q.tenantId);
     const [materials, balances, serials] = await Promise.all([
-      this.prisma.material.findMany({ where: { AND: [tenantWhere(user)], isActive: true }, orderBy: { code: 'asc' } }),
-      this.prisma.stockBalance.findMany({ where: { AND: [tenantWhere(user)] }, include: { location: { select: { type: true } } } }),
-      this.prisma.serial.groupBy({ by: ['materialId', 'status'], where: { AND: [tenantWhere(user)], status: { not: 'GOOD' } }, _count: true }),
+      this.prisma.material.findMany({ where: { AND: [scope], isActive: true }, orderBy: { code: 'asc' } }),
+      this.prisma.stockBalance.findMany({ where: { AND: [scope] }, include: { location: { select: { type: true } } } }),
+      this.prisma.serial.groupBy({ by: ['materialId', 'status'], where: { AND: [scope], status: { not: 'GOOD' } }, _count: true }),
     ]);
     return materials.map((m) => {
       const usable = (type: string) =>
@@ -394,7 +398,7 @@ export class WarehouseService {
 
   balances(user: AuthUser, q: StockQuery) {
     return this.prisma.stockBalance.findMany({
-      where: { AND: [tenantWhere(user)], materialId: q.materialId, locationId: q.locationId },
+      where: { AND: [tenantRead(user, q.tenantId)], materialId: q.materialId, locationId: q.locationId },
       include: { material: { select: { code: true, description: true, kind: true } }, location: { select: { name: true, type: true } } },
       orderBy: [{ locationId: 'asc' }, { materialId: 'asc' }],
     });
@@ -402,7 +406,8 @@ export class WarehouseService {
 
   movements(user: AuthUser, q: MovementsQuery) {
     return this.prisma.stockMovement.findMany({
-      where: { AND: [tenantWhere(user), q.after ? { id: { lt: q.after } } : {}], materialId: q.materialId, locationId: q.locationId, sourceId: q.sourceId },
+      where: { AND: [tenantRead(user, q.tenantId), q.after ? { id: { lt: q.after } } : {}], materialId: q.materialId, locationId: q.locationId, sourceId: q.sourceId },
+      include: { serial: { select: { serialNo: true } }, reel: { select: { reelNo: true } }, createdBy: NAME },
       orderBy: { id: 'desc' },
       take: Math.min(q.limit ?? 100, 500),
     });
@@ -411,7 +416,7 @@ export class WarehouseService {
   serials(user: AuthUser, q: SerialsQuery) {
     return this.prisma.serial.findMany({
       where: {
-        AND: [tenantWhere(user), q.after ? { id: { lt: q.after } } : {}],
+        AND: [tenantRead(user, q.tenantId), q.after ? { id: { lt: q.after } } : {}],
         materialId: q.materialId,
         locationId: q.locationId,
         status: q.status,
@@ -424,7 +429,7 @@ export class WarehouseService {
 
   reels(user: AuthUser, q: StockQuery) {
     return this.prisma.reel.findMany({
-      where: { AND: [tenantWhere(user)], materialId: q.materialId, locationId: q.locationId },
+      where: { AND: [tenantRead(user, q.tenantId)], materialId: q.materialId, locationId: q.locationId },
       orderBy: { reelNo: 'asc' },
     });
   }
