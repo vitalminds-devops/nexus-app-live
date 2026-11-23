@@ -11,7 +11,7 @@ import { useSession } from "@/lib/session";
  * Signed-in area. The guard is for navigation only: the API rejects every call without a valid token anyway.
  * A user who still has to change their password goes there first (0005).
  */
-export default function AppLayout({ children }: { children: ReactNode }) {
+export function AppShell({ children }: { children: ReactNode }) {
   const { session } = useSession();
   const router = useRouter();
 
