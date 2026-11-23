@@ -105,7 +105,7 @@ export default function StockPage() {
             : summary.isPending || refs.isPending
             ? Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-[108px] rounded-xl" />)
             : kpis.map((k) => (
-                <Card key={k.label} className="gap-1 p-5">
+                <Card key={k.label} className="gap-1 p-4 sm:p-5">
                   <div className="flex items-center gap-2">
                     <k.icon className="size-5 text-muted-foreground" aria-hidden />
                     <span className="text-sm text-muted-foreground">{k.label}</span>
