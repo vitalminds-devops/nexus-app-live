@@ -1,0 +1,194 @@
+"use client";
+
+// Warehouse response shapes and data hooks (UI-4). Field names follow the API.
+import type { LocationType, MaterialKind, MovementType, SerialStatus, TransferRejection } from "@nexus/shared";
+import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { api, ApiError } from "./api";
+import { qs } from "./format";
+import { useSession } from "./session";
+import type { FileMeta } from "./types";
+
+type Name = { firstName: string; lastName: string };
+
+interface Reference {
+  id: string;
+  tenantId: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface Unit extends Reference {
+  name: string;
+}
+
+export interface Category extends Reference {
+  name: string;
+}
+
+export interface StockLocation extends Reference {
+  name: string;
+  type: LocationType;
+}
+
+export interface Material extends Reference {
+  code: string;
+  description: string;
+  unitId: string;
+  categoryId: string | null;
+  unitPrice: string | null;
+  kind: MaterialKind;
+}
+
+export interface Tool extends Reference {
+  name: string;
+  totalQty: number;
+  availableQty: number;
+  defectiveQty: number;
+}
+
+export interface Serial {
+  id: string;
+  tenantId: string;
+  materialId: string;
+  serialNo: string;
+  macAddress: string | null;
+  status: SerialStatus;
+  locationId: string | null;
+  customerId: string | null;
+  jobOrderId: string | null;
+  createdAt: string;
+}
+
+export interface Reel {
+  id: string;
+  tenantId: string;
+  materialId: string;
+  reelNo: string;
+  serialNo: string | null;
+  totalMeters: number;
+  remainingMeters: number;
+  locationId: string;
+  createdAt: string;
+}
+
+/** A ledger line. Material and location names are joined in the browser from `useRefs()`. */
+export interface Movement {
+  id: string;
+  tenantId: string;
+  type: MovementType;
+  materialId: string;
+  locationId: string;
+  quantity: number;
+  serialId: string | null;
+  reelId: string | null;
+  sourceType: string;
+  sourceId: string;
+  createdAt: string;
+  createdById: string;
+  serial: { serialNo: string } | null;
+  reel: { reelNo: string } | null;
+  createdBy: Name;
+}
+
+export interface Delivery {
+  id: string;
+  tenantId: string;
+  locationId: string;
+  deliveryDate: string;
+  mrfNumber: string | null;
+  shippingNumber: string | null;
+  remarks: string | null;
+  createdAt: string;
+  createdBy: Name;
+}
+
+/** `GET /deliveries/:id`: the lines it posted and its documents. */
+export interface DeliveryDetail extends Omit<Delivery, "createdBy"> {
+  location: { name: string };
+  movements: (Omit<Movement, "createdBy"> & { material: { code: string; description: string } })[];
+  files: (Omit<FileMeta, "kind"> & { kind: "DELIVERY_DOCUMENT" })[];
+}
+
+export interface Recovery {
+  id: string;
+  tenantId: string;
+  customerId: string;
+  serialId: string;
+  locationId: string;
+  pulledOutAt: string;
+  crewName: string | null;
+  napCode: string | null;
+  remarks: string | null;
+  createdAt: string;
+  createdBy: Name;
+  customer: { id: string; firstName: string; lastName: string; accountNumber: string | null };
+  serial: { serialNo: string };
+}
+
+/** `GET /stock/summary`: per active material, usable stock by location type and non-usable serials by status. */
+export interface SummaryRow {
+  materialId: string;
+  code: string;
+  description: string;
+  kind: MaterialKind;
+  usable: { warehouse: number; crew: number; other: number };
+  serials: { installed: number; defective: number; pulledOut: number; terminated: number };
+}
+
+export interface Balance {
+  tenantId: string;
+  materialId: string;
+  locationId: string;
+  quantity: number;
+  updatedAt: string;
+  material: { code: string; description: string; kind: MaterialKind };
+  location: { name: string; type: LocationType };
+}
+
+type Params = Record<string, string | number | boolean | null | undefined>;
+
+/**
+ * GET on a warehouse read. Sends the tenant screens act on: a SUPER_ADMIN must name it (0004 amendment);
+ * for everyone else the API ignores it and uses their own.
+ */
+export function useWarehouseQuery<T>(path: string, params?: Params, enabled = true) {
+  const { tenantId } = useSession();
+  return useQuery({
+    queryKey: [path, params, tenantId],
+    queryFn: () => api<T>("GET", `${path}${qs({ ...params, tenantId })}`),
+    enabled: enabled && !!tenantId,
+  });
+}
+
+const byId = <T extends { id: string }>(rows: T[] | undefined) => new Map((rows ?? []).map((r) => [r.id, r]));
+
+/** Reference lists, whole and including inactive rows so old movements still resolve their names. */
+export function useRefs() {
+  const all = { includeInactive: true };
+  const materials = useWarehouseQuery<Material[]>("/materials", all);
+  const locations = useWarehouseQuery<StockLocation[]>("/stock-locations", all);
+  const units = useWarehouseQuery<Unit[]>("/units", all);
+  const categories = useWarehouseQuery<Category[]>("/categories", all);
+  return useMemo(
+    () => ({
+      materials: byId(materials.data),
+      locations: byId(locations.data),
+      units: byId(units.data),
+      categories: byId(categories.data),
+      materialList: materials.data ?? [],
+      locationList: locations.data ?? [],
+      unitList: units.data ?? [],
+      categoryList: categories.data ?? [],
+      isPending: materials.isPending || locations.isPending || units.isPending || categories.isPending,
+    }),
+    [materials.data, locations.data, units.data, categories.data, materials.isPending, locations.isPending, units.isPending, categories.isPending],
+  );
+}
+
+/** The bad numbers of a rejected transfer (409 `{ message, invalid }`); empty for any other error. */
+export function rejections(error: unknown): TransferRejection[] {
+  if (!(error instanceof ApiError) || typeof error.body !== "object" || error.body === null) return [];
+  const invalid = (error.body as { invalid?: unknown }).invalid;
+  return Array.isArray(invalid) ? (invalid as TransferRejection[]) : [];
+}
