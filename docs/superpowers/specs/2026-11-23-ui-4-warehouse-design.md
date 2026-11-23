@@ -167,7 +167,9 @@ Based on the inventory mockup layout: header with actions, KPI row, toolbar, tab
 
 - `WEB-UI.md § 4 UI-4`: what's built and what moved to UI-3.
 - `MIGRATION-PLAN.md § Phase 4` status: web UI built, with the deferrals listed.
-- Decision 0003 matrix: INVENTORY_STAFF gets RC on terminated subscribers (API change 3).
+- Decision 0003 matrix: INVENTORY_STAFF gets RC on terminated subscribers (API change 3). This departs from legacy, where only Admin and BC Officer could (Inventory audit FEATURES F13), so it gets a dated amendment note in 0003 **before** code.
+- Decision 0004 says "SUPER_ADMIN: no tenant filter". Add a dated amendment **before** code: on warehouse reads a SUPER_ADMIN names the tenant (`tenantId`, required), as collection days already do (`collections.controller.ts`).
+- `DESIGN-SYSTEM.md § 9`: warehouse KPI cards carry no delta line (no history to compare against), and there are no cost, price or value columns.
 - The new API routes, wherever the existing routes are documented.
 - Delete `/warehouse` from the placeholder's reach. The `[...slug]` catch-all stays for the other modules.
 
