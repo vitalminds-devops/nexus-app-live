@@ -1,7 +1,7 @@
 "use client";
 
 import { LOCATION_TYPE_LABEL, MATERIAL_KIND_LABEL, MATERIAL_KINDS, MOVEMENT_TYPE_LABEL } from "@nexus/shared";
-import { ArrowDownLeft, ArrowUpRight, CircleAlert, Minus, Package, Plus, Search, Truck, Undo2, Warehouse, X } from "lucide-react";
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, CircleAlert, Minus, Package, Plus, Search, Truck, Undo2, Warehouse, X } from "lucide-react";
 import Link from "next/link";
 import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { pillSelectClass } from "@/components/customer-form";
@@ -329,8 +329,8 @@ function StockPanel({ selected, onClose, unitOf }: { selected: SummaryRow | null
       <Section
         title={selected ? "Latest movements" : "Recent movements"}
         action={
-          <Link href={selected ? `/warehouse/movements?materialId=${selected.materialId}` : "/warehouse/movements"} className="text-sm font-medium underline-offset-4 hover:underline">
-            View all →
+          <Link href={selected ? `/warehouse/movements?materialId=${selected.materialId}` : "/warehouse/movements"} className="inline-flex items-center gap-1 text-sm font-medium underline-offset-4 hover:underline">
+            View all <ArrowRight className="size-4" aria-hidden />
           </Link>
         }
       >
