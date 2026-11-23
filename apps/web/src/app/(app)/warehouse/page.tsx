@@ -352,7 +352,9 @@ function StockPanel({ selected, onClose, unitOf }: { selected: SummaryRow | null
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium">{MOVEMENT_TYPE_LABEL[m.type]}</div>
                     <div className="truncate text-xs text-muted-foreground">
-                      {refs.materials.get(m.materialId)?.code ?? "—"} · {refs.locations.get(m.locationId)?.name ?? "—"}
+                      {/* The header already names the selected material. */}
+                      {selected ? "" : `${refs.materials.get(m.materialId)?.code ?? "—"} · `}
+                      {refs.locations.get(m.locationId)?.name ?? "—"}
                     </div>
                   </div>
                   <div className="shrink-0 text-right whitespace-nowrap">
