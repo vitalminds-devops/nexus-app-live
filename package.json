@@ -2,6 +2,9 @@
   "name": "nexus",
   "private": true,
   "packageManager": "pnpm@12.15.0",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "build": "pnpm --filter @nexus/shared build && pnpm --filter @nexus/api build && pnpm --filter @nexus/web build",
     "lint": "pnpm -r lint",
