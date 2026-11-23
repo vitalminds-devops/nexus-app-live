@@ -9,7 +9,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError } from "@/lib/api";
-import { useSession } from "@/lib/session";
 import { useRefs } from "@/lib/warehouse";
 
 /** Correct a BULK material's count at a location with a signed quantity and a reason. */
@@ -36,7 +35,6 @@ export function AdjustDialog({
 function AdjustForm({ onDone, materialId: m0, locationId: l0 }: { onDone: () => void; materialId?: string; locationId?: string }) {
   const refs = useRefs();
   const qc = useQueryClient();
-  const { tenantId } = useSession();
   const [materialId, setMaterialId] = useState(m0 ?? "");
   const [locationId, setLocationId] = useState(l0 ?? "");
   const [delta, setDelta] = useState("");
@@ -54,7 +52,8 @@ function AdjustForm({ onDone, materialId: m0, locationId: l0 }: { onDone: () => 
   const valid = !!material && !!location && Number.isInteger(n) && n !== 0 && Math.abs(n) <= 1_000_000 && reason.trim().length >= 1 && reason.length <= 500;
 
   const save = useMutation({
-    mutationFn: () => api("POST", "/stock-adjustments", { materialId, locationId, quantityDelta: n, reason: reason.trim(), tenantId: tenantId ?? undefined }),
+    // The API takes the tenant from the location; it rejects a tenantId field.
+    mutationFn: () => api("POST", "/stock-adjustments", { materialId, locationId, quantityDelta: n, reason: reason.trim() }),
     onSuccess: () => {
       toast.success("Stock adjusted");
       for (const path of ["/stock/summary", "/stock/balances", "/stock/movements"]) void qc.invalidateQueries({ queryKey: [path] });
