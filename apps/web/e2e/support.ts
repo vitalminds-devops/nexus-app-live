@@ -59,7 +59,13 @@ export function captureFailures() {
     if (testInfo.status === testInfo.expectedStatus) return;
     let n = 0;
     for (const context of contexts) {
-      for (const page of context.pages()) await testInfo.attach(`screenshot-${n++}`, { body: await page.screenshot(), contentType: "image/png" });
+      for (const page of context.pages()) {
+        if (page.isClosed()) continue;
+        // A crashed page must not mask the real failure.
+        try {
+          await testInfo.attach(`screenshot-${n++}`, { body: await page.screenshot({ timeout: 5000 }), contentType: "image/png" });
+        } catch {}
+      }
     }
   });
 }

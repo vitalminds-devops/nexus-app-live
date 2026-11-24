@@ -19,11 +19,14 @@ const rows = () => page.locator("tbody tr");
 
 test("search finds a serial regardless of case", async () => {
   await page.goto("/warehouse/serials");
-  await page.getByLabel("Search serial numbers").fill("hwtc5a3c10");
-  await expect(rows().filter({ hasText: "HWTC5A3C1010" })).toHaveCount(1);
+  await page.getByLabel("Search serial numbers").fill("hwtc5a3c1010");
+  // All 30 seeded serials share the HWTC5A3C10 prefix, so only the full serial narrows the list to one row.
+  await expect(rows()).toHaveCount(1);
+  await expect(rows().first()).toContainText("HWTC5A3C1010");
 });
 
 test("status filter Installed", async () => {
+  await page.getByLabel("Search serial numbers").fill("");
   await page.getByLabel("Status").selectOption({ label: "Installed" });
   // Seed: usages installed 1000 and 1001 (1002 was reversed).
   await expect(rows()).toHaveCount(2);

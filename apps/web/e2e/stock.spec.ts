@@ -20,8 +20,9 @@ const panel = () => page.locator("main aside");
 test("KPI cards: ONU 25 in warehouses, 3 with crews", async () => {
   await page.goto("/warehouse");
   // Seed: 30 delivered, 5 transferred to Crew Alpha, 2 installed by usages (1002 was reversed back to Crew Alpha).
-  await expect(page.locator('[data-slot="card"]', { hasText: "In warehouses" })).toContainText("25");
-  await expect(page.locator('[data-slot="card"]', { hasText: "With crews" })).toContainText("3");
+  const figure = (label: string) => page.locator('[data-slot="card"]', { hasText: label }).locator(".tabular-nums");
+  await expect(figure("In warehouses")).toHaveText(/^25\s*pc$/);
+  await expect(figure("With crews")).toHaveText(/^3\s*pc$/);
 });
 
 test("click ONU-HG8145: balances, latest movements, serial counts", async () => {
