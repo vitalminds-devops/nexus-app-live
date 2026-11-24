@@ -8,7 +8,7 @@ import { Fragment, Suspense, useDeferredValue, useState, type FormEvent } from "
 import { toast } from "sonner";
 import { AddressFields } from "@/components/address-fields";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field, pillSelectClass, selectClass } from "@/components/customer-form";
 import { JobOrderQueue, useJobOrderCounts } from "@/components/job-order-queue";
 import { JobOrderSheet } from "@/components/job-order-sheet";
 import { KycFiles, useKycFiles } from "@/components/kyc-files";
@@ -155,7 +155,7 @@ function LeadsTab() {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <select aria-label="Lead status" value={status} onChange={(e) => reset(setStatus)(e.target.value)} className={`${selectClass} h-10 w-auto rounded-full`}>
+        <select aria-label="Lead status" value={status} onChange={(e) => reset(setStatus)(e.target.value)} className={pillSelectClass}>
           <option value="">All statuses</option>
           {LEAD_STATUSES.map((s) => (
             <option key={s} value={s}>

@@ -88,6 +88,7 @@ pnpm --filter @nexus/shared build        # shared must be built before api/web t
 pnpm --filter @nexus/api db:generate     # Prisma client into apps/api/src/generated (gitignored)
 pnpm lint && pnpm typecheck && pnpm test # what CI runs, plus:
 pnpm test:e2e                            # API e2e against TEST_DATABASE_URL (truncates it)
+pnpm test:browser                        # warehouse browser tests (Playwright) against TEST_DATABASE_URL
 pnpm --filter @nexus/api db:migrate      # create/apply a migration (dev DB only)
 pnpm --filter @nexus/api start:dev       # API on :3000
 pnpm --filter @nexus/web dev             # web on :3001

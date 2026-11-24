@@ -196,6 +196,7 @@ Labels live once in `packages/shared` next to the enums (CRM D24, status vocabul
 | Customer photos | Initials avatar | No photo is stored |
 | Numbered pagination with totals | Previous / Next on keyset lists | The API pages by cursor without counts (`WEB-UI.md § 5`) |
 | Orders, Purchases, Suppliers | Job orders, Deliveries; no suppliers | Nexus modules (`WEB-UI.md § 2`) |
+| KPI deltas and cost / price / value columns (inventory mockup) | Not shown | Nexus stores no history or prices |
 
 ## 10. Logos
 

@@ -1,10 +1,12 @@
-import { Type } from 'class-transformer';
+import { SERIAL_STATUSES, type SerialStatus } from '@nexus/shared';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
   IsDate,
   IsIn,
+  IsBoolean,
   IsInt,
   IsOptional,
   IsString,
@@ -19,7 +21,6 @@ import {
 } from 'class-validator';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const SERIAL_STATUSES = ['GOOD', 'INSTALLED', 'DEFECTIVE', 'PULLED_OUT', 'TERMINATED'] as const;
 
 // Each item carries what its material kind needs: SERIALIZED → serials, REEL → reels / meters, BULK → quantity.
 // The service checks the combination against the material.
@@ -53,11 +54,15 @@ export class CreateDeliveryDto {
   @IsOptional() @IsUUID() tenantId?: string;
 }
 
+const trimmed = ({ value }: { value: unknown }) => (Array.isArray(value) ? value.map((v) => (typeof v === 'string' ? v.trim() : v)) : value);
+
 export class TransferItemDto {
   @IsUUID() materialId!: string;
   @IsOptional() @IsInt() @Min(1) quantity?: number;
   @IsOptional() @IsUUID(undefined, { each: true }) @ArrayUnique() @ArrayMaxSize(2000) serialIds?: string[];
   @IsOptional() @IsUUID(undefined, { each: true }) @ArrayUnique() @ArrayMaxSize(500) reelIds?: string[];
+  @IsOptional() @Transform(trimmed) @IsString({ each: true }) @MinLength(1, { each: true }) @MaxLength(100, { each: true }) @ArrayUnique() @ArrayMaxSize(2000) serialNos?: string[];
+  @IsOptional() @Transform(trimmed) @IsString({ each: true }) @MinLength(1, { each: true }) @MaxLength(100, { each: true }) @ArrayUnique() @ArrayMaxSize(500) reelNos?: string[];
 }
 
 export class CreateTransferDto {
@@ -92,6 +97,7 @@ export class CreateAdjustmentDto {
 }
 
 export class StockQuery {
+  @IsOptional() @IsUUID() tenantId?: string;
   @IsOptional() @IsUUID() materialId?: string;
   @IsOptional() @IsUUID() locationId?: string;
 }
@@ -103,8 +109,27 @@ export class MovementsQuery extends StockQuery {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) limit?: number;
 }
 
+export class ReverseUsageDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value)) @IsString() @MinLength(1) @MaxLength(500) reason!: string;
+  /** The usage the caller saw; a different live usage means a stale screen. */
+  @IsOptional() @IsUUID() usageId?: string;
+}
+
+export class UsagesQuery {
+  @IsOptional() @IsUUID() materialId?: string;
+  @IsOptional() @IsUUID() locationId?: string;
+  @IsOptional() @Matches(DAY) from?: string;
+  @IsOptional() @Matches(DAY) to?: string;
+  /** Job order number or serial number, any case. */
+  @IsOptional() @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value)) @IsString() @MaxLength(100) q?: string;
+  @IsOptional() @Transform(({ value }) => value === 'true' || value === true) @IsBoolean() includeReversed?: boolean;
+  @IsOptional() @IsUUID() after?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200) limit?: number;
+  @IsOptional() @IsUUID() tenantId?: string;
+}
+
 export class SerialsQuery extends MovementsQuery {
-  @IsOptional() @IsIn(SERIAL_STATUSES) status?: (typeof SERIAL_STATUSES)[number];
+  @IsOptional() @IsIn(SERIAL_STATUSES) status?: SerialStatus;
   @IsOptional() @IsString() @MaxLength(100) serialNo?: string;
 }
 
@@ -122,4 +147,13 @@ export class CreateRecoveryDto {
   @IsOptional() @IsString() @MaxLength(100) crewName?: string;
   @IsOptional() @IsString() @MaxLength(50) napCode?: string;
   @IsOptional() @IsString() @MaxLength(2000) remarks?: string;
+}
+
+
+export class SerialLookupDto {
+  @IsOptional() @Transform(trimmed) @IsString({ each: true }) @MinLength(1, { each: true }) @MaxLength(100, { each: true }) @ArrayUnique() @ArrayMaxSize(2000) serialNos?: string[];
+  @IsOptional() @Transform(trimmed) @IsString({ each: true }) @MinLength(1, { each: true }) @MaxLength(100, { each: true }) @ArrayUnique() @ArrayMaxSize(2000) macAddresses?: string[];
+  @IsOptional() @IsUUID() materialId?: string;
+  @IsOptional() @IsUUID() locationId?: string;
+  @IsOptional() @IsUUID() tenantId?: string;
 }

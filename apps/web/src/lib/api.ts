@@ -8,6 +8,8 @@ export class ApiError extends Error {
     readonly status: number,
     message: string,
     readonly code?: string,
+    /** The parsed JSON error body, for structured answers such as a transfer's `invalid` list. */
+    readonly body?: unknown,
   ) {
     super(message);
   }
@@ -61,7 +63,7 @@ export async function api<T>(method: string, path: string, body?: Body): Promise
   if (!res.ok) {
     const data = (await res.json().catch(() => ({}))) as { message?: string | string[]; code?: string };
     const message = Array.isArray(data.message) ? data.message.join(", ") : (data.message ?? res.statusText);
-    throw new ApiError(res.status, message, data.code);
+    throw new ApiError(res.status, message, data.code, data);
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }

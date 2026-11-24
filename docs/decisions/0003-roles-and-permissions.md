@@ -66,7 +66,7 @@ R = read, C = create, U = update, A = approve (verify, validate, confirm, sign o
 | Technician portal (daily JOs, SAR, tool declarations) | R | R | — | — | R | — | R own, C, U own | R | — |
 | Warehouse stock (materials, deliveries, transfers) | RCU | RCU | — | — | R | — | — | RCU | R |
 | Usage encoding, modem pull-out | RCU | RCU | — | — | RCU | — | — | RCU | R |
-| Terminated subscribers | RCU | RCU | — | — | — | RC | — | — | R |
+| Terminated subscribers | RCU | RCU | — | — | — | RC | — | RC | R |
 | Business center logs (inbound, outbound, survey, CX, inquiries) | RCU | RCU | R | — | RC (inbound) | RCU | — | — | R |
 | Collections (payments, IBAS audit trail, daily summary) | RCUA | RCUA | — | — | — | RCUA | — | — | R |
 | NAP ports, outages | RCU | RCU | RCU (NAP) | — | RCU (NAP) | RCU | — | — | R |
@@ -97,3 +97,7 @@ Where it lives: role enum in `packages/shared` and as a Prisma enum (per `CLAUDE
 - **Q0003-3:** Answered 2026-11-21: yes, narrow-only per-tenant restrictions (see Decision).
 - **Q0003-4:** Answered 2026-11-21: no, one role per user.
 - **Q0003-5:** Answered 2026-11-21: the access losses under Consequences are accepted.
+
+## Amendments
+
+- 2026-11-23: `INVENTORY_STAFF` gets RC on Terminated subscribers. The recovered unit arrives at the warehouse; legacy allowed only Admin and BC Officer (Inventory FEATURES F13). Matrix row updated.

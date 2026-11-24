@@ -1,0 +1,76 @@
+"use client";
+
+import { Building2, Construction } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+import { PageHeader } from "@/components/page-header";
+import { Card, CardContent } from "@/components/ui/card";
+import { can, canRead, landing, navItem } from "@/lib/nav";
+import { useMe, useSession } from "@/lib/session";
+
+/** Warehouse sections (UI-4): one route each, behind a tab bar above the page's own header. */
+export default function WarehouseLayout({ children }: { children: ReactNode }) {
+  const me = useMe();
+  const { tenantId } = useSession();
+  const pathname = usePathname();
+  const tabs = [
+    { href: "/warehouse/setup", label: "Setup" },
+    { href: "/warehouse", label: "Stock" },
+    { href: "/warehouse/serials", label: "Serials & reels" },
+    { href: "/warehouse/deliveries", label: "Deliveries" },
+    { href: "/warehouse/movements", label: "Movements" },
+    ...(can(me, "USAGE", "R") ? [{ href: "/warehouse/usage", label: "Usage" }] : []),
+    ...(can(me, "TERMINATED_SUBSCRIBERS", "R") ? [{ href: "/warehouse/recoveries", label: "Recoveries" }] : []),
+  ];
+  const item = navItem("/warehouse");
+  // Same answer as the catch-all placeholder for a screen the role can't open.
+  if (!item || !canRead(me, item)) {
+    return (
+      <>
+        <PageHeader title="Page not found" />
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
+            <Construction className="size-8 text-muted-foreground" aria-hidden />
+            <p className="max-w-md text-muted-foreground">This page does not exist, or your role cannot open it.</p>
+            <Link href={landing(me)} className="text-sm underline underline-offset-4">
+              Go to your start page
+            </Link>
+          </CardContent>
+        </Card>
+      </>
+    );
+  }
+  const active = (href: string) => (href === "/warehouse" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
+
+  return (
+    <>
+      {/* Phones: the bar scrolls sideways inside the page gutter instead of wrapping; the underline stays inside the box so nothing scrolls vertically. */}
+      <nav aria-label="Warehouse" className="-mx-4 mb-6 overflow-x-auto border-b px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
+        <ul className="flex gap-6">
+          {tabs.map((t) => (
+            <li key={t.href}>
+              <Link
+                href={t.href}
+                aria-current={active(t.href) ? "page" : undefined}
+                className="relative inline-flex h-10 items-center rounded-sm text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 focus-visible:outline-none aria-[current=page]:text-foreground aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-0 aria-[current=page]:after:bottom-0 aria-[current=page]:after:h-0.5 aria-[current=page]:after:bg-primary"
+              >
+                {t.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      {me.role === "SUPER_ADMIN" && !tenantId ? (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
+            <Building2 className="size-8 text-muted-foreground" aria-hidden />
+            <p className="max-w-md text-muted-foreground">Pick a tenant in the sidebar to see its warehouse.</p>
+          </CardContent>
+        </Card>
+      ) : (
+        children
+      )}
+    </>
+  );
+}

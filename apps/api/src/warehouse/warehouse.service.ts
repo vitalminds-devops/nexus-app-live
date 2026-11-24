@@ -1,13 +1,16 @@
 /// <reference types="multer" />
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import type { TransferRejection } from '@nexus/shared';
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
-import { tenantForCreate, tenantWhere } from '../common/tenant-scope.js';
+import { tenantForCreate, tenantRead, tenantWhere } from '../common/tenant-scope.js';
 import { FilesService } from '../files/files.service.js';
 import type { Material, Prisma } from '../generated/prisma/client.js';
 import { JobOrdersService } from '../job-orders/job-orders.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { move } from './stock.js';
+
+const NAME = { select: { firstName: true, lastName: true } } as const;
 import type {
   CreateAdjustmentDto,
   CreateDeliveryDto,
@@ -16,14 +19,17 @@ import type {
   CreateUsageDto,
   MovementsQuery,
   ReceivePullOutDto,
+  SerialLookupDto,
   SerialsQuery,
   StockQuery,
+  UsagesQuery,
 } from './warehouse.dto.js';
 
 /** 0002/Inventory W7: materials are encoded once the field work is done. */
 const USAGE_STATUSES = ['FOC_INSTALLED', 'ACTIVATED', 'RESOLVED'];
 const DEFAULT_REEL_METERS = 2000;
 // Documents can carry thousands of serials; each is a few statements.
+type Row = { id: string; serialNo?: string; reelNo?: string; status?: string; locationId: string | null };
 const LONG_TX = { timeout: 60_000 };
 
 @Injectable()
@@ -85,6 +91,29 @@ export class WarehouseService {
     const materials = await this.materials(tenantId, dto.items.map((i) => i.materialId));
 
     return this.prisma.$transaction(async (tx) => {
+      // Resolve serials and reels (by id or number) first, so one 409 lists every bad entry of the request.
+      const rejected: TransferRejection[] = [];
+      const resolved = new Map<(typeof dto.items)[number], { id: string; value: string }[]>();
+      for (const item of dto.items) {
+        const material = materials.get(item.materialId)!;
+        if (material.kind !== 'SERIALIZED' && material.kind !== 'REEL') continue;
+        const serial = material.kind === 'SERIALIZED';
+        const [ids, nos] = serial ? [item.serialIds, item.serialNos] : [item.reelIds, item.reelNos];
+        if (ids && nos) throw new BadRequestException(`${material.code}: send ${serial ? 'serialIds or serialNos' : 'reelIds or reelNos'}, not both`);
+        const values = this.need(nos ?? ids, material, serial ? 'serialIds or serialNos' : 'reelIds or reelNos');
+        // serial_no and reel_no are citext: match and de-duplicate case-insensitively.
+        if (nos && new Set(nos.map((n) => n.toLowerCase())).size !== nos.length) throw new BadRequestException(`${material.code}: duplicate numbers`);
+        const key = nos ? (serial ? 'serialNo' : 'reelNo') : 'id';
+        const where = { tenantId, materialId: material.id, [key]: { in: values } };
+        const rows: Row[] = serial
+          ? await tx.serial.findMany({ where, select: { id: true, serialNo: true, status: true, locationId: true } })
+          : await tx.reel.findMany({ where, select: { id: true, reelNo: true, locationId: true } });
+        const found = new Map(rows.map((r) => [(key === 'id' ? r.id : (r.serialNo ?? r.reelNo)!).toLowerCase(), r]));
+        rejected.push(...this.classify(values.map((value) => ({ value, row: found.get(value.toLowerCase()) })), from.id));
+        resolved.set(item, values.flatMap((value) => (found.has(value.toLowerCase()) ? [{ id: found.get(value.toLowerCase())!.id, value }] : [])));
+      }
+      if (rejected.length) throw this.notInStock(rejected);
+
       const transfer = await tx.transfer.create({
         data: { tenantId, fromLocationId: from.id, toLocationId: to.id, remarks: dto.remarks, createdById: user.id, updatedById: user.id },
       });
@@ -93,23 +122,35 @@ export class WarehouseService {
       for (const item of dto.items) {
         const material = materials.get(item.materialId)!;
         if (material.kind === 'SERIALIZED') {
-          const ids = this.need(item.serialIds, material, 'serialIds');
-          const { count } = await tx.serial.updateMany({
+          const entries = resolved.get(item)!;
+          const ids = entries.map((e) => e.id);
+          const moved = await tx.serial.updateManyAndReturn({
             where: { id: { in: ids }, tenantId, materialId: material.id, status: 'GOOD', locationId: from.id },
             data: { locationId: to.id, updatedById: user.id },
+            select: { id: true },
           });
-          if (count !== ids.length) throw new ConflictException(`Some ${material.code} serials are not in stock at the source location`);
+          if (moved.length !== ids.length) {
+            // Only the ids that did not move; the moved ones now sit at the destination.
+            const done = new Set(moved.map((m) => m.id));
+            const left = entries.filter((e) => !done.has(e.id));
+            const now = new Map((await tx.serial.findMany({ where: { id: { in: left.map((e) => e.id) } }, select: { id: true, status: true, locationId: true } })).map((r) => [r.id, r]));
+            const bad = this.classify(left.map((e) => ({ value: e.value, row: now.get(e.id) })), from.id);
+            throw this.notInStock(bad.length ? bad : left.map((e) => ({ value: e.value, reason: 'NOT_GOOD' as const })));
+          }
           for (const serialId of ids) {
             await move(tx, { ...out, materialId: material.id, quantity: -1, serialId });
             await move(tx, { ...into, materialId: material.id, quantity: 1, serialId });
           }
         } else if (material.kind === 'REEL') {
-          for (const reelId of this.need(item.reelIds, material, 'reelIds')) {
+          for (const { id: reelId, value } of resolved.get(item)!) {
             const { count } = await tx.reel.updateMany({
               where: { id: reelId, tenantId, materialId: material.id, locationId: from.id },
               data: { locationId: to.id, updatedById: user.id },
             });
-            if (count !== 1) throw new ConflictException(`A ${material.code} reel is not at the source location`);
+            if (count !== 1) {
+              const row = await tx.reel.findUnique({ where: { id: reelId }, select: { locationId: true } });
+              throw this.notInStock(this.classify([{ value, row: row ?? undefined }], from.id));
+            }
             const { remainingMeters } = await tx.reel.findUniqueOrThrow({ where: { id: reelId } });
             await move(tx, { ...out, materialId: material.id, quantity: -remainingMeters, reelId });
             await move(tx, { ...into, materialId: material.id, quantity: remainingMeters, reelId });
@@ -201,15 +242,86 @@ export class WarehouseService {
     return usages.map((u) => ({ ...u, movements: movements.filter((m) => m.sourceId === u.id) }));
   }
 
+  /** Encoded materials across job orders, newest first; from/to are tenant-local days. */
+  async usages(user: AuthUser, q: UsagesQuery) {
+    const scope = tenantRead(user, q.tenantId);
+    const where: Prisma.UsageWhereInput[] = [scope];
+    if (!q.includeReversed) where.push({ reversedAt: null });
+    if (q.locationId) where.push({ locationId: q.locationId });
+    if (q.after) where.push({ id: { lt: q.after } });
+    if (q.from || q.to) {
+      const [start, end] = await Promise.all([
+        q.from ? this.localMidnight(scope.tenantId, q.from, 0) : undefined,
+        q.to ? this.localMidnight(scope.tenantId, q.to, 1) : undefined,
+      ]);
+      where.push({ createdAt: { gte: start, lt: end } });
+    }
+    const lineOf = (extra: Prisma.StockMovementWhereInput) =>
+      this.prisma.stockMovement
+        .findMany({ where: { ...scope, sourceType: 'USAGE', type: { in: ['USAGE', 'PULL_OUT'] }, ...extra }, select: { sourceId: true } })
+        .then((r) => [...new Set(r.map((m) => m.sourceId))]);
+    // shortcut: loads every usage id that used the material; move to an EXISTS subquery when usage volume grows
+    if (q.materialId) where.push({ id: { in: await lineOf({ materialId: q.materialId }) } });
+    if (q.q) {
+      where.push({
+        OR: [
+          { jobOrder: { joNumber: { contains: q.q, mode: 'insensitive' } } },
+          { id: { in: await lineOf({ serial: { serialNo: { equals: q.q, mode: 'insensitive' } } }) } },
+        ],
+      });
+    }
+    const usages = await this.prisma.usage.findMany({
+      where: { AND: where },
+      include: {
+        jobOrder: { select: { id: true, joNumber: true, type: true, customer: { select: { firstName: true, lastName: true, accountNumber: true } } } },
+        location: { select: { name: true } },
+        createdBy: NAME,
+        reversedBy: NAME,
+      },
+      orderBy: { id: 'desc' },
+      take: Math.min(q.limit ?? 25, 200),
+    });
+    const movements = await this.prisma.stockMovement.findMany({
+      where: { sourceType: 'USAGE', sourceId: { in: usages.map((u) => u.id) }, type: { in: ['USAGE', 'PULL_OUT'] } },
+      include: {
+        material: { select: { code: true, description: true, unit: { select: { name: true } } } },
+        serial: { select: { serialNo: true } },
+        reel: { select: { reelNo: true } },
+      },
+      orderBy: { id: 'asc' },
+    });
+    return usages.map((u) => ({
+      id: u.id,
+      createdAt: u.createdAt,
+      remarks: u.remarks,
+      reversedAt: u.reversedAt,
+      reversalReason: u.reversalReason,
+      jobOrder: u.jobOrder,
+      location: u.location,
+      createdBy: u.createdBy,
+      reversedBy: u.reversedBy,
+      lines: movements
+        .filter((m) => m.sourceId === u.id)
+        .map((m) => ({ id: m.id, type: m.type, quantity: m.quantity, material: m.material, serial: m.serial, reel: m.reel })),
+    }));
+  }
+
+  private async localMidnight(tenantId: string, day: string, plusDays: number) {
+    const [r] = await this.prisma.$queryRaw<{ t: Date }[]>`
+      SELECT ((${day}::date + ${plusDays}::int)::timestamp AT TIME ZONE t.timezone) AS t FROM tenants t WHERE t.id = ${tenantId}::uuid`;
+    return r?.t;
+  }
+
   /** Undoes the live usage with reversal movements (never a delete) and frees the JO for a new encoding. */
-  async reverseUsage(user: AuthUser, jobOrderId: string) {
+  async reverseUsage(user: AuthUser, jobOrderId: string, reason: string, usageId?: string) {
     const jo = await this.jobOrders.get(user, jobOrderId);
     return this.prisma.$transaction(async (tx) => {
       const usage = await tx.usage.findFirst({ where: { jobOrderId, reversedAt: null } });
       if (!usage) throw new NotFoundException('No encoded materials to reverse');
+      if (usageId && usage.id !== usageId) throw new ConflictException('The usage changed meanwhile; reload and retry');
       const { count } = await tx.usage.updateMany({
         where: { id: usage.id, reversedAt: null },
-        data: { reversedAt: new Date(), reversedById: user.id, updatedById: user.id },
+        data: { reversedAt: new Date(), reversedById: user.id, reversalReason: reason, updatedById: user.id },
       });
       if (count === 0) throw new ConflictException('The usage changed meanwhile; reload and retry');
 
@@ -290,8 +402,8 @@ export class WarehouseService {
 
   recoveries(user: AuthUser, q: MovementsQuery) {
     return this.prisma.terminatedSubscriberRecovery.findMany({
-      where: { AND: [tenantWhere(user), q.after ? { id: { lt: q.after } } : {}], locationId: q.locationId },
-      include: { customer: { select: { id: true, firstName: true, lastName: true, accountNumber: true } }, serial: { select: { serialNo: true } } },
+      where: { AND: [tenantRead(user, q.tenantId), q.after ? { id: { lt: q.after } } : {}], locationId: q.locationId },
+      include: { createdBy: NAME, customer: { select: { id: true, firstName: true, lastName: true, accountNumber: true } }, serial: { select: { serialNo: true } } },
       orderBy: { id: 'desc' },
       take: Math.min(q.limit ?? 100, 500),
     });
@@ -345,7 +457,8 @@ export class WarehouseService {
 
   deliveries(user: AuthUser, q: MovementsQuery) {
     return this.prisma.delivery.findMany({
-      where: { AND: [tenantWhere(user), q.after ? { id: { lt: q.after } } : {}], locationId: q.locationId },
+      where: { AND: [tenantRead(user, q.tenantId), q.after ? { id: { lt: q.after } } : {}], locationId: q.locationId },
+      include: { createdBy: NAME },
       orderBy: { id: 'desc' },
       take: Math.min(q.limit ?? 50, 200),
     });
@@ -371,11 +484,12 @@ export class WarehouseService {
    * Inventory summary (I-F19; legacy columns UNKNOWN): per material, usable stock by location type, plus serials
    * that are not usable stock, by status. Every number traces to the ledger and the serial records.
    */
-  async summary(user: AuthUser) {
+  async summary(user: AuthUser, q: StockQuery) {
+    const scope = tenantRead(user, q.tenantId);
     const [materials, balances, serials] = await Promise.all([
-      this.prisma.material.findMany({ where: { AND: [tenantWhere(user)], isActive: true }, orderBy: { code: 'asc' } }),
-      this.prisma.stockBalance.findMany({ where: { AND: [tenantWhere(user)] }, include: { location: { select: { type: true } } } }),
-      this.prisma.serial.groupBy({ by: ['materialId', 'status'], where: { AND: [tenantWhere(user)], status: { not: 'GOOD' } }, _count: true }),
+      this.prisma.material.findMany({ where: { AND: [scope], isActive: true }, orderBy: { code: 'asc' } }),
+      this.prisma.stockBalance.findMany({ where: { AND: [scope] }, include: { location: { select: { type: true } } } }),
+      this.prisma.serial.groupBy({ by: ['materialId', 'status'], where: { AND: [scope], status: { not: 'GOOD' } }, _count: true }),
     ]);
     return materials.map((m) => {
       const usable = (type: string) =>
@@ -394,15 +508,34 @@ export class WarehouseService {
 
   balances(user: AuthUser, q: StockQuery) {
     return this.prisma.stockBalance.findMany({
-      where: { AND: [tenantWhere(user)], materialId: q.materialId, locationId: q.locationId },
+      where: { AND: [tenantRead(user, q.tenantId)], materialId: q.materialId, locationId: q.locationId },
       include: { material: { select: { code: true, description: true, kind: true } }, location: { select: { name: true, type: true } } },
       orderBy: [{ locationId: 'asc' }, { materialId: 'asc' }],
     });
   }
 
+  async lookupSerials(user: AuthUser, dto: SerialLookupDto) {
+    const serialNos = dto.serialNos ?? [];
+    const macAddresses = dto.macAddresses ?? [];
+    if (!serialNos.length && !macAddresses.length) throw new BadRequestException('Provide serialNos or macAddresses');
+    const found = await this.prisma.serial.findMany({
+      where: {
+        AND: [tenantRead(user, dto.tenantId)],
+        OR: [
+          ...(serialNos.length ? [{ serialNo: { in: serialNos }, materialId: dto.materialId, locationId: dto.locationId }] : []),
+          ...(macAddresses.length ? [{ macAddress: { in: macAddresses } }] : []),
+        ],
+      },
+      select: { id: true, serialNo: true, macAddress: true, materialId: true, locationId: true, status: true },
+    });
+    const have = new Set(found.map((s) => s.serialNo.toLowerCase())); // serial_no is citext
+    return { found, missing: serialNos.filter((n) => !have.has(n.toLowerCase())) };
+  }
+
   movements(user: AuthUser, q: MovementsQuery) {
     return this.prisma.stockMovement.findMany({
-      where: { AND: [tenantWhere(user), q.after ? { id: { lt: q.after } } : {}], materialId: q.materialId, locationId: q.locationId, sourceId: q.sourceId },
+      where: { AND: [tenantRead(user, q.tenantId), q.after ? { id: { lt: q.after } } : {}], materialId: q.materialId, locationId: q.locationId, sourceId: q.sourceId },
+      include: { serial: { select: { serialNo: true } }, reel: { select: { reelNo: true } }, createdBy: NAME },
       orderBy: { id: 'desc' },
       take: Math.min(q.limit ?? 100, 500),
     });
@@ -411,11 +544,11 @@ export class WarehouseService {
   serials(user: AuthUser, q: SerialsQuery) {
     return this.prisma.serial.findMany({
       where: {
-        AND: [tenantWhere(user), q.after ? { id: { lt: q.after } } : {}],
+        AND: [tenantRead(user, q.tenantId), q.after ? { id: { lt: q.after } } : {}],
         materialId: q.materialId,
         locationId: q.locationId,
         status: q.status,
-        serialNo: q.serialNo ? { contains: q.serialNo } : undefined,
+        serialNo: q.serialNo ? { contains: q.serialNo, mode: 'insensitive' } : undefined,
       },
       orderBy: { id: 'desc' },
       take: Math.min(q.limit ?? 100, 500),
@@ -424,7 +557,7 @@ export class WarehouseService {
 
   reels(user: AuthUser, q: StockQuery) {
     return this.prisma.reel.findMany({
-      where: { AND: [tenantWhere(user)], materialId: q.materialId, locationId: q.locationId },
+      where: { AND: [tenantRead(user, q.tenantId)], materialId: q.materialId, locationId: q.locationId },
       orderBy: { reelNo: 'asc' },
     });
   }
@@ -446,6 +579,19 @@ export class WarehouseService {
   private async crewLocation(jobOrderId: string) {
     const last = await this.prisma.jobOrderDispatch.findFirst({ where: { jobOrderId }, orderBy: { id: 'desc' }, include: { crew: true } });
     return last?.crew?.stockLocationId ?? null;
+  }
+
+  /** The bad entries only. `locationId` is left out unless the unit is in stock somewhere else. */
+  private classify(entries: { value: string; row?: { locationId: string | null; status?: string } }[], fromId: string): TransferRejection[] {
+    return entries.flatMap(({ value, row }): TransferRejection[] => {
+      if (!row) return [{ value, reason: 'NOT_FOUND' }];
+      if (row.locationId !== fromId) return [row.locationId ? { value, reason: 'WRONG_LOCATION', locationId: row.locationId } : { value, reason: 'WRONG_LOCATION' }];
+      return row.status && row.status !== 'GOOD' ? [{ value, reason: 'NOT_GOOD' }] : [];
+    });
+  }
+
+  private notInStock(invalid: TransferRejection[]) {
+    return new ConflictException({ message: `${invalid.length} item(s) are not in stock at the source location`, invalid });
   }
 
   /** The field an item needs for its material's kind. Arrays must be non-empty. */

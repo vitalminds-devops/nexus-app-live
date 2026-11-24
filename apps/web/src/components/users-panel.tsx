@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, MoreHorizontal, Plus, Search } from "lucide-react";
 import { useDeferredValue, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field, pillSelectClass, selectClass } from "@/components/customer-form";
 import { StatusBadge } from "@/components/status-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -79,7 +79,7 @@ export function UsersPanel() {
             className="h-10 rounded-full pl-9"
           />
         </div>
-        <select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as Role | "")} className={`${selectClass} h-10 w-auto rounded-full`}>
+        <select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as Role | "")} className={pillSelectClass}>
           <option value="">All roles</option>
           {TENANT_ROLES.map((r) => (
             <option key={r} value={r}>

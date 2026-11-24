@@ -50,9 +50,9 @@ interface Delegate {
 export class ReferenceDataService {
   constructor(private readonly prisma: PrismaService) {}
 
-  list(user: AuthUser, model: ReferenceModel, includeInactive = false) {
+  list(user: AuthUser, model: ReferenceModel, includeInactive = false, scope: { tenantId?: string } = tenantWhere(user)) {
     return this.delegate(model).findMany({
-      where: { AND: [tenantWhere(user)], isActive: includeInactive ? undefined : true },
+      where: { AND: [scope], isActive: includeInactive ? undefined : true },
       orderBy: ORDER[model],
     });
   }

@@ -29,4 +29,10 @@ describe('loadEnv', () => {
     expect(() => loadEnv(noS3)).toThrow(/S3_BUCKET.*UPLOADS_DIR/);
     expect(loadEnv({ ...noS3, UPLOADS_DIR: './uploads' })).toMatchObject({ uploadsDir: './uploads', s3: undefined });
   });
+
+  it('defaults the auth rate-limit multiplier to 1', () => expect(loadEnv(valid).authRateLimitMultiplier).toBe(1));
+  it('accepts a positive integer multiplier', () =>
+    expect(loadEnv({ ...valid, AUTH_RATE_LIMIT_MULTIPLIER: '50' }).authRateLimitMultiplier).toBe(50));
+  it.each(['0', '-1', '1.5', 'abc', ''])('refuses multiplier %s', (v) =>
+    expect(() => loadEnv({ ...valid, AUTH_RATE_LIMIT_MULTIPLIER: v })).toThrow(/AUTH_RATE_LIMIT_MULTIPLIER/));
 });

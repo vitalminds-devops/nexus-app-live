@@ -14,7 +14,7 @@ import {
 import { X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { selectClass } from "@/components/customer-form";
+import { pillSelectClass } from "@/components/customer-form";
 import { JobOrderTable, type JobOrderFilters } from "@/components/job-order-queue";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -43,7 +43,7 @@ function JobOrders() {
   };
   const set = (next: JobOrderFilters) => router.replace(`/job-orders${qs({ ...next })}`, { scroll: false });
   const filtered = Object.values(filters).some(Boolean);
-  const pill = `${selectClass} h-10 w-auto rounded-full`;
+  const pill = pillSelectClass;
 
   return (
     <>

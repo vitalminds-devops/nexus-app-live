@@ -11,3 +11,15 @@ apps/api/src/generated/
 
 # Local-disk uploads (UPLOADS_DIR); private files, never committed
 uploads/
+
+
+# Local development files
+.agents
+.claude
+.windsurf
+skills-lock.json
+# Browser tests (Playwright)
+apps/web/playwright-report/
+apps/web/test-results/
+apps/api/.e2e-dist/
+apps/api/.e2e-uploads/

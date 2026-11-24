@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { tenantRead } from '../common/tenant-scope.js';
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser, Permission } from '../auth/decorators.js';
 import {
@@ -130,7 +131,7 @@ export class ReferenceDataController {
   @Permission('WAREHOUSE', 'R')
   @Get('units')
   listUnits(@CurrentUser() user: AuthUser, @Query() q: ListReferenceQuery) {
-    return this.settings.list(user, 'unit', q.includeInactive);
+    return this.settings.list(user, 'unit', q.includeInactive, tenantRead(user, q.tenantId));
   }
   @Permission('WAREHOUSE', 'C')
   @Post('units')
@@ -146,7 +147,7 @@ export class ReferenceDataController {
   @Permission('WAREHOUSE', 'R')
   @Get('categories')
   listCategories(@CurrentUser() user: AuthUser, @Query() q: ListReferenceQuery) {
-    return this.settings.list(user, 'category', q.includeInactive);
+    return this.settings.list(user, 'category', q.includeInactive, tenantRead(user, q.tenantId));
   }
   @Permission('WAREHOUSE', 'C')
   @Post('categories')
@@ -162,7 +163,7 @@ export class ReferenceDataController {
   @Permission('WAREHOUSE', 'R')
   @Get('stock-locations')
   listLocations(@CurrentUser() user: AuthUser, @Query() q: ListReferenceQuery) {
-    return this.settings.list(user, 'stockLocation', q.includeInactive);
+    return this.settings.list(user, 'stockLocation', q.includeInactive, tenantRead(user, q.tenantId));
   }
   @Permission('WAREHOUSE', 'C')
   @Post('stock-locations')
@@ -178,7 +179,7 @@ export class ReferenceDataController {
   @Permission('WAREHOUSE', 'R')
   @Get('materials')
   listMaterials(@CurrentUser() user: AuthUser, @Query() q: ListReferenceQuery) {
-    return this.settings.list(user, 'material', q.includeInactive);
+    return this.settings.list(user, 'material', q.includeInactive, tenantRead(user, q.tenantId));
   }
   @Permission('WAREHOUSE', 'C')
   @Post('materials')
@@ -195,7 +196,7 @@ export class ReferenceDataController {
   @Permission('TECHNICIAN_PORTAL', 'R')
   @Get('tools')
   listTools(@CurrentUser() user: AuthUser, @Query() q: ListReferenceQuery) {
-    return this.settings.list(user, 'tool', q.includeInactive);
+    return this.settings.list(user, 'tool', q.includeInactive, tenantRead(user, q.tenantId));
   }
   @Permission('WAREHOUSE', 'C')
   @Post('tools')

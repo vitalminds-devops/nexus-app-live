@@ -43,8 +43,11 @@ export function Field({ label, htmlFor, children, className = "" }: { label: str
   );
 }
 
-export const selectClass =
-  "h-9 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+const selectBase =
+  "border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+export const selectClass = `h-9 w-full rounded-lg ${selectBase}`;
+/** Filter-bar select. Separate from selectClass because, without tailwind-merge, w-auto / rounded-full lose to w-full / rounded-lg. */
+export const pillSelectClass = `h-10 w-auto rounded-full ${selectBase}`;
 
 /** Create or edit a customer. Empty optional fields are cleared on edit and left out on create. */
 export function CustomerForm({

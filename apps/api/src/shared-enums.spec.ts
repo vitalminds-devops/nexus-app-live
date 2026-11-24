@@ -8,11 +8,15 @@ import {
   JOB_ORDER_TYPES,
   KYC_KINDS,
   LEAD_STATUSES,
+  LOCATION_TYPES,
   LOG_OPTION_KINDS,
+  MATERIAL_KINDS,
+  MOVEMENT_TYPES,
   OUTAGE_TYPES,
   OUTBOUND_CALL_TYPES,
   ROLES,
   SALES_STEPS,
+  SERIAL_STATUSES,
   SERVICE_TYPES,
   SURVEY_TYPES,
 } from '@nexus/shared';
@@ -26,11 +30,15 @@ import {
   JobOrderStatus,
   JobOrderType,
   LeadStatus,
+  LocationType,
   LogOptionKind,
+  MaterialKind,
+  MovementType,
   OutageType,
   OutboundCallType,
   Role,
   SalesStep,
+  SerialStatus,
   ServiceType,
   SurveyType,
 } from './generated/prisma/enums.js';
@@ -53,6 +61,10 @@ describe('shared enums match the Prisma schema', () => {
     ['SurveyType', SURVEY_TYPES, SurveyType],
     ['InquiryType', INQUIRY_TYPES, InquiryType],
     ['OutageType', OUTAGE_TYPES, OutageType],
+    ['MaterialKind', MATERIAL_KINDS, MaterialKind],
+    ['LocationType', LOCATION_TYPES, LocationType],
+    ['SerialStatus', SERIAL_STATUSES, SerialStatus],
+    ['MovementType', MOVEMENT_TYPES, MovementType],
   ])('%s', (_, shared, prisma) => {
     expect([...shared].sort()).toEqual(Object.values(prisma).sort());
   });

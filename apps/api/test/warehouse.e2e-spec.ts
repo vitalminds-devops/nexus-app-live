@@ -18,6 +18,9 @@ describe('warehouse (Phase 4, 0008)', () => {
   let connector: string;
   let crewId: string;
   let customer: string;
+  let root: string;
+  let tenantA: string;
+  let tenantB: string;
 
   beforeAll(async () => {
     app = await createApp();
@@ -32,9 +35,10 @@ describe('warehouse (Phase 4, 0008)', () => {
 
   beforeEach(async () => {
     await resetDb(prisma);
-    const root = await createSuperAdmin(prisma);
-    const tenantA = (await createTenant(prisma, root.id)).id;
-    const tenantB = (await createTenant(prisma, root.id)).id;
+    const rootUser = await createSuperAdmin(prisma);
+    root = await bearer(app, rootUser);
+    tenantA = (await createTenant(prisma, rootUser.id)).id;
+    tenantB = (await createTenant(prisma, rootUser.id)).id;
     admin = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'ADMIN' }));
     stock = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'INVENTORY_STAFF' }));
     dispatcher = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'DISPATCH' }));
@@ -106,6 +110,13 @@ describe('warehouse (Phase 4, 0008)', () => {
       await post(stock, '/deliveries', { locationId: main, deliveryDate: '2026-11-21', items: [{ materialId: modem, quantity: 2 }] }).expect(400);
       await post(viewer, '/deliveries', dup).expect(403);
     });
+
+    it('accept a 2,000-serial delivery with MACs (body over the 100 KB default)', async () => {
+      const hex = (i: number) => i.toString(16).toUpperCase().padStart(4, '0');
+      const serials = Array.from({ length: 2000 }, (_, i) => ({ serialNo: `HWTC5A3C${hex(i)}`, macAddress: `A4:7E:39:00:${hex(i).slice(0, 2)}:${hex(i).slice(2)}` }));
+      await post(stock, '/deliveries', { locationId: main, deliveryDate: '2026-11-21', items: [{ materialId: modem, serials }] }).expect(201);
+      expect(await balance(modem, main)).toBe(2000);
+    }, 60_000);
   });
 
   describe('transfers', () => {
@@ -134,6 +145,54 @@ describe('warehouse (Phase 4, 0008)', () => {
     });
   });
 
+  describe('transfers by number', () => {
+    it('moves serials and reels named by number', async () => {
+      await stockMain();
+      await post(stock, '/transfers', { fromLocationId: main, toLocationId: crewLoc, remarks: 'Issue', items: [
+        { materialId: modem, serialNos: ['SN-A', 'SN-B'] }, { materialId: cable, reelNos: ['R-1'] },
+      ] }).expect(201);
+      expect(await balance(modem, crewLoc)).toBe(2);
+    });
+
+    it('rejects the whole transfer and names every bad number with its reason', async () => {
+      await stockCrew(); // SN-A, SN-B now at crewLoc
+      await prisma.serial.update({ where: { id: await serialId('SN-C') }, data: { status: 'DEFECTIVE' } });
+      const r = await post(stock, '/transfers', { fromLocationId: main, toLocationId: crewLoc, remarks: 'x', items: [
+        { materialId: modem, serialNos: ['SN-A', 'SN-C', 'NOPE'] },
+      ] }).expect(409);
+      expect(r.body.message).toBe('3 item(s) are not in stock at the source location');
+      expect(r.body.invalid).toHaveLength(3);
+      expect(r.body.invalid).toEqual(expect.arrayContaining([
+        { value: 'SN-A', reason: 'WRONG_LOCATION', locationId: crewLoc },
+        { value: 'SN-C', reason: 'NOT_GOOD' },
+        { value: 'NOPE', reason: 'NOT_FOUND' },
+      ]));
+      expect(await balance(modem, crewLoc)).toBe(2); // nothing moved
+    });
+
+    it('returns the same body shape on the ID path, and refuses both forms or duplicates in one item', async () => {
+      await stockCrew();
+      const a = await serialId('SN-A');
+      const r = await post(stock, '/transfers', { fromLocationId: main, toLocationId: crewLoc, remarks: 'x', items: [{ materialId: modem, serialIds: [a] }] }).expect(409);
+      expect(r.body.invalid).toEqual([{ value: a, reason: 'WRONG_LOCATION', locationId: crewLoc }]);
+      await post(stock, '/transfers', { fromLocationId: main, toLocationId: crewLoc, remarks: 'x', items: [{ materialId: modem, serialIds: [a], serialNos: ['SN-C'] }] }).expect(400);
+      await post(stock, '/transfers', { fromLocationId: main, toLocationId: crewLoc, remarks: 'x', items: [{ materialId: modem, serialNos: ['SN-C', 'SN-C'] }] }).expect(400);
+    });
+  });
+
+  describe('number matching ignores case', () => {
+    it('moves a serial sent in other case, refuses case-only duplicates, and looks it up', async () => {
+      await stockMain();
+      const t = { fromLocationId: main, toLocationId: crewLoc, remarks: 'x' };
+      await post(stock, '/transfers', { ...t, items: [{ materialId: modem, serialNos: ['SN-A', 'sn-a'] }] }).expect(400);
+      await post(stock, '/transfers', { ...t, items: [{ materialId: modem, serialNos: ['sn-a'] }] }).expect(201);
+      expect((await prisma.serial.findFirstOrThrow({ where: { serialNo: 'SN-A' } })).locationId).toBe(crewLoc);
+      const r = await post(stock, '/serials/lookup', { serialNos: ['sn-c'] }).expect(200);
+      expect(r.body.found.map((x: any) => x.serialNo)).toEqual(['SN-C']);
+      expect(r.body.missing).toEqual([]);
+    });
+  });
+
   describe('usage', () => {
     it('draws from the crew’s location once the job is done, and reverses without deleting', async () => {
       await stockCrew();
@@ -152,11 +211,11 @@ describe('warehouse (Phase 4, 0008)', () => {
       expect((await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo } })).materialsEncodedAt).not.toBeNull();
       await post(dispatcher, `/job-orders/${jo}/usage`, { items }).expect(409);
 
-      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, {}).expect(200);
+      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, { reason: 'Wrong materials' }).expect(200);
       expect([await balance(modem, crewLoc), await balance(cable, crewLoc), await balance(connector, crewLoc)]).toEqual([2, 2000, 40]);
       expect(await prisma.serial.findFirstOrThrow({ where: { serialNo: 'SN-A' } })).toMatchObject({ status: 'GOOD', locationId: crewLoc, jobOrderId: null });
       expect((await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo } })).materialsEncodedAt).toBeNull();
-      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, {}).expect(404);
+      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, { reason: 'Wrong materials' }).expect(404);
 
       // Re-encode after a reversal; both usages stay on record.
       await post(dispatcher, `/job-orders/${jo}/usage`, { items }).expect(201);
@@ -179,7 +238,7 @@ describe('warehouse (Phase 4, 0008)', () => {
       expect(await prisma.serial.findFirstOrThrow({ where: { serialNo: 'SN-A' } })).toMatchObject({ status: 'DEFECTIVE', locationId: crewLoc, customerId: null });
       expect(await balance(modem, crewLoc)).toBe(0);
 
-      await post(dispatcher, `/job-orders/${jo2}/usage/reverse`, {}).expect(200);
+      await post(dispatcher, `/job-orders/${jo2}/usage/reverse`, { reason: 'Wrong materials' }).expect(200);
       expect(await prisma.serial.findFirstOrThrow({ where: { serialNo: 'SN-A' } })).toMatchObject({ status: 'INSTALLED', customerId: customer });
       expect(await balance(modem, crewLoc)).toBe(1);
     });
@@ -210,7 +269,7 @@ describe('warehouse (Phase 4, 0008)', () => {
       await prisma.jobOrder.update({ where: { id: jo }, data: { modemSerialNumber: ' sn-a ' } });
       await post(dispatcher, `/job-orders/${jo}/usage`, { items: [{ materialId: modem, serialId: await serialId('SN-A') }] }).expect(201);
       expect(await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo } })).toMatchObject({ modemSerialId: await serialId('SN-A'), bundleBoxSerialId: null });
-      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, {}).expect(200);
+      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, { reason: 'Wrong materials' }).expect(200);
       expect((await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo } })).modemSerialId).toBeNull();
     });
 
@@ -278,6 +337,163 @@ describe('warehouse (Phase 4, 0008)', () => {
       expect(await get(adminB, '/stock/balances')).toEqual([]);
       expect(await get(adminB, '/serials')).toEqual([]);
       expect(await get(stock, `/stock/movements?materialId=${connector}`)).toHaveLength(2);
+    });
+  });
+
+  describe('super admin tenant and names', () => {
+    it('requires a super admin to name the tenant on warehouse reads, and scopes to it', async () => {
+      await stockMain();
+      for (const url of ['/stock/summary', '/stock/movements', '/serials', '/deliveries', '/materials', '/stock-locations', '/terminated-subscriber-recoveries']) {
+        await http().get(url).set('Authorization', root).expect(400);
+      }
+      expect(await get(root, `/serials?tenantId=${tenantB}`)).toEqual([]);
+      expect(await get(root, `/serials?tenantId=${tenantA}`)).toHaveLength(3);
+      expect(await get(stock, `/serials?tenantId=${tenantB}`)).toHaveLength(3); // ignored for tenant users
+      expect((await get(stock, '/serials?serialNo=sn-')).map((s: any) => s.serialNo)).toContain('SN-A'); // search ignores case
+      expect(await get(root, '/plans')).toBeDefined(); // non-warehouse reads unchanged
+    });
+
+    it('names the serial, reel and creator on movements, deliveries and recoveries', async () => {
+      await stockMain();
+      const moves = await get(stock, '/stock/movements');
+      expect(moves.find((m: any) => m.serialId).serial.serialNo).toMatch(/^SN-/);
+      expect(moves.find((m: any) => m.reelId).reel.reelNo).toBe('R-1');
+      expect(moves[0].createdBy).toEqual({ firstName: expect.any(String), lastName: expect.any(String) });
+      expect((await get(stock, '/deliveries'))[0].createdBy.firstName).toEqual(expect.any(String));
+    });
+  });
+  describe('serial lookup', () => {
+    it('matches exactly, by material and location, and reports what is missing in order', async () => {
+      await stockMain();
+      const r = await post(stock, '/serials/lookup', { serialNos: ['SN-C', 'SN', 'SN-A', 'NOPE'], materialId: modem }).expect(200);
+      expect(r.body.found.map((s: any) => s.serialNo).sort()).toEqual(['SN-A', 'SN-C']);
+      expect(r.body.missing).toEqual(['SN', 'NOPE']);
+      expect((await post(stock, '/serials/lookup', { serialNos: ['SN-A'], locationId: crewLoc }).expect(200)).body.missing).toEqual(['SN-A']);
+    });
+
+    it('returns every material holding the same number, and finds MAC clashes', async () => {
+      await stockMain();
+      const unit2 = (await prisma.material.findFirstOrThrow({ where: { id: modem } })).unitId;
+      const box = await id(post(stock, '/materials', { code: 'BOX-1', description: 'Box', unitId: unit2, kind: 'SERIALIZED' }));
+      await post(stock, '/deliveries', { locationId: main, deliveryDate: '2026-11-21', items: [{ materialId: box, serials: [{ serialNo: 'SN-A' }] }] }).expect(201);
+      expect((await post(stock, '/serials/lookup', { serialNos: ['SN-A'] }).expect(200)).body.found).toHaveLength(2);
+      expect((await post(stock, '/serials/lookup', { macAddresses: ['AA:01'] }).expect(200)).body.found[0].serialNo).toBe('SN-A');
+    });
+
+    it('stays in the tenant and needs warehouse read', async () => {
+      await stockMain();
+      expect((await post(adminB, '/serials/lookup', { serialNos: ['SN-A'] }).expect(200)).body.missing).toEqual(['SN-A']);
+      await post(stock, '/serials/lookup', {}).expect(400);
+    });
+
+    it('allows more scans per minute than the global limit', async () => {
+      const scanner = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'INVENTORY_STAFF' }));
+      for (let i = 0; i < 130; i++) await post(scanner, '/serials/lookup', { serialNos: [`SN-${i}`] }).expect(200);
+    });
+  });
+
+  describe('usage list', () => {
+    async function encoded() {
+      await stockCrew();
+      const jo = await resolvedJo();
+      await resolve(jo);
+      await post(dispatcher, `/job-orders/${jo}/usage`, { items: [
+        { materialId: modem, serialId: await serialId('SN-A') },
+        { materialId: cable, reelId: await reelId(), meters: 30 },
+        { materialId: connector, quantity: 5 },
+      ] }).expect(201);
+      return jo;
+    }
+
+    it('lists usages newest first with job order, customer, crew, people and lines', async () => {
+      const jo = await encoded();
+      const [u] = await get(stock, '/usages');
+      expect(u.jobOrder).toMatchObject({ id: jo, customer: { firstName: 'Wa', lastName: 'Rehouse' } });
+      expect(u.location.name).toBe('Crew 1 van');
+      expect(u.createdBy.firstName).toEqual(expect.any(String));
+      expect(u.lines.map((l: any) => [l.material.code, l.quantity, l.serial?.serialNo ?? l.reel?.reelNo ?? null]).sort())
+        .toEqual([['DROP-1', -30, 'R-1'], ['FC-1', -5, null], ['ONU-1', -1, 'SN-A']].sort());
+    });
+
+    it('filters by material (whole row kept), crew and q (JO number or serial, any case)', async () => {
+      const jo = await encoded();
+      const joNumber = (await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo } })).joNumber;
+      expect((await get(stock, `/usages?materialId=${connector}`))[0].lines).toHaveLength(3);
+      expect(await get(stock, `/usages?locationId=${main}`)).toEqual([]);
+      expect(await get(stock, `/usages?q=sn-a`)).toHaveLength(1);
+      expect(await get(stock, `/usages?q=${joNumber.toLowerCase().slice(0, 8)}`)).toHaveLength(1);
+      expect(await get(stock, `/usages?q=NOPE`)).toEqual([]);
+    });
+
+    it('hides reversed usages by default; lines exclude reversal movements', async () => {
+      const jo = await encoded();
+      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, { reason: 'Wrong materials' }).expect(200);
+      expect(await get(stock, '/usages')).toEqual([]);
+      const [u] = await get(stock, '/usages?includeReversed=true');
+      expect(u.reversedAt).not.toBeNull();
+      expect(u.reversedBy.firstName).toEqual(expect.any(String));
+      expect(u.lines).toHaveLength(3);
+    });
+
+    it('from/to use the tenant timezone', async () => {
+      await encoded();
+      // Asia/Manila is UTC+8: 23:30 UTC on Nov 23 is Nov 24 local.
+      await prisma.usage.updateMany({ data: { createdAt: new Date('2026-11-23T23:30:00Z') } });
+      await prisma.tenant.updateMany({ data: { timezone: 'Asia/Manila' } });
+      expect(await get(stock, '/usages?from=2026-11-24&to=2026-11-24')).toHaveLength(1);
+      expect(await get(stock, '/usages?from=2026-11-23&to=2026-11-23')).toEqual([]);
+      // Exact boundary: 16:00Z is Nov 24 00:00 in Manila.
+      await prisma.usage.updateMany({ data: { createdAt: new Date('2026-11-23T16:00:00Z') } });
+      expect(await get(stock, '/usages?from=2026-11-24&to=2026-11-24')).toHaveLength(1);
+      expect(await get(stock, '/usages?from=2026-11-23&to=2026-11-23')).toEqual([]);
+    });
+
+    it('undo needs a reason and keeps it on the usage', async () => {
+      const jo = await encoded();
+      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, {}).expect(400);
+      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, { reason: '   ' }).expect(400);
+      await post(viewer, `/job-orders/${jo}/usage/reverse`, { reason: 'x' }).expect(403);
+      await post(stock, `/job-orders/${jo}/usage/reverse`, { reason: ' Wrong job order ' }).expect(200);
+      const [u] = await get(stock, '/usages?includeReversed=true');
+      expect(u.reversalReason).toBe('Wrong job order');
+      expect(await balance(connector, crewLoc)).toBe(40);
+    });
+
+    it('shows a replaced unit as a zero pull-out line, findable by serial, newest usage first', async () => {
+      await stockCrew();
+      const jo1 = await resolvedJo();
+      await resolve(jo1);
+      await post(dispatcher, `/job-orders/${jo1}/usage`, { items: [{ materialId: modem, serialId: await serialId('SN-A') }] }).expect(201);
+      const jo2 = await resolvedJo();
+      await resolve(jo2);
+      const swap = { materialId: modem, serialId: await serialId('SN-B'), oldSerialId: await serialId('SN-A') };
+      await post(dispatcher, `/job-orders/${jo2}/usage`, { items: [swap] }).expect(201);
+
+      const rows = await get(stock, '/usages');
+      expect(rows.map((r: any) => r.jobOrder.id)).toEqual([jo2, jo1]);
+      expect(rows[0].lines).toContainEqual(expect.objectContaining({ type: 'PULL_OUT', quantity: 0, serial: { serialNo: 'SN-A' } }));
+      expect((await get(stock, '/usages?q=sn-a')).map((r: any) => r.jobOrder.id)).toContain(jo2);
+    });
+
+    it('refuses an undo aimed at a usage that is no longer the live one', async () => {
+      const jo = await encoded();
+      const [first] = await get(stock, '/usages');
+      await post(stock, `/job-orders/${jo}/usage/reverse`, { reason: 'Wrong materials', usageId: first.id }).expect(200);
+      await post(dispatcher, `/job-orders/${jo}/usage`, { items: [{ materialId: connector, quantity: 5 }] }).expect(201);
+      await post(stock, `/job-orders/${jo}/usage/reverse`, { reason: 'Stale screen', usageId: first.id }).expect(409);
+      const live = await get(stock, '/usages');
+      expect(live).toHaveLength(1);
+      expect(live[0]).toMatchObject({ reversedAt: null });
+      expect(live[0].id).not.toBe(first.id);
+    });
+
+    it('stays in the tenant, needs USAGE read, and a super admin names the tenant', async () => {
+      await encoded();
+      expect(await get(adminB, '/usages')).toEqual([]);
+      await http().get('/usages').set('Authorization', root).expect(400);
+      expect(await get(root, `/usages?tenantId=${tenantA}`)).toHaveLength(1);
+      const agent = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'SALES_AGENT' }));
+      await http().get('/usages').set('Authorization', agent).expect(403);
     });
   });
 });

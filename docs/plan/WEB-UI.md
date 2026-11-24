@@ -92,8 +92,13 @@ Build order follows go-live order: the shell, then everything Cutover A needs, t
 | Crews | `GET/POST/PATCH /crews` |
 | JO tabs: dispatch attempts, contact attempts, attachments, modem pull-out | `/job-orders/:id/dispatches`, `/contact-attempts`, `/attachments`, `/modem-pull-out` |
 | Technician: today's job orders, job detail, attachments (field layout, phone first) | `GET /technician/today`, JO detail and attachments |
+| Usage encoding on a JO, reversal (moved from UI-4) | `/job-orders/:id/usage`, `/usage/reverse` |
+| Modem pull-out receipt (moved from UI-4) | `POST /job-orders/:id/modem-pull-out/receive` |
+| Technician tool declarations, field layout (moved from UI-4) | `/tool-declarations` |
 
 ### UI-4 Warehouse (Phase 4)
+
+**Built 2026-11-23.** Tabs Setup, Stock, Serials & reels, Deliveries, Movements, Usage, Recoveries, plus New delivery and New transfer. Deliveries and transfers are entered by scanning or pasting serial numbers, checked through `POST /serials/lookup`; transfers send numbers, not IDs. SUPER_ADMIN works on the tenant picked in the sidebar (`tenantId` on warehouse reads). Usage encoding, the pull-out receipt and technician tool declarations live on the JO and technician screens, so they moved to UI-3.
 
 | Screen | API |
 |---|---|
@@ -101,9 +106,11 @@ Build order follows go-live order: the shell, then everything Cutover A needs, t
 | Materials, units, categories, locations | reference data routes |
 | Serials, reels | `GET /serials`, `/reels` |
 | Deliveries (with documents), transfers, adjustments | `/deliveries` (+ `/files`), `POST /transfers`, `POST /stock-adjustments` (transfers and adjustments are listed through `/stock/movements`) |
-| Usage encoding on a JO, reversal | `/job-orders/:id/usage`, `/usage/reverse` |
-| Pull-out receipt, terminated-subscriber recoveries | `POST /job-orders/:id/modem-pull-out/receive`, `/terminated-subscriber-recoveries` |
-| Tools; technician tool declarations (field layout) | `/tools`, `/tool-declarations` |
+| Usage: one row per job order's usage (filters material, crew, dates, JO or serial, show reversed), lines in a side panel, Undo usage with a required reason | `GET /usages`, `POST /job-orders/:id/usage/reverse` |
+| Terminated-subscriber recoveries | `/terminated-subscriber-recoveries` |
+| Tools (Setup) | `/tools` |
+
+**Decided:** 2026-11-23: BC officers keep no Warehouse access (user decision). They hold TERMINATED_SUBSCRIBERS RC, so their way to record recoveries is a Business center entry in UI-5; until then admins and inventory staff record them in Warehouse → Recoveries. **Open:** Rate limits: `POST /serials/lookup` has its own 600/min limit (global default 120/min). Signed-in callers are tracked per user, so a proxy does not merge them; login is tracked per `req.ip` + login name, and `trust proxy` is not set, so behind a reverse proxy every login shares the proxy's IP part. Decide the proxy setting at deployment.
 
 ### UI-5 Business center (Phase 5)
 
