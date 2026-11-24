@@ -22,7 +22,8 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:generate": "prisma generate",
-    "create-super-admin": "node dist/scripts/create-super-admin.js"
+    "create-super-admin": "node dist/scripts/create-super-admin.js",
+    "seed-sales-catalog": "node dist/scripts/seed-sales-catalog.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

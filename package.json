@@ -6,6 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "dev": "pnpm --parallel --filter @nexus/api --filter @nexus/web run \"/^(start:dev|dev)$/\"",
     "build": "pnpm --filter @nexus/shared build && pnpm --filter @nexus/api build && pnpm --filter @nexus/web build",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",

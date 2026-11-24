@@ -1,0 +1,50 @@
+{
+  "plans": {
+    "FiberX": [
+      "FiberX 1500",
+      "FiberX 2000",
+      "FiberX 2500",
+      "FiberX 3500",
+      "FiberX Time of Day - Day Plan 1699",
+      "FiberX Time of Day - Night Plan 1699",
+      "FiberX Netflix 1558",
+      "FiberX Netflix 1798",
+      "FiberX Netflix 1998",
+      "FiberX Netflix 2298",
+      "Super FiberX Play 1349",
+      "Super FiberX Max 1599",
+      "Super FiberX Prime 2099",
+      "Super FiberX Ultra 2599",
+      "GameChanger EZ 1800",
+      "GameChanger ELITE 5000"
+    ],
+    "Bida": ["BIDA 888", "BIDA 999"],
+    "SME": [
+      "MicroBIZ Max 1299",
+      "MicroBIZ Max 1599",
+      "MicroBIZ Max 1899",
+      "BizMAX 4000",
+      "BizMAX 8000",
+      "BizMAX 12000",
+      "BizMAX 5000 (TOD Boost)",
+      "BizMAX 9000 (TOD Boost)",
+      "BizMAX 13000 (TOD Boost)",
+      "BizMAX 4700 (Static IP)",
+      "BizMAX 8700 (Static IP)",
+      "BizMAX 12700 (Static IP)"
+    ]
+  },
+  "salesSources": [
+    "Viber GC",
+    "Walk-In",
+    "Website",
+    "Inbound Call",
+    "FB Page",
+    "Email",
+    "Sales Agent",
+    "Referral",
+    "Field Sales",
+    "Collection Filing",
+    "Others"
+  ]
+}

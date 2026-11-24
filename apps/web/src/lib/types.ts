@@ -67,6 +67,59 @@ export interface Plan {
   requiredKycKinds: KycKind[];
 }
 
+/** A user as the Users screen sees it (GET /users): no password fields ever leave the API. */
+export interface UserAccount {
+  id: string;
+  tenantId: string | null;
+  role: Role;
+  email: string | null;
+  username: string | null;
+  firstName: string;
+  lastName: string;
+  position: string | null;
+  department: string | null;
+  mobileNumber: string | null;
+  isActive: boolean;
+  mustChangePassword: boolean;
+  lastLoginAt: string | null;
+}
+
+export interface Crew {
+  id: string;
+  name: string;
+  area: string | null;
+  leaderId: string | null;
+  driverId: string | null;
+  isActive: boolean;
+  leader: Person | null;
+  driver: Person | null;
+  members: { user: Person }[];
+}
+
+/** One row of the dispatch board (GET /dispatches?date=): a job order's attempt on that day, with its crew snapshot. */
+export interface DispatchRow {
+  id: string;
+  dispatchedAt: string;
+  sequence: number | null;
+  municipalityGroup: string | null;
+  statusAtEnd: JobOrderStatus | null;
+  remarks: string | null;
+  jobOrder: {
+    id: string;
+    joNumber: string;
+    type: JobOrderType;
+    status: JobOrderStatus;
+    installationSchedule: string | null;
+    serviceCity: string | null;
+    serviceBarangay: string | null;
+    serviceStreet: string | null;
+    customer: { id: string; firstName: string; lastName: string; mobileNumber: string | null; accountNumber: string | null };
+  };
+  crew: { id: string; name: string } | null;
+  leader: Person | null;
+  members: { user: Person }[];
+}
+
 export interface Named {
   id: string;
   name: string;
@@ -100,6 +153,16 @@ export interface JobOrderDetail extends JobOrderSummary {
   serviceCity: string | null;
   serviceBarangay: string | null;
   serviceStreet: string | null;
+  dispatchedAt: string | null;
+  completedAt: string | null;
+  activatedAt: string | null;
+  napCode: string | null;
+  napPortNumber: number | null;
+  modemSerialNumber: string | null;
+  bundleBoxSerialNumber: string | null;
+  convergeJoNumber: string | null;
+  qualityEvaluation: "STANDARD" | "SUBSTANDARD" | null;
+  qualityItems: string[];
 }
 
 export interface StatusHistoryEntry {
