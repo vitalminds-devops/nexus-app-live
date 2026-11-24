@@ -55,7 +55,7 @@ test("saving without the bad rows lands on Movements", async () => {
   await pageA.getByRole("button", { name: "Remove HWTC5A3C1003" }).click();
   await pageA.getByRole("button", { name: "Save transfer" }).click();
   await expect(pageA).toHaveURL(/\/warehouse\/movements$/);
-  await expect(pageA.getByText("Transfer saved")).toBeVisible();
+  await expect(pageA.getByText("Transfer saved", { exact: true })).toBeVisible();
 });
 
 test("a unit moved from another tab is flagged on save", async () => {

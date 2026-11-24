@@ -23,8 +23,9 @@ export default defineConfig({
   webServer: [
     {
       // Never `nest build`: it clears apps/api/dist, which the developer's own API runs from. The build info stays inside .e2e-dist for the same reason.
+      // Uploads from earlier runs are cleared once, before the API starts (its local disk sets up its folders at startup).
       command:
-        "pnpm --filter @nexus/api exec prisma generate && pnpm --filter @nexus/api exec tsc -p tsconfig.build.json --outDir .e2e-dist --tsBuildInfoFile .e2e-dist/tsconfig.build.tsbuildinfo && node apps/api/.e2e-dist/main.js",
+        "node -e \"require('fs').rmSync('apps/api/.e2e-uploads',{recursive:true,force:true})\" && pnpm --filter @nexus/api exec prisma generate && pnpm --filter @nexus/api exec tsc -p tsconfig.build.json --outDir .e2e-dist --tsBuildInfoFile .e2e-dist/tsconfig.build.tsbuildinfo && node apps/api/.e2e-dist/main.js",
       cwd: REPO,
       env: {
         DATABASE_URL: databaseUrl,

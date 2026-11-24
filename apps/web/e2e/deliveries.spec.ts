@@ -37,6 +37,11 @@ test("pasted serials skip blanks and repeats", async () => {
   await page.getByLabel("Paste ONU-HG8145 serials").fill("NEW-001\tAA:00:00:00:00:01\nNEW-002\n\nNEW-001");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(serialRows()).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Remove NEW-002", exact: true })).toBeVisible();
+  const first = serialRows().filter({ has: page.getByRole("button", { name: "Remove NEW-001", exact: true }) });
+  // The MAC after the tab is its own field, not part of the serial.
+  await expect(first.getByText("NEW-001", { exact: true })).toBeVisible();
+  await expect(first.getByText("AA:00:00:00:00:01", { exact: true })).toBeVisible();
   await expect(page.getByRole("status")).toContainText("NEW-001 Scanned twice");
 });
 
@@ -54,7 +59,7 @@ test("saving opens the delivery panel", async () => {
   await page.getByRole("button", { name: "Remove HWTC5A3C1010" }).click();
   await save().click();
   await expect(page).toHaveURL(/\/warehouse\/deliveries\?open=/);
-  await expect(page.getByText("Delivery saved. Attach its documents here.")).toBeVisible();
+  await expect(page.getByText("Delivery saved. Attach its documents here.", { exact: true })).toBeVisible();
   await expect(sheet()).toContainText("NEW-001");
   await expect(sheet()).toContainText("NEW-002");
 });
