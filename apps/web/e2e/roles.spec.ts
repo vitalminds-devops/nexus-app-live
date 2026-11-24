@@ -5,7 +5,9 @@ test.describe.configure({ mode: "serial" });
 captureFailures();
 
 const ROUTES = ["/warehouse", "/warehouse/deliveries", "/warehouse/movements", "/warehouse/serials", "/warehouse/usage", "/warehouse/recoveries", "/warehouse/setup"];
-const ACTION = /^(New delivery|New transfer|Adjust stock|Record recovery|Undo usage|New .+)$/;
+const ACTION = /^(New delivery|New transfer|Adjust stock|Record recovery|Undo usage|New .+|Edit .+)$/;
+
+const TABS = ["Setup", "Stock", "Serials & reels", "Deliveries", "Movements", "Usage", "Recoveries"];
 
 let viewer: Page, dispatch: Page, root: Page, sales: Page;
 
@@ -26,6 +28,7 @@ async function expectNoActions(page: Page, routes: string[]) {
   for (const route of routes) {
     await page.goto(route);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Page not found");
     await expect(page.getByRole("main").getByRole("button", { name: ACTION })).toHaveCount(0);
     await expect(page.getByRole("main").getByRole("link", { name: ACTION })).toHaveCount(0);
   }
@@ -36,12 +39,15 @@ test("viewer: every tab except Setup → Tools, no action buttons", async () => 
   for (const tab of ["Materials", "Units", "Categories", "Locations"]) await expect(viewer.getByRole("tab", { name: tab })).toBeVisible();
   await expect(viewer.getByRole("tab", { name: "Tools" })).toHaveCount(0);
   await expectNoActions(viewer, ROUTES);
+  await viewer.goto("/warehouse");
+  await expect(viewer.getByRole("navigation", { name: "Warehouse" }).getByRole("link")).toHaveText(TABS);
 });
 
 test("dispatch: no Recoveries tab, no warehouse action buttons", async () => {
   await dispatch.goto("/warehouse");
   await expect(warehouseTab(dispatch, "Stock")).toBeVisible();
   await expect(warehouseTab(dispatch, "Recoveries")).toHaveCount(0);
+  await expect(dispatch.getByRole("navigation", { name: "Warehouse" }).getByRole("link")).toHaveText(TABS.filter((t) => t !== "Recoveries"));
   // Undo usage is the one action dispatch has; usage.spec.ts covers it.
   await expectNoActions(
     dispatch,

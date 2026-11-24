@@ -29,15 +29,15 @@ test("click ONU-HG8145: balances, latest movements, serial counts", async () => 
   await page.getByRole("button", { name: "ONU-HG8145" }).click();
   await expect(panel().getByText("Balances by location")).toBeVisible();
   // Balances: ONU 25 at Main warehouse, 3 at Crew Alpha (see the KPI test).
-  const balance = (location: string) => panel().locator("dl > div").filter({ has: page.locator("dt", { hasText: location }) });
-  await expect(balance("Main warehouse")).toContainText("25");
-  await expect(balance("Crew Alpha")).toContainText("3");
+  const balance = (location: string) => panel().locator("dl > div").filter({ has: page.locator("dt", { hasText: location }) }).locator("dd");
+  await expect(balance("Main warehouse")).toHaveText(/^25\s*pc$/);
+  await expect(balance("Crew Alpha")).toHaveText(/^3\s*pc$/);
   await expect(panel().getByText("Latest movements")).toBeVisible();
   await expect(panel().getByRole("listitem").first()).toBeVisible();
   // Seed: usages installed HWTC5A3C1000 and 1001; none defective or pulled out.
-  await expect(panel().getByText("Installed", { exact: true }).locator("..")).toContainText("2");
-  await expect(panel().getByText("Defective", { exact: true }).locator("..")).toContainText("0");
-  await expect(panel().getByText("Pulled out", { exact: true }).locator("..")).toContainText("0");
+  await expect(panel().locator("dl > div").filter({ has: page.locator("dt", { hasText: /^Installed$/ }) }).locator("dd")).toHaveText("2");
+  await expect(panel().locator("dl > div").filter({ has: page.locator("dt", { hasText: /^Defective$/ }) }).locator("dd")).toHaveText("0");
+  await expect(panel().locator("dl > div").filter({ has: page.locator("dt", { hasText: /^Pulled out$/ }) }).locator("dd")).toHaveText("0");
 });
 
 test("Adjust stock: FC-SC-APC at Main warehouse -1 reads 479", async () => {
