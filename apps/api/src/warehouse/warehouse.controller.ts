@@ -66,7 +66,7 @@ export class WarehouseController {
   @Post('job-orders/:id/usage/reverse')
   @HttpCode(200)
   reverseUsage(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReverseUsageDto) {
-    return this.warehouse.reverseUsage(user, id, dto.reason);
+    return this.warehouse.reverseUsage(user, id, dto.reason, dto.usageId);
   }
 
   @Permission('WAREHOUSE', 'R')

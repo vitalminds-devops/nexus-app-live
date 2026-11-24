@@ -111,6 +111,8 @@ export class MovementsQuery extends StockQuery {
 
 export class ReverseUsageDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value)) @IsString() @MinLength(1) @MaxLength(500) reason!: string;
+  /** The usage the caller saw; a different live usage means a stale screen. */
+  @IsOptional() @IsUUID() usageId?: string;
 }
 
 export class UsagesQuery {

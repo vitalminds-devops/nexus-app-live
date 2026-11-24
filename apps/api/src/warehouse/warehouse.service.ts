@@ -312,11 +312,12 @@ export class WarehouseService {
   }
 
   /** Undoes the live usage with reversal movements (never a delete) and frees the JO for a new encoding. */
-  async reverseUsage(user: AuthUser, jobOrderId: string, reason: string) {
+  async reverseUsage(user: AuthUser, jobOrderId: string, reason: string, usageId?: string) {
     const jo = await this.jobOrders.get(user, jobOrderId);
     return this.prisma.$transaction(async (tx) => {
       const usage = await tx.usage.findFirst({ where: { jobOrderId, reversedAt: null } });
       if (!usage) throw new NotFoundException('No encoded materials to reverse');
+      if (usageId && usage.id !== usageId) throw new ConflictException('The usage changed meanwhile; reload and retry');
       const { count } = await tx.usage.updateMany({
         where: { id: usage.id, reversedAt: null },
         data: { reversedAt: new Date(), reversedById: user.id, reversalReason: reason, updatedById: user.id },

@@ -459,6 +459,34 @@ describe('warehouse (Phase 4, 0008)', () => {
       expect(await balance(connector, crewLoc)).toBe(40);
     });
 
+    it('shows a replaced unit as a zero pull-out line, findable by serial, newest usage first', async () => {
+      await stockCrew();
+      const jo1 = await resolvedJo();
+      await resolve(jo1);
+      await post(dispatcher, `/job-orders/${jo1}/usage`, { items: [{ materialId: modem, serialId: await serialId('SN-A') }] }).expect(201);
+      const jo2 = await resolvedJo();
+      await resolve(jo2);
+      const swap = { materialId: modem, serialId: await serialId('SN-B'), oldSerialId: await serialId('SN-A') };
+      await post(dispatcher, `/job-orders/${jo2}/usage`, { items: [swap] }).expect(201);
+
+      const rows = await get(stock, '/usages');
+      expect(rows.map((r: any) => r.jobOrder.id)).toEqual([jo2, jo1]);
+      expect(rows[0].lines).toContainEqual(expect.objectContaining({ type: 'PULL_OUT', quantity: 0, serial: { serialNo: 'SN-A' } }));
+      expect((await get(stock, '/usages?q=sn-a')).map((r: any) => r.jobOrder.id)).toContain(jo2);
+    });
+
+    it('refuses an undo aimed at a usage that is no longer the live one', async () => {
+      const jo = await encoded();
+      const [first] = await get(stock, '/usages');
+      await post(stock, `/job-orders/${jo}/usage/reverse`, { reason: 'Wrong materials', usageId: first.id }).expect(200);
+      await post(dispatcher, `/job-orders/${jo}/usage`, { items: [{ materialId: connector, quantity: 5 }] }).expect(201);
+      await post(stock, `/job-orders/${jo}/usage/reverse`, { reason: 'Stale screen', usageId: first.id }).expect(409);
+      const live = await get(stock, '/usages');
+      expect(live).toHaveLength(1);
+      expect(live[0]).toMatchObject({ reversedAt: null });
+      expect(live[0].id).not.toBe(first.id);
+    });
+
     it('stays in the tenant, needs USAGE read, and a super admin names the tenant', async () => {
       await encoded();
       expect(await get(adminB, '/usages')).toEqual([]);
