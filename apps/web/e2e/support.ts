@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { rmSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { test, type Browser, type BrowserContext, type Page } from "@playwright/test";
@@ -39,8 +39,11 @@ export async function resetAndSeed(): Promise<void> {
   } finally {
     await db.end();
   }
-  // Uploaded files from earlier runs; the API recreates the directory on demand.
-  rmSync(path.join(API_DIR, ".e2e-uploads"), { recursive: true, force: true });
+  // Uploaded files from earlier runs. The running API's local disk (@nestjs/storage) makes its internal
+  // tmp and meta directories only at startup and writes through them, so put them back.
+  const uploads = path.join(API_DIR, ".e2e-uploads");
+  rmSync(uploads, { recursive: true, force: true });
+  for (const dir of ["tmp", "meta"]) mkdirSync(path.join(uploads, ".nest-storage", dir), { recursive: true });
   // Throws on a non-zero exit; the seed's output goes to the test log.
   execFileSync(process.execPath, [path.join(API_DIR, "scripts/seed-warehouse-demo.mjs")], {
     cwd: REPO,
