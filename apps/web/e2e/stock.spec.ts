@@ -1,0 +1,55 @@
+import { expect, test, type Page } from "@playwright/test";
+import { captureFailures, resetAndSeed, signIn } from "./support";
+
+test.describe.configure({ mode: "serial" });
+captureFailures();
+
+let page: Page;
+
+test.beforeAll(async ({ browser }) => {
+  await resetAndSeed();
+  page = await signIn(browser, "inventory");
+});
+
+test.afterAll(async () => {
+  await page?.context().close();
+});
+
+const panel = () => page.locator("main aside");
+
+test("KPI cards: ONU 25 in warehouses, 3 with crews", async () => {
+  await page.goto("/warehouse");
+  // Seed: 30 delivered, 5 transferred to Crew Alpha, 2 installed by usages (1002 was reversed back to Crew Alpha).
+  await expect(page.locator('[data-slot="card"]', { hasText: "In warehouses" })).toContainText("25");
+  await expect(page.locator('[data-slot="card"]', { hasText: "With crews" })).toContainText("3");
+});
+
+test("click ONU-HG8145: balances, latest movements, serial counts", async () => {
+  await page.getByRole("button", { name: "ONU-HG8145" }).click();
+  await expect(panel().getByText("Balances by location")).toBeVisible();
+  // Balances: ONU 25 at Main warehouse, 3 at Crew Alpha (see the KPI test).
+  const balance = (location: string) => panel().locator("dl > div").filter({ has: page.locator("dt", { hasText: location }) });
+  await expect(balance("Main warehouse")).toContainText("25");
+  await expect(balance("Crew Alpha")).toContainText("3");
+  await expect(panel().getByText("Latest movements")).toBeVisible();
+  await expect(panel().getByRole("listitem").first()).toBeVisible();
+  // Seed: usages installed HWTC5A3C1000 and 1001; none defective or pulled out.
+  await expect(panel().getByText("Installed", { exact: true }).locator("..")).toContainText("2");
+  await expect(panel().getByText("Defective", { exact: true }).locator("..")).toContainText("0");
+  await expect(panel().getByText("Pulled out", { exact: true }).locator("..")).toContainText("0");
+});
+
+test("Adjust stock: FC-SC-APC at Main warehouse -1 reads 479", async () => {
+  await page.getByRole("button", { name: "Adjust stock" }).click();
+  const dialog = page.getByRole("dialog");
+  const value = await dialog.getByRole("option", { name: /^FC-SC-APC/ }).getAttribute("value");
+  await dialog.getByLabel("Material").selectOption(value!);
+  await dialog.getByLabel("Location").selectOption({ label: "Main warehouse" });
+  await dialog.getByLabel(/^Change/).fill("-1");
+  await dialog.getByLabel("Reason").fill("Count correction");
+  await dialog.getByRole("button", { name: "Adjust stock" }).click();
+  await dialog.getByRole("button", { name: "Confirm adjustment" }).click();
+  await expect(dialog).toBeHidden();
+  // Seed: 500 delivered, 20 transferred to Crew Alpha: 480 at Main warehouse; the adjustment makes 479.
+  await expect(page.getByRole("row", { name: /FC-SC-APC/ }).getByRole("cell").nth(2)).toContainText("479");
+});
