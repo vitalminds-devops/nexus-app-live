@@ -1,7 +1,7 @@
 "use client";
 
 // Warehouse response shapes and data hooks (UI-4). Field names follow the API.
-import type { LocationType, MaterialKind, MovementType, SerialStatus, TransferRejection } from "@nexus/shared";
+import type { JobOrderType, LocationType, MaterialKind, MovementType, SerialStatus, TransferRejection } from "@nexus/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { api, ApiError } from "./api";
@@ -144,6 +144,27 @@ export interface Balance {
   updatedAt: string;
   material: { code: string; description: string; kind: MaterialKind };
   location: { name: string; type: LocationType };
+}
+
+/** `GET /usages`: one job order's encoded usage with its stock lines (USAGE out, PULL_OUT for a replaced modem). */
+export interface Usage {
+  id: string;
+  createdAt: string;
+  remarks: string | null;
+  reversedAt: string | null;
+  reversalReason: string | null;
+  jobOrder: { id: string; joNumber: string; type: JobOrderType; customer: { firstName: string; lastName: string; accountNumber: string | null } };
+  location: { name: string };
+  createdBy: Name;
+  reversedBy: Name | null;
+  lines: {
+    id: string;
+    type: "USAGE" | "PULL_OUT";
+    quantity: number;
+    material: { code: string; description: string; unit: { name: string } };
+    serial: { serialNo: string } | null;
+    reel: { reelNo: string } | null;
+  }[];
 }
 
 type Params = Record<string, string | number | boolean | null | undefined>;

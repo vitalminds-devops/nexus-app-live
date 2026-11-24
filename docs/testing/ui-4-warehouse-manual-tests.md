@@ -85,6 +85,25 @@ Sample data (tenant "Demo MSP"):
 - [ ] The list loads.
 - [ ] Recording one needs a serial that is **installed** (usage encoded on a job order). The seed has none, so test this on data with an installed unit: pick the customer, type the serial, pick the receiving location, save. The row appears, and the serial shows "Terminated" on Serials & reels.
 
+### Usage
+The seed has no job orders. To get usages, with the API on 3100, from a small Node script (log in with `POST /auth/login`, `{ login, password }`):
+1. As `admin`: `POST /users` a `TECHNICIAN`; as `dispatch`: `POST /crews` `{ name: "Crew Alpha", leaderId, memberIds: [leaderId], stockLocationId: <Crew Alpha location> }`.
+2. As `inventory`: transfer some FC-SC-APC to Crew Alpha (`POST /transfers`, `remarks` required).
+3. Per usage: as `admin` `POST /customers`; as `dispatch` `POST /job-orders` `{ type: "REPAIR", customerId }`, then `POST /job-orders/:id/transitions` `{ to: "DISPATCHED", crewId }` and `{ to: "RESOLVED", accountNumber: <unique>, completedAt: <a minute from now> }`; then `POST /job-orders/:id/usage` `{ items: [{ materialId: ONU, serialId: <HWTC5A3C1000's id from GET /serials?serialNo=> }, { materialId: FC-SC-APC, quantity: 2 }] }`.
+4. Make three; reverse one with `POST /job-orders/:id/usage/reverse` `{ reason: "Encoded on the wrong job order" }`.
+
+Login is rate-limited: reuse tokens, and wait if you get 429.
+
+- [ ] The tab sits between Movements and Recoveries. Rows show date, JO number with "Repair" below, customer with account no., crew, "2 materials · 1 serial", encoded by.
+- [ ] Pick FC-SC-APC and search `hwtc5a3c1000` (lowercase): one row, an extra "FC-SC-APC" column reading "2 pc". Reload: both filters survive.
+- [ ] Clicking the JO number opens the job order sheet in place.
+- [ ] Clicking the date opens the side panel: one line per material (serial in mono, unsigned quantity with unit), crew, remarks, encoded by and when.
+- [ ] "Show reversed": the reversed usage appears with a "Reversed" badge in a Status column; its panel reads "Reversed by … on …: <reason>" and has no Undo button.
+- [ ] Undo usage on a live one: the dialog reads "Return 2 materials to Crew Alpha and reopen <JO> for encoding?", focus is on that sentence, the confirm stays disabled with "A reason is required." until a reason is typed. Confirm: toast "Usage undone. Items returned to Crew Alpha.", the panel stays open showing Reversed with your name and reason.
+- [ ] Error: open Undo on a live usage, reverse it through the API meanwhile, then confirm: the dialog shows "No encoded materials to reverse" and keeps the reason.
+- [ ] `dispatch` sees the Usage tab; `viewer` sees it without the Undo button.
+- [ ] 375 px: Date, Job order, Customer, Used stay (Crew, Encoded by, Status hidden); the panel opens full width with its own Close button.
+
 ## 3. Roles
 
 - [ ] `viewer`: every tab except Setup → Tools; no action buttons.

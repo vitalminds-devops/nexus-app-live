@@ -106,6 +106,7 @@ Build order follows go-live order: the shell, then everything Cutover A needs, t
 | Materials, units, categories, locations | reference data routes |
 | Serials, reels | `GET /serials`, `/reels` |
 | Deliveries (with documents), transfers, adjustments | `/deliveries` (+ `/files`), `POST /transfers`, `POST /stock-adjustments` (transfers and adjustments are listed through `/stock/movements`) |
+| Usage: one row per job order's usage (filters material, crew, dates, JO or serial, show reversed), lines in a side panel, Undo usage with a required reason | `GET /usages`, `POST /job-orders/:id/usage/reverse` |
 | Terminated-subscriber recoveries | `/terminated-subscriber-recoveries` |
 | Tools (Setup) | `/tools` |
 

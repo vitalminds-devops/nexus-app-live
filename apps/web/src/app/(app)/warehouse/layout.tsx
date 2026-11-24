@@ -20,6 +20,7 @@ export default function WarehouseLayout({ children }: { children: ReactNode }) {
     { href: "/warehouse/serials", label: "Serials & reels" },
     { href: "/warehouse/deliveries", label: "Deliveries" },
     { href: "/warehouse/movements", label: "Movements" },
+    ...(can(me, "USAGE", "R") ? [{ href: "/warehouse/usage", label: "Usage" }] : []),
     ...(can(me, "TERMINATED_SUBSCRIBERS", "R") ? [{ href: "/warehouse/recoveries", label: "Recoveries" }] : []),
   ];
   const item = navItem("/warehouse");
