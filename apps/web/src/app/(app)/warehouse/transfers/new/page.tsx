@@ -136,7 +136,21 @@ export default function NewTransferPage() {
     if (kind === "REEL") return i.reels.length > 0 && i.reels.length <= MAX_REELS;
     return whole(i.quantity);
   };
-  const valid = !!from && !!to && from !== to && !!remarks.trim() && items.length > 0 && items.length <= MAX_ITEMS && items.every(itemValid);
+  // First thing standing between the user and Save, said next to the button.
+  const blocker = !from
+    ? "Pick where the stock comes from to save."
+    : !to || from === to
+      ? "Pick where the stock goes to save."
+      : !remarks.trim()
+        ? "Add remarks to save."
+        : items.length === 0
+          ? "Add a material to save."
+          : items.length > MAX_ITEMS
+            ? `Keep it to ${MAX_ITEMS} materials to save.`
+            : !items.every(itemValid)
+              ? "Give every material its serials, reels or quantity to save."
+              : null;
+  const valid = !blocker;
 
   // Final guard: one item per material, so a serial is never sent twice.
   const merged = () => {
@@ -309,6 +323,11 @@ export default function NewTransferPage() {
         </Card>
 
         <div className="flex flex-wrap items-center justify-end gap-3">
+          {blocker && (
+            <p className="mr-auto text-sm text-muted-foreground" aria-live="polite">
+              {blocker}
+            </p>
+          )}
           <Button variant="outline" asChild>
             <Link href="/warehouse/movements">Cancel</Link>
           </Button>

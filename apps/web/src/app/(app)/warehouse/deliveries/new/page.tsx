@@ -100,7 +100,21 @@ export default function NewDeliveryPage() {
     recheck.current = false;
     document.querySelector("[data-problem]")?.scrollIntoView({ block: "nearest" });
   }, [checking]);
-  const valid = !!locationId && !!deliveryDate && items.length > 0 && items.length <= MAX_ITEMS && items.every((i) => itemValid(i, kindOf(i)));
+  // First thing standing between the user and Save, said next to the button.
+  const blocker = !locationId
+    ? "Pick a location to save."
+    : !deliveryDate
+      ? "Pick a delivery date to save."
+      : items.length === 0
+        ? "Add a material to save."
+        : items.length > MAX_ITEMS
+          ? `Keep it to ${MAX_ITEMS} materials to save.`
+          : !items.every((i) => itemValid(i, kindOf(i)))
+            ? "Give every material its serials, reels or quantity to save."
+            : problems
+              ? "Remove the flagged serials to save."
+              : null;
+  const valid = !blocker;
 
   const save = useMutation({
     mutationFn: () => {
@@ -226,11 +240,15 @@ export default function NewDeliveryPage() {
         </Card>
 
         <div className="flex flex-wrap items-center justify-end gap-3">
-          {problems && <p className="mr-auto text-sm text-destructive">Remove the flagged serials to save.</p>}
+          {blocker && (
+            <p className={`mr-auto text-sm ${problems ? "text-destructive" : "text-muted-foreground"}`} aria-live="polite">
+              {blocker}
+            </p>
+          )}
           <Button variant="outline" asChild>
             <Link href="/warehouse/deliveries">Cancel</Link>
           </Button>
-          <Button type="submit" disabled={!valid || problems || checking || save.isPending}>
+          <Button type="submit" disabled={!valid || checking || save.isPending}>
             {save.isPending ? "Saving…" : checking ? "Checking serials…" : "Save delivery"}
           </Button>
         </div>
