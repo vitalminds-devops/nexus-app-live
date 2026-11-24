@@ -18,3 +18,8 @@ uploads/
 .claude
 .windsurf
 skills-lock.json
+# Browser tests (Playwright)
+apps/web/playwright-report/
+apps/web/test-results/
+apps/api/.e2e-dist/
+apps/api/.e2e-uploads/

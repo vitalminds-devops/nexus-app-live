@@ -11,6 +11,7 @@
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "test:e2e": "pnpm --filter @nexus/api test:e2e"
+    "test:e2e": "pnpm --filter @nexus/api test:e2e",
+    "test:browser": "pnpm --filter @nexus/web test:browser"
   }
 }
