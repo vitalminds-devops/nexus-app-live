@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A read-only Usage tab in Warehouse listing what each job order used, by crew, backed by a new `GET /usages` list.
+**Goal:** A Usage tab in Warehouse listing what each job order used, by crew, backed by a new `GET /usages` list.
 
 **Architecture:** One new service method + route in the existing warehouse module (Prisma `findMany` on `usages` with its job order, location, people and its `USAGE`/`PULL_OUT` movements as lines). One new web page under `app/(app)/warehouse/usage/` built from the existing warehouse parts, plus a tab entry.
 
@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Read-only: no encode, reverse or edit actions on the tab.
+- The only action on the tab is Undo usage (whole usage, reason required, items back where they came from); no encode or edit.
 - Permission module `USAGE`, action `R`; tenant scope via `tenantRead(user, q.tenantId)` (SUPER_ADMIN must send `tenantId`).
 - Never sum quantities across different materials' units; no totals, cost or export.
 - Follow the warehouse screens' patterns: `useWarehouseQuery`, `useRefs`, `Qty`, `LoadError`, `MaterialLocationFilters`, `CursorPager`/`useCursor`/`PAGE_SIZE`, `StatusBadge`, filters in the URL (as `movements/page.tsx`), every query has an error state with Retry, clickable rows hold a real button.
@@ -129,14 +129,48 @@ git commit -m "feat(api): read-only usage list for the warehouse"
 
 ---
 
-### Task 2: Usage page and tab
+### Task 2: Undo usage keeps a reason
+
+**Files:**
+- Create: a migration via `pnpm --filter @nexus/api db:migrate --name usage_reversal_reason` (dev DB only; never `db push`)
+- Modify: `apps/api/prisma/schema.prisma` (`model Usage`: `reversalReason String? @map("reversal_reason")`)
+- Modify: `apps/api/src/warehouse/warehouse.dto.ts` (`ReverseUsageDto { @IsString() @Transform(trim) @MinLength(1) @MaxLength(500) reason!: string }`), `warehouse.controller.ts` (`reverseUsage` takes `@Body() dto: ReverseUsageDto`), `warehouse.service.ts` (`reverseUsage(user, jobOrderId, reason)` stores `reversalReason` in the same `updateMany` that sets `reversedAt`)
+- Test: `apps/api/test/warehouse.e2e-spec.ts` — the four existing `/usage/reverse` calls (lines ~214, 218, 241, 272) send `{ reason: 'Wrong materials' }`
+
+**Interfaces:**
+- Produces: `POST /job-orders/:id/usage/reverse` body `{ reason: string }` (required, 1–500 after trim). `usages` rows (list from Task 1 and `GET /job-orders/:id/usage`) carry `reversalReason: string | null`.
+
+- [ ] **Step 1: Failing tests** in `describe('usage list', …)`:
+
+```ts
+it('undo needs a reason and keeps it on the usage', async () => {
+  const jo = await encoded();
+  await post(dispatcher, `/job-orders/${jo}/usage/reverse`, {}).expect(400);
+  await post(dispatcher, `/job-orders/${jo}/usage/reverse`, { reason: '   ' }).expect(400);
+  await post(viewer, `/job-orders/${jo}/usage/reverse`, { reason: 'x' }).expect(403);
+  await post(stock, `/job-orders/${jo}/usage/reverse`, { reason: ' Wrong job order ' }).expect(200);
+  const [u] = await get(stock, '/usages?includeReversed=true');
+  expect(u.reversalReason).toBe('Wrong job order');
+  expect(await balance(connector, crewLoc)).toBe(40); // 5 used, back where they came from
+});
+```
+
+(Adjust the balance to the fixture's crew connector count before usage if `stockCrew` differs; the point is the quantity returns to `crewLoc`.)
+- [ ] **Step 2: Run** the e2e command: FAIL (400 not returned / `reversalReason` undefined).
+- [ ] **Step 3: Implement** the schema field + migration, DTO, controller and service changes above; update the four existing calls.
+- [ ] **Step 4: Run** the e2e file, then the full e2e suite: PASS.
+- [ ] **Step 5: Commit** `feat(api): undoing a usage requires and keeps a reason`.
+
+---
+
+### Task 3: Usage page and tab
 
 **Files:**
 - Create: `apps/web/src/app/(app)/warehouse/usage/page.tsx`
 - Modify: `apps/web/src/lib/warehouse.ts` (type `Usage` mirroring Task 1's row), `apps/web/src/app/(app)/warehouse/layout.tsx` (tab), `docs/plan/WEB-UI.md`, `docs/plan/MIGRATION-PLAN.md`
 
 **Interfaces:**
-- Consumes: `GET /usages` (Task 1); `JobOrderSheet({ id, onClose })` from `@/components/job-order-sheet` (controller ruling: the Job orders page from main opens a JO only through local state, so the Usage page opens the same `JobOrderSheet` in place when the JO number is clicked); `JOB_ORDER_TYPE_LABEL` from `@nexus/shared`.
+- Consumes: `GET /usages` (Task 1), `POST /job-orders/:id/usage/reverse` with `{ reason }` (Task 2); `JobOrderSheet({ id, onClose })` from `@/components/job-order-sheet` (controller ruling: the Job orders page from main opens a JO only through local state, so the Usage page opens the same `JobOrderSheet` in place when the JO number is clicked); `JOB_ORDER_TYPE_LABEL` from `@nexus/shared`.
 
 - [ ] **Step 1: Tab.** In `layout.tsx`, insert `...(can(me, "USAGE", "R") ? [{ href: "/warehouse/usage", label: "Usage" }] : [])` between Movements and Recoveries.
 - [ ] **Step 2: Page** per the spec's Web section:
@@ -144,14 +178,16 @@ git commit -m "feat(api): read-only usage list for the warehouse"
   - Filters in the URL (`materialId`, `locationId`, `from`, `to`, `q`, `reversed=1`): `MaterialLocationFilters` (location = crew), two `<input type="date">` (from, to), a search input "Search JO or serial…" (debounced with `useDeferredValue`), a "Show reversed" checkbox; any change resets the cursor.
   - Table columns exactly: Date (`dateTime(createdAt, me.tenant?.timezone)`) · Job order (button showing `joNumber`, `JOB_ORDER_TYPE_LABEL[type]` below in muted text; click opens `JobOrderSheet`) · Customer (name, `accountNumber` below muted, "—" if none) · Crew (`location.name`) · Used (`"{n} material(s) · {m} serial(s)"` counting distinct materials among `USAGE` lines and lines with a serial; omit the serial part when 0) · Encoded by · Status (`StatusBadge tone="neutral"` "Reversed", column only when Show reversed is on). With a material filter, an extra column after Used headed by that material's code: its `USAGE` lines' `Qty` (unsigned, unit) plus serial/reel numbers in `font-mono text-[13px]`.
   - Row click (button in the Date cell, `aria-current` on the selected row) opens a side panel (360 px; sheet below 1024 px via `useIsLarge`, `data-[side=right]:w-full data-[side=right]:sm:max-w-md`, `showCloseButton={false}` with its own Close button, as the Stock page): lines as material · serial/reel (mono) · `Qty`; a `PULL_OUT` line reads "Replaced {serialNo}, returned as defective"; then remarks, encoded by + `dateTime`, reversed by + `dateTime` when reversed.
+  - **Undo usage** (Task 2's API): at the bottom of the side panel, an outline button "Undo usage" shown when `!reversedAt && can(me, "USAGE", "U")`. It opens a `Dialog`: text "Return {n} material(s) to {location.name} and reopen {joNumber} for encoding?", a required "Reason" textarea (1–500, trimmed; a hint when empty or over), Cancel and a destructive "Undo usage" confirm button (its own element with a different `key`, focus moves to the dialog text). It POSTs `/job-orders/{jobOrder.id}/usage/reverse` with `{ reason }`; on success invalidate `/usages`, `/stock/summary`, `/stock/balances`, `/stock/movements`, `/serials`, `/reels`, close the dialog, toast "Usage undone. Items returned to {location.name}.", keep the panel open showing it Reversed; on error show the API message in the dialog and keep the reason.
+  - A reversed usage's panel shows "Reversed by {name} on {dateTime}: {reversalReason}".
   - Below 768 px hide Crew, Encoded by, Status (`hidden md:table-cell`).
   - `CursorPager`, `LoadError` with Retry, skeleton rows, empty states ("No usage recorded yet." / "No usage matches these filters.").
-- [ ] **Step 3: Docs.** `WEB-UI.md` UI-4: add the Usage tab row (`GET /usages`). `MIGRATION-PLAN.md` Phase 4 status: "2026-11-24: Usage tab (read-only) and `GET /usages`."
+- [ ] **Step 3: Docs.** `WEB-UI.md` UI-4: add the Usage tab row (`GET /usages`). `MIGRATION-PLAN.md` Phase 4 status: "2026-11-24: Usage tab with undo, `GET /usages`, reversal reason."
 - [ ] **Step 4: Verify.** `pnpm --filter @nexus/web lint && pnpm --filter @nexus/web typecheck && pnpm --filter @nexus/web build` pass. In the browser (docs/testing/ui-4-warehouse-manual-tests.md setup; you need one encoded usage — encode one with the API on a resolved job order): the row shows; filters narrow it and survive a reload; clicking the JO opens the job order sheet; the side panel lists the lines; "Show reversed" shows a reversed one with its badge; `dispatch` sees the tab, a sales role doesn't reach `/warehouse`; 375 px keeps Date/JO/Customer/Used.
 - [ ] **Step 5: Add a Usage section to `docs/testing/ui-4-warehouse-manual-tests.md`** with the checks from Step 4.
 - [ ] **Step 6: Commit**
 
 ```bash
 git add apps/web/src docs
-git commit -m "feat(web): read-only Usage tab in Warehouse"
+git commit -m "feat(web): Usage tab in Warehouse with undo"
 ```
