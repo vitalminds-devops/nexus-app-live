@@ -15,6 +15,7 @@ import {
   SerialLookupDto,
   SerialsQuery,
   StockQuery,
+  UsagesQuery,
 } from './warehouse.dto.js';
 import { WarehouseService } from './warehouse.service.js';
 
@@ -52,6 +53,12 @@ export class WarehouseController {
   @Get('job-orders/:id/usage')
   usage(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.warehouse.usage(user, id);
+  }
+
+  @Permission('USAGE', 'R')
+  @Get('usages')
+  usages(@CurrentUser() user: AuthUser, @Query() q: UsagesQuery) {
+    return this.warehouse.usages(user, q);
   }
 
   @Permission('USAGE', 'U')

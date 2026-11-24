@@ -6,6 +6,7 @@ import {
   ArrayUnique,
   IsDate,
   IsIn,
+  IsBoolean,
   IsInt,
   IsOptional,
   IsString,
@@ -106,6 +107,19 @@ export class MovementsQuery extends StockQuery {
   /** Keyset cursor: the last id of the previous page (ids are time-ordered UUID v7). */
   @IsOptional() @IsUUID() after?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) limit?: number;
+}
+
+export class UsagesQuery {
+  @IsOptional() @IsUUID() materialId?: string;
+  @IsOptional() @IsUUID() locationId?: string;
+  @IsOptional() @Matches(DAY) from?: string;
+  @IsOptional() @Matches(DAY) to?: string;
+  /** Job order number or serial number, any case. */
+  @IsOptional() @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value)) @IsString() @MaxLength(100) q?: string;
+  @IsOptional() @Transform(({ value }) => value === 'true' || value === true) @IsBoolean() includeReversed?: boolean;
+  @IsOptional() @IsUUID() after?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200) limit?: number;
+  @IsOptional() @IsUUID() tenantId?: string;
 }
 
 export class SerialsQuery extends MovementsQuery {

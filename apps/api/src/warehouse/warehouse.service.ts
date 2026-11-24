@@ -22,6 +22,7 @@ import type {
   SerialLookupDto,
   SerialsQuery,
   StockQuery,
+  UsagesQuery,
 } from './warehouse.dto.js';
 
 /** 0002/Inventory W7: materials are encoded once the field work is done. */
@@ -239,6 +240,74 @@ export class WarehouseService {
       orderBy: { id: 'asc' },
     });
     return usages.map((u) => ({ ...u, movements: movements.filter((m) => m.sourceId === u.id) }));
+  }
+
+  /** Encoded materials across job orders, newest first; from/to are tenant-local days. */
+  async usages(user: AuthUser, q: UsagesQuery) {
+    const scope = tenantRead(user, q.tenantId);
+    const where: Prisma.UsageWhereInput[] = [scope];
+    if (!q.includeReversed) where.push({ reversedAt: null });
+    if (q.locationId) where.push({ locationId: q.locationId });
+    if (q.after) where.push({ id: { lt: q.after } });
+    if (q.from || q.to) {
+      const [start, end] = await Promise.all([
+        q.from ? this.localMidnight(scope.tenantId, q.from, 0) : undefined,
+        q.to ? this.localMidnight(scope.tenantId, q.to, 1) : undefined,
+      ]);
+      where.push({ createdAt: { gte: start, lt: end } });
+    }
+    const lineOf = (extra: Prisma.StockMovementWhereInput) =>
+      this.prisma.stockMovement
+        .findMany({ where: { ...scope, sourceType: 'USAGE', type: { in: ['USAGE', 'PULL_OUT'] }, ...extra }, select: { sourceId: true } })
+        .then((r) => r.map((m) => m.sourceId));
+    if (q.materialId) where.push({ id: { in: await lineOf({ materialId: q.materialId }) } });
+    if (q.q) {
+      where.push({
+        OR: [
+          { jobOrder: { joNumber: { contains: q.q, mode: 'insensitive' } } },
+          { id: { in: await lineOf({ serial: { serialNo: { equals: q.q, mode: 'insensitive' } } }) } },
+        ],
+      });
+    }
+    const usages = await this.prisma.usage.findMany({
+      where: { AND: where },
+      include: {
+        jobOrder: { select: { id: true, joNumber: true, type: true, customer: { select: { firstName: true, lastName: true, accountNumber: true } } } },
+        location: { select: { name: true } },
+        createdBy: NAME,
+        reversedBy: NAME,
+      },
+      orderBy: { id: 'desc' },
+      take: Math.min(q.limit ?? 25, 200),
+    });
+    const movements = await this.prisma.stockMovement.findMany({
+      where: { sourceType: 'USAGE', sourceId: { in: usages.map((u) => u.id) }, type: { in: ['USAGE', 'PULL_OUT'] } },
+      include: {
+        material: { select: { code: true, description: true, unit: { select: { name: true } } } },
+        serial: { select: { serialNo: true } },
+        reel: { select: { reelNo: true } },
+      },
+      orderBy: { id: 'asc' },
+    });
+    return usages.map((u) => ({
+      id: u.id,
+      createdAt: u.createdAt,
+      remarks: u.remarks,
+      reversedAt: u.reversedAt,
+      jobOrder: u.jobOrder,
+      location: u.location,
+      createdBy: u.createdBy,
+      reversedBy: u.reversedBy,
+      lines: movements
+        .filter((m) => m.sourceId === u.id)
+        .map((m) => ({ id: m.id, type: m.type, quantity: m.quantity, material: m.material, serial: m.serial, reel: m.reel })),
+    }));
+  }
+
+  private async localMidnight(tenantId: string, day: string, plusDays: number) {
+    const [r] = await this.prisma.$queryRaw<{ t: Date }[]>`
+      SELECT ((${day}::date + ${plusDays}::int)::timestamp AT TIME ZONE t.timezone) AS t FROM tenants t WHERE t.id = ${tenantId}::uuid`;
+    return r?.t;
   }
 
   /** Undoes the live usage with reversal movements (never a delete) and frees the JO for a new encoding. */

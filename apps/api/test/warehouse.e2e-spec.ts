@@ -391,4 +391,66 @@ describe('warehouse (Phase 4, 0008)', () => {
       for (let i = 0; i < 130; i++) await post(scanner, '/serials/lookup', { serialNos: [`SN-${i}`] }).expect(200);
     });
   });
+
+  describe('usage list', () => {
+    async function encoded() {
+      await stockCrew();
+      const jo = await resolvedJo();
+      await resolve(jo);
+      await post(dispatcher, `/job-orders/${jo}/usage`, { items: [
+        { materialId: modem, serialId: await serialId('SN-A') },
+        { materialId: cable, reelId: await reelId(), meters: 30 },
+        { materialId: connector, quantity: 5 },
+      ] }).expect(201);
+      return jo;
+    }
+
+    it('lists usages newest first with job order, customer, crew, people and lines', async () => {
+      const jo = await encoded();
+      const [u] = await get(stock, '/usages');
+      expect(u.jobOrder).toMatchObject({ id: jo, customer: { firstName: 'Wa', lastName: 'Rehouse' } });
+      expect(u.location.name).toBe('Crew 1 van');
+      expect(u.createdBy.firstName).toEqual(expect.any(String));
+      expect(u.lines.map((l: any) => [l.material.code, l.quantity, l.serial?.serialNo ?? l.reel?.reelNo ?? null]).sort())
+        .toEqual([['DROP-1', -30, 'R-1'], ['FC-1', -5, null], ['ONU-1', -1, 'SN-A']].sort());
+    });
+
+    it('filters by material (whole row kept), crew and q (JO number or serial, any case)', async () => {
+      const jo = await encoded();
+      const joNumber = (await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo } })).joNumber;
+      expect((await get(stock, `/usages?materialId=${connector}`))[0].lines).toHaveLength(3);
+      expect(await get(stock, `/usages?locationId=${main}`)).toEqual([]);
+      expect(await get(stock, `/usages?q=sn-a`)).toHaveLength(1);
+      expect(await get(stock, `/usages?q=${joNumber.toLowerCase().slice(0, 8)}`)).toHaveLength(1);
+      expect(await get(stock, `/usages?q=NOPE`)).toEqual([]);
+    });
+
+    it('hides reversed usages by default; lines exclude reversal movements', async () => {
+      const jo = await encoded();
+      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, {}).expect(200);
+      expect(await get(stock, '/usages')).toEqual([]);
+      const [u] = await get(stock, '/usages?includeReversed=true');
+      expect(u.reversedAt).not.toBeNull();
+      expect(u.reversedBy.firstName).toEqual(expect.any(String));
+      expect(u.lines).toHaveLength(3);
+    });
+
+    it('from/to use the tenant timezone', async () => {
+      await encoded();
+      // Asia/Manila is UTC+8: 23:30 UTC on Nov 23 is Nov 24 local.
+      await prisma.usage.updateMany({ data: { createdAt: new Date('2026-11-23T23:30:00Z') } });
+      await prisma.tenant.updateMany({ data: { timezone: 'Asia/Manila' } });
+      expect(await get(stock, '/usages?from=2026-11-24&to=2026-11-24')).toHaveLength(1);
+      expect(await get(stock, '/usages?from=2026-11-23&to=2026-11-23')).toEqual([]);
+    });
+
+    it('stays in the tenant, needs USAGE read, and a super admin names the tenant', async () => {
+      await encoded();
+      expect(await get(adminB, '/usages')).toEqual([]);
+      await http().get('/usages').set('Authorization', root).expect(400);
+      expect(await get(root, `/usages?tenantId=${tenantA}`)).toHaveLength(1);
+      const agent = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'SALES_AGENT' }));
+      await http().get('/usages').set('Authorization', agent).expect(403);
+    });
+  });
 });
