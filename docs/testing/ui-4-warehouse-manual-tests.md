@@ -32,12 +32,19 @@ Open http://localhost:3101. Password for every user: `Correct-horse-9`.
 | `dispatch` | Dispatch (read-only, no Recoveries) |
 | `admin` | Admin |
 | `root` | Super admin (pick "Demo MSP" in the sidebar) |
+| `tech` | Technician (leader of Crew Alpha; not used in these checks) |
 
 Sample data (tenant "Demo MSP"):
 - Materials: ONU-HG8145 (serialized, pc), FDC-1C (reel, m), FC-SC-APC (bulk, pc).
 - Locations: Main warehouse (warehouse), Crew Alpha (crew).
 - One delivery into Main warehouse: 30 ONU serials `HWTC5A3C1000` to `HWTC5A3C101D` with MACs, reel `R-0001` of 2,000 m, 500 connectors.
-- One transfer of the first 5 serials (`HWTC5A3C1000` to `HWTC5A3C1004`) to Crew Alpha.
+- One transfer of the first 5 serials (`HWTC5A3C1000` to `HWTC5A3C1004`) to Crew Alpha, and 20 connectors to Crew Alpha.
+- Three repair job orders done by Crew Alpha, each with usage encoded (1 ONU + 2 connectors):
+  - **Maria Dela Cruz**: modem `HWTC5A3C1000`, installed.
+  - **Jose Rizal**: modem `HWTC5A3C1001`, installed.
+  - **Lena Bautista**: usage already undone, reason "Encoded on the wrong job order".
+
+The seed only adds what is missing, so re-running it is safe. After `pnpm test:e2e` (which wipes the test database) just run it again.
 
 ## 2. As `inventory`
 
@@ -81,28 +88,26 @@ Sample data (tenant "Demo MSP"):
 - [ ] Deactivate it: gone from Stock and pickers; "Show inactive" brings it back.
 - [ ] A duplicate name shows the API's error message.
 
-### Recoveries
-- [ ] The list loads.
-- [ ] Recording one needs a serial that is **installed** (usage encoded on a job order). The seed has none, so test this on data with an installed unit: pick the customer, type the serial, pick the receiving location, save. The row appears, and the serial shows "Terminated" on Serials & reels.
-
 ### Usage
-The seed has no job orders. To get usages, with the API on 3100, from a small Node script (log in with `POST /auth/login`, `{ login, password }`):
-1. As `admin`: `POST /users` a `TECHNICIAN`; as `dispatch`: `POST /crews` `{ name: "Crew Alpha", leaderId, memberIds: [leaderId], stockLocationId: <Crew Alpha location> }`.
-2. As `inventory`: transfer some FC-SC-APC to Crew Alpha (`POST /transfers`, `remarks` required).
-3. Per usage: as `admin` `POST /customers`; as `dispatch` `POST /job-orders` `{ type: "REPAIR", customerId }`, then `POST /job-orders/:id/transitions` `{ to: "DISPATCHED", crewId }` and `{ to: "RESOLVED", accountNumber: <unique>, completedAt: <a minute from now> }`; then `POST /job-orders/:id/usage` `{ items: [{ materialId: ONU, serialId: <HWTC5A3C1000's id from GET /serials?serialNo=> }, { materialId: FC-SC-APC, quantity: 2 }] }`.
-4. Make three; reverse one with `POST /job-orders/:id/usage/reverse` `{ reason: "Encoded on the wrong job order" }`.
+Do these before Recoveries (the recovery check changes Maria's modem).
+- [ ] The Usage tab sits between Movements and Recoveries. Two rows: Maria Dela Cruz and Jose Rizal, each "Repair" under the JO number, account no. under the name, crew "Crew Alpha", "2 materials · 1 serial", encoded by Dina Cruz.
+- [ ] Pick FC-SC-APC and search `hwtc5a3c1000` (lowercase): only Maria's row, with an extra "FC-SC-APC" column reading "2 pc". Reload: both filters survive. Clear them.
+- [ ] Click a JO number: the job order opens in a panel, without leaving the page.
+- [ ] Click a date: the side panel lists the ONU with its serial and "1 pc", the connectors with "2 pc", then encoded by and when.
+- [ ] Tick "Show reversed": Lena Bautista's row appears with a "Reversed" badge; her panel reads "Reversed by Dina Cruz on …: Encoded on the wrong job order" and has no Undo button.
+- [ ] Open Jose Rizal's panel → **Undo usage**. The dialog reads "Return 2 materials to Crew Alpha and reopen <JO> for encoding?". The confirm stays disabled with "A reason is required." until you type a reason. Confirm: toast "Usage undone. Items returned to Crew Alpha.", the panel now shows Reversed with your name and reason. On Serials & reels, `HWTC5A3C1001` is back to Good at Crew Alpha.
+- [ ] `dispatch` sees the Usage tab and the Undo button; `viewer` sees the tab without the Undo button.
+- [ ] 375 px: Date, Job order, Customer and Used stay; Crew, Encoded by and Status are hidden; the panel opens full width with its own Close button.
 
-Login is rate-limited: reuse tokens, and wait if you get 429.
+### Recoveries
+Uses Maria Dela Cruz's installed modem `HWTC5A3C1000`.
+- [ ] Recoveries → **Record recovery**: search "Maria" and pick Maria Dela Cruz; serial `HWTC5A3C1000` (accepted, no warning); receiving location Main warehouse; save. The recovery is listed; on Serials & reels the serial is now **Terminated** at Main warehouse.
+- [ ] Record the same serial again: refused.
+- [ ] Serial `HWTC5A3C1010` (still in the warehouse): "Not installed (Good)".
+- [ ] Back on Usage, try **Undo usage** on Maria's row: refused with "An installed serial has changed since; reverse by hand", and nothing changes.
+- [ ] `dispatch` has no Recoveries tab; `viewer` sees the list without the Record button.
 
-- [ ] The tab sits between Movements and Recoveries. Rows show date, JO number with "Repair" below, customer with account no., crew, "2 materials · 1 serial", encoded by.
-- [ ] Pick FC-SC-APC and search `hwtc5a3c1000` (lowercase): one row, an extra "FC-SC-APC" column reading "2 pc". Reload: both filters survive.
-- [ ] Clicking the JO number opens the job order sheet in place.
-- [ ] Clicking the date opens the side panel: one line per material (serial in mono, unsigned quantity with unit), crew, remarks, encoded by and when.
-- [ ] "Show reversed": the reversed usage appears with a "Reversed" badge in a Status column; its panel reads "Reversed by … on …: <reason>" and has no Undo button.
-- [ ] Undo usage on a live one: the dialog reads "Return 2 materials to Crew Alpha and reopen <JO> for encoding?", focus is on that sentence, the confirm stays disabled with "A reason is required." until a reason is typed. Confirm: toast "Usage undone. Items returned to Crew Alpha.", the panel stays open showing Reversed with your name and reason.
-- [ ] Error: open Undo on a live usage, reverse it through the API meanwhile, then confirm: the dialog shows "No encoded materials to reverse" and keeps the reason.
-- [ ] `dispatch` sees the Usage tab; `viewer` sees it without the Undo button.
-- [ ] 375 px: Date, Job order, Customer, Used stay (Crew, Encoded by, Status hidden); the panel opens full width with its own Close button.
+To start over with fresh job orders: `pnpm test:e2e` wipes the test database, then run the seed again.
 
 ## 3. Roles
 

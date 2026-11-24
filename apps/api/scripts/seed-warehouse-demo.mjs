@@ -48,9 +48,11 @@ const people = [
   ['VIEWER', 'viewer', 'Vic', 'Santos'],
   ['DISPATCH', 'dispatch', 'Dina', 'Cruz'],
   ['ADMIN', 'admin', 'Ana', 'Lopez'],
+  ['TECHNICIAN', 'tech', 'Teo', 'Ramos'],
 ];
+const ids = {};
 for (const [role, username, firstName, lastName] of people) {
-  await upsertUser({ tenantId, role, email: `${username}@demo.test`, username, firstName, lastName, createdBy: rootId });
+  ids[username] = await upsertUser({ tenantId, role, email: `${username}@demo.test`, username, firstName, lastName, createdBy: rootId });
 }
 await db.end();
 
@@ -69,46 +71,78 @@ const { accessToken: t } = await call('POST', '/auth/login', { login: 'inventory
 const existing = await call('GET', '/materials?includeInactive=true', undefined, t);
 if (existing.length) {
   console.log(`Users reset; warehouse data already present (${existing.length} materials), left as is.`);
-  process.exit(0);
+} else {
+  const pc = await call('POST', '/units', { name: 'pc' }, t);
+  const m = await call('POST', '/units', { name: 'm' }, t);
+  const cpe = await call('POST', '/categories', { name: 'CPE' }, t);
+  const cable = await call('POST', '/categories', { name: 'Cable and parts' }, t);
+  const main = await call('POST', '/stock-locations', { name: 'Main warehouse', type: 'WAREHOUSE' }, t);
+  const crew = await call('POST', '/stock-locations', { name: 'Crew Alpha', type: 'CREW' }, t);
+  const onu = await call('POST', '/materials', { code: 'ONU-HG8145', description: 'GPON ONU modem, dual band', unitId: pc.id, categoryId: cpe.id, kind: 'SERIALIZED' }, t);
+  const drop = await call('POST', '/materials', { code: 'FDC-1C', description: 'Fiber drop cable, 1 core', unitId: m.id, categoryId: cable.id, kind: 'REEL' }, t);
+  const conn = await call('POST', '/materials', { code: 'FC-SC-APC', description: 'Fast connector, SC/APC', unitId: pc.id, categoryId: cable.id, kind: 'BULK' }, t);
+
+  const hex = (n, w) => n.toString(16).toUpperCase().padStart(w, '0');
+  const serials = Array.from({ length: 30 }, (_, i) => ({
+    serialNo: `HWTC${hex(0x5a3c1000 + i, 8)}`,
+    macAddress: `A4:7E:39:${hex(0x10 + i, 2)}:${hex(0x20 + i, 2)}:${hex(0x30 + i, 2)}`,
+  }));
+  const today = new Date().toISOString().slice(0, 10);
+  await call(
+    'POST',
+    '/deliveries',
+    {
+      locationId: main.id,
+      deliveryDate: today,
+      mrfNumber: 'MRF-2026-0142',
+      shippingNumber: 'SHP-88213',
+      remarks: 'Sample delivery for browser checks',
+      items: [
+        { materialId: onu.id, serials },
+        { materialId: drop.id, reels: [{ reelNo: 'R-0001', meters: 2000 }] },
+        { materialId: conn.id, quantity: 500 },
+      ],
+    },
+    t,
+  );
+  await call(
+    'POST',
+    '/transfers',
+    { fromLocationId: main.id, toLocationId: crew.id, remarks: 'Issue to Crew Alpha', items: [{ materialId: onu.id, serialNos: serials.slice(0, 5).map((s) => s.serialNo) }] },
+    t,
+  );
+  console.log('Seeded Demo MSP: 3 materials, 2 locations, a delivery of 30 serials + 1 reel + 500 pc, and a transfer of 5 serials to Crew Alpha.');
 }
 
-const pc = await call('POST', '/units', { name: 'pc' }, t);
-const m = await call('POST', '/units', { name: 'm' }, t);
-const cpe = await call('POST', '/categories', { name: 'CPE' }, t);
-const cable = await call('POST', '/categories', { name: 'Cable and parts' }, t);
-const main = await call('POST', '/stock-locations', { name: 'Main warehouse', type: 'WAREHOUSE' }, t);
-const crew = await call('POST', '/stock-locations', { name: 'Crew Alpha', type: 'CREW' }, t);
-const onu = await call('POST', '/materials', { code: 'ONU-HG8145', description: 'GPON ONU modem, dual band', unitId: pc.id, categoryId: cpe.id, kind: 'SERIALIZED' }, t);
-const drop = await call('POST', '/materials', { code: 'FDC-1C', description: 'Fiber drop cable, 1 core', unitId: m.id, categoryId: cable.id, kind: 'REEL' }, t);
-const conn = await call('POST', '/materials', { code: 'FC-SC-APC', description: 'Fast connector, SC/APC', unitId: pc.id, categoryId: cable.id, kind: 'BULK' }, t);
+// Usages for the Usage tab and Recoveries: there is no encoding screen yet (UI-3), so they go in through the API.
+const { accessToken: admin } = await call('POST', '/auth/login', { login: 'admin', password: PASSWORD });
+const { accessToken: dispatch } = await call('POST', '/auth/login', { login: 'dispatch', password: PASSWORD });
+if ((await call('GET', '/usages?includeReversed=true', undefined, t)).length) {
+  console.log('Usages already present, left as is.');
+} else {
+  const byCode = Object.fromEntries((await call('GET', '/materials', undefined, t)).map((x) => [x.code, x]));
+  const crewLoc = (await call('GET', '/stock-locations', undefined, t)).find((l) => l.name === 'Crew Alpha');
+  const leaderId = ids.tech;
+  const crews = await call('GET', '/crews', undefined, dispatch);
+  const crew = crews.find((c) => c.name === 'Crew Alpha') ??
+    (await call('POST', '/crews', { name: 'Crew Alpha', leaderId, memberIds: [leaderId], stockLocationId: crewLoc.id }, dispatch));
+  const main = (await call('GET', '/stock-locations', undefined, t)).find((l) => l.name === 'Main warehouse');
+  await call('POST', '/transfers', { fromLocationId: main.id, toLocationId: crewLoc.id, remarks: 'Connectors for Crew Alpha', items: [{ materialId: byCode['FC-SC-APC'].id, quantity: 20 }] }, t);
 
-const hex = (n, w) => n.toString(16).toUpperCase().padStart(w, '0');
-const serials = Array.from({ length: 30 }, (_, i) => ({
-  serialNo: `HWTC${hex(0x5a3c1000 + i, 8)}`,
-  macAddress: `A4:7E:39:${hex(0x10 + i, 2)}:${hex(0x20 + i, 2)}:${hex(0x30 + i, 2)}`,
-}));
-const today = new Date().toISOString().slice(0, 10);
-await call(
-  'POST',
-  '/deliveries',
-  {
-    locationId: main.id,
-    deliveryDate: today,
-    mrfNumber: 'MRF-2026-0142',
-    shippingNumber: 'SHP-88213',
-    remarks: 'Sample delivery for browser checks',
-    items: [
-      { materialId: onu.id, serials },
-      { materialId: drop.id, reels: [{ reelNo: 'R-0001', meters: 2000 }] },
-      { materialId: conn.id, quantity: 500 },
-    ],
-  },
-  t,
-);
-await call(
-  'POST',
-  '/transfers',
-  { fromLocationId: main.id, toLocationId: crew.id, remarks: 'Issue to Crew Alpha', items: [{ materialId: onu.id, serialNos: serials.slice(0, 5).map((s) => s.serialNo) }] },
-  t,
-);
-console.log('Seeded Demo MSP: 3 materials, 2 locations, a delivery of 30 serials + 1 reel + 500 pc, and a transfer of 5 serials to Crew Alpha.');
+  const people = [['Maria', 'Dela Cruz'], ['Jose', 'Rizal'], ['Lena', 'Bautista']];
+  const jos = [];
+  for (const [i, [firstName, lastName]] of people.entries()) {
+    const customer = await call('POST', '/customers', { firstName, lastName }, admin);
+    const jo = await call('POST', '/job-orders', { type: 'REPAIR', customerId: customer.id }, dispatch);
+    await call('POST', `/job-orders/${jo.id}/transitions`, { to: 'DISPATCHED', crewId: crew.id }, dispatch);
+    await call('POST', `/job-orders/${jo.id}/transitions`, { to: 'RESOLVED', accountNumber: `ACC-DEMO-${1001 + i}`, completedAt: new Date(Date.now() + 60_000) }, dispatch);
+    const serialNo = `HWTC5A3C100${i}`;
+    const [serial] = await call('GET', `/serials?serialNo=${serialNo}`, undefined, t);
+    await call('POST', `/job-orders/${jo.id}/usage`, { items: [{ materialId: byCode['ONU-HG8145'].id, serialId: serial.id }, { materialId: byCode['FC-SC-APC'].id, quantity: 2 }] }, dispatch);
+    jos.push({ jo, serialNo, name: `${firstName} ${lastName}` });
+  }
+  await call('POST', `/job-orders/${jos[2].jo.id}/usage/reverse`, { reason: 'Encoded on the wrong job order' }, dispatch);
+  console.log(
+    `Seeded usages: ${jos[0].name} (${jos[0].serialNo}) and ${jos[1].name} (${jos[1].serialNo}) are installed; ${jos[2].name}'s usage is reversed.`,
+  );
+}
