@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { Roles } from '../src/auth/decorators.js';
+import { setAuthRateLimitMultiplier } from '../src/auth/rate-limit.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createApp, createSuperAdmin, createTenant, createUser, resetDb } from './helpers.js';
 
@@ -91,6 +92,19 @@ describe('auth (0005)', () => {
     const user = await createUser(prisma, { tenantId, role: 'DISPATCH' });
     for (let i = 0; i < 5; i++) await login(user.username!, 'Wrong-password-1').expect(401);
     await login(user.username!, 'Wrong-password-1').expect(429);
+  });
+
+  it('multiplies the login limit when AUTH_RATE_LIMIT_MULTIPLIER is set', async () => {
+    const user = await createUser(prisma, { tenantId, role: 'DISPATCH' });
+    const app2 = await createApp([], { authRateLimitMultiplier: 2 });
+    try {
+      const attempt = () => request(app2.getHttpServer()).post('/auth/login').send({ login: user.username, password: 'Wrong-password-1' });
+      for (let i = 0; i < 10; i++) await attempt().expect(401);
+      await attempt().expect(429);
+    } finally {
+      setAuthRateLimitMultiplier(1);
+      await app2.close();
+    }
   });
 
   it('rotates refresh tokens and revokes the family on reuse', async () => {

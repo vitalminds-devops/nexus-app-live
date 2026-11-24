@@ -49,6 +49,7 @@ const people = [
   ['DISPATCH', 'dispatch', 'Dina', 'Cruz'],
   ['ADMIN', 'admin', 'Ana', 'Lopez'],
   ['TECHNICIAN', 'tech', 'Teo', 'Ramos'],
+  ['SALES_AGENT', 'sales', 'Sam', 'Villa'],
 ];
 const ids = {};
 for (const [role, username, firstName, lastName] of people) {

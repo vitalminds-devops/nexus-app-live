@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type { AuthUser } from './auth-user.js';
 import { AuthService, type ClientInfo, type IssuedTokens } from './auth.service.js';
 import { AllowPasswordChangePending, CurrentUser, Public, Roles } from './decorators.js';
+import { authLimit } from './rate-limit.js';
 import { REFRESH_COOKIE, REFRESH_TOKEN_TTL_MS } from './tokens.js';
 
 class LoginDto {
@@ -31,7 +32,7 @@ export class AuthController {
   ) {}
 
   @Public()
-  @Throttle({ default: { limit: 5, ttl: MINUTE } })
+  @Throttle({ default: { limit: authLimit(5), ttl: MINUTE } })
   @Post('login')
   @HttpCode(200)
   async login(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
@@ -39,7 +40,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ default: { limit: 30, ttl: MINUTE } })
+  @Throttle({ default: { limit: authLimit(30), ttl: MINUTE } })
   @Post('refresh')
   @HttpCode(200)
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
@@ -62,7 +63,7 @@ export class AuthController {
 
   @Roles(...ROLES)
   @AllowPasswordChangePending()
-  @Throttle({ default: { limit: 5, ttl: 60 * MINUTE } })
+  @Throttle({ default: { limit: authLimit(5), ttl: 60 * MINUTE } })
   @Post('change-password')
   @HttpCode(200)
   async changePassword(

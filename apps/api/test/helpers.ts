@@ -16,12 +16,13 @@ export const testEnv: Env = {
   cookieDomain: 'localhost',
   webOrigin: 'http://localhost:3001',
   port: 0,
+  authRateLimitMultiplier: 1,
   s3: { bucket: 'test', accessKeyId: 'test', secretAccessKey: 'test' },
 };
 
-export async function createApp(extraControllers: Type[] = []): Promise<INestApplication> {
+export async function createApp(extraControllers: Type[] = [], env: Partial<Env> = {}): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({
-    imports: [AppModule.forRoot(testEnv)],
+    imports: [AppModule.forRoot({ ...testEnv, ...env })],
     controllers: extraControllers,
   })
     // Uploads go to memory; S3 itself is the storage library's concern.
@@ -29,7 +30,7 @@ export async function createApp(extraControllers: Type[] = []): Promise<INestApp
     .useValue({ disks: { private: new InMemoryDisk() } })
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>();
-  configureApp(app, testEnv);
+  configureApp(app, { ...testEnv, ...env });
   await app.init();
   return app;
 }
