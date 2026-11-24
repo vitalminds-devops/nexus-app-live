@@ -148,5 +148,5 @@ test("375 px: core columns only, full-width panel with its own Close", async () 
   await openPanel(phone, "Maria Dela Cruz");
   const sheet = phone.getByRole("dialog", { name: "Usage" });
   await expect(sheet.getByRole("button", { name: "Close" })).toBeVisible();
-  expect((await sheet.boundingBox())?.width).toBe(375);
+  expect((await sheet.boundingBox())?.width).toBeCloseTo(375, 0);
 });

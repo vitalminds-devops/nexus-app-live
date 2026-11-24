@@ -38,6 +38,7 @@ export default defineConfig({
       },
       // 401 counts as up for Playwright.
       url: `${API}/auth/me`,
+      // Locally, an API already running on 3100 is reused: uploads are not cleared and the API is not rebuilt.
       reuseExistingServer: !process.env.CI,
       timeout: 180_000,
     },

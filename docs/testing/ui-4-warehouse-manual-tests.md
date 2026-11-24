@@ -2,6 +2,8 @@
 
 Hands-on checks for the warehouse screens (spec: `docs/superpowers/specs/2026-11-23-ui-4-warehouse-design.md`). They run against the **test database** (`nexus_test`), so the dev database is never touched.
 
+Automated by `pnpm test:browser` (apps/web/e2e); use this list for a manual pass.
+
 ## 1. Start the app
 
 From the repo root, in Git Bash, three terminals:
@@ -23,6 +25,8 @@ If another `next dev` already runs in `apps/web`, stop it, or use `pnpm exec nex
 
 `pnpm test:e2e` truncates `nexus_test`: re-run the seed after it.
 
+If an API is already running on port 3100 locally, the tests reuse it and skip clearing apps/api/.e2e-uploads and rebuilding the API.
+
 Open http://localhost:3101. Password for every user: `Correct-horse-9`.
 
 | Username | Role |
@@ -33,6 +37,7 @@ Open http://localhost:3101. Password for every user: `Correct-horse-9`.
 | `admin` | Admin |
 | `root` | Super admin (pick "Demo MSP" in the sidebar) |
 | `tech` | Technician (leader of Crew Alpha; not used in these checks) |
+| `sales` | Sales role (cannot open the warehouse) |
 
 Sample data (tenant "Demo MSP"):
 - Materials: ONU-HG8145 (serialized, pc), FDC-1C (reel, m), FC-SC-APC (bulk, pc).
@@ -49,9 +54,9 @@ The seed only adds what is missing, so re-running it is safe. After `pnpm test:e
 ## 2. As `inventory`
 
 ### Stock (landing page)
-- [ ] The cards show ONU-HG8145: 25 in warehouses, 5 with crews.
+- [ ] The cards show ONU-HG8145: 25 in warehouses, 3 with crews.
 - [ ] Clicking a material opens the side panel: balance per location and latest movements; for ONU also installed, defective and pulled out.
-- [ ] Adjust stock → FC-SC-APC, Main warehouse, `-1`, a reason → Confirm. Stock drops to 499.
+- [ ] Adjust stock → FC-SC-APC, Main warehouse, `-1`, a reason → Confirm. Stock drops to 479.
 
 ### New delivery (Deliveries → New delivery)
 - [ ] With no location picked, the line next to Save reads "Pick a location to save." Pick Main warehouse.
@@ -68,7 +73,7 @@ The seed only adds what is missing, so re-running it is safe. After `pnpm test:e
 
 ### New transfer (Stock → New transfer)
 - [ ] Main warehouse → Crew Alpha, a remark, add ONU.
-- [ ] Scan `HWTC5A3C1006`: OK. Scan `HWTC5A3C1001`: "At Crew Alpha". Scan `hwtc5a3c1007` (lowercase): matches.
+- [ ] Scan `HWTC5A3C1006`: OK. Scan `HWTC5A3C1003`: "At Crew Alpha". Scan `hwtc5a3c1007` (lowercase): matches.
 - [ ] Remove the bad row, save. You land on Movements with the new rows.
 - [ ] Race: open New transfer in two tabs, scan the same serial in both. Save tab 2, then tab 1. Tab 1 marks only that row; other rows keep their state.
 - [ ] Bulk: add FC-SC-APC with a quantity above "Available". A warning shows; the server's refusal shows as a toast.
