@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { captureFailures, resetAndSeed, signIn } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -15,17 +15,19 @@ test.afterAll(async () => {
   await phone?.context().close();
 });
 
-const ROUTES = [
-  "/warehouse",
-  "/warehouse/setup",
-  "/warehouse/serials",
-  "/warehouse/deliveries",
-  "/warehouse/deliveries/new",
-  "/warehouse/transfers/new",
-  "/warehouse/movements",
-  "/warehouse/usage",
-  "/warehouse/recoveries",
-];
+// Route -> a locator that only shows once the route's data has loaded (the heading renders first).
+const READY: Record<string, (p: Page) => Locator> = {
+  "/warehouse": (p) => p.getByRole("button", { name: "ONU-HG8145" }),
+  "/warehouse/setup": (p) => p.locator("tbody tr:visible").first(),
+  "/warehouse/serials": (p) => p.locator("tbody tr:visible").first(),
+  "/warehouse/deliveries": (p) => p.locator("tbody tr:visible").first(),
+  "/warehouse/deliveries/new": (p) => p.getByText("Pick a location to save."),
+  "/warehouse/transfers/new": (p) => p.getByLabel("From", { exact: true }).filter({ visible: true }),
+  "/warehouse/movements": (p) => p.locator("tbody tr:visible").first(),
+  "/warehouse/usage": (p) => p.locator("tbody tr:visible").first(),
+  // Seed has no recoveries.
+  "/warehouse/recoveries": (p) => p.getByText("No recoveries yet."),
+};
 
 test("the tab bar scrolls sideways", async () => {
   await phone.goto("/warehouse");
@@ -53,10 +55,11 @@ test("KPI cards sit 2 by 2 with one-line labels", async () => {
   }
 });
 
-for (const route of ROUTES) {
+for (const [route, ready] of Object.entries(READY)) {
   test(`no sideways page scroll on ${route}`, async () => {
     await phone.goto(route);
     await expect(phone.locator("main h1:visible").first()).toBeVisible();
+    await expect(ready(phone).first()).toBeVisible();
     expect(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }
@@ -66,5 +69,5 @@ test("a material panel is full width with its own Close button", async () => {
   await phone.getByRole("button", { name: "ONU-HG8145" }).click();
   const panel = phone.getByRole("dialog", { name: "Material stock" });
   await expect(panel.getByRole("button", { name: "Close" })).toBeVisible();
-  expect((await panel.boundingBox())!.width).toBeGreaterThanOrEqual(375 - 1);
+  expect((await panel.boundingBox())!.width).toBeCloseTo(375, 0);
 });
