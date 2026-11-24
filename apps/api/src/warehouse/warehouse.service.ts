@@ -260,6 +260,7 @@ export class WarehouseService {
       this.prisma.stockMovement
         .findMany({ where: { ...scope, sourceType: 'USAGE', type: { in: ['USAGE', 'PULL_OUT'] }, ...extra }, select: { sourceId: true } })
         .then((r) => [...new Set(r.map((m) => m.sourceId))]);
+    // shortcut: loads every usage id that used the material; move to an EXISTS subquery when usage volume grows
     if (q.materialId) where.push({ id: { in: await lineOf({ materialId: q.materialId }) } });
     if (q.q) {
       where.push({
