@@ -98,7 +98,7 @@ Build order follows go-live order: the shell, then everything Cutover A needs, t
 
 ### UI-4 Warehouse (Phase 4)
 
-**Built 2026-11-23.** Tabs Stock, Deliveries, Movements, Serials & reels, Recoveries, Setup, plus New delivery and New transfer. Deliveries and transfers are entered by scanning or pasting serial numbers, checked through `POST /serials/lookup`; transfers send numbers, not IDs. SUPER_ADMIN works on the tenant picked in the sidebar (`tenantId` on warehouse reads). Usage encoding, the pull-out receipt and technician tool declarations live on the JO and technician screens, so they moved to UI-3.
+**Built 2026-11-23.** Tabs Setup, Stock, Serials & reels, Deliveries, Movements, Usage, Recoveries, plus New delivery and New transfer. Deliveries and transfers are entered by scanning or pasting serial numbers, checked through `POST /serials/lookup`; transfers send numbers, not IDs. SUPER_ADMIN works on the tenant picked in the sidebar (`tenantId` on warehouse reads). Usage encoding, the pull-out receipt and technician tool declarations live on the JO and technician screens, so they moved to UI-3.
 
 | Screen | API |
 |---|---|
