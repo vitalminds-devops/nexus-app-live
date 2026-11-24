@@ -80,7 +80,7 @@ function UsageList() {
   };
   const material = refs.materials.get(materialId);
   const filtered = !!(materialId || locationId || from || to || q || reversed);
-  const cols = 6 + (materialId ? 1 : 0) + (reversed ? 1 : 0);
+  const cols = 6 + (material ? 1 : 0) + (reversed ? 1 : 0);
 
   const panel = selected && <UsagePanel usage={selected} onClose={() => setSelected(null)} onReversed={setSelected} />;
 
@@ -306,7 +306,7 @@ function UndoForm({ usage: u, onDone, onReversed }: { usage: Usage; onDone: () =
   useEffect(() => text.current?.focus(), []);
 
   const undo = useMutation({
-    mutationFn: () => api<{ reversedAt: string; reversalReason: string | null }>("POST", `/job-orders/${u.jobOrder.id}/usage/reverse`, { reason: trimmed }),
+    mutationFn: () => api<{ reversedAt: string; reversalReason: string | null }>("POST", `/job-orders/${u.jobOrder.id}/usage/reverse`, { reason: trimmed, usageId: u.id }),
     onSuccess: (r) => {
       for (const path of ["/usages", "/stock/summary", "/stock/balances", "/stock/movements", "/serials", "/reels"]) void qc.invalidateQueries({ queryKey: [path] });
       toast.success(`Usage undone. Items returned to ${u.location.name}.`);
@@ -333,11 +333,11 @@ function UndoForm({ usage: u, onDone, onReversed }: { usage: Usage; onDone: () =
       </p>
       <div className="space-y-2">
         <Label htmlFor="undo-reason">Reason</Label>
-        <Textarea id="undo-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} aria-invalid={trimmed.length > 500 || undefined} />
+        <Textarea id="undo-reason" rows={3} aria-required aria-describedby={valid ? undefined : "undo-reason-hint"} value={reason} onChange={(e) => setReason(e.target.value)} aria-invalid={trimmed.length > 500 || undefined} />
         {trimmed.length > 500 ? (
-          <p className="text-xs text-destructive">Keep the reason to 500 characters or fewer ({trimmed.length}).</p>
+          <p id="undo-reason-hint" className="text-xs text-destructive">Keep the reason to 500 characters or fewer ({trimmed.length}).</p>
         ) : (
-          !trimmed && <p className="text-xs text-muted-foreground">A reason is required.</p>
+          !trimmed && <p id="undo-reason-hint" className="text-xs text-muted-foreground">A reason is required.</p>
         )}
       </div>
       {undo.isError && (
