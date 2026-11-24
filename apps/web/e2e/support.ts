@@ -68,8 +68,8 @@ export function captureFailures() {
 }
 
 /** A fresh context signed in through the login page; keep it for the whole file (refresh tokens rotate). */
-export async function signIn(browser: Browser, username: Username): Promise<Page> {
-  const context = await browser.newContext({ baseURL: WEB, viewport: { width: 1440, height: 900 } });
+export async function signIn(browser: Browser, username: Username, viewport = { width: 1440, height: 900 }): Promise<Page> {
+  const context = await browser.newContext({ baseURL: WEB, viewport });
   contexts.add(context);
   context.on("close", () => contexts.delete(context));
   const page = await context.newPage();
@@ -77,7 +77,8 @@ export async function signIn(browser: Browser, username: Username): Promise<Page
   await page.getByLabel("Email or username").fill(username);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.getByRole("button", { name: "Collapse or expand the sidebar" }).waitFor();
+  // Below 768 px the sidebar is a drawer opened from the phone header.
+  await page.getByRole("button", { name: viewport.width < 768 ? "Open menu" : "Collapse or expand the sidebar" }).waitFor();
   return page;
 }
 
