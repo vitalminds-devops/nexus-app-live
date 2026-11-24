@@ -18,13 +18,13 @@ test.afterAll(async () => {
 // Route -> a locator that only shows once the route's data has loaded (the heading renders first).
 const READY: Record<string, (p: Page) => Locator> = {
   "/warehouse": (p) => p.getByRole("button", { name: "ONU-HG8145" }),
-  "/warehouse/setup": (p) => p.locator("tbody tr:visible").first(),
-  "/warehouse/serials": (p) => p.locator("tbody tr:visible").first(),
-  "/warehouse/deliveries": (p) => p.locator("tbody tr:visible").first(),
-  "/warehouse/deliveries/new": (p) => p.getByText("Pick a location to save."),
-  "/warehouse/transfers/new": (p) => p.getByLabel("From", { exact: true }).filter({ visible: true }),
-  "/warehouse/movements": (p) => p.locator("tbody tr:visible").first(),
-  "/warehouse/usage": (p) => p.locator("tbody tr:visible").first(),
+  "/warehouse/setup": (p) => p.locator("tbody td:visible").filter({ hasText: /^ONU-HG8145$/ }).first(),
+  "/warehouse/serials": (p) => p.locator("tbody td:visible").filter({ hasText: /^HWTC5A3C10/ }).first(),
+  "/warehouse/deliveries": (p) => p.locator("tbody td:visible").filter({ hasText: "MRF-2026-0142" }).first(),
+  "/warehouse/deliveries/new": (p) => p.locator("option").filter({ hasText: "Main warehouse" }).first(),
+  "/warehouse/transfers/new": (p) => p.locator("option").filter({ hasText: "Crew Alpha" }).first(),
+  "/warehouse/movements": (p) => p.locator("tbody td:visible").filter({ hasText: /^HWTC5A3C10|^ONU-HG8145/ }).first(),
+  "/warehouse/usage": (p) => p.locator("tbody td:visible").filter({ hasText: "Maria Dela Cruz" }).first(),
   // Seed has no recoveries.
   "/warehouse/recoveries": (p) => p.getByText("No recoveries yet."),
 };
@@ -59,7 +59,8 @@ for (const [route, ready] of Object.entries(READY)) {
   test(`no sideways page scroll on ${route}`, async () => {
     await phone.goto(route);
     await expect(phone.locator("main h1:visible").first()).toBeVisible();
-    await expect(ready(phone).first()).toBeVisible();
+    const target = ready(phone);
+    await (route.endsWith("/new") ? expect(target).toBeAttached() : expect(target).toBeVisible());
     expect(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }
