@@ -8,6 +8,9 @@ const apiEnvFile = path.join(REPO, "apps/api/.env");
 if (existsSync(apiEnvFile)) process.loadEnvFile(apiEnvFile);
 // Fail before any server starts if the database isn't the test one.
 const databaseUrl = testDatabaseUrl();
+// No fallback secret: the API refuses to start without one, so say so here first.
+const jwtSecret = process.env.JWT_SECRET;
+if (!jwtSecret) throw new Error("JWT_SECRET is not set: browser tests need it from apps/api/.env locally or the CI environment");
 
 export default defineConfig({
   testDir: "e2e",
@@ -30,7 +33,7 @@ export default defineConfig({
         COOKIE_DOMAIN: "localhost",
         UPLOADS_DIR: path.join(REPO, "apps/api/.e2e-uploads"),
         AUTH_RATE_LIMIT_MULTIPLIER: "50",
-        JWT_SECRET: process.env.JWT_SECRET ?? "",
+        JWT_SECRET: jwtSecret,
       },
       // 401 counts as up for Playwright.
       url: `${API}/auth/me`,

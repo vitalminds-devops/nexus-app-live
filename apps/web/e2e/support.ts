@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
+import { rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import type { Browser, Page } from "@playwright/test";
+import { test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 export const WEB = "http://localhost:3101";
 export const API = "http://localhost:3100";
@@ -38,6 +39,8 @@ export async function resetAndSeed(): Promise<void> {
   } finally {
     await db.end();
   }
+  // Uploaded files from earlier runs; the API recreates the directory on demand.
+  rmSync(path.join(API_DIR, ".e2e-uploads"), { recursive: true, force: true });
   // Throws on a non-zero exit; the seed's output goes to the test log.
   execFileSync(process.execPath, [path.join(API_DIR, "scripts/seed-warehouse-demo.mjs")], {
     cwd: REPO,
@@ -48,9 +51,24 @@ export async function resetAndSeed(): Promise<void> {
 
 export type Username = "inventory" | "viewer" | "dispatch" | "admin" | "root" | "sales";
 
+const contexts = new Set<BrowserContext>();
+
+/** Call at the top of each spec file: on failure, attaches a screenshot of every open page. Playwright already traces contexts made from the `browser` fixture, but only screenshots its own `page`. */
+export function captureFailures() {
+  test.afterEach(async ({}, testInfo) => {
+    if (testInfo.status === testInfo.expectedStatus) return;
+    let n = 0;
+    for (const context of contexts) {
+      for (const page of context.pages()) await testInfo.attach(`screenshot-${n++}`, { body: await page.screenshot(), contentType: "image/png" });
+    }
+  });
+}
+
 /** A fresh context signed in through the login page; keep it for the whole file (refresh tokens rotate). */
 export async function signIn(browser: Browser, username: Username): Promise<Page> {
   const context = await browser.newContext({ baseURL: WEB, viewport: { width: 1440, height: 900 } });
+  contexts.add(context);
+  context.on("close", () => contexts.delete(context));
   const page = await context.newPage();
   await page.goto("/login");
   await page.getByLabel("Email or username").fill(username);

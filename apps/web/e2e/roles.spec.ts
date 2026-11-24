@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { resetAndSeed, signIn, warehouseTab } from "./support";
+import { captureFailures, resetAndSeed, signIn, warehouseTab } from "./support";
 
 test.describe.configure({ mode: "serial" });
+captureFailures();
 
 const ROUTES = ["/warehouse", "/warehouse/deliveries", "/warehouse/movements", "/warehouse/serials", "/warehouse/usage", "/warehouse/recoveries", "/warehouse/setup"];
 const ACTION = /^(New delivery|New transfer|Adjust stock|Record recovery|Undo usage|New .+)$/;
