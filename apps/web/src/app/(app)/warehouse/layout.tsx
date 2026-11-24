@@ -15,12 +15,12 @@ export default function WarehouseLayout({ children }: { children: ReactNode }) {
   const { tenantId } = useSession();
   const pathname = usePathname();
   const tabs = [
+    { href: "/warehouse/setup", label: "Setup" },
     { href: "/warehouse", label: "Stock" },
+    { href: "/warehouse/serials", label: "Serials & reels" },
     { href: "/warehouse/deliveries", label: "Deliveries" },
     { href: "/warehouse/movements", label: "Movements" },
-    { href: "/warehouse/serials", label: "Serials & reels" },
     ...(can(me, "TERMINATED_SUBSCRIBERS", "R") ? [{ href: "/warehouse/recoveries", label: "Recoveries" }] : []),
-    { href: "/warehouse/setup", label: "Setup" },
   ];
   const item = navItem("/warehouse");
   // Same answer as the catch-all placeholder for a screen the role can't open.
