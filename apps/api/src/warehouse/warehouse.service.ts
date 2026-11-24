@@ -259,7 +259,7 @@ export class WarehouseService {
     const lineOf = (extra: Prisma.StockMovementWhereInput) =>
       this.prisma.stockMovement
         .findMany({ where: { ...scope, sourceType: 'USAGE', type: { in: ['USAGE', 'PULL_OUT'] }, ...extra }, select: { sourceId: true } })
-        .then((r) => r.map((m) => m.sourceId));
+        .then((r) => [...new Set(r.map((m) => m.sourceId))]);
     if (q.materialId) where.push({ id: { in: await lineOf({ materialId: q.materialId }) } });
     if (q.q) {
       where.push({
@@ -294,6 +294,7 @@ export class WarehouseService {
       createdAt: u.createdAt,
       remarks: u.remarks,
       reversedAt: u.reversedAt,
+      reversalReason: u.reversalReason,
       jobOrder: u.jobOrder,
       location: u.location,
       createdBy: u.createdBy,
@@ -311,14 +312,14 @@ export class WarehouseService {
   }
 
   /** Undoes the live usage with reversal movements (never a delete) and frees the JO for a new encoding. */
-  async reverseUsage(user: AuthUser, jobOrderId: string) {
+  async reverseUsage(user: AuthUser, jobOrderId: string, reason: string) {
     const jo = await this.jobOrders.get(user, jobOrderId);
     return this.prisma.$transaction(async (tx) => {
       const usage = await tx.usage.findFirst({ where: { jobOrderId, reversedAt: null } });
       if (!usage) throw new NotFoundException('No encoded materials to reverse');
       const { count } = await tx.usage.updateMany({
         where: { id: usage.id, reversedAt: null },
-        data: { reversedAt: new Date(), reversedById: user.id, updatedById: user.id },
+        data: { reversedAt: new Date(), reversedById: user.id, reversalReason: reason, updatedById: user.id },
       });
       if (count === 0) throw new ConflictException('The usage changed meanwhile; reload and retry');
 

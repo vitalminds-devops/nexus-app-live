@@ -211,11 +211,11 @@ describe('warehouse (Phase 4, 0008)', () => {
       expect((await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo } })).materialsEncodedAt).not.toBeNull();
       await post(dispatcher, `/job-orders/${jo}/usage`, { items }).expect(409);
 
-      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, {}).expect(200);
+      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, { reason: 'Wrong materials' }).expect(200);
       expect([await balance(modem, crewLoc), await balance(cable, crewLoc), await balance(connector, crewLoc)]).toEqual([2, 2000, 40]);
       expect(await prisma.serial.findFirstOrThrow({ where: { serialNo: 'SN-A' } })).toMatchObject({ status: 'GOOD', locationId: crewLoc, jobOrderId: null });
       expect((await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo } })).materialsEncodedAt).toBeNull();
-      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, {}).expect(404);
+      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, { reason: 'Wrong materials' }).expect(404);
 
       // Re-encode after a reversal; both usages stay on record.
       await post(dispatcher, `/job-orders/${jo}/usage`, { items }).expect(201);
@@ -238,7 +238,7 @@ describe('warehouse (Phase 4, 0008)', () => {
       expect(await prisma.serial.findFirstOrThrow({ where: { serialNo: 'SN-A' } })).toMatchObject({ status: 'DEFECTIVE', locationId: crewLoc, customerId: null });
       expect(await balance(modem, crewLoc)).toBe(0);
 
-      await post(dispatcher, `/job-orders/${jo2}/usage/reverse`, {}).expect(200);
+      await post(dispatcher, `/job-orders/${jo2}/usage/reverse`, { reason: 'Wrong materials' }).expect(200);
       expect(await prisma.serial.findFirstOrThrow({ where: { serialNo: 'SN-A' } })).toMatchObject({ status: 'INSTALLED', customerId: customer });
       expect(await balance(modem, crewLoc)).toBe(1);
     });
@@ -269,7 +269,7 @@ describe('warehouse (Phase 4, 0008)', () => {
       await prisma.jobOrder.update({ where: { id: jo }, data: { modemSerialNumber: ' sn-a ' } });
       await post(dispatcher, `/job-orders/${jo}/usage`, { items: [{ materialId: modem, serialId: await serialId('SN-A') }] }).expect(201);
       expect(await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo } })).toMatchObject({ modemSerialId: await serialId('SN-A'), bundleBoxSerialId: null });
-      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, {}).expect(200);
+      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, { reason: 'Wrong materials' }).expect(200);
       expect((await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo } })).modemSerialId).toBeNull();
     });
 
@@ -427,7 +427,7 @@ describe('warehouse (Phase 4, 0008)', () => {
 
     it('hides reversed usages by default; lines exclude reversal movements', async () => {
       const jo = await encoded();
-      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, {}).expect(200);
+      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, { reason: 'Wrong materials' }).expect(200);
       expect(await get(stock, '/usages')).toEqual([]);
       const [u] = await get(stock, '/usages?includeReversed=true');
       expect(u.reversedAt).not.toBeNull();
@@ -442,6 +442,21 @@ describe('warehouse (Phase 4, 0008)', () => {
       await prisma.tenant.updateMany({ data: { timezone: 'Asia/Manila' } });
       expect(await get(stock, '/usages?from=2026-11-24&to=2026-11-24')).toHaveLength(1);
       expect(await get(stock, '/usages?from=2026-11-23&to=2026-11-23')).toEqual([]);
+      // Exact boundary: 16:00Z is Nov 24 00:00 in Manila.
+      await prisma.usage.updateMany({ data: { createdAt: new Date('2026-11-23T16:00:00Z') } });
+      expect(await get(stock, '/usages?from=2026-11-24&to=2026-11-24')).toHaveLength(1);
+      expect(await get(stock, '/usages?from=2026-11-23&to=2026-11-23')).toEqual([]);
+    });
+
+    it('undo needs a reason and keeps it on the usage', async () => {
+      const jo = await encoded();
+      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, {}).expect(400);
+      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, { reason: '   ' }).expect(400);
+      await post(viewer, `/job-orders/${jo}/usage/reverse`, { reason: 'x' }).expect(403);
+      await post(stock, `/job-orders/${jo}/usage/reverse`, { reason: ' Wrong job order ' }).expect(200);
+      const [u] = await get(stock, '/usages?includeReversed=true');
+      expect(u.reversalReason).toBe('Wrong job order');
+      expect(await balance(connector, crewLoc)).toBe(40);
     });
 
     it('stays in the tenant, needs USAGE read, and a super admin names the tenant', async () => {

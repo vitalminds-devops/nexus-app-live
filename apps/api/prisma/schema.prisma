@@ -1265,17 +1265,18 @@ model Transfer {
 // Materials used on a job order. One live usage per JO (partial unique index in the migration SQL);
 // a reversal posts USAGE_REVERSAL movements and frees the JO for a new encoding. Never deleted.
 model Usage {
-  id           String    @id @default(uuid(7)) @db.Uuid
-  tenantId     String    @map("tenant_id") @db.Uuid
-  jobOrderId   String    @map("job_order_id") @db.Uuid
-  locationId   String    @map("location_id") @db.Uuid
-  remarks      String?
-  reversedAt   DateTime? @map("reversed_at") @db.Timestamptz(3)
-  reversedById String?   @map("reversed_by") @db.Uuid
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
-  createdById  String    @map("created_by") @db.Uuid
-  updatedById  String    @map("updated_by") @db.Uuid
+  id             String    @id @default(uuid(7)) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  jobOrderId     String    @map("job_order_id") @db.Uuid
+  locationId     String    @map("location_id") @db.Uuid
+  remarks        String?
+  reversedAt     DateTime? @map("reversed_at") @db.Timestamptz(3)
+  reversedById   String?   @map("reversed_by") @db.Uuid
+  reversalReason String?   @map("reversal_reason")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById    String    @map("created_by") @db.Uuid
+  updatedById    String    @map("updated_by") @db.Uuid
 
   tenant     Tenant        @relation(fields: [tenantId], references: [id])
   jobOrder   JobOrder      @relation(fields: [jobOrderId], references: [id])

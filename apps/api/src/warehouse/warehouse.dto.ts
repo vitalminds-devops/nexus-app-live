@@ -109,6 +109,10 @@ export class MovementsQuery extends StockQuery {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) limit?: number;
 }
 
+export class ReverseUsageDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value)) @IsString() @MinLength(1) @MaxLength(500) reason!: string;
+}
+
 export class UsagesQuery {
   @IsOptional() @IsUUID() materialId?: string;
   @IsOptional() @IsUUID() locationId?: string;

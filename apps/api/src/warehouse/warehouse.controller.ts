@@ -10,6 +10,7 @@ import {
   CreateRecoveryDto,
   CreateTransferDto,
   CreateUsageDto,
+  ReverseUsageDto,
   MovementsQuery,
   ReceivePullOutDto,
   SerialLookupDto,
@@ -64,8 +65,8 @@ export class WarehouseController {
   @Permission('USAGE', 'U')
   @Post('job-orders/:id/usage/reverse')
   @HttpCode(200)
-  reverseUsage(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.warehouse.reverseUsage(user, id);
+  reverseUsage(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReverseUsageDto) {
+    return this.warehouse.reverseUsage(user, id, dto.reason);
   }
 
   @Permission('WAREHOUSE', 'R')
