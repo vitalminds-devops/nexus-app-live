@@ -177,6 +177,11 @@ export default function NewTransferPage() {
       }),
     onSuccess: () => {
       for (const path of ["/stock/summary", "/stock/balances", "/stock/movements", "/serials", "/reels"]) void qc.invalidateQueries({ queryKey: [path] });
+      // cacheComponents keeps this page alive after navigating away; start the next transfer empty.
+      setFrom("");
+      setTo("");
+      setRemarks("");
+      setItems([]);
       toast.success("Transfer saved");
       router.push("/warehouse/movements");
     },

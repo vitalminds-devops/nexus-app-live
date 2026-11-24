@@ -136,6 +136,12 @@ export default function NewDeliveryPage() {
     },
     onSuccess: (d) => {
       for (const path of ["/deliveries", "/stock/summary", "/stock/balances", "/stock/movements", "/serials", "/reels"]) void qc.invalidateQueries({ queryKey: [path] });
+      // cacheComponents keeps this page alive after navigating away; start the next delivery empty.
+      setLocationId("");
+      setMrfNumber("");
+      setShippingNumber("");
+      setRemarks("");
+      setItems([]);
       toast.success("Delivery saved. Attach its documents here.");
       router.push(`/warehouse/deliveries?open=${d.id}`);
     },
