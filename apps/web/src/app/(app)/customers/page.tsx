@@ -178,6 +178,7 @@ function CustomerDetail({ customer, onClose, onChanged }: { customer: Customer; 
   const address = [customer.street, customer.barangay, customer.city, customer.province].filter(Boolean).join(", ");
   const rows: [string, string][] = [
     ["Account number", customer.accountNumber ?? "—"],
+    ["Order number", customer.orderNumber ?? "—"],
     ["IBAS account", customer.ibasAccountNumber ?? "—"],
     ["Credit limit", money(customer.creditLimit)],
     ["Payment terms", customer.paymentTerms ?? "—"],

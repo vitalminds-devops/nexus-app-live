@@ -7,3 +7,4 @@ export * from './business-center.js';
 export * from './collections.js';
 export * from './labels.js';
 export * from './warehouse.js';
+export * from './branding.js';

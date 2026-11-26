@@ -7,8 +7,10 @@ import { toast } from "sonner";
 import { Field, selectClass } from "@/components/customer-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError } from "@/lib/api";
 import { fromLocalInput, fullName, nowLocalInput } from "@/lib/format";
@@ -17,6 +19,7 @@ import type { AllowedTransition, Crew, JobOrderSummary, Plan } from "@/lib/types
 /** The inputs a rule may require (`requires` from GET /job-orders/:id/transitions), in the order the dialog shows them. */
 const TEXT_FIELDS = {
   accountNumber: "Customer account number",
+  orderNumber: "Order number",
   napCode: "NAP code",
   modemSerialNumber: "Modem serial number",
   bundleBoxSerialNumber: "Bundle box serial number",
@@ -33,6 +36,10 @@ export function TransitionDialog({ jo, transition, onClose }: { jo: JobOrderSumm
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [quality, setQuality] = useState("");
+  // Dispatch crew: the leader is picked first (it brings its crew), then who of the crew goes out, then the driver.
+  const [crewId, setCrewId] = useState("");
+  const [members, setMembers] = useState<Set<string>>(new Set());
+  const [driverId, setDriverId] = useState("");
   const needs = (field: string) => transition.requires.includes(field);
   const unsupported = transition.requires.filter((r) => !SUPPORTED.has(r));
   const dispatching = transition.to === "DISPATCHED";
@@ -43,6 +50,31 @@ export function TransitionDialog({ jo, transition, onClose }: { jo: JobOrderSumm
   const destructive = transition.to === "CANCELLED" || transition.to === "BLACKLISTED";
 
   const crews = useQuery({ queryKey: ["crews"], queryFn: () => api<Crew[]>("GET", "/crews"), enabled: dispatching });
+  const leaders = crews.data?.filter((c) => c.leader) ?? [];
+  const crew = leaders.find((c) => c.id === crewId);
+  const crewMembers = crew?.members.map((m) => m.user).filter((u) => u.id !== crew.leaderId) ?? [];
+  // The driver is the leader, one of the members going out, or the crew's own driver.
+  const drivers = crew
+    ? [crew.leader!, ...crewMembers.filter((u) => members.has(u.id)), ...(crew.driver && crew.driver.id !== crew.leaderId && !crewMembers.some((u) => u.id === crew.driver!.id) ? [crew.driver] : [])]
+    : [];
+
+  function pickLeader(id: string) {
+    const c = leaders.find((x) => x.id === id);
+    setCrewId(id);
+    setMembers(new Set(c?.members.map((m) => m.user.id).filter((u) => u !== c.leaderId)));
+    setDriverId(c?.driverId ?? "");
+  }
+
+  function toggleMember(id: string, on: boolean) {
+    setMembers((s) => {
+      const next = new Set(s);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+    if (!on && driverId === id) setDriverId("");
+  }
+
   const plans = useQuery({ queryKey: ["plans"], queryFn: () => api<Plan[]>("GET", "/plans"), enabled: needs("planId") });
 
   const save = useMutation({
@@ -72,7 +104,7 @@ export function TransitionDialog({ jo, transition, onClose }: { jo: JobOrderSumm
       planId: text("planId"),
       qualityEvaluation: text("qualityEvaluation"),
       qualityItems: quality === "SUBSTANDARD" ? text("qualityItems")?.split("\n").map((s) => s.trim()).filter(Boolean) : undefined,
-      crewId: text("crewId"),
+      ...(dispatching && crew ? { crewId: crew.id, leaderId: crew.leaderId, memberIds: [...members], driverId: driverId || null } : {}),
       dispatchedAt: fromLocalInput(text("dispatchedAt") ?? ""),
       remarks: text("remarks"),
     });
@@ -102,16 +134,43 @@ export function TransitionDialog({ jo, transition, onClose }: { jo: JobOrderSumm
             )}
             {dispatching && (
               <>
-                <Field label="Crew" htmlFor="crewId">
-                  <select id="crewId" name="crewId" defaultValue="" className={selectClass}>
+                <Field label="Leader" htmlFor="leaderId">
+                  <select id="leaderId" value={crewId} onChange={(e) => pickLeader(e.target.value)} className={selectClass}>
                     <option value="">No crew yet (future dispatch day only)</option>
-                    {crews.data?.map((c) => (
+                    {leaders.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.name} · {fullName(c.leader)} + {c.members.length}
+                        {fullName(c.leader!)} · {c.name}
                       </option>
                     ))}
                   </select>
                 </Field>
+                {crew && (
+                  <>
+                    <fieldset className="space-y-2">
+                      <legend className="mb-2 text-sm font-medium">Members going out</legend>
+                      {crewMembers.length === 0 && <p className="text-sm text-muted-foreground">This crew has no members besides the leader.</p>}
+                      <div className="grid max-h-56 gap-2 overflow-y-auto sm:grid-cols-2">
+                        {crewMembers.map((u) => (
+                          <Label key={u.id} className="flex items-center gap-2 text-sm font-normal">
+                            <Checkbox checked={members.has(u.id)} onCheckedChange={(v) => toggleMember(u.id, v === true)} />
+                            {fullName(u)}
+                          </Label>
+                        ))}
+                      </div>
+                    </fieldset>
+                    <Field label="Driver" htmlFor="driverId">
+                      <select id="driverId" value={driverId} onChange={(e) => setDriverId(e.target.value)} className={selectClass}>
+                        <option value="">No driver</option>
+                        {drivers.map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {fullName(u)}
+                            {u.id === crew.leaderId ? " (leader)" : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                  </>
+                )}
                 <Field label="Dispatch day and time" htmlFor="dispatchedAt">
                   <Input id="dispatchedAt" name="dispatchedAt" type="datetime-local" defaultValue={nowLocalInput()} required />
                 </Field>
@@ -174,7 +233,7 @@ export function TransitionDialog({ jo, transition, onClose }: { jo: JobOrderSumm
                 )}
               </div>
             )}
-            {(["modemSerialNumber", "bundleBoxSerialNumber", "convergeJoNumber", "accountNumber"] as const)
+            {(["modemSerialNumber", "bundleBoxSerialNumber", "convergeJoNumber", "accountNumber", "orderNumber"] as const)
               .filter(needs)
               .map((k) => (
                 <Field key={k} label={TEXT_FIELDS[k]} htmlFor={k}>

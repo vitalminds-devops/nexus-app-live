@@ -15,6 +15,7 @@ export interface TransitionInput extends CrewInput {
   bundleBoxSerialNumber?: string;
   convergeJoNumber?: string;
   accountNumber?: string;
+  orderNumber?: string;
   planId?: string;
   qualityEvaluation?: QualityEvaluation;
   qualityItems?: string[];
@@ -23,7 +24,7 @@ export interface TransitionInput extends CrewInput {
 export interface TransitionEffect {
   jobOrder: Partial<JobOrder>;
   /** Fields to write on the customer in the same transaction. */
-  customer?: { accountNumber?: string; status?: 'ACTIVE'; province?: string | null; city?: string | null; barangay?: string | null; street?: string | null; provinceCode?: string | null; cityCode?: string | null; barangayCode?: string | null };
+  customer?: { accountNumber?: string; orderNumber?: string; status?: 'ACTIVE'; province?: string | null; city?: string | null; barangay?: string | null; street?: string | null; provinceCode?: string | null; cityCode?: string | null; barangayCode?: string | null };
 }
 
 export interface TransitionRule {
@@ -145,7 +146,7 @@ export const TRANSITIONS: readonly TransitionRule[] = [
     to: 'ACTIVATED',
     roles: ['DISPATCH'],
     activation: true,
-    requires: ['napCode', 'napPortNumber', 'modemSerialNumber', 'bundleBoxSerialNumber', 'activatedAt', 'convergeJoNumber', 'accountNumber'],
+    requires: ['napCode', 'napPortNumber', 'modemSerialNumber', 'bundleBoxSerialNumber', 'activatedAt', 'convergeJoNumber', 'accountNumber', 'orderNumber'],
     effect: (jo, i) => {
       const completedAt = i.completedAt ?? jo.completedAt;
       if (!completedAt) throw new TransitionError('completedAt is required');
@@ -163,7 +164,7 @@ export const TRANSITIONS: readonly TransitionRule[] = [
           completedAt,
           activatedAt: i.activatedAt,
         },
-        { accountNumber: i.accountNumber, status: 'ACTIVE' },
+        { accountNumber: i.accountNumber, orderNumber: i.orderNumber, status: 'ACTIVE' },
       );
     },
   },

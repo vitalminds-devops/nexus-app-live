@@ -24,6 +24,7 @@ const fullInput = () => ({
   bundleBoxSerialNumber: 'BOX-1',
   convergeJoNumber: 'CV-1',
   accountNumber: `ACC-${++accountSeq}`,
+  orderNumber: 'ORD-1',
   planId: planA,
   qualityEvaluation: 'STANDARD',
   crewId: crewA,
@@ -194,7 +195,7 @@ describe('job orders (0002, 0009)', () => {
       const input = fullInput();
       await move(users.DISPATCH.auth, jo.id, { to: 'ACTIVATED', ...input }).expect(200);
       const customer = await prisma.customer.findUniqueOrThrow({ where: { id: customerA } });
-      expect(customer).toMatchObject({ status: 'ACTIVE', accountNumber: input.accountNumber });
+      expect(customer).toMatchObject({ status: 'ACTIVE', accountNumber: input.accountNumber, orderNumber: input.orderNumber });
     });
 
     it('lets only one of two concurrent identical transitions win', async () => {

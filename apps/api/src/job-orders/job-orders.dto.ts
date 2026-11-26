@@ -37,7 +37,7 @@ export class CreateJobOrderDto extends JobOrderFieldsDto {
 export class CrewDto {
   @IsOptional() @IsUUID() crewId?: string;
   @IsOptional() @IsUUID() leaderId?: string;
-  @IsOptional() @IsUUID() driverId?: string;
+  @IsOptional() @IsUUID() driverId?: string | null;
   @IsOptional() @IsUUID(undefined, { each: true }) @ArrayMaxSize(50) memberIds?: string[];
   @IsOptional() @IsUUID(undefined, { each: true }) @ArrayMaxSize(50) remarkClassificationIds?: string[];
   @IsOptional() @IsString() @MaxLength(2000) remarks?: string;
@@ -56,6 +56,7 @@ export class TransitionDto extends CrewDto {
   @IsOptional() @IsString() @MaxLength(100) bundleBoxSerialNumber?: string;
   @IsOptional() @IsString() @MaxLength(50) convergeJoNumber?: string;
   @IsOptional() @IsString() @MaxLength(50) accountNumber?: string;
+  @IsOptional() @IsString() @MaxLength(50) orderNumber?: string;
   @IsOptional() @IsUUID() planId?: string;
   @IsOptional() @IsIn(QUALITY) qualityEvaluation?: (typeof QUALITY)[number];
   @IsOptional() @IsString({ each: true }) @MaxLength(200, { each: true }) @ArrayMaxSize(50) qualityItems?: string[];

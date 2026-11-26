@@ -70,6 +70,9 @@ describe('tenants, users and role restrictions (0003, 0004)', () => {
       expect(list.body.map((t: { id: string }) => t.id)).toEqual([tenantA]);
 
       await http().patch(`/tenants/${tenantA}`).set('Authorization', auth).send({ name: 'Renamed' }).expect(200);
+      // White text must stay readable on the brand colour (DESIGN-SYSTEM § 2.4).
+      await http().patch(`/tenants/${tenantA}`).set('Authorization', auth).send({ primaryColor: '#facc15' }).expect(400);
+      await http().patch(`/tenants/${tenantA}`).set('Authorization', auth).send({ primaryColor: '#1d4ed8' }).expect(200);
       await http().patch(`/tenants/${tenantA}`).set('Authorization', auth).send({ isActive: false }).expect(403);
       await http().patch(`/tenants/${tenantB}`).set('Authorization', auth).send({ name: 'Nope' }).expect(404);
       await http().post('/tenants').set('Authorization', auth).send({ slug: 'x', name: 'X' }).expect(403);

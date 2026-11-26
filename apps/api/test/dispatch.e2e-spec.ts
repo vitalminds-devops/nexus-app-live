@@ -107,6 +107,18 @@ describe('dispatch and field (Phase 3)', () => {
       const [row] = (await http().get(`/job-orders/${jo}/dispatches`).set('Authorization', dispatcher)).body;
       expect(row.remarkClassifications).toHaveLength(2);
     });
+
+    it('takes the members and driver picked for this dispatch; a null driver means none', async () => {
+      const jo = await newJo();
+      const crewId = (await post(dispatcher, '/crews', { name: `Crew ${Math.random()}`, leaderId: leader.id, driverId: member.id, memberIds: [member.id] }).expect(201)).body.id;
+      await move(jo, { to: 'DISPATCHED', crewId, memberIds: [member.id], driverId: null }).expect(200);
+      let [row] = (await http().get(`/job-orders/${jo}/dispatches`).set('Authorization', dispatcher)).body;
+      expect(row).toMatchObject({ leaderId: leader.id, driverId: null, members: [{ userId: member.id }] });
+
+      await put(dispatcher, `/job-orders/${jo}/dispatch`, { crewId, memberIds: [member.id] }).expect(200);
+      [row] = (await http().get(`/job-orders/${jo}/dispatches`).set('Authorization', dispatcher)).body;
+      expect(row.driverId).toBe(member.id);
+    });
   });
 
   describe('technicians', () => {

@@ -13,6 +13,6 @@ export class LocationsController {
   @Roles(...ROLES)
   @Get()
   list(@CurrentUser() user: AuthUser, @Query() q: ListLocationsQuery) {
-    return this.locations.list(user, q.parent);
+    return this.locations.list(user, q.parent, q.all);
   }
 }

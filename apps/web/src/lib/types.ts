@@ -175,3 +175,21 @@ export interface StatusHistoryEntry {
   createdAt: string;
   createdBy: { id: string; firstName: string; lastName: string };
 }
+
+export interface Tenant {
+  id: string;
+  slug: string;
+  name: string;
+  legalName: string | null;
+  primaryColor: string | null;
+  logoFileId: string | null;
+  timezone: string;
+  /** PSGC province codes; empty = every province. */
+  serviceArea: string[];
+  /** A `time` column: 1970-01-01T08:00:00.000Z means 08:00. */
+  leadWindowStart: string | null;
+  leadWindowEnd: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}

@@ -1,9 +1,9 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { Building2, ChevronsUpDown, KeyRound, LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
 import { Credit } from "@/components/credit";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -33,6 +33,7 @@ import { ROLE_LABEL } from "@nexus/shared";
 import { api } from "@/lib/api";
 import { visibleNav, type NavSection } from "@/lib/nav";
 import { useMe, useSession } from "@/lib/session";
+import type { Tenant } from "@/lib/types";
 
 export const initials = (first: string, last: string) => `${first[0] ?? ""}${last[0] ?? ""}`.toUpperCase();
 
@@ -74,10 +75,8 @@ function NavSections({ sections }: { sections: NavSection[] }) {
 /** SUPER_ADMIN has no tenant (0004) and picks one; screens send it as tenantId. */
 function TenantSwitcher() {
   const { tenantId, setTenantId } = useSession();
-  const [tenants, setTenants] = useState<{ id: string; name: string }[]>([]);
-  useEffect(() => {
-    api<{ id: string; name: string }[]>("GET", "/tenants").then(setTenants, () => setTenants([]));
-  }, []);
+  // Same key as the Tenants page, so a tenant created or renamed there shows up here.
+  const tenants = useQuery({ queryKey: ["tenants"], queryFn: () => api<Tenant[]>("GET", "/tenants") }).data ?? [];
   const current = tenants.find((t) => t.id === tenantId);
   return (
     <DropdownMenu>

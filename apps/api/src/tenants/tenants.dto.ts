@@ -1,3 +1,4 @@
+import { contrastWithWhite, MIN_BRAND_CONTRAST } from '@nexus/shared';
 import { IsArray, IsBoolean, IsOptional, IsString, Matches, MaxLength, MinLength, Validate } from 'class-validator';
 import { OmitOnly } from '../common/validation.js';
 
@@ -12,12 +13,21 @@ class IsTimeZone {
   }
 }
 
+class IsReadableBrand {
+  validate(v: unknown) {
+    return typeof v !== 'string' || contrastWithWhite(v) >= MIN_BRAND_CONTRAST;
+  }
+  defaultMessage() {
+    return `primaryColor must reach ${MIN_BRAND_CONTRAST}:1 contrast with white text`;
+  }
+}
+
 const HH_MM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export class UpdateTenantDto {
   @OmitOnly() @IsString() @MinLength(1) @MaxLength(200) name?: string;
   @IsOptional() @IsString() @MaxLength(200) legalName?: string | null;
-  @IsOptional() @Matches(/^#[0-9a-fA-F]{6}$/) primaryColor?: string | null;
+  @IsOptional() @Matches(/^#[0-9a-fA-F]{6}$/) @Validate(IsReadableBrand) primaryColor?: string | null;
   @OmitOnly() @Validate(IsTimeZone) timezone?: string;
   @OmitOnly() @IsArray() @IsString({ each: true }) serviceArea?: string[];
   @IsOptional() @Matches(HH_MM) leadWindowStart?: string | null;

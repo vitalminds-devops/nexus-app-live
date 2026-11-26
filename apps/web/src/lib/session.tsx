@@ -31,6 +31,8 @@ interface SessionApi {
   login(login: string, password: string): Promise<void>;
   changePassword(current: string, next: string): Promise<void>;
   logout(): Promise<void>;
+  /** Reloads `me`, e.g. after the user's own tenant (name, colour, timezone) changed. */
+  refreshMe(): Promise<void>;
 }
 
 const SessionContext = createContext<SessionApi | null>(null);
@@ -65,6 +67,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await client.changePassword(current, next);
         await loadMe();
       },
+      refreshMe: loadMe,
       logout: async () => {
         await client.logout();
         // Cached data belongs to the user who signed out.

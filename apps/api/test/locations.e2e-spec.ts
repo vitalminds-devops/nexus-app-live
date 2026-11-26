@@ -82,6 +82,10 @@ describe('PSGC locations and addresses', () => {
     const provinces = (await http().get('/locations').set('Authorization', agent).expect(200)).body;
     expect(provinces.map((p: { code: string }) => p.code)).toEqual([otherProvince]);
     await customer(chain).expect(400);
+
+    // Editing the service area itself needs every province.
+    const all = (await http().get('/locations?all=true').set('Authorization', agent).expect(200)).body;
+    expect(all.map((p: { code: string }) => p.code)).toContain(chain.provinceCode);
   });
 
   it("copies the customer's address to a close deal's job order", async () => {

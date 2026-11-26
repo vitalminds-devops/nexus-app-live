@@ -6,7 +6,8 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 export interface CrewInput {
   crewId?: string;
   leaderId?: string;
-  driverId?: string;
+  // null = no driver for this dispatch; undefined = the crew's driver.
+  driverId?: string | null;
   memberIds?: string[];
   remarkClassificationIds?: string[];
   remarks?: string;
@@ -34,7 +35,7 @@ export async function resolveCrew(prisma: PrismaService, tenantId: string, input
   const resolved: ResolvedCrew = {
     crewId: crew?.id ?? null,
     leaderId: input.leaderId ?? crew?.leaderId ?? null,
-    driverId: input.driverId ?? crew?.driverId ?? null,
+    driverId: input.driverId !== undefined ? input.driverId : (crew?.driverId ?? null),
     memberIds: [...new Set(input.memberIds ?? crew?.members.map((m) => m.userId) ?? [])],
     remarkClassificationIds: [...new Set(input.remarkClassificationIds ?? [])],
     remarks: input.remarks ?? null,

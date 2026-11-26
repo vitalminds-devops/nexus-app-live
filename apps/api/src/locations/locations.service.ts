@@ -29,10 +29,10 @@ const LEVELS = [
 export class LocationsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Children of `parent`, or the provinces of the caller's service area (all provinces when it is empty). */
-  async list(user: AuthUser, parent?: string) {
+  /** Children of `parent`, or the provinces of the caller's service area (all provinces when it is empty or `all`). */
+  async list(user: AuthUser, parent?: string, all = false) {
     if (parent) return this.prisma.psgcLocation.findMany({ where: { parentCode: parent }, select: { code: true, name: true }, orderBy: { name: 'asc' } });
-    const area = user.tenantId ? (await this.prisma.tenant.findUniqueOrThrow({ where: { id: user.tenantId } })).serviceArea : [];
+    const area = user.tenantId && !all ? (await this.prisma.tenant.findUniqueOrThrow({ where: { id: user.tenantId } })).serviceArea : [];
     return this.prisma.psgcLocation.findMany({
       where: { level: 'PROVINCE', ...(area.length ? { code: { in: area } } : {}) },
       select: { code: true, name: true },
