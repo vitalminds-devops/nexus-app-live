@@ -1,0 +1,477 @@
+"use client";
+
+import { LOCATION_TYPE_LABEL, LOCATION_TYPES, MATERIAL_KIND_LABEL, SERIAL_STATUS_LABEL, USAGE_STATUSES, type SerialStatus } from "@nexus/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus, ScanBarcode, X } from "lucide-react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { toast } from "sonner";
+import { Field, selectClass } from "@/components/customer-form";
+import { StatusBadge } from "@/components/status-badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { Qty } from "@/components/warehouse/list-parts";
+import { invalidateUsage, UndoUsageForm } from "@/components/warehouse/undo-usage";
+import { api, ApiError } from "@/lib/api";
+import { dateTime, fullName } from "@/lib/format";
+import { can } from "@/lib/nav";
+import { useMe, useSession } from "@/lib/session";
+import type { JobOrderDetail } from "@/lib/types";
+import { useRefs, useWarehouseQuery, type Balance, type Reel, type Usage } from "@/lib/warehouse";
+
+// API limit (CreateUsageDto).
+const MAX_ITEMS = 100;
+
+/** `GET /job-orders/:id/dispatches`, only what picks the default location: the crew of the latest attempt. */
+interface DispatchCrew {
+  id: string;
+  crew: { id: string; name: string; stockLocationId: string | null } | null;
+}
+
+/** `POST /serials/lookup` row. */
+interface Found {
+  id: string;
+  serialNo: string;
+  materialId: string;
+  locationId: string | null;
+  status: SerialStatus;
+}
+
+interface Unit {
+  serialNo: string;
+  /** undefined while looking up; null when no unit of this material has the number. */
+  found?: Found | null;
+  /** The customer's unit this one replaces (sent as oldSerialId). */
+  old?: { serialNo: string; found?: Found | null };
+}
+
+interface Line {
+  key: string;
+  materialId: string;
+  units: Unit[];
+  reelId: string;
+  meters: string;
+  quantity: string;
+}
+
+/** One `items` entry of CreateUsageDto. */
+type UsageItem = { materialId: string; serialId?: string; oldSerialId?: string; reelId?: string; meters?: number; quantity?: number };
+type Refs = ReturnType<typeof useRefs>;
+type Update = (key: string, fn: (line: Line) => Line) => void;
+
+const lower = (s: string) => s.toLowerCase();
+const whole = (v: string) => /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= Number.MAX_SAFE_INTEGER;
+let seq = 0;
+const nextKey = () => String(++seq);
+
+/** Why a scanned unit can't be used from `locationId`; null when it can. Same order as the server's check. */
+function unitProblem(u: Unit, locationId: string, refs: Refs): { text: string; tone: "danger" | "warning" } | null {
+  if (u.found === null) return { text: "Not found", tone: "danger" };
+  if (!u.found) return null;
+  if (u.found.status === "INSTALLED") return { text: SERIAL_STATUS_LABEL.INSTALLED, tone: "warning" };
+  if (u.found.locationId !== locationId) return { text: `At ${refs.locations.get(u.found.locationId ?? "")?.name ?? "another location"}`, tone: "warning" };
+  if (u.found.status !== "GOOD") return { text: `${SERIAL_STATUS_LABEL[u.found.status]}, not good`, tone: "warning" };
+  return null;
+}
+
+/** The replaced unit must be installed; the server also checks it is this customer's. */
+function oldProblem(old: NonNullable<Unit["old"]>): string | null {
+  if (old.found === null) return "Not found";
+  if (old.found && old.found.status !== "INSTALLED") return `${SERIAL_STATUS_LABEL[old.found.status]}, not installed`;
+  return null;
+}
+
+/**
+ * Materials on one job order (Inventory W7): what the live usage took and from where, or a button to encode it once
+ * the job order is installed, activated or resolved. Undo returns the items and reopens encoding.
+ */
+export function JobOrderMaterials({ jo }: { jo: JobOrderDetail }) {
+  const me = useMe();
+  const tz = me.tenant?.timezone;
+  const [encoding, setEncoding] = useState(false);
+  const [undoing, setUndoing] = useState(false);
+  const readable = can(me, "USAGE", "R");
+  const usages = useQuery({ queryKey: ["job-order", jo.id, "usage"], queryFn: () => api<Usage[]>("GET", `/job-orders/${jo.id}/usage`), enabled: readable });
+  const open = (USAGE_STATUSES as readonly string[]).includes(jo.status);
+
+  if (!readable) return null;
+  const live = usages.data?.find((u) => !u.reversedAt);
+  const undone = usages.data?.filter((u) => u.reversedAt).at(-1);
+  // Nothing to show before the install, unless something was encoded then undone.
+  if (!open && usages.data && !usages.data.length) return null;
+
+  return (
+    <section>
+      <h3 className="mb-3 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Materials</h3>
+      {usages.isError ? (
+        <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+          {usages.error instanceof Error ? usages.error.message : "Could not load the materials."}
+          <Button variant="outline" size="sm" onClick={() => void usages.refetch()}>
+            Retry
+          </Button>
+        </p>
+      ) : !usages.data ? (
+        <Skeleton className="h-16 w-full" />
+      ) : live ? (
+        <div className="space-y-4">
+          <ul className="divide-y text-sm">
+            {live.lines.map((l) =>
+              l.type === "PULL_OUT" ? (
+                <li key={l.id} className="py-2.5 text-muted-foreground">
+                  Replaced <span className="font-mono text-[13px]">{l.serial?.serialNo ?? "—"}</span>, returned as defective
+                </li>
+              ) : (
+                <li key={l.id} className="flex justify-between gap-4 py-2.5">
+                  <div className="min-w-0">
+                    <div className="font-medium">{l.material.code}</div>
+                    {(l.serial || l.reel) && <div className="truncate font-mono text-[13px] text-muted-foreground">{l.serial?.serialNo ?? l.reel?.reelNo}</div>}
+                  </div>
+                  <div className="shrink-0 font-medium tabular-nums">
+                    <Qty n={Math.abs(l.quantity)} unit={l.material.unit.name} />
+                  </div>
+                </li>
+              ),
+            )}
+          </ul>
+          <p className="text-xs text-muted-foreground">
+            From {live.location.name} · encoded by {fullName(live.createdBy)}, {dateTime(live.createdAt, tz)}
+          </p>
+          {live.remarks && <p className="rounded-md bg-muted px-3 py-2 text-sm">{live.remarks}</p>}
+          {can(me, "USAGE", "U") && (
+            <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => setUndoing(true)}>
+              Undo usage
+            </Button>
+          )}
+          <Dialog open={undoing} onOpenChange={setUndoing}>
+            <DialogContent className="sm:max-w-md" onOpenAutoFocus={(e) => e.preventDefault()}>
+              <UndoUsageForm usage={live} onDone={() => setUndoing(false)} />
+            </DialogContent>
+          </Dialog>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">{open ? "No materials encoded yet." : "No materials encoded."}</p>
+          {undone && (
+            <p className="text-xs text-muted-foreground">
+              Earlier usage undone by {undone.reversedBy ? fullName(undone.reversedBy) : "—"}, {dateTime(undone.reversedAt, tz)}
+              {undone.reversalReason && `: ${undone.reversalReason}`}
+            </p>
+          )}
+          {open && can(me, "USAGE", "C") && (
+            <Button size="sm" onClick={() => setEncoding(true)}>
+              <Plus /> Encode materials
+            </Button>
+          )}
+        </div>
+      )}
+      {encoding && <EncodeUsageDialog jo={jo} onClose={() => setEncoding(false)} />}
+    </section>
+  );
+}
+
+function EncodeUsageDialog({ jo, onClose }: { jo: JobOrderDetail; onClose: () => void }) {
+  const refs = useRefs();
+  const qc = useQueryClient();
+  const dispatches = useQuery({ queryKey: ["job-order", jo.id, "dispatches"], queryFn: () => api<DispatchCrew[]>("GET", `/job-orders/${jo.id}/dispatches`) });
+  const crew = dispatches.data?.at(-1)?.crew;
+  const [picked, setPicked] = useState<string | null>(null);
+  // The crew's stock location until the user picks another (the server's default too).
+  const locationId = picked ?? crew?.stockLocationId ?? "";
+  const [remarks, setRemarks] = useState("");
+  const [lines, setLines] = useState<Line[]>([]);
+  const update = useCallback<Update>((key, fn) => setLines((xs) => xs.map((x) => (x.key === key ? fn(x) : x))), []);
+
+  const kindOf = (l: Line) => refs.materials.get(l.materialId)?.kind;
+  const items = lines.flatMap((l): UsageItem[] => {
+    const kind = kindOf(l);
+    if (kind === "SERIALIZED") return l.units.map((u) => ({ materialId: l.materialId, serialId: u.found?.id, oldSerialId: u.old?.found?.id }));
+    if (kind === "REEL") return [{ materialId: l.materialId, reelId: l.reelId, meters: Number(l.meters) }];
+    return [{ materialId: l.materialId, quantity: Number(l.quantity) }];
+  });
+  const lineValid = (l: Line) => {
+    const kind = kindOf(l);
+    if (kind === "SERIALIZED") return l.units.length > 0 && l.units.every((u) => u.found && !unitProblem(u, locationId, refs) && (!u.old || (u.old.found && !oldProblem(u.old))));
+    if (kind === "REEL") return !!l.reelId && whole(l.meters);
+    return whole(l.quantity);
+  };
+  // First thing standing between the user and Save, said next to the button.
+  const blocker = !locationId
+    ? "Pick where the materials came from to save."
+    : lines.length === 0
+      ? "Add a material to save."
+      : items.length > MAX_ITEMS
+        ? `Keep it to ${MAX_ITEMS} items to save.`
+        : !lines.every(lineValid)
+          ? "Fix or remove the items marked above to save."
+          : null;
+
+  const save = useMutation({
+    mutationFn: () => api("POST", `/job-orders/${jo.id}/usage`, { locationId, remarks: remarks.trim() || undefined, items }),
+    onSuccess: () => {
+      invalidateUsage(qc, jo.id);
+      toast.success(`Materials encoded for ${jo.joNumber}`);
+      onClose();
+    },
+  });
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!blocker) save.mutate();
+  };
+  const addLine = (materialId: string) => setLines((xs) => [...xs, { key: nextKey(), materialId, units: [], reelId: "", meters: "", quantity: "" }]);
+  // One line per serialized or bulk material; a second reel of the same material is its own line.
+  const taken = new Set(lines.filter((l) => kindOf(l) !== "REEL").map((l) => l.materialId));
+  const active = refs.locationList.filter((l) => l.isActive || l.id === locationId);
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Encode materials</DialogTitle>
+          <DialogDescription>
+            {jo.joNumber} · {fullName(jo.customer)}
+          </DialogDescription>
+        </DialogHeader>
+        {/* Scanners end every read with Enter: never let one submit the form from a text field. */}
+        <form id="usage-form" onSubmit={submit} onKeyDown={(e) => e.key === "Enter" && e.target instanceof HTMLInputElement && e.preventDefault()} className="space-y-5">
+          {save.isError && (
+            <Alert variant="destructive">
+              <AlertDescription>{save.error instanceof ApiError ? save.error.message : "Could not encode the materials."}</AlertDescription>
+            </Alert>
+          )}
+          <Field label="Taken from" htmlFor="usage-location">
+            {dispatches.isPending || refs.isPending ? (
+              <Skeleton className="h-9 w-full" />
+            ) : (
+              <select id="usage-location" required value={locationId} onChange={(e) => setPicked(e.target.value)} className={selectClass}>
+                <option value="">Select a location</option>
+                {/* Crews first: materials are usually drawn from the crew's stock. */}
+                {(["CREW", ...LOCATION_TYPES.filter((t) => t !== "CREW")] as const).map((t) => (
+                  <optgroup key={t} label={LOCATION_TYPE_LABEL[t]}>
+                    {active
+                      .filter((l) => l.type === t)
+                      .map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.name}
+                        </option>
+                      ))}
+                  </optgroup>
+                ))}
+              </select>
+            )}
+            {crew && !crew.stockLocationId && <p className="text-xs text-muted-foreground">{crew.name} has no stock location. Pick where the materials came from.</p>}
+          </Field>
+
+          <div className="space-y-3">
+            {lines.map((l) => {
+              const m = refs.materials.get(l.materialId);
+              if (!m) return null;
+              const unit = refs.units.get(m.unitId)?.name ?? "";
+              return (
+                <div key={l.key} className="space-y-3 rounded-lg border p-4">
+                  <div className="flex items-start gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="font-medium">{m.code}</div>
+                      <div className="truncate text-xs text-muted-foreground">{m.description}</div>
+                    </div>
+                    <StatusBadge tone="neutral">{MATERIAL_KIND_LABEL[m.kind]}</StatusBadge>
+                    <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" aria-label={`Remove ${m.code}`} onClick={() => setLines((xs) => xs.filter((x) => x.key !== l.key))}>
+                      <X />
+                    </Button>
+                  </div>
+                  {m.kind === "SERIALIZED" ? (
+                    <SerialLine line={l} code={m.code} locationId={locationId} refs={refs} update={update} />
+                  ) : m.kind === "REEL" ? (
+                    <ReelLine line={l} locationId={locationId} locationName={refs.locations.get(locationId)?.name} update={update} />
+                  ) : (
+                    <BulkLine line={l} unit={unit} locationId={locationId} update={update} />
+                  )}
+                </div>
+              );
+            })}
+            <select aria-label="Add material" value="" onChange={(e) => e.target.value && addLine(e.target.value)} className={`${selectClass} h-10 sm:max-w-sm`}>
+              <option value="">Add material</option>
+              {refs.materialList
+                .filter((m) => m.isActive && !taken.has(m.id))
+                .map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.code} · {m.description}
+                  </option>
+                ))}
+            </select>
+          </div>
+
+          <Field label="Remarks (optional)" htmlFor="usage-remarks">
+            <Textarea id="usage-remarks" rows={2} maxLength={2000} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+          </Field>
+        </form>
+        <DialogFooter className="items-center">
+          {blocker && (
+            <p className="mr-auto text-sm text-muted-foreground" aria-live="polite">
+              {blocker}
+            </p>
+          )}
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="usage-form" disabled={!!blocker || save.isPending}>
+            {save.isPending ? "Saving…" : "Encode materials"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Looks up one serial number; resolves null when there is no such unit (under `materialId` when given). */
+function useLookup() {
+  const { tenantId } = useSession();
+  return (serialNo: string, materialId?: string) =>
+    api<{ found: Found[] }>("POST", "/serials/lookup", { serialNos: [serialNo], materialId, tenantId: tenantId ?? undefined }).then((r) => r.found[0] ?? null);
+}
+
+/** Scanned units of one serialized material, each checked against the location; a unit may replace the customer's old one. */
+function SerialLine({ line, code, locationId, refs, update }: { line: Line; code: string; locationId: string; refs: Refs; update: Update }) {
+  const lookup = useLookup();
+  const [scan, setScan] = useState("");
+  const [twice, setTwice] = useState("");
+  const setUnit = (serialNo: string, fn: (u: Unit) => Unit) => update(line.key, (x) => ({ ...x, units: x.units.map((u) => (lower(u.serialNo) === lower(serialNo) ? fn(u) : u)) }));
+  const failed = (e: unknown) => toast.error(e instanceof ApiError ? e.message : "Could not check the serial");
+
+  const add = () => {
+    const serialNo = scan.trim();
+    setScan("");
+    if (!serialNo) return;
+    if (line.units.some((u) => lower(u.serialNo) === lower(serialNo))) return setTwice(serialNo);
+    setTwice("");
+    update(line.key, (x) => ({ ...x, units: [...x.units, { serialNo }] }));
+    lookup(serialNo, line.materialId).then((found) => setUnit(serialNo, (u) => ({ ...u, found })), failed);
+  };
+  const checkOld = (serialNo: string, old: string) => {
+    const value = old.trim();
+    setUnit(serialNo, (u) => ({ ...u, old: { serialNo: value } }));
+    if (value) lookup(value).then((found) => setUnit(serialNo, (u) => (u.old && lower(u.old.serialNo) === lower(value) ? { ...u, old: { ...u.old, found } } : u)), failed);
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="relative">
+        <ScanBarcode className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <Input
+          aria-label={`Scan a ${code} serial`}
+          autoFocus
+          autoComplete="off"
+          value={scan}
+          onChange={(e) => setScan(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && add()}
+          placeholder="Scan or type a serial, then press Enter"
+          className="h-10 pl-9 font-mono"
+        />
+      </div>
+      {twice && (
+        <p role="status" className="text-sm text-destructive">
+          <span className="font-mono text-[13px]">{twice}</span> is already in the list.
+        </p>
+      )}
+      {line.units.length > 0 && (
+        <ul className="divide-y rounded-lg border">
+          {line.units.map((u) => {
+            const problem = unitProblem(u, locationId, refs);
+            const bad = u.old && oldProblem(u.old);
+            return (
+              <li key={lower(u.serialNo)} data-problem={problem || bad ? "" : undefined} className="space-y-2 px-3 py-2 text-sm">
+                <div className="flex min-h-8 items-center gap-3">
+                  <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{u.serialNo}</span>
+                  {u.found === undefined ? <span className="text-xs text-muted-foreground">Checking…</span> : problem && <StatusBadge tone={problem.tone}>{problem.text}</StatusBadge>}
+                  {!u.old && (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setUnit(u.serialNo, (x) => ({ ...x, old: { serialNo: "" } }))}>
+                      Replaces a unit
+                    </Button>
+                  )}
+                  <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" aria-label={`Remove ${u.serialNo}`} onClick={() => update(line.key, (x) => ({ ...x, units: x.units.filter((y) => y !== u) }))}>
+                    <X />
+                  </Button>
+                </div>
+                {u.old && (
+                  <div className="flex flex-wrap items-center gap-2 pl-4">
+                    <label htmlFor={`old-${line.key}-${u.serialNo}`} className="text-xs text-muted-foreground">
+                      Replaces the customer&apos;s
+                    </label>
+                    <Input
+                      id={`old-${line.key}-${u.serialNo}`}
+                      autoFocus
+                      autoComplete="off"
+                      defaultValue={u.old.serialNo}
+                      onBlur={(e) => e.target.value.trim() !== u.old?.serialNo && checkOld(u.serialNo, e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && checkOld(u.serialNo, e.currentTarget.value)}
+                      placeholder="Old serial"
+                      className="h-8 max-w-56 font-mono text-[13px]"
+                    />
+                    {bad && <StatusBadge tone="warning">{bad}</StatusBadge>}
+                    {!u.old.serialNo && <span className="text-xs text-muted-foreground">Required, or remove</span>}
+                    <Button type="button" variant="ghost" size="icon" className="size-8" aria-label="No replacement" onClick={() => setUnit(u.serialNo, (x) => ({ ...x, old: undefined }))}>
+                      <X />
+                    </Button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** One reel at the location and the meters taken from it. */
+function ReelLine({ line, locationId, locationName, update }: { line: Line; locationId: string; locationName?: string; update: Update }) {
+  const reels = useWarehouseQuery<Reel[]>("/reels", { materialId: line.materialId, locationId }, !!locationId);
+  const reel = reels.data?.find((r) => r.id === line.reelId);
+  // A reel picked under another location is not offered at this one.
+  useEffect(() => {
+    if (reels.data && line.reelId && !reel) update(line.key, (x) => ({ ...x, reelId: "" }));
+  }, [reels.data, line.reelId, line.key, reel, update]);
+
+  if (!locationId) return <p className="text-sm text-muted-foreground">Pick where the materials came from to see its reels.</p>;
+  if (!reels.data) return <Skeleton className="h-9 w-full" />;
+  if (!reels.data.length) return <p className="text-sm text-muted-foreground">No reels of this material at {locationName ?? "this location"}.</p>;
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field label="Reel" htmlFor={`reel-${line.key}`}>
+        <select id={`reel-${line.key}`} required value={line.reelId} onChange={(e) => update(line.key, (x) => ({ ...x, reelId: e.target.value }))} className={`${selectClass} font-mono`}>
+          <option value="">Select a reel</option>
+          {reels.data.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.reelNo} · {r.remainingMeters} m left
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Meters used" htmlFor={`meters-${line.key}`}>
+        <Input id={`meters-${line.key}`} type="number" min={1} step={1} required value={line.meters} onChange={(e) => update(line.key, (x) => ({ ...x, meters: e.target.value }))} />
+        {line.meters !== "" && !whole(line.meters) && <p className="text-xs text-destructive">Enter a whole number of 1 or more.</p>}
+        {reel && whole(line.meters) && Number(line.meters) > reel.remainingMeters && <p className="text-xs text-warning">More than the {reel.remainingMeters} m left on this reel.</p>}
+      </Field>
+    </div>
+  );
+}
+
+function BulkLine({ line, unit, locationId, update }: { line: Line; unit: string; locationId: string; update: Update }) {
+  const balances = useWarehouseQuery<Balance[]>("/stock/balances", { materialId: line.materialId, locationId }, !!locationId);
+  const available = balances.data?.[0]?.quantity ?? 0; // no balance row means none there
+  return (
+    <Field label={`Quantity${unit ? ` (${unit})` : ""}`} htmlFor={`qty-${line.key}`} className="max-w-64">
+      <Input id={`qty-${line.key}`} type="number" min={1} step={1} required value={line.quantity} onChange={(e) => update(line.key, (x) => ({ ...x, quantity: e.target.value }))} />
+      {line.quantity !== "" && !whole(line.quantity) && <p className="text-xs text-destructive">Enter a whole number of 1 or more.</p>}
+      {locationId && balances.data && (
+        <p className="text-xs text-muted-foreground tabular-nums">
+          Available: {available} {unit}
+        </p>
+      )}
+      {balances.data && whole(line.quantity) && Number(line.quantity) > available && <p className="text-xs text-warning">More than the {available} {unit} available.</p>}
+    </Field>
+  );
+}

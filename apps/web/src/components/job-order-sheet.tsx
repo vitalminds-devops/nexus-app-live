@@ -10,11 +10,14 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRightCircle, Check, CircleDot, X } from "lucide-react";
 import { useState } from "react";
+import { JobOrderMaterials } from "@/components/job-order-materials";
+import { ContactAttempts, DispatchAttempts, JobOrderAttachments, ModemPullOutRecord } from "@/components/job-order-records";
 import { JobOrderActions } from "@/components/job-order-queue";
 import { StatusBadge } from "@/components/status-badge";
 import { TransitionDialog } from "@/components/transition-dialog";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { dateTime, fullName } from "@/lib/format";
 import { can } from "@/lib/nav";
@@ -107,7 +110,10 @@ function Stepper({ status, history }: { status: JobOrderStatus; history?: Status
   );
 }
 
-/** One job order: progress, what happens next, the deal, its history, and the moves this user may make. */
+/**
+ * One job order. Overview: progress, what happens next, the deal, materials, its history, and the moves this user may make.
+ * The other tabs hold the records that hang off it: dispatch attempts, calls, attachments and, for a pull-out, its record.
+ */
 export function JobOrderSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
   const me = useMe();
   const tz = me.tenant?.timezone;
@@ -118,8 +124,10 @@ export function JobOrderSheet({ id, onClose }: { id: string | null; onClose: () 
     queryFn: () => api<StatusHistoryEntry[]>("GET", `/job-orders/${id}/history`),
     enabled: !!id,
   });
-  const plans = useQuery({ queryKey: ["plans"], queryFn: () => api<Plan[]>("GET", "/plans"), enabled: !!id });
-  const sources = useQuery({ queryKey: ["sales-sources"], queryFn: () => api<Named[]>("GET", "/sales-sources"), enabled: !!id });
+  // Sales reference data; roles without Sales read (technicians, inventory staff) see "—" instead of a 403.
+  const salesData = !!id && can(me, "SALES", "R");
+  const plans = useQuery({ queryKey: ["plans"], queryFn: () => api<Plan[]>("GET", "/plans"), enabled: salesData });
+  const sources = useQuery({ queryKey: ["sales-sources"], queryFn: () => api<Named[]>("GET", "/sales-sources"), enabled: salesData });
 
   const j = jo.data;
   const plan = plans.data?.find((p) => p.id === j?.planId);
@@ -133,6 +141,7 @@ export function JobOrderSheet({ id, onClose }: { id: string | null; onClose: () 
         ["Closed", dateTime(j.closedDealAt, tz)],
         ["Installation schedule", j.installationSchedule ? dateTime(j.installationSchedule, tz) : j.instantInstall ? "Instant install" : "Not set"],
         ["Service address", address || "—"],
+        ...(j.dispatchRemarks ? ([["Remarks for dispatch", j.dispatchRemarks]] as [string, string][]) : []),
         ...(j.isComplementary ? ([["Complementary", "Yes"]] as [string, string][]) : []),
       ]
     : [];
@@ -175,72 +184,98 @@ export function JobOrderSheet({ id, onClose }: { id: string | null; onClose: () 
             <Skeleton className="h-40 w-full" />
           </div>
         ) : (
-          <div className="space-y-8 px-6 py-6">
-            {j.type === "ACTIVATION" && (
-              <section>
-                <h3 className={SECTION}>Progress</h3>
-                <Stepper status={j.status} history={history.data} />
-              </section>
-            )}
-            <div className="space-y-3 rounded-lg border bg-canvas p-4">
-              <p className="flex items-start gap-2 text-sm leading-relaxed">
-                <ArrowRightCircle className="mt-0.5 size-4 shrink-0 text-info" aria-hidden />
-                {NEXT[j.status]}
-              </p>
-              {can(me, "JOB_ORDERS", "U") && <JobOrderActions jo={j} onMove={setMove} button />}
-            </div>
+          // key: a different job order opens on Overview.
+          <Tabs key={j.id} defaultValue="overview" className="gap-0">
+            <TabsList variant="line" aria-label="Job order records" className="h-11 w-full justify-start gap-0 overflow-x-auto border-b px-4 py-0">
+              <TabsTrigger value="overview" className="flex-none px-3">Overview</TabsTrigger>
+              <TabsTrigger value="dispatches" className="flex-none px-3">Dispatches</TabsTrigger>
+              {can(me, "CONTACT_ATTEMPTS", "R") && <TabsTrigger value="calls" className="flex-none px-3">Calls</TabsTrigger>}
+              <TabsTrigger value="files" className="flex-none px-3">Files</TabsTrigger>
+              {j.type === "MODEM_PULL_OUT" && <TabsTrigger value="pull-out" className="flex-none px-3">Pull-out</TabsTrigger>}
+            </TabsList>
+            <TabsContent value="overview">
+              <div className="space-y-8 px-6 py-6">
+                {j.type === "ACTIVATION" && (
+                  <section>
+                    <h3 className={SECTION}>Progress</h3>
+                    <Stepper status={j.status} history={history.data} />
+                  </section>
+                )}
+                <div className="space-y-3 rounded-lg border bg-canvas p-4">
+                  <p className="flex items-start gap-2 text-sm leading-relaxed">
+                    <ArrowRightCircle className="mt-0.5 size-4 shrink-0 text-info" aria-hidden />
+                    {NEXT[j.status]}
+                  </p>
+                  {can(me, "JOB_ORDERS", "U") && <JobOrderActions jo={j} onMove={setMove} button />}
+                </div>
 
-            <section>
-              <h3 className={SECTION}>Details</h3>
-              <dl className="divide-y text-sm">
-                {details.map(([k, v]) => (
-                  <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 py-2.5">
-                    <dt className="text-muted-foreground">{k}</dt>
-                    <dd className="text-right font-medium break-words">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
+                <section>
+                  <h3 className={SECTION}>Details</h3>
+                  <dl className="divide-y text-sm">
+                    {details.map(([k, v]) => (
+                      <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 py-2.5">
+                        <dt className="text-muted-foreground">{k}</dt>
+                        <dd className="text-right font-medium break-words">{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
 
-            {field.length > 0 && (
-              <section>
-                <h3 className={SECTION}>Field</h3>
-                <dl className="divide-y text-sm">
-                  {field.map(([k, v]) => (
-                    <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 py-2.5">
-                      <dt className="text-muted-foreground">{k}</dt>
-                      <dd className="text-right font-medium break-words">{v}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </section>
-            )}
+                {field.length > 0 && (
+                  <section>
+                    <h3 className={SECTION}>Field</h3>
+                    <dl className="divide-y text-sm">
+                      {field.map(([k, v]) => (
+                        <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 py-2.5">
+                          <dt className="text-muted-foreground">{k}</dt>
+                          <dd className="text-right font-medium break-words">{v}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </section>
+                )}
 
-            <section>
-              <h3 className={SECTION}>History</h3>
-              <ol className="ml-1.5 space-y-5 border-l pl-5">
-                {history.data?.toReversed().map((h) => (
-                  <li key={h.id} className="relative text-sm">
-                    {/* Centred on the 1 px line: pl-5 (20 px) + half the 10 px dot. */}
-                    <span className="absolute top-1 -left-[25.5px] size-2.5 rounded-full bg-muted-foreground ring-4 ring-background" aria-hidden />
-                    <div className="font-medium">
-                      {h.fromStatus === h.toStatus
-                        ? h.toHoldReason
-                          ? `On hold: ${HOLD_REASON_LABEL[h.toHoldReason]}`
-                          : "Hold released"
-                        : h.fromStatus
-                          ? `${JOB_ORDER_STATUS_LABEL[h.fromStatus]} → ${JOB_ORDER_STATUS_LABEL[h.toStatus]}`
-                          : `Created in ${JOB_ORDER_STATUS_LABEL[h.toStatus]}`}
-                    </div>
-                    <div className="mt-0.5 text-xs text-muted-foreground">
-                      {fullName(h.createdBy)} · {dateTime(h.createdAt, tz)}
-                    </div>
-                    {h.note && <p className="mt-2 rounded-md bg-muted px-3 py-2 text-sm">{h.note}</p>}
-                  </li>
-                ))}
-              </ol>
-            </section>
-          </div>
+                <JobOrderMaterials jo={j} />
+
+                <section>
+                  <h3 className={SECTION}>History</h3>
+                  <ol className="ml-1.5 space-y-5 border-l pl-5">
+                    {history.data?.toReversed().map((h) => (
+                      <li key={h.id} className="relative text-sm">
+                        {/* Centred on the 1 px line: pl-5 (20 px) + half the 10 px dot. */}
+                        <span className="absolute top-1 -left-[25.5px] size-2.5 rounded-full bg-muted-foreground ring-4 ring-background" aria-hidden />
+                        <div className="font-medium">
+                          {h.fromStatus === h.toStatus
+                            ? h.toHoldReason
+                              ? `On hold: ${HOLD_REASON_LABEL[h.toHoldReason]}`
+                              : "Hold released"
+                            : h.fromStatus
+                              ? `${JOB_ORDER_STATUS_LABEL[h.fromStatus]} → ${JOB_ORDER_STATUS_LABEL[h.toStatus]}`
+                              : `Created in ${JOB_ORDER_STATUS_LABEL[h.toStatus]}`}
+                        </div>
+                        <div className="mt-0.5 text-xs text-muted-foreground">
+                          {fullName(h.createdBy)} · {dateTime(h.createdAt, tz)}
+                        </div>
+                        {h.note && <p className="mt-2 rounded-md bg-muted px-3 py-2 text-sm">{h.note}</p>}
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              </div>
+            </TabsContent>
+            <TabsContent value="dispatches" className="px-6 py-6">
+              <DispatchAttempts jo={j} />
+            </TabsContent>
+            <TabsContent value="calls" className="px-6 py-6">
+              <ContactAttempts jo={j} />
+            </TabsContent>
+            <TabsContent value="files" className="px-6 py-6">
+              <JobOrderAttachments jo={j} />
+            </TabsContent>
+            <TabsContent value="pull-out" className="px-6 py-6">
+              <ModemPullOutRecord jo={j} />
+            </TabsContent>
+          </Tabs>
         )}
         {j && move && <TransitionDialog jo={j} transition={move} onClose={() => setMove(null)} />}
       </SheetContent>

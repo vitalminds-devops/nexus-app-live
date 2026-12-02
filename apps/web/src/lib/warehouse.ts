@@ -3,7 +3,7 @@
 // Warehouse response shapes and data hooks (UI-4). Field names follow the API.
 import type { JobOrderType, LocationType, MaterialKind, MovementType, SerialStatus, TransferRejection } from "@nexus/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, ApiError } from "./api";
 import { qs } from "./format";
 import { useSession } from "./session";
@@ -185,6 +185,16 @@ export function useWarehouseQuery<T>(path: string, params?: Params, enabled = tr
 const byId = <T extends { id: string }>(rows: T[] | undefined) => new Map((rows ?? []).map((r) => [r.id, r]));
 
 /** Reference lists, whole and including inactive rows so old movements still resolve their names. */
+/** `value` once it has stopped changing for `ms` (serial and customer searches). */
+export function useDebounced<T>(value: T, ms = 300) {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
+}
+
 export function useRefs() {
   const all = { includeInactive: true };
   const materials = useWarehouseQuery<Material[]>("/materials", all);

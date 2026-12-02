@@ -23,7 +23,8 @@ export class JobOrderRecordsService {
       where: { jobOrderId: id },
       orderBy: { id: 'asc' },
       include: {
-        crew: { select: { id: true, name: true } },
+        // stockLocationId: where the materials of this attempt are drawn from by default.
+        crew: { select: { id: true, name: true, stockLocationId: true } },
         leader: PERSON,
         driver: PERSON,
         members: { include: { user: PERSON } },

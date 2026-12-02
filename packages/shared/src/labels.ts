@@ -1,5 +1,6 @@
 // Display labels for the enums, defined once (docs/design/DESIGN-SYSTEM.md § 7; CRM D24 status vocabulary drift).
 import type { CustomerStatus } from './business-center.js';
+import type { CallStatus, DeclarationCategory } from './dispatch.js';
 import type { HoldReason, JobOrderStatus, JobOrderType } from './job-orders.js';
 import type { Role } from './roles.js';
 import type { KycKind, LeadStatus } from './sales.js';
@@ -79,6 +80,23 @@ export const KYC_KIND_LABEL: Record<KycKind, string> = {
   SAF_FRONT: 'SAF (front)',
   SAF_BACK: 'SAF (back)',
   BUDGET_ALLOCATION: 'Budget allocation',
+};
+
+// CBR and PJR stay abbreviated: the legacy screens show them that way and the audit doesn't expand them.
+export const CALL_STATUS_LABEL: Record<CallStatus, string> = {
+  CONTACTED: 'Contacted',
+  BUSY_TONE: 'Busy tone',
+  CBR: 'CBR',
+  DROPPED_CALL: 'Dropped call',
+  INCORRECT_NUMBER: 'Incorrect number',
+  PJR: 'PJR',
+};
+
+// Legacy spellings (Inventory TechDeclaration.php).
+export const DECLARATION_CATEGORY_LABEL: Record<DeclarationCategory, string> = {
+  SLI_SLR: 'SLI/SLR',
+  OSP: 'OSP',
+  FACILITIES: 'Facilities',
 };
 
 /** Badge colour per status (DESIGN-SYSTEM § 7). */

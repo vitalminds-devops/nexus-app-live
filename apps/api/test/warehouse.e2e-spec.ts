@@ -219,7 +219,20 @@ describe('warehouse (Phase 4, 0008)', () => {
 
       // Re-encode after a reversal; both usages stay on record.
       await post(dispatcher, `/job-orders/${jo}/usage`, { items }).expect(201);
-      expect((await get(dispatcher, `/job-orders/${jo}/usage`)).map((u: { reversedAt: string | null }) => !!u.reversedAt)).toEqual([true, false]);
+      const [undone, live] = await get(dispatcher, `/job-orders/${jo}/usage`);
+      expect([!!undone.reversedAt, !!live.reversedAt]).toEqual([true, false]);
+      // Same shape as GET /usages: names and lines with units, for the job order's Materials section.
+      expect(undone).toMatchObject({ reversalReason: 'Wrong materials', reversedBy: { firstName: expect.any(String) } });
+      expect(live.location.name).toEqual(expect.any(String));
+      expect(live.lines.map((l: { material: { unit: { name: string } }; quantity: number; serial: { serialNo: string } | null }) => [l.quantity, l.serial?.serialNo ?? null, l.material.unit.name])).toEqual([
+        [-1, 'SN-A', expect.any(String)],
+        [-30, null, expect.any(String)],
+        [-5, null, expect.any(String)],
+      ]);
+
+      // The crew on the latest attempt names the default location the screen preselects.
+      const dispatches = await get(dispatcher, `/job-orders/${jo}/dispatches`);
+      expect(dispatches.at(-1).crew.stockLocationId).toBe(crewLoc);
     });
 
     it('checks stock at the location and returns a replaced unit as defective', async () => {

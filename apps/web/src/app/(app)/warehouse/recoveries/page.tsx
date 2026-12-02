@@ -3,9 +3,10 @@
 import { SERIAL_STATUS_LABEL, type SerialStatus } from "@nexus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
+import { CustomerPicker } from "@/components/customer-picker";
 import { Field, pillSelectClass, selectClass } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -17,11 +18,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { LoadError } from "@/components/warehouse/list-parts";
 import { api, ApiError } from "@/lib/api";
-import { date, fromLocalInput, fullName, nowLocalInput, qs } from "@/lib/format";
+import { date, fromLocalInput, fullName, nowLocalInput } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe, useSession } from "@/lib/session";
 import type { Customer } from "@/lib/types";
-import { useRefs, useWarehouseQuery, type Recovery } from "@/lib/warehouse";
+import { useDebounced, useRefs, useWarehouseQuery, type Recovery } from "@/lib/warehouse";
 
 export default function RecoveriesPage() {
   const me = useMe();
@@ -132,20 +133,10 @@ interface Hit {
   status: SerialStatus;
 }
 
-function useDebounced<T>(value: T, ms = 300) {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return v;
-}
-
 function RecordForm({ onDone }: { onDone: () => void }) {
   const refs = useRefs();
   const qc = useQueryClient();
   const { tenantId } = useSession();
-  const [search, setSearch] = useState("");
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [serialNo, setSerialNo] = useState("");
   const [pickedId, setPickedId] = useState("");
@@ -155,13 +146,6 @@ function RecordForm({ onDone }: { onDone: () => void }) {
   const [napCode, setNapCode] = useState("");
   const [remarks, setRemarks] = useState("");
 
-  const q = useDebounced(search.trim());
-  // Not useWarehouseQuery: /customers takes no tenantId (it rejects one) and scopes by the caller.
-  const customers = useQuery({
-    queryKey: ["/customers", q],
-    queryFn: () => api<Customer[]>("GET", `/customers${qs({ q, limit: 6 })}`),
-    enabled: q.length >= 2 && !customer,
-  });
   const no = useDebounced(serialNo.trim());
   const lookup = useQuery({
     queryKey: ["/serials/lookup", no, tenantId],
@@ -213,35 +197,7 @@ function RecordForm({ onDone }: { onDone: () => void }) {
         <DialogDescription>Record equipment pulled out of a terminated subscriber. The serial must be installed; it returns to stock as Terminated.</DialogDescription>
       </DialogHeader>
       <Field label="Customer" htmlFor="rec-customer">
-        {customer ? (
-          <div className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
-            <span>
-              {fullName(customer)}
-              {customer.accountNumber && <span className="text-muted-foreground"> · {customer.accountNumber}</span>}
-            </span>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setCustomer(null)}>
-              Change
-            </Button>
-          </div>
-        ) : (
-          <>
-            <Input id="rec-customer" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or account number" autoComplete="off" />
-            {customers.isError && <p className="text-xs text-destructive">{customers.error.message}</p>}
-            {customers.data?.length === 0 && <p className="text-xs text-muted-foreground">No customers match.</p>}
-            {!!customers.data?.length && (
-              <ul className="divide-y rounded-lg border">
-                {customers.data.map((c) => (
-                  <li key={c.id}>
-                    <button type="button" onClick={() => setCustomer(c)} className="w-full px-3 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted focus-visible:outline-none">
-                      {fullName(c)}
-                      {c.accountNumber && <span className="text-muted-foreground"> · {c.accountNumber}</span>}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
+        <CustomerPicker id="rec-customer" value={customer} onChange={setCustomer} />
       </Field>
       <Field label="Serial number" htmlFor="rec-serial">
         <Input id="rec-serial" value={serialNo} onChange={(e) => setSerialNo(e.target.value)} maxLength={100} autoComplete="off" />

@@ -7,7 +7,7 @@ import { FilesService } from '../files/files.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { businessDay } from '../job-orders/numbers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { CreateDeclarationDto, ListDeclarationsQuery } from './tool-declarations.dto.js';
+import type { CreateDeclarationDto, ListDeclarationsQuery, TechniciansQuery } from './tool-declarations.dto.js';
 
 const INCLUDE = {
   technician: { select: { id: true, firstName: true, lastName: true } },
@@ -55,10 +55,26 @@ export class ToolDeclarationsService {
 
   list(user: AuthUser, q: ListDeclarationsQuery) {
     return this.prisma.toolDeclaration.findMany({
-      where: { AND: [this.scope(user), q.after ? { id: { lt: q.after } } : {}], technicianId: q.technicianId, deletedAt: null },
+      where: { AND: [this.scope(user), this.pickedTenant(user, q.tenantId), q.after ? { id: { lt: q.after } } : {}], technicianId: q.technicianId, deletedAt: null },
       include: INCLUDE,
       orderBy: { id: 'desc' },
       take: Math.min(q.limit ?? 50, 200),
+    });
+  }
+
+  /** Active technicians the caller may filter by: the tenant's for staff, only themselves for a technician (own scope). */
+  technicians(user: AuthUser, q: TechniciansQuery) {
+    const own = permissionScope(user.role, 'TECHNICIAN_PORTAL', 'R') === 'own';
+    return this.prisma.user.findMany({
+      where: {
+        AND: [tenantWhere(user), this.pickedTenant(user, q.tenantId), own ? { id: user.id } : {}],
+        role: 'TECHNICIAN',
+        isActive: true,
+        deletedAt: null,
+        isSystem: false,
+      },
+      select: { id: true, firstName: true, lastName: true },
+      orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
     });
   }
 
@@ -82,6 +98,11 @@ export class ToolDeclarationsService {
       throw new ConflictException('Only declarations of the current month can be withdrawn');
     }
     await this.prisma.toolDeclaration.update({ where: { id }, data: { deletedAt: new Date(), updatedById: user.id } });
+  }
+
+  /** The tenant a SUPER_ADMIN picked in the sidebar; everyone else is already held to their own by `tenantWhere`. */
+  private pickedTenant(user: AuthUser, tenantId?: string): Prisma.ToolDeclarationWhereInput & Prisma.UserWhereInput {
+    return user.role === 'SUPER_ADMIN' && tenantId ? { tenantId } : {};
   }
 
   /** TECHNICIAN_PORTAL read scope (0003): technicians see their own declarations. */

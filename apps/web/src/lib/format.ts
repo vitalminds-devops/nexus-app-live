@@ -25,6 +25,13 @@ export function nowLocalInput() {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
+/** An ISO instant as a `datetime-local` value (same browser-timezone shortcut as fromLocalInput). */
+export function toLocalInput(value: string | null | undefined) {
+  if (!value) return "";
+  const d = new Date(value);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
 /**
  * A `datetime-local` value as an ISO instant.
  * shortcut: read in the browser's timezone, which is the tenant's for every current user; convert from tenants.timezone when tenants span zones.

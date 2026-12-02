@@ -84,7 +84,7 @@ The MinIO console is at http://localhost:9001.
    ```bash
    pnpm --filter @nexus/api build
    cd apps/api
-   SUPER_ADMIN_EMAIL=you@example.com SUPER_ADMIN_PASSWORD='Temp-pass-123' \
+   SUPER_ADMIN_EMAIL=dev.local SUPER_ADMIN_PASSWORD='vitalminds2026!' \
      node --env-file=.env dist/scripts/create-super-admin.js
    ```
 

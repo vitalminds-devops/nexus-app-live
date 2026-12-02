@@ -3,7 +3,7 @@ import { Body, Controller, Delete, Get, Header, HttpCode, Param, ParseUUIDPipe, 
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser, Permission } from '../auth/decorators.js';
 import { uploadsInterceptor } from '../files/files.controller.js';
-import { CreateDeclarationDto, ListDeclarationsQuery } from './tool-declarations.dto.js';
+import { CreateDeclarationDto, ListDeclarationsQuery, TechniciansQuery } from './tool-declarations.dto.js';
 import { ToolDeclarationsService } from './tool-declarations.service.js';
 
 /** Legacy allowed 20 MB per declaration attachment (Inventory API-INTEGRATIONS § 5). */
@@ -24,6 +24,13 @@ export class ToolDeclarationsController {
   @Get()
   list(@CurrentUser() user: AuthUser, @Query() q: ListDeclarationsQuery) {
     return this.declarations.list(user, q);
+  }
+
+  /** Technicians to filter the staff list by. Before `:id`, which would take the path as an id. */
+  @Permission('TECHNICIAN_PORTAL', 'R')
+  @Get('technicians')
+  technicians(@CurrentUser() user: AuthUser, @Query() q: TechniciansQuery) {
+    return this.declarations.technicians(user, q);
   }
 
   @Permission('TECHNICIAN_PORTAL', 'R')

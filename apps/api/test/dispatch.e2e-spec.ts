@@ -198,6 +198,22 @@ describe('dispatch and field (Phase 3)', () => {
       await http().post(`/job-orders/${jo}/attachments`).set('Authorization', dispatcher).attach('file', Buffer.from('MZ not an image'), 'x.png').expect(400);
     });
 
+    it('lets the crew upload field evidence to the job orders they went out on, and nothing more', async () => {
+      const jo = await newJo();
+      const upload = (auth: string, url = `/technician/job-orders/${jo}/attachments`) => http().post(url).set('Authorization', auth).attach('file', PNG, 'site.png');
+      // Not dispatched yet: not in the technician's scope.
+      await upload(leader.auth).expect(404);
+      await move(jo, { to: 'DISPATCHED', crewId: await crew() }).expect(200);
+      const file = (await upload(member.auth).expect(201)).body;
+      expect(await prisma.file.findUniqueOrThrow({ where: { id: file.id } })).toMatchObject({ ownerType: 'JOB_ORDER', ownerId: jo, kind: 'JO_EVIDENCE' });
+      await http().get(`/job-orders/${jo}/attachments/${file.id}`).set('Authorization', leader.auth).expect(200);
+      await upload(otherTech).expect(404);
+      // Staff keep their own route; the technician route is technicians only, and they can't remove files.
+      await upload(dispatcher).expect(403);
+      await upload(leader.auth, `/job-orders/${jo}/attachments`).expect(403);
+      await http().delete(`/job-orders/${jo}/attachments/${file.id}`).set('Authorization', member.auth).expect(403);
+    });
+
     it('keeps one pull-out record, on pull-out job orders only', async () => {
       await put(dispatcher, `/job-orders/${await newJo()}/modem-pull-out`, { serialNumber: 'S1' }).expect(409);
       const jo = await newJo('MODEM_PULL_OUT');

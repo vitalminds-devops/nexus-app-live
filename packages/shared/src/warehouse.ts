@@ -1,3 +1,5 @@
+import type { JobOrderStatus } from './job-orders.js';
+
 // Warehouse enums, equal to the Prisma enums (apps/api/src/shared-enums.spec.ts), and the serial paste parser.
 export const MATERIAL_KINDS = ['SERIALIZED', 'REEL', 'BULK'] as const;
 export type MaterialKind = (typeof MATERIAL_KINDS)[number];
@@ -19,6 +21,9 @@ export const MOVEMENT_TYPES = [
   'ADJUSTMENT',
 ] as const;
 export type MovementType = (typeof MOVEMENT_TYPES)[number];
+
+/** Job order statuses that materials can be encoded in (Inventory W7): after the install or the fix. */
+export const USAGE_STATUSES = ['FOC_INSTALLED', 'ACTIVATED', 'RESOLVED'] as const satisfies readonly JobOrderStatus[];
 
 export const TRANSFER_REJECT_REASONS = ['NOT_FOUND', 'WRONG_LOCATION', 'NOT_GOOD'] as const;
 export type TransferRejectReason = (typeof TRANSFER_REJECT_REASONS)[number];

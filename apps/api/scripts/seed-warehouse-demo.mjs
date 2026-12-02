@@ -115,7 +115,7 @@ if (existing.length) {
   console.log('Seeded Demo MSP: 3 materials, 2 locations, a delivery of 30 serials + 1 reel + 500 pc, and a transfer of 5 serials to Crew Alpha.');
 }
 
-// Usages for the Usage tab and Recoveries: there is no encoding screen yet (UI-3), so they go in through the API.
+// Usages for the Usage tab, Recoveries and the JO Materials section, put in through the API.
 const { accessToken: admin } = await call('POST', '/auth/login', { login: 'admin', password: PASSWORD });
 const { accessToken: dispatch } = await call('POST', '/auth/login', { login: 'dispatch', password: PASSWORD });
 if ((await call('GET', '/usages?includeReversed=true', undefined, t)).length) {
@@ -130,10 +130,11 @@ if ((await call('GET', '/usages?includeReversed=true', undefined, t)).length) {
   const main = (await call('GET', '/stock-locations', undefined, t)).find((l) => l.name === 'Main warehouse');
   await call('POST', '/transfers', { fromLocationId: main.id, toLocationId: crewLoc.id, remarks: 'Connectors for Crew Alpha', items: [{ materialId: byCode['FC-SC-APC'].id, quantity: 20 }] }, t);
 
-  const people = [['Maria', 'Dela Cruz'], ['Jose', 'Rizal'], ['Lena', 'Bautista']];
+  // Jose has a phone number for the technician's Call button.
+  const people = [['Maria', 'Dela Cruz'], ['Jose', 'Rizal', '09175550102'], ['Lena', 'Bautista']];
   const jos = [];
-  for (const [i, [firstName, lastName]] of people.entries()) {
-    const customer = await call('POST', '/customers', { firstName, lastName }, admin);
+  for (const [i, [firstName, lastName, mobileNumber]] of people.entries()) {
+    const customer = await call('POST', '/customers', { firstName, lastName, mobileNumber }, admin);
     const jo = await call('POST', '/job-orders', { type: 'REPAIR', customerId: customer.id }, dispatch);
     await call('POST', `/job-orders/${jo.id}/transitions`, { to: 'DISPATCHED', crewId: crew.id }, dispatch);
     await call('POST', `/job-orders/${jo.id}/transitions`, { to: 'RESOLVED', accountNumber: `ACC-DEMO-${1001 + i}`, completedAt: new Date(Date.now() + 60_000) }, dispatch);
@@ -143,7 +144,16 @@ if ((await call('GET', '/usages?includeReversed=true', undefined, t)).length) {
     jos.push({ jo, serialNo, name: `${firstName} ${lastName}` });
   }
   await call('POST', `/job-orders/${jos[2].jo.id}/usage/reverse`, { reason: 'Encoded on the wrong job order' }, dispatch);
+  // For the JO sheet's Pull-out tab: resolved, so the unit can be received; no record yet.
+  const pullOut = await call('POST', '/job-orders', { type: 'MODEM_PULL_OUT', customerId: jos[1].jo.customerId }, dispatch);
+  await call('POST', `/job-orders/${pullOut.id}/transitions`, { to: 'DISPATCHED', crewId: crew.id }, dispatch);
+  await call('POST', `/job-orders/${pullOut.id}/transitions`, { to: 'RESOLVED', accountNumber: 'ACC-DEMO-1002', completedAt: new Date(Date.now() + 60_000) }, dispatch);
+  // For the technician's Today screen: still open, so it's on the to-do list with the Call button.
+  const visit = await call('POST', '/job-orders', { type: 'VISIT', customerId: jos[1].jo.customerId, dispatchRemarks: 'Slow connection in the evenings' }, dispatch);
+  await call('POST', `/job-orders/${visit.id}/transitions`, { to: 'DISPATCHED', crewId: crew.id }, dispatch);
+  // For the technician's Tools screen.
+  await call('POST', '/tools', { name: 'Fiber cleaver' }, t);
   console.log(
-    `Seeded usages: ${jos[0].name} (${jos[0].serialNo}) and ${jos[1].name} (${jos[1].serialNo}) are installed; ${jos[2].name}'s usage is reversed.`,
+    `Seeded usages: ${jos[0].name} (${jos[0].serialNo}) and ${jos[1].name} (${jos[1].serialNo}) are installed; ${jos[2].name}'s usage is reversed. ${jos[1].name} has a resolved modem pull-out and a dispatched visit; one tool.`,
   );
 }

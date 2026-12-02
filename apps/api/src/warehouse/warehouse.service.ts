@@ -1,6 +1,6 @@
 /// <reference types="multer" />
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import type { TransferRejection } from '@nexus/shared';
+import { USAGE_STATUSES, type TransferRejection } from '@nexus/shared';
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
 import { tenantForCreate, tenantRead, tenantWhere } from '../common/tenant-scope.js';
@@ -11,6 +11,12 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { move } from './stock.js';
 
 const NAME = { select: { firstName: true, lastName: true } } as const;
+const USAGE_INCLUDE = {
+  jobOrder: { select: { id: true, joNumber: true, type: true, customer: { select: { firstName: true, lastName: true, accountNumber: true } } } },
+  location: { select: { name: true } },
+  createdBy: NAME,
+  reversedBy: NAME,
+} as const;
 import type {
   CreateAdjustmentDto,
   CreateDeliveryDto,
@@ -26,7 +32,6 @@ import type {
 } from './warehouse.dto.js';
 
 /** 0002/Inventory W7: materials are encoded once the field work is done. */
-const USAGE_STATUSES = ['FOC_INSTALLED', 'ACTIVATED', 'RESOLVED'];
 const DEFAULT_REEL_METERS = 2000;
 // Documents can carry thousands of serials; each is a few statements.
 type Row = { id: string; serialNo?: string; reelNo?: string; status?: string; locationId: string | null };
@@ -171,7 +176,7 @@ export class WarehouseService {
    */
   async encodeUsage(user: AuthUser, jobOrderId: string, dto: CreateUsageDto) {
     const jo = await this.jobOrders.get(user, jobOrderId);
-    if (!USAGE_STATUSES.includes(jo.status)) throw new ConflictException(`Materials are encoded after FOC installed, activated or resolved, not ${jo.status}`);
+    if (!(USAGE_STATUSES as readonly string[]).includes(jo.status)) throw new ConflictException(`Materials are encoded after FOC installed, activated or resolved, not ${jo.status}`);
     const locationId = dto.locationId ?? (await this.crewLocation(jobOrderId));
     if (!locationId) throw new BadRequestException('locationId is required: the dispatched crew has no stock location');
     const location = await this.location(jo.tenantId, locationId);
@@ -231,15 +236,10 @@ export class WarehouseService {
     }
   }
 
+  /** Every usage of one job order, oldest first, in the same shape as `usages`. */
   async usage(user: AuthUser, jobOrderId: string) {
     await this.jobOrders.get(user, jobOrderId);
-    const usages = await this.prisma.usage.findMany({ where: { jobOrderId }, orderBy: { id: 'asc' } });
-    const movements = await this.prisma.stockMovement.findMany({
-      where: { sourceType: 'USAGE', sourceId: { in: usages.map((u) => u.id) } },
-      include: { material: { select: { code: true, description: true } }, serial: { select: { serialNo: true } }, reel: { select: { reelNo: true } } },
-      orderBy: { id: 'asc' },
-    });
-    return usages.map((u) => ({ ...u, movements: movements.filter((m) => m.sourceId === u.id) }));
+    return this.withLines(await this.prisma.usage.findMany({ where: { jobOrderId }, include: USAGE_INCLUDE, orderBy: { id: 'asc' } }));
   }
 
   /** Encoded materials across job orders, newest first; from/to are tenant-local days. */
@@ -270,17 +270,12 @@ export class WarehouseService {
         ],
       });
     }
-    const usages = await this.prisma.usage.findMany({
-      where: { AND: where },
-      include: {
-        jobOrder: { select: { id: true, joNumber: true, type: true, customer: { select: { firstName: true, lastName: true, accountNumber: true } } } },
-        location: { select: { name: true } },
-        createdBy: NAME,
-        reversedBy: NAME,
-      },
-      orderBy: { id: 'desc' },
-      take: Math.min(q.limit ?? 25, 200),
-    });
+    const usages = await this.prisma.usage.findMany({ where: { AND: where }, include: USAGE_INCLUDE, orderBy: { id: 'desc' }, take: Math.min(q.limit ?? 25, 200) });
+    return this.withLines(usages);
+  }
+
+  /** A usage with its stock lines: USAGE out, PULL_OUT for a replaced modem. */
+  private async withLines(usages: Prisma.UsageGetPayload<{ include: typeof USAGE_INCLUDE }>[]) {
     const movements = await this.prisma.stockMovement.findMany({
       where: { sourceType: 'USAGE', sourceId: { in: usages.map((u) => u.id) }, type: { in: ['USAGE', 'PULL_OUT'] } },
       include: {

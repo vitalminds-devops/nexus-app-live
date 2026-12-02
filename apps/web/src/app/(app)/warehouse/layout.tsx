@@ -14,18 +14,22 @@ export default function WarehouseLayout({ children }: { children: ReactNode }) {
   const me = useMe();
   const { tenantId } = useSession();
   const pathname = usePathname();
-  const tabs = [
-    { href: "/warehouse/setup", label: "Setup" },
-    { href: "/warehouse", label: "Stock" },
-    { href: "/warehouse/serials", label: "Serials & reels" },
-    { href: "/warehouse/deliveries", label: "Deliveries" },
-    { href: "/warehouse/movements", label: "Movements" },
-    ...(can(me, "USAGE", "R") ? [{ href: "/warehouse/usage", label: "Usage" }] : []),
-    ...(can(me, "TERMINATED_SUBSCRIBERS", "R") ? [{ href: "/warehouse/recoveries", label: "Recoveries" }] : []),
+  // A tab the role can't read is hidden, and its URL gets the same answer as the whole module.
+  const allTabs = [
+    { href: "/warehouse/setup", label: "Setup", allowed: true },
+    { href: "/warehouse", label: "Stock", allowed: true },
+    { href: "/warehouse/serials", label: "Serials & reels", allowed: true },
+    { href: "/warehouse/deliveries", label: "Deliveries", allowed: true },
+    { href: "/warehouse/movements", label: "Movements", allowed: true },
+    { href: "/warehouse/usage", label: "Usage", allowed: can(me, "USAGE", "R") },
+    { href: "/warehouse/recoveries", label: "Recoveries", allowed: can(me, "TERMINATED_SUBSCRIBERS", "R") },
+    { href: "/warehouse/tool-declarations", label: "Tool declarations", allowed: can(me, "TECHNICIAN_PORTAL", "R") },
   ];
+  const tabs = allTabs.filter((t) => t.allowed);
+  const active = (href: string) => (href === "/warehouse" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
   const item = navItem("/warehouse");
   // Same answer as the catch-all placeholder for a screen the role can't open.
-  if (!item || !canRead(me, item)) {
+  if (!item || !canRead(me, item) || allTabs.some((t) => !t.allowed && active(t.href))) {
     return (
       <>
         <PageHeader title="Page not found" />
@@ -41,7 +45,6 @@ export default function WarehouseLayout({ children }: { children: ReactNode }) {
       </>
     );
   }
-  const active = (href: string) => (href === "/warehouse" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
 
   return (
     <>

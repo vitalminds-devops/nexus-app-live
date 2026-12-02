@@ -14,6 +14,11 @@ describe('tools and technician declarations (Phase 4, I-F15)', () => {
   let dispatcher: string;
   let techB: string;
   let tool: string;
+  let root: string;
+  let tenantA: string;
+  let tenantB: string;
+  let techId: string;
+  let otherTechId: string;
 
   beforeAll(async () => {
     app = await createApp();
@@ -23,12 +28,17 @@ describe('tools and technician declarations (Phase 4, I-F15)', () => {
 
   beforeEach(async () => {
     await resetDb(prisma);
-    const root = await createSuperAdmin(prisma);
-    const tenantA = (await createTenant(prisma, root.id)).id;
-    const tenantB = (await createTenant(prisma, root.id)).id;
+    const superAdmin = await createSuperAdmin(prisma);
+    root = await bearer(app, superAdmin);
+    tenantA = (await createTenant(prisma, superAdmin.id)).id;
+    tenantB = (await createTenant(prisma, superAdmin.id)).id;
     stock = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'INVENTORY_STAFF' }));
-    tech = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'TECHNICIAN' }));
-    otherTech = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'TECHNICIAN' }));
+    const techUser = await createUser(prisma, { tenantId: tenantA, role: 'TECHNICIAN' });
+    const otherTechUser = await createUser(prisma, { tenantId: tenantA, role: 'TECHNICIAN' });
+    techId = techUser.id;
+    otherTechId = otherTechUser.id;
+    tech = await bearer(app, techUser);
+    otherTech = await bearer(app, otherTechUser);
     dispatcher = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'DISPATCH' }));
     techB = await bearer(app, await createUser(prisma, { tenantId: tenantB, role: 'TECHNICIAN' }));
     tool = (await http().post('/tools').set('Authorization', stock).send({ name: 'Fusion splicer', totalQty: 3, availableQty: 3 }).expect(201)).body.id;
@@ -81,5 +91,27 @@ describe('tools and technician declarations (Phase 4, I-F15)', () => {
     await http().delete(`/tool-declarations/${id}`).set('Authorization', tech).expect(204);
     expect((await prisma.toolDeclaration.findUniqueOrThrow({ where: { id } })).deletedAt).not.toBeNull();
     await http().get(`/tool-declarations/${id}`).set('Authorization', tech).expect(404);
+  });
+
+  it('filters the staff list by technician and, for SUPER_ADMIN, by tenant', async () => {
+    await declare(tech, [{ toolId: tool, good: 1 }]).expect(201);
+    await declare(otherTech, [{ toolId: tool, good: 2 }]).expect(201);
+    const list = (auth: string, query = '') => http().get(`/tool-declarations${query}`).set('Authorization', auth).expect(200);
+
+    expect((await list(stock, `?technicianId=${techId}`)).body).toMatchObject([{ technician: { id: techId } }]);
+    expect((await list(root)).body).toHaveLength(2);
+    expect((await list(root, `?tenantId=${tenantA}`)).body).toHaveLength(2);
+    expect((await list(root, `?tenantId=${tenantB}`)).body).toEqual([]);
+    // Only SUPER_ADMIN picks a tenant; anyone else stays on their own.
+    expect((await list(stock, `?tenantId=${tenantB}`)).body).toHaveLength(2);
+  });
+
+  it('lists the technicians to filter by: the tenant for staff, only themselves for a technician', async () => {
+    const ids = async (auth: string, query = '') => (await http().get(`/tool-declarations/technicians${query}`).set('Authorization', auth).expect(200)).body.map((u: { id: string }) => u.id);
+    expect((await ids(stock)).sort()).toEqual([techId, otherTechId].sort());
+    expect(await ids(dispatcher)).toHaveLength(2);
+    expect(await ids(tech)).toEqual([techId]);
+    expect(await ids(root, `?tenantId=${tenantB}`)).toHaveLength(1);
+    expect(await ids(stock, `?tenantId=${tenantB}`)).toHaveLength(2);
   });
 });

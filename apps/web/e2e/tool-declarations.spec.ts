@@ -1,0 +1,65 @@
+import { expect, test, type Page } from "@playwright/test";
+import { captureFailures, resetAndSeed, signIn, warehouseTab } from "./support";
+
+test.describe.configure({ mode: "serial" });
+captureFailures();
+
+let tech: Page, inventory: Page, viewer: Page;
+
+test.beforeAll(async ({ browser }) => {
+  await resetAndSeed();
+  tech = await signIn(browser, "tech", { width: 375, height: 800 });
+  inventory = await signIn(browser, "inventory");
+  viewer = await signIn(browser, "viewer");
+});
+
+test.afterAll(async () => {
+  for (const page of [tech, inventory, viewer]) await page?.context().close();
+});
+
+const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489", "hex");
+
+test("a technician declares a cleaver with one missing", async () => {
+  await tech.goto("/tools");
+  await tech.getByRole("button", { name: "Declare tools" }).click();
+  const dialog = tech.getByRole("dialog", { name: "Declare tools" });
+  await dialog.getByLabel("Category").selectOption({ label: "OSP" });
+  await dialog.getByLabel("Add tool").selectOption({ label: "Fiber cleaver" });
+  const cleaver = dialog.getByRole("group", { name: "Fiber cleaver" });
+  await cleaver.getByLabel("Good").fill("2");
+  await cleaver.getByLabel("Missing").fill("1");
+  await dialog.getByLabel("Evidence files").setInputFiles({ name: "cleaver.png", mimeType: "image/png", buffer: PNG });
+  await dialog.getByRole("button", { name: "Declare", exact: true }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test("inventory staff see it under Warehouse → Tool declarations, filter by technician, open the evidence", async () => {
+  await inventory.goto("/warehouse");
+  await warehouseTab(inventory, "Tool declarations").click();
+  await expect(inventory.getByRole("heading", { level: 1 })).toHaveText("Tool declarations");
+
+  const row = inventory.getByRole("row").filter({ hasText: "Teo Ramos" });
+  await expect(row).toContainText("OSP");
+  await expect(row).toContainText("1 tool");
+  await expect(row).toContainText("1 missing");
+
+  await inventory.getByLabel("Technician").selectOption({ label: "Teo Ramos" });
+  await expect(inventory).toHaveURL(/technicianId=/);
+  await expect(row).toBeVisible();
+
+  await row.getByRole("button").first().click();
+  const panel = inventory.locator("main aside");
+  await expect(panel).toContainText("Fiber cleaver");
+  await expect(panel).toContainText("Good 2 · Defective 0 · Missing 1 · Returned 0");
+  await expect(panel.getByRole("button", { name: "Download cleaver.png" })).toBeVisible();
+  // Staff only read declarations: withdrawing stays with the technician.
+  await expect(panel.getByRole("button", { name: "Withdraw" })).toHaveCount(0);
+});
+
+test("viewer: no Tool declarations tab, and the URL is not found", async () => {
+  await viewer.goto("/warehouse");
+  await expect(warehouseTab(viewer, "Stock")).toBeVisible();
+  await expect(warehouseTab(viewer, "Tool declarations")).toHaveCount(0);
+  await viewer.goto("/warehouse/tool-declarations");
+  await expect(viewer.getByRole("heading", { level: 1 })).toHaveText("Page not found");
+});

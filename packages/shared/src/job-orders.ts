@@ -1,4 +1,5 @@
 // Must match the Prisma enums of the same names (checked by a test in the API). See 0002 and 0009.
+import type { Role } from './roles.js';
 
 export const JOB_ORDER_TYPES = [
   'ACTIVATION',
@@ -55,3 +56,10 @@ export const JOB_ORDER_NUMBER_PREFIX: Record<JobOrderType, string> = {
   IPTV: 'IPT',
   OSP: 'OSP',
 };
+
+/**
+ * 0002: who may open a job order in each starting queue. A close deal (ACTIVATION without instant install) starts in
+ * Sales; every other job order starts in Dispatch. The API enforces these; the web uses them to show the buttons.
+ */
+export const CREATE_SALES_ROLES: readonly Role[] = ['SUPER_ADMIN', 'ADMIN', 'SALES_SUPPORT', 'SALES_AGENT', 'BC_OFFICER'];
+export const CREATE_DISPATCH_ROLES: readonly Role[] = ['SUPER_ADMIN', 'ADMIN', 'BC_OFFICER', 'DISPATCH'];

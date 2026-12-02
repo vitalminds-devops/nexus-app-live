@@ -77,6 +77,7 @@ R = read, C = create, U = update, A = approve (verify, validate, confirm, sign o
 Rules the server enforces in addition to the matrix:
 - Collections: the approver must differ from the verifier, approval requires prior verification, and an edit after approval resets both (`docs/audit/crm/WORKFLOWS.md § 5.2`).
 - Actor columns (`created_by`, `collector`, `user_id`) always come from the session, never from the request body (`docs/audit/crm/TECHNICAL-DEBT.md § P1` D9).
+- Field evidence (decided 2026-12-01, user decision): a `TECHNICIAN` uploads attachments to a job order they went out on (leader or member of any dispatch attempt), as Technician portal C through `POST /technician/job-orders/:id/attachments`. Job orders stay R own for technicians: they can't remove attachments or change anything else on the job order.
 
 Where it lives: role enum in `packages/shared` and as a Prisma enum (per `CLAUDE.md`). The matrix is one constant map in `packages/shared` (module → action → roles). The API's `@Roles()` decorators read from it. The web reads the same map to hide buttons.
 

@@ -9,6 +9,7 @@ import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { CustomerForm, pillSelectClass } from "@/components/customer-form";
 import { JobOrderSheet } from "@/components/job-order-sheet";
 import { KycFiles } from "@/components/kyc-files";
+import { NewJobOrderDialog, useCanCreateJobOrder } from "@/components/new-job-order";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -170,6 +171,8 @@ function CustomerDetail({ customer, onClose, onChanged }: { customer: Customer; 
   const me = useMe();
   const [editing, setEditing] = useState(false);
   const [openJo, setOpenJo] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const canCreate = useCanCreateJobOrder();
   const tz = me.tenant?.timezone;
   const jobOrders = useQuery({
     queryKey: ["job-orders", { customerId: customer.id }],
@@ -235,6 +238,11 @@ function CustomerDetail({ customer, onClose, onChanged }: { customer: Customer; 
           </dl>
         </TabsContent>
         <TabsContent value="job-orders" className="space-y-2 pt-3">
+          {canCreate && (
+            <Button variant="outline" size="sm" className="mb-2" onClick={() => setCreating(true)}>
+              <Plus /> New job order
+            </Button>
+          )}
           {jobOrders.data?.length === 0 && <p className="text-sm text-muted-foreground">No job orders.</p>}
           {jobOrders.data?.map((jo) => (
             <button type="button" key={jo.id} onClick={() => setOpenJo(jo.id)} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted">
@@ -254,6 +262,7 @@ function CustomerDetail({ customer, onClose, onChanged }: { customer: Customer; 
       </Tabs>
       <CustomerForm open={editing} onOpenChange={setEditing} customer={customer} onSaved={onChanged} />
       <JobOrderSheet id={openJo} onClose={() => setOpenJo(null)} />
+      <NewJobOrderDialog open={creating} onOpenChange={setCreating} customer={customer} onCreated={setOpenJo} />
     </Card>
   );
 }

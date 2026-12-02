@@ -3,6 +3,7 @@ import {
   Building2,
   CalendarCheck,
   FileSpreadsheet,
+  Hammer,
   Headset,
   LayoutDashboard,
   type LucideIcon,
@@ -79,7 +80,13 @@ export const NAV: NavSection[] = [
 
 /** Technicians get the field layout only (WEB-UI § 3, QUI-3). */
 const FIELD_NAV: NavSection[] = [
-  { label: "Field", items: [{ href: "/today", label: "Today", icon: CalendarCheck, module: "TECHNICIAN_PORTAL", step: "UI-3" }] },
+  {
+    label: "Field",
+    items: [
+      { href: "/today", label: "Today", icon: CalendarCheck, module: "TECHNICIAN_PORTAL", step: "UI-3" },
+      { href: "/tools", label: "Tools", icon: Hammer, module: "TECHNICIAN_PORTAL", step: "UI-3" },
+    ],
+  },
 ];
 const ALL_ITEMS = [...NAV, ...FIELD_NAV].flatMap((s) => s.items);
 

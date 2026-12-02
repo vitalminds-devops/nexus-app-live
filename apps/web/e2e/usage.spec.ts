@@ -31,7 +31,7 @@ const panel = (p: Page) => p.locator("main aside");
 
 test("tabs in order, two live usages", async () => {
   await page.goto("/warehouse/usage");
-  await expect(page.getByRole("navigation", { name: "Warehouse" }).getByRole("link")).toHaveText(["Setup", "Stock", "Serials & reels", "Deliveries", "Movements", "Usage", "Recoveries"]);
+  await expect(page.getByRole("navigation", { name: "Warehouse" }).getByRole("link")).toHaveText(["Setup", "Stock", "Serials & reels", "Deliveries", "Movements", "Usage", "Recoveries", "Tool declarations"]);
   // Seed: usages for Maria and Jose are live (Lena's is reversed and hidden), all encoded by Dina Cruz for Crew Alpha.
   await expect(rows(page)).toHaveCount(2);
   for (const [customer, account] of [

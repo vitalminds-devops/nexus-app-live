@@ -1,5 +1,5 @@
 // Shapes of the API responses the screens read. Field names follow the API; money is a decimal string.
-import type { CustomerStatus, HoldReason, JobOrderStatus, JobOrderType, KycKind, LeadStatus, Role } from "@nexus/shared";
+import type { CallStatus, CustomerStatus, DeclarationCategory, HoldReason, JobOrderStatus, JobOrderType, KycKind, LeadStatus, Role } from "@nexus/shared";
 
 export interface Person {
   id: string;
@@ -127,11 +127,63 @@ export interface Named {
 
 export interface FileMeta {
   id: string;
-  kind: KycKind;
+  /** A KycKind on customer files, JO_EVIDENCE on job order attachments. */
+  kind: KycKind | "JO_EVIDENCE" | "DECLARATION_EVIDENCE";
   originalName: string;
   mimeType: string;
   sizeBytes: number;
   createdAt: string;
+}
+
+/** `GET /job-orders/:id/dispatches`: one dispatch attempt with its crew snapshot. */
+export interface DispatchAttempt {
+  id: string;
+  dispatchDate: string;
+  dispatchedAt: string;
+  statusAtEnd: JobOrderStatus | null;
+  endedAt: string | null;
+  remarks: string | null;
+  crew: { id: string; name: string; stockLocationId: string | null } | null;
+  leader: Person | null;
+  driver: Person | null;
+  members: { user: Person }[];
+  remarkClassifications: { classification: { id: string; name: string; parentId: string | null } }[];
+}
+
+/** `GET /job-orders/:id/contact-attempts`. Append-only. */
+export interface ContactAttempt {
+  id: string;
+  callStatus: CallStatus;
+  remarks: string | null;
+  startedAt: string;
+  endedAt: string | null;
+  createdAt: string;
+  createdBy: Person;
+}
+
+/** `GET /job-orders/:id/modem-pull-out`; null until someone saves it. serialId is set once the warehouse receives the unit. */
+export interface ModemPullOut {
+  id: string;
+  serialNumber: string | null;
+  modemCondition: string | null;
+  visitedAt: string | null;
+  specialInstruction: string | null;
+  remarks: string | null;
+  serialId: string | null;
+  receivedAt: string | null;
+  updatedAt: string;
+}
+
+/** `GET /tool-declarations` row; `GET /tool-declarations/:id` adds the files. */
+export interface ToolDeclaration {
+  id: string;
+  category: DeclarationCategory;
+  remarks: string | null;
+  issueDate: string | null;
+  createdAt: string;
+  technician: Person;
+  items: { toolId: string; good: number; defective: number; missing: number; returned: number; tool: { id: string; name: string } }[];
+  files?: FileMeta[];
 }
 
 export interface AllowedTransition {
@@ -161,6 +213,7 @@ export interface JobOrderDetail extends JobOrderSummary {
   modemSerialNumber: string | null;
   bundleBoxSerialNumber: string | null;
   convergeJoNumber: string | null;
+  dispatchRemarks: string | null;
   qualityEvaluation: "STANDARD" | "SUBSTANDARD" | null;
   qualityItems: string[];
 }

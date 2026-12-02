@@ -79,3 +79,19 @@ export class JobOrderRecordsController {
     return this.records.saveModemPullOut(user, id, dto);
   }
 }
+
+/**
+ * Field evidence from the crew (decided 2026-12-01): a technician uploads attachments to a job order they went out on,
+ * as leader or member of any dispatch attempt (the JO read scope). Removing stays with JOB_ORDERS U.
+ */
+@Controller('technician/job-orders/:id/attachments')
+export class TechnicianAttachmentsController {
+  constructor(private readonly records: JobOrderRecordsService) {}
+
+  @Permission('TECHNICIAN_PORTAL', 'C')
+  @Post()
+  @UseInterceptors(uploadInterceptor())
+  attach(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @UploadedFile() file: Express.Multer.File | undefined) {
+    return this.records.attach(user, id, file);
+  }
+}

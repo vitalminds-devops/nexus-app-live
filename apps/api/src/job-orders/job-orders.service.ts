@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { HOLD_REASON_STATUSES, JOB_ORDER_NUMBER_PREFIX, permissionScope, type HoldReason, type Role } from '@nexus/shared';
+import { CREATE_DISPATCH_ROLES, CREATE_SALES_ROLES, HOLD_REASON_STATUSES, JOB_ORDER_NUMBER_PREFIX, permissionScope, type HoldReason, type Role } from '@nexus/shared';
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
 import { tenantWhere } from '../common/tenant-scope.js';
@@ -13,9 +13,6 @@ import { businessDay, nextNumber } from './numbers.js';
 import { allowedTargets, findTransition, TransitionError, type TransitionInput } from './transitions.js';
 
 const ADMINS: readonly Role[] = ['SUPER_ADMIN', 'ADMIN'];
-/** 0002: who may open a job order in each starting queue. */
-const CREATE_SALES_ROLES: readonly Role[] = [...ADMINS, 'SALES_SUPPORT', 'SALES_AGENT', 'BC_OFFICER'];
-const CREATE_DISPATCH_ROLES: readonly Role[] = [...ADMINS, 'BC_OFFICER', 'DISPATCH'];
 const SALES_ROLES: readonly Role[] = ['SALES_SUPPORT', 'SALES_AGENT'];
 
 const CUSTOMER_SUMMARY = { select: { id: true, firstName: true, lastName: true, accountNumber: true, status: true } } as const;

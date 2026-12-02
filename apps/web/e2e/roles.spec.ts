@@ -43,16 +43,15 @@ test("viewer: every tab except Setup → Tools, no action buttons", async () => 
   await expect(viewer.getByRole("navigation", { name: "Warehouse" }).getByRole("link")).toHaveText(TABS);
 });
 
-test("dispatch: no Recoveries tab, no warehouse action buttons", async () => {
+test("dispatch: no Recoveries tab, Tool declarations to read, no warehouse action buttons", async () => {
   await dispatch.goto("/warehouse");
   await expect(warehouseTab(dispatch, "Stock")).toBeVisible();
   await expect(warehouseTab(dispatch, "Recoveries")).toHaveCount(0);
-  await expect(dispatch.getByRole("navigation", { name: "Warehouse" }).getByRole("link")).toHaveText(TABS.filter((t) => t !== "Recoveries"));
+  await expect(dispatch.getByRole("navigation", { name: "Warehouse" }).getByRole("link")).toHaveText([...TABS.filter((t) => t !== "Recoveries"), "Tool declarations"]);
   // Undo usage is the one action dispatch has; usage.spec.ts covers it.
-  await expectNoActions(
-    dispatch,
-    ROUTES.filter((r) => r !== "/warehouse/recoveries"),
-  );
+  await expectNoActions(dispatch, [...ROUTES.filter((r) => r !== "/warehouse/recoveries"), "/warehouse/tool-declarations"]);
+  await dispatch.goto("/warehouse/recoveries");
+  await expect(dispatch.getByRole("heading", { level: 1 })).toHaveText("Page not found");
 });
 
 test("root: pick a tenant, then Demo MSP's stock", async () => {

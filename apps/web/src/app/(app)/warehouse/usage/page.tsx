@@ -1,11 +1,9 @@
 "use client";
 
 import { JOB_ORDER_TYPE_LABEL } from "@nexus/shared";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Search, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useDeferredValue, useEffect, useRef, useState, type ReactNode } from "react";
-import { toast } from "sonner";
+import { Suspense, useDeferredValue, useState, type ReactNode } from "react";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { JobOrderSheet } from "@/components/job-order-sheet";
 import { PageHeader } from "@/components/page-header";
@@ -13,24 +11,21 @@ import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
 import { LoadError, MaterialLocationFilters, Qty } from "@/components/warehouse/list-parts";
+import { materialCount, plural, UndoUsageForm } from "@/components/warehouse/undo-usage";
 import { useIsLarge } from "@/hooks/use-mobile";
-import { api, ApiError } from "@/lib/api";
 import { dateTime, fullName } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
 import { useRefs, useWarehouseQuery, type Usage } from "@/lib/warehouse";
 
 const panelLabel = "text-[13px] font-semibold uppercase tracking-[0.04em] text-muted-foreground";
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-const materialCount = (u: Usage) => new Set(u.lines.filter((l) => l.type === "USAGE").map((l) => l.material.code)).size;
 const serialCount = (u: Usage) => u.lines.filter((l) => l.type === "USAGE" && l.serial).length;
 
 export default function UsagePage() {
@@ -289,71 +284,10 @@ function UsagePanel({ usage: u, onClose, onReversed }: { usage: Usage; onClose: 
       )}
       <Dialog open={undoing} onOpenChange={setUndoing}>
         <DialogContent className="sm:max-w-md" onOpenAutoFocus={(e) => e.preventDefault()}>
-          <UndoForm usage={u} onDone={() => setUndoing(false)} onReversed={onReversed} />
+          <UndoUsageForm usage={u} onDone={() => setUndoing(false)} onReversed={onReversed} />
         </DialogContent>
       </Dialog>
     </Card>
-  );
-}
-
-function UndoForm({ usage: u, onDone, onReversed }: { usage: Usage; onDone: () => void; onReversed: (u: Usage) => void }) {
-  const me = useMe();
-  const qc = useQueryClient();
-  const [reason, setReason] = useState("");
-  const text = useRef<HTMLParagraphElement>(null);
-  const trimmed = reason.trim();
-  const valid = trimmed.length >= 1 && trimmed.length <= 500;
-  useEffect(() => text.current?.focus(), []);
-
-  const undo = useMutation({
-    mutationFn: () => api<{ reversedAt: string; reversalReason: string | null }>("POST", `/job-orders/${u.jobOrder.id}/usage/reverse`, { reason: trimmed, usageId: u.id }),
-    onSuccess: (r) => {
-      for (const path of ["/usages", "/stock/summary", "/stock/balances", "/stock/movements", "/serials", "/reels"]) void qc.invalidateQueries({ queryKey: [path] });
-      toast.success(`Usage undone. Items returned to ${u.location.name}.`);
-      // Keep the panel on this usage even though the list (reversed hidden) drops it.
-      onReversed({ ...u, reversedAt: r.reversedAt, reversalReason: r.reversalReason, reversedBy: { firstName: me.firstName, lastName: me.lastName } });
-      onDone();
-    },
-  });
-
-  return (
-    <form
-      className="space-y-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (valid) undo.mutate();
-      }}
-    >
-      <DialogHeader>
-        <DialogTitle>Undo usage</DialogTitle>
-      </DialogHeader>
-      {/* Focus lands on the statement, not the destructive button (direction § 8). */}
-      <p ref={text} tabIndex={-1} className="text-sm outline-none">
-        Return {plural(materialCount(u), "material")} to {u.location.name} and reopen {u.jobOrder.joNumber} for encoding?
-      </p>
-      <div className="space-y-2">
-        <Label htmlFor="undo-reason">Reason</Label>
-        <Textarea id="undo-reason" rows={3} aria-required aria-describedby={valid ? undefined : "undo-reason-hint"} value={reason} onChange={(e) => setReason(e.target.value)} aria-invalid={trimmed.length > 500 || undefined} />
-        {trimmed.length > 500 ? (
-          <p id="undo-reason-hint" className="text-xs text-destructive">Keep the reason to 500 characters or fewer ({trimmed.length}).</p>
-        ) : (
-          !trimmed && <p id="undo-reason-hint" className="text-xs text-muted-foreground">A reason is required.</p>
-        )}
-      </div>
-      {undo.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {undo.error instanceof ApiError ? undo.error.message : "Could not undo the usage."}
-        </p>
-      )}
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button key="confirm-undo" type="submit" variant="destructive" disabled={!valid || undo.isPending}>
-          Undo usage
-        </Button>
-      </DialogFooter>
-    </form>
   );
 }
 

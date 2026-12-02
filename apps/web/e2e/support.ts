@@ -46,7 +46,7 @@ export async function resetAndSeed(): Promise<void> {
   });
 }
 
-export type Username = "inventory" | "viewer" | "dispatch" | "admin" | "root" | "sales";
+export type Username = "inventory" | "viewer" | "dispatch" | "admin" | "root" | "sales" | "tech";
 
 const contexts = new Set<BrowserContext>();
 
