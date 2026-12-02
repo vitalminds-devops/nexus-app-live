@@ -2,6 +2,7 @@
 
 import {
   HOLD_REASON_LABEL,
+  JOB_ORDER_SOURCE_LABEL,
   JOB_ORDER_STATUS_LABEL,
   JOB_ORDER_STATUS_TONE,
   JOB_ORDER_TYPE_LABEL,
@@ -135,6 +136,7 @@ export function JobOrderSheet({ id, onClose }: { id: string | null; onClose: () 
   const details: [string, string][] = j
     ? [
         ["Account number", j.customer.accountNumber ?? "Not yet (set at activation)"],
+        ["Source", JOB_ORDER_SOURCE_LABEL[j.source]],
         ["Plan", plan ? `${plan.family} · ${plan.name}` : "—"],
         ["Sales source", sources.data?.find((s) => s.id === j.salesSourceId)?.name ?? "—"],
         ["Installation type", j.installationType ?? "—"],

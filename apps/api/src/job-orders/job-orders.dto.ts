@@ -1,15 +1,14 @@
-import { HOLD_REASONS, JOB_ORDER_STATUSES, JOB_ORDER_TYPES, type HoldReason, type JobOrderStatus, type JobOrderType } from '@nexus/shared';
+import { HOLD_REASONS, JOB_ORDER_SOURCES, JOB_ORDER_STATUSES, JOB_ORDER_TYPES, type HoldReason, type JobOrderSource, type JobOrderStatus, type JobOrderType } from '@nexus/shared';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsBoolean, IsDate, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, MaxLength, Min, MinLength } from 'class-validator';
 import { PSGC_CODE } from '../locations/locations.dto.js';
 
-const SOURCES = ['INTERNAL', 'EXTERNAL_CLIENT', 'CONVERGE'] as const;
 const QUALITY = ['STANDARD', 'SUBSTANDARD'] as const;
 
 /** Job order fields without the customer (a communication log supplies its own). */
 export class JobOrderFieldsDto {
   @IsIn(JOB_ORDER_TYPES) type!: JobOrderType;
-  @IsOptional() @IsIn(SOURCES) source?: (typeof SOURCES)[number];
+  @IsOptional() @IsIn(JOB_ORDER_SOURCES) source?: JobOrderSource;
   // Sales owner. Forced to the caller for SALES_AGENT.
   @IsOptional() @IsUUID() agentId?: string;
   @IsOptional() @IsUUID() externalAgentId?: string;
@@ -19,6 +18,7 @@ export class JobOrderFieldsDto {
   @IsOptional() @IsBoolean() isComplementary?: boolean;
   @IsOptional() @Type(() => Date) @IsDate() closedDealAt?: Date;
   @IsOptional() @Type(() => Date) @IsDate() installationSchedule?: Date;
+  // ACTIVATION only: skips Sales and starts in For dispatch, with the close deal's plan, source, type and KYC (0002).
   @IsOptional() @IsBoolean() instantInstall?: boolean;
   // PSGC codes. Without any of them, the service address is the customer's.
   @IsOptional() @Matches(PSGC_CODE) serviceProvinceCode?: string;

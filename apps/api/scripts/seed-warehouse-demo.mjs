@@ -153,7 +153,10 @@ if ((await call('GET', '/usages?includeReversed=true', undefined, t)).length) {
   await call('POST', `/job-orders/${visit.id}/transitions`, { to: 'DISPATCHED', crewId: crew.id }, dispatch);
   // For the technician's Tools screen.
   await call('POST', '/tools', { name: 'Fiber cleaver' }, t);
+  // For instant installs on New job order: a plan without KYC and a sales source.
+  await call('POST', '/plans', { family: 'Fiber', name: 'Fiber 100' }, admin);
+  await call('POST', '/sales-sources', { name: 'Walk-in' }, admin);
   console.log(
-    `Seeded usages: ${jos[0].name} (${jos[0].serialNo}) and ${jos[1].name} (${jos[1].serialNo}) are installed; ${jos[2].name}'s usage is reversed. ${jos[1].name} has a resolved modem pull-out and a dispatched visit; one tool.`,
+    `Seeded usages: ${jos[0].name} (${jos[0].serialNo}) and ${jos[1].name} (${jos[1].serialNo}) are installed; ${jos[2].name}'s usage is reversed. ${jos[1].name} has a resolved modem pull-out and a dispatched visit; one tool; one plan and sales source.`,
   );
 }

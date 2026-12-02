@@ -26,8 +26,8 @@ test("dispatch opens a repair for Maria from the Job orders page", async () => {
   const dialog = dispatch.getByRole("dialog", { name: "New job order" });
   const create = dialog.getByRole("button", { name: "Create job order" });
   await expect(create).toBeDisabled();
-  // A close deal goes through Sales, so Activation is not offered.
-  await expect(dialog.getByLabel("Type").locator("option", { hasText: "Activation" })).toHaveCount(0);
+  // A close deal goes through Sales: Activation is offered only as an instant install.
+  await expect(dialog.getByLabel("Type").locator("option", { hasText: "Activation" })).toHaveText(["Activation (instant install)"]);
 
   await dialog.getByLabel("Customer").fill("Maria");
   await dialog.getByRole("button", { name: /^Maria Dela Cruz/ }).click();
@@ -50,6 +50,36 @@ test("dispatch opens a repair for Maria from the Job orders page", async () => {
   await expect(dispatch.getByText(`${joNumber} created, for dispatch`)).toBeVisible();
   await dispatch.keyboard.press("Escape");
   await expect(dispatch.locator("tbody tr").filter({ hasText: joNumber })).toBeVisible();
+});
+
+test("dispatch opens an instant install from Converge for Jose", async () => {
+  await dispatch.goto("/job-orders");
+  await dispatch.getByRole("button", { name: "New job order" }).click();
+  const dialog = dispatch.getByRole("dialog", { name: "New job order" });
+  await dialog.getByLabel("Customer").fill("Jose");
+  await dialog.getByRole("button", { name: /^Jose Rizal/ }).click();
+  await dialog.getByLabel("Type").selectOption({ label: "Activation (instant install)" });
+
+  // Plan, sales source and installation type are required, as on a close deal (0002).
+  const create = dialog.getByRole("button", { name: "Create job order" });
+  await create.click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel("Plan").selectOption({ label: "Fiber · Fiber 100" });
+  await expect(dialog.getByText("KYC documents for Fiber 100 · none required")).toBeVisible();
+  await dialog.getByLabel("Sales source").selectOption({ label: "Walk-in" });
+  await dialog.getByLabel("Installation type").fill("New installation");
+  await dialog.getByLabel("Source", { exact: true }).selectOption({ label: "Converge (main office)" });
+  await dialog.getByLabel("Converge JO number (optional)").fill("CV-2026-0042");
+  await create.click();
+  await expect(dialog).toBeHidden();
+
+  const sheet = dispatch.getByRole("dialog").filter({ hasText: "Activation · Jose Rizal" });
+  await expect(sheet.getByText("For dispatch", { exact: true }).first()).toBeVisible();
+  await expect(sheet.getByText("Instant install", { exact: true })).toBeVisible();
+  await expect(sheet.getByText("Converge (main office)", { exact: true })).toBeVisible();
+  await expect(sheet.getByText("CV-2026-0042", { exact: true })).toBeVisible();
+  await expect(sheet.getByText("Fiber · Fiber 100", { exact: true })).toBeVisible();
+  await dispatch.keyboard.press("Escape");
 });
 
 test("an admin opens a visit from Lena's customer panel", async () => {

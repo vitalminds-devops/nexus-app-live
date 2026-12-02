@@ -5,6 +5,7 @@ import { TRANSITIONS, type TransitionRule } from '../src/job-orders/transitions.
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { bearer, createApp, createSuperAdmin, createTenant, createUser, resetDb } from './helpers.js';
 
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489', 'hex');
 const T0 = new Date('2026-01-05T01:00:00Z');
 const hours = (h: number) => new Date(T0.getTime() + h * 3_600_000);
 
@@ -161,6 +162,26 @@ describe('job orders (0002, 0009)', () => {
         .set('Authorization', users.DISPATCH.auth)
         .send({ type: 'ACTIVATION', customerId: customerA, planId: planA, installationType: 'x', salesSourceId: sourceA, closedDealAt: new Date() })
         .expect(403);
+    });
+
+    it('instant installs start in FOR_DISPATCH with a plan, source, type and the plan’s KYC', async () => {
+      const create = (body: object, auth = users.DISPATCH.auth) => http().post('/job-orders').set('Authorization', auth).send({ type: 'ACTIVATION', customerId: customerA, instantInstall: true, ...body });
+      const res = await create({}).expect(400);
+      expect(res.body.message).toBe('Required for an instant install: planId, installationType, salesSourceId');
+      const full = { planId: planA, installationType: 'New', salesSourceId: sourceA, source: 'CONVERGE', convergeJoNumber: 'CV-123' };
+      const jo = (await create(full).expect(201)).body;
+      expect(jo).toMatchObject({ status: 'FOR_DISPATCH', instantInstall: true, source: 'CONVERGE', convergeJoNumber: 'CV-123', closedDealAt: null });
+      expect(jo.joNumber).toMatch(/^ACT-/);
+      // Sales roles open activations as close deals, not instant installs (0002).
+      await create(full, users.SALES_AGENT.auth).expect(403);
+      await create({ ...full, type: 'REPAIR' }).expect(400);
+
+      const kycPlan = (
+        await prisma.plan.create({ data: { tenantId: tenantA, family: 'Fiber', name: 'Fiber KYC', requiredKycKinds: ['ID_FRONT'], createdById: users.ADMIN.id, updatedById: users.ADMIN.id } })
+      ).id;
+      expect((await create({ ...full, planId: kycPlan }).expect(400)).body.message).toMatch(/Missing KYC files: ID_FRONT/);
+      await http().post(`/customers/${customerA}/kyc-files`).set('Authorization', users.ADMIN.auth).field('kind', 'ID_FRONT').attach('file', PNG, 'id.png').expect(201);
+      await create({ ...full, planId: kycPlan }).expect(201);
     });
 
     it('non-sales job orders start in FOR_DISPATCH', async () => {

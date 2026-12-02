@@ -35,22 +35,26 @@ export class JobOrdersService {
     const tenant = customer.tenant;
 
     // Close deals start in Sales; everything else, and instant installs, start in Dispatch.
-    const salesDeal = dto.type === 'ACTIVATION' && !dto.instantInstall;
+    const activation = dto.type === 'ACTIVATION';
+    if (dto.instantInstall && !activation) throw new BadRequestException('Only an activation can be an instant install');
+    const salesDeal = activation && !dto.instantInstall;
     if (!(salesDeal ? CREATE_SALES_ROLES : CREATE_DISPATCH_ROLES).includes(user.role)) throw new ForbiddenException();
     const status: JobOrderStatus = salesDeal ? 'FOR_VERIFICATION' : 'FOR_DISPATCH';
 
-    if (salesDeal) {
-      const missing = (['planId', 'installationType', 'salesSourceId', 'closedDealAt'] as const).filter((k) => !dto[k]);
-      if (missing.length) throw new BadRequestException(`Required for a close deal: ${missing.join(', ')}`);
-      this.checkLeadWindow(tenant);
+    // An instant install needs what a close deal needs, except the closed-at time and the lead window (0002, 2026-12-02).
+    if (activation) {
+      const required = salesDeal ? (['planId', 'installationType', 'salesSourceId', 'closedDealAt'] as const) : (['planId', 'installationType', 'salesSourceId'] as const);
+      const missing = required.filter((k) => !dto[k]);
+      if (missing.length) throw new BadRequestException(`Required for ${salesDeal ? 'a close deal' : 'an instant install'}: ${missing.join(', ')}`);
     }
+    if (salesDeal) this.checkLeadWindow(tenant);
     const plan = await this.activePlan(tenant.id, dto.planId);
     await this.checkSalesSource(user, tenant.id, dto.salesSourceId);
     if (dto.externalAgentId) {
       const agent = await this.prisma.externalAgent.findFirst({ where: { id: dto.externalAgentId, tenantId: tenant.id, isActive: true } });
       if (!agent) throw new BadRequestException('Unknown external agent');
     }
-    if (salesDeal && plan) {
+    if (activation && plan) {
       // 0002: KYC files are required on the server; which ones is the plan's setting.
       const missing = await this.files.missingKyc(customer.id, plan.requiredKycKinds);
       if (missing.length) throw new BadRequestException(`Missing KYC files: ${missing.join(', ')}`);

@@ -1,7 +1,7 @@
 // Display labels for the enums, defined once (docs/design/DESIGN-SYSTEM.md § 7; CRM D24 status vocabulary drift).
 import type { CustomerStatus } from './business-center.js';
 import type { CallStatus, DeclarationCategory } from './dispatch.js';
-import type { HoldReason, JobOrderStatus, JobOrderType } from './job-orders.js';
+import type { HoldReason, JobOrderSource, JobOrderStatus, JobOrderType } from './job-orders.js';
 import type { Role } from './roles.js';
 import type { KycKind, LeadStatus } from './sales.js';
 import type { LocationType, MaterialKind, MovementType, SerialStatus } from './warehouse.js';
@@ -45,6 +45,12 @@ export const JOB_ORDER_TYPE_LABEL: Record<JobOrderType, string> = {
   REWIRING: 'Rewiring',
   IPTV: 'IPTV',
   OSP: 'OSP',
+};
+
+export const JOB_ORDER_SOURCE_LABEL: Record<JobOrderSource, string> = {
+  INTERNAL: 'Internal',
+  EXTERNAL_CLIENT: 'External client',
+  CONVERGE: 'Converge (main office)',
 };
 
 export const HOLD_REASON_LABEL: Record<HoldReason, string> = {

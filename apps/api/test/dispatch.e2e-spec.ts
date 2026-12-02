@@ -180,7 +180,9 @@ describe('dispatch and field (Phase 3)', () => {
 
     it('requires substandard items for a substandard FOC install', async () => {
       const plan = (await post(admin, '/plans', { family: 'F', name: 'P' }).expect(201)).body.id;
-      const jo = (await post(dispatcher, '/job-orders', { type: 'ACTIVATION', customerId: customer, instantInstall: true }).expect(201)).body.id;
+      const salesSourceId = (await post(admin, '/sales-sources', { name: 'Walk-in' }).expect(201)).body.id;
+      const instant = { type: 'ACTIVATION', customerId: customer, instantInstall: true, planId: plan, installationType: 'New', salesSourceId };
+      const jo = (await post(dispatcher, '/job-orders', instant).expect(201)).body.id;
       await move(jo, { to: 'DISPATCHED', crewId: await crew() }).expect(200);
       const body = { to: 'FOC_INSTALLED', completedAt: soon(), planId: plan, qualityEvaluation: 'SUBSTANDARD' };
       await move(jo, body).expect(400);

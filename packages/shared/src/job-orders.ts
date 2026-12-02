@@ -32,6 +32,10 @@ export const JOB_ORDER_STATUSES = [
 ] as const;
 export type JobOrderStatus = (typeof JOB_ORDER_STATUSES)[number];
 
+/** Where the job order came from (legacy `jo_source`). */
+export const JOB_ORDER_SOURCES = ['INTERNAL', 'EXTERNAL_CLIENT', 'CONVERGE'] as const;
+export type JobOrderSource = (typeof JOB_ORDER_SOURCES)[number];
+
 export const HOLD_REASONS = ['FOR_COMPLIANCE', 'FOR_PAYMENT', 'FOR_CALLBACK', 'CUSTOMER_RESCHEDULED', 'UNREACHABLE'] as const;
 export type HoldReason = (typeof HOLD_REASONS)[number];
 

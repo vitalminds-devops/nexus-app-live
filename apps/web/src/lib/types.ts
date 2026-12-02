@@ -1,5 +1,5 @@
 // Shapes of the API responses the screens read. Field names follow the API; money is a decimal string.
-import type { CallStatus, CustomerStatus, DeclarationCategory, HoldReason, JobOrderStatus, JobOrderType, KycKind, LeadStatus, Role } from "@nexus/shared";
+import type { CallStatus, CustomerStatus, DeclarationCategory, HoldReason, JobOrderSource, JobOrderStatus, JobOrderType, KycKind, LeadStatus, Role } from "@nexus/shared";
 
 export interface Person {
   id: string;
@@ -212,6 +212,7 @@ export interface JobOrderDetail extends JobOrderSummary {
   napPortNumber: number | null;
   modemSerialNumber: string | null;
   bundleBoxSerialNumber: string | null;
+  source: JobOrderSource;
   convergeJoNumber: string | null;
   dispatchRemarks: string | null;
   qualityEvaluation: "STANDARD" | "SUBSTANDARD" | null;

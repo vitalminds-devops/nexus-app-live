@@ -14,8 +14,8 @@ import type { FileMeta } from "@/lib/types";
 
 export const kycKey = (customerId: string) => ["kyc", customerId];
 
-export function useKycFiles(customerId: string) {
-  return useQuery({ queryKey: kycKey(customerId), queryFn: () => api<FileMeta[]>("GET", `/customers/${customerId}/kyc-files`) });
+export function useKycFiles(customerId: string, enabled = true) {
+  return useQuery({ queryKey: kycKey(customerId), queryFn: () => api<FileMeta[]>("GET", `/customers/${customerId}/kyc-files`), enabled });
 }
 
 /**

@@ -115,7 +115,7 @@ stateDiagram-v2
 | from → to | Allowed roles | Side effects and server checks |
 |---|---|---|
 | (new) → `FOR_VERIFICATION` | Sales roles, `BC_OFFICER` | Type `ACTIVATION`. Requires customer, plan, `installation_type`, `source_of_sales`, `closed_deal_at`; `plan_type` unless plan is S2S (`docs/audit/crm/FEATURES.md § F1–F4`). Source-of-sales subset per role enforced **on the server** (legacy enforced it only in the UI for agents). KYC files required unless plan is S2S, **on the server** (legacy: UI only). The 08:00–22:00 creation window becomes a tenant setting. Number generated per [0009](0009-business-numbers.md). |
-| (new) → `FOR_DISPATCH` | `BC_OFFICER`, `DISPATCH` | Non-sales types, and instant installs. Number generated. |
+| (new) → `FOR_DISPATCH` | `BC_OFFICER`, `DISPATCH` | Non-sales types, and instant installs. Number generated. An instant install (`ACTIVATION` with `instant_install`) requires plan, `installation_type` and `source_of_sales`, with the same per-role source subset and the plan's KYC files, all **on the server**; no `closed_deal_at` and no creation window. `instant_install` on another type is rejected. (User decision 2026-12-02.) |
 | `FOR_VERIFICATION` → `FOR_VALIDATION` | `SALES_SUPPORT` | Set `verified_by/at`. Clear `hold_reason`. |
 | `FOR_VALIDATION` → `FOR_VERIFICATION` | `SALES_SUPPORT` | OMD cancel. Clear `verified_by/at`. Note required. |
 | `FOR_VALIDATION` → `FOR_CONFIRMATION` | `SALES_SUPPORT` | Set `validated_by/at`. |
@@ -153,6 +153,7 @@ The transition map lives once, in the API job-orders module. The web app asks `G
 - Queues become plain queries on `status` (plus type for `RESCHEDULED`/`FULL_NAP`). No client-side filtering of 1,000-row pages (`docs/audit/crm/TECHNICAL-DEBT.md § P2` D16).
 - The legacy "reuse the latest JO" logic disappears. A JO goes back to an earlier queue instead.
 - Import needs one mapping table: CRM (`current_stage`, three stage statuses, `dispatch_status`) + Inventory (`dispatch_status`, `system_status`) → (`status`, `hold_reason`). See DATA-MAPPING.
+- An instant install skips Verification, Validation and Confirmation, so the checks that protect activation reports and compliance (plan, source of sales, installation type, KYC) run when it is created instead (2026-12-02).
 - History starts at import. Inventory `jo_dispatched_logs` rows are imported as history. CRM has nothing to import.
 
 ## Questions for you
