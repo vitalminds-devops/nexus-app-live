@@ -219,6 +219,8 @@ describe('dispatch and field (Phase 3)', () => {
     it('keeps one pull-out record, on pull-out job orders only', async () => {
       await put(dispatcher, `/job-orders/${await newJo()}/modem-pull-out`, { serialNumber: 'S1' }).expect(409);
       const jo = await newJo('MODEM_PULL_OUT');
+      const empty = await http().get(`/job-orders/${jo}/modem-pull-out`).set('Authorization', dispatcher).expect(200);
+      expect(empty.body).toBeNull();
       await put(dispatcher, `/job-orders/${jo}/modem-pull-out`, { serialNumber: 'S1' }).expect(200);
       await put(dispatcher, `/job-orders/${jo}/modem-pull-out`, { modemCondition: 'Defective' }).expect(200);
       const rec = (await http().get(`/job-orders/${jo}/modem-pull-out`).set('Authorization', dispatcher).expect(200)).body;

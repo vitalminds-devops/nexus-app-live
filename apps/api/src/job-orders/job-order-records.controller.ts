@@ -69,8 +69,10 @@ export class JobOrderRecordsController {
 
   @Permission('JOB_ORDERS', 'R')
   @Get('modem-pull-out')
-  modemPullOut(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.records.modemPullOut(user, id);
+  @Header('Content-Type', 'application/json')
+  async modemPullOut(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    // Nest sends an empty body for null. Send the JSON literal for clients that parse this response.
+    return (await this.records.modemPullOut(user, id)) ?? 'null';
   }
 
   @Permission('JOB_ORDERS', 'U')

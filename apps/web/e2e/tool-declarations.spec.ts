@@ -48,7 +48,7 @@ test("inventory staff see it under Warehouse → Tool declarations, filter by te
   await expect(row).toBeVisible();
 
   await row.getByRole("button").first().click();
-  const panel = inventory.locator("main aside");
+  const panel = inventory.getByRole("complementary").filter({ has: inventory.getByRole("heading", { name: "Tools", exact: true }) });
   await expect(panel).toContainText("Fiber cleaver");
   await expect(panel).toContainText("Good 2 · Defective 0 · Missing 1 · Returned 0");
   await expect(panel.getByRole("button", { name: "Download cleaver.png" })).toBeVisible();

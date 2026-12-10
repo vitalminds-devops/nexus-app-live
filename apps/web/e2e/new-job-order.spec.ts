@@ -29,7 +29,7 @@ test("dispatch opens a repair for Maria from the Job orders page", async () => {
   // A close deal goes through Sales: Activation is offered only as an instant install.
   await expect(dialog.getByLabel("Type").locator("option", { hasText: "Activation" })).toHaveText(["Activation (instant install)"]);
 
-  await dialog.getByLabel("Customer").fill("Maria");
+  await dialog.getByLabel("Customer", { exact: true }).fill("Maria");
   await dialog.getByRole("button", { name: /^Maria Dela Cruz/ }).click();
   await expect(dialog.getByRole("button", { name: "Change" })).toBeVisible();
   await dialog.getByLabel("Type").selectOption({ label: "Repair" });
@@ -56,7 +56,7 @@ test("dispatch opens an instant install from Converge for Jose", async () => {
   await dispatch.goto("/job-orders");
   await dispatch.getByRole("button", { name: "New job order" }).click();
   const dialog = dispatch.getByRole("dialog", { name: "New job order" });
-  await dialog.getByLabel("Customer").fill("Jose");
+  await dialog.getByLabel("Customer", { exact: true }).fill("Jose");
   await dialog.getByRole("button", { name: /^Jose Rizal/ }).click();
   await dialog.getByLabel("Type").selectOption({ label: "Activation (instant install)" });
 

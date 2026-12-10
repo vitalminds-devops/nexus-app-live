@@ -71,7 +71,7 @@ test("declare tools with a photo, then withdraw the declaration", async () => {
   await save.click();
   await expect(dialog).toBeHidden();
 
-  const card = tech.getByRole("listitem").filter({ hasText: "Fiber cleaver" });
+  const card = tech.getByRole("listitem").filter({ has: tech.getByRole("button", { name: "Withdraw" }) });
   await expect(card).toContainText("OSP");
   await expect(card).toContainText("Good 1 · Defective 0 · Missing 0 · Returned 0");
   await card.getByRole("button", { name: "Show files" }).click();

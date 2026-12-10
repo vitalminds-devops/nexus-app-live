@@ -19,7 +19,7 @@ test.afterAll(async () => {
 
 const visible = (l: Locator) => l.filter({ visible: true });
 const row = (p: Page, customer: string) => visible(p.locator("tbody tr")).filter({ hasText: customer });
-const materials = (sheet: Locator) => sheet.locator("section").filter({ has: sheet.getByRole("heading", { name: "Materials" }) });
+const materials = (sheet: Locator) => sheet.locator("section").filter({ has: sheet.page().getByRole("heading", { name: "Materials", exact: true }) });
 
 /** Picks a material in the dialog by its code (descriptions are seed data). */
 async function addMaterial(dialog: Locator, code: string) {
