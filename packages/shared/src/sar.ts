@@ -192,6 +192,7 @@ export interface SarMaterialInput {
   materialId: string;
   quantity: number;
   newSerial?: string;
+  modem?: boolean;
   oldMaterialId?: string;
   oldSerial?: string;
   reelNumber?: string;

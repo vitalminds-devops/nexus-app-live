@@ -23,7 +23,7 @@ export function validateSarFields(input: unknown): SarFields {
     if (!value) continue;
     const limit = SAR_LONG_FIELDS.includes(key) ? 10000 : 255;
     const options = SAR_OPTIONS[key];
-    if (value.length > limit || /[\u0000]/u.test(value))
+    if (value.length > limit || value.includes('\0'))
       issues[key] = `Enter valid text up to ${limit} characters.`;
     else if (options && !options.includes(value))
       issues[key] = 'Choose a listed option.';

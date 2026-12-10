@@ -123,6 +123,9 @@ enum FileKind {
   IBAS_EXPORT
   REPORT_EXPORT
   TENANT_LOGO
+  SAR_ENGINEER_SIGNATURE
+  SAR_CUSTOMER_SIGNATURE
+  SAR_PDF
 }
 
 enum FileOwnerType {
@@ -134,6 +137,7 @@ enum FileOwnerType {
   IBAS_IMPORT
   REPORT
   TENANT
+  SERVICE_ACCEPTANCE_REPORT
 }
 
 // Must match CALL_STATUSES in packages/shared/src/dispatch.ts. Legacy: Contacted, or Uncontacted + reason.
@@ -172,6 +176,7 @@ model Tenant {
   roleRestrictions RoleModuleRestriction[]
   customers        Customer[]
   jobOrders        JobOrder[]
+  serviceAcceptanceReports ServiceAcceptanceReport[]
   jobOrderHistory  JobOrderStatusHistory[]
   numberSequences  NumberSequence[]
   legacyIds        LegacyIdMap[]
@@ -299,6 +304,7 @@ model User {
   dispatchesDriven      JobOrderDispatch[]             @relation("DispatchDriver")
   dispatchesCreated     JobOrderDispatch[]             @relation("DispatchCreatedBy")
   dispatchesUpdated     JobOrderDispatch[]             @relation("DispatchUpdatedBy")
+  sarRevisions          ServiceAcceptanceReportRevision[]
   dispatchMemberships   JobOrderDispatchMember[]
   contactAttempts       JobOrderContactAttempt[]
   remarkClassCreated    RemarkClassification[]         @relation("RemarkClassificationCreatedBy")
@@ -539,6 +545,7 @@ model JobOrder {
   dispatches      JobOrderDispatch[]
   contactAttempts JobOrderContactAttempt[]
   modemPullOut    ModemPullOut?
+  sar             ServiceAcceptanceReport?
   serials         Serial[]
   modemSerial     Serial?                  @relation("JobOrderModemSerial", fields: [modemSerialId], references: [id])
   bundleBoxSerial Serial?                  @relation("JobOrderBundleBoxSerial", fields: [bundleBoxSerialId], references: [id])
@@ -772,6 +779,44 @@ model Lead {
 }
 
 // Upload metadata (0006). The bytes live in the private bucket under storage_key.
+model ServiceAcceptanceReport {
+  id         String @id @default(uuid(7)) @db.Uuid
+  tenantId   String @map("tenant_id") @db.Uuid
+  jobOrderId String @unique @map("job_order_id") @db.Uuid
+  number     String
+
+  tenant    Tenant                            @relation(fields: [tenantId], references: [id])
+  jobOrder  JobOrder                          @relation(fields: [jobOrderId], references: [id])
+  revisions ServiceAcceptanceReportRevision[]
+
+  @@unique([tenantId, number])
+  @@map("service_acceptance_reports")
+}
+
+model ServiceAcceptanceReportRevision {
+  id                      String   @id @default(uuid(7)) @db.Uuid
+  reportId                String   @map("report_id") @db.Uuid
+  revision                Int
+  dispatchId              String   @map("dispatch_id") @db.Uuid
+  submittedAt             DateTime @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  submittedById           String   @map("submitted_by") @db.Uuid
+  fields                  Json
+  materials               Json
+  engineerSignatureFileId String   @unique @map("engineer_signature_file_id") @db.Uuid
+  customerSignatureFileId String   @unique @map("customer_signature_file_id") @db.Uuid
+  pdfFileId               String   @unique @map("pdf_file_id") @db.Uuid
+
+  report            ServiceAcceptanceReport @relation(fields: [reportId], references: [id])
+  dispatch          JobOrderDispatch        @relation(fields: [dispatchId], references: [id])
+  submittedBy       User                    @relation(fields: [submittedById], references: [id])
+  engineerSignature File                    @relation("SarEngineerSignature", fields: [engineerSignatureFileId], references: [id])
+  customerSignature File                    @relation("SarCustomerSignature", fields: [customerSignatureFileId], references: [id])
+  pdf               File                    @relation("SarPdf", fields: [pdfFileId], references: [id])
+
+  @@unique([reportId, revision])
+  @@map("service_acceptance_report_revisions")
+}
+
 model File {
   id           String        @id @default(uuid(7)) @db.Uuid
   tenantId     String        @map("tenant_id") @db.Uuid
@@ -796,6 +841,9 @@ model File {
   ibasImport IbasImport?
   reportJob  ReportJob?
   logoOf     Tenant?     @relation("TenantLogo")
+  sarEngineerSignature ServiceAcceptanceReportRevision? @relation("SarEngineerSignature")
+  sarCustomerSignature ServiceAcceptanceReportRevision? @relation("SarCustomerSignature")
+  sarPdf               ServiceAcceptanceReportRevision? @relation("SarPdf")
 
   @@index([ownerType, ownerId])
   @@map("files")
@@ -877,6 +925,7 @@ model JobOrderDispatch {
 
   members               JobOrderDispatchMember[]
   remarkClassifications JobOrderDispatchRemark[]
+  sarRevisions          ServiceAcceptanceReportRevision[]
 
   @@index([tenantId, dispatchDate])
   @@index([jobOrderId, dispatchedAt])
