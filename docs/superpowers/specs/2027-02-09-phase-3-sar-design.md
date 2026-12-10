@@ -1,6 +1,6 @@
 # Cutover A service acceptance report
 
-Date 2027-02-09. Proposed for approval.
+Approved in conversation on 2027-02-09.
 
 ## Intent and source
 
