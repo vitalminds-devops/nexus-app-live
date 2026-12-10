@@ -122,6 +122,7 @@ enum FileKind {
   COLLECTION_EVIDENCE
   IBAS_EXPORT
   REPORT_EXPORT
+  TENANT_LOGO
 }
 
 enum FileOwnerType {
@@ -132,6 +133,7 @@ enum FileOwnerType {
   DAILY_COLLECTION
   IBAS_IMPORT
   REPORT
+  TENANT
 }
 
 // Must match CALL_STATUSES in packages/shared/src/dispatch.ts. Legacy: Contacted, or Uncontacted + reason.
@@ -150,7 +152,7 @@ model Tenant {
   name            String
   legalName       String?   @map("legal_name")
   primaryColor    String?   @map("primary_color")
-  logoFileId      String?   @map("logo_file_id") @db.Uuid
+  logoFileId      String?   @unique @map("logo_file_id") @db.Uuid
   timezone        String    @default("Asia/Manila")
   serviceArea     String[]  @default([]) @map("service_area")
   leadWindowStart DateTime? @map("lead_window_start") @db.Time(0)
@@ -161,8 +163,10 @@ model Tenant {
   createdById     String    @map("created_by") @db.Uuid
   updatedById     String    @map("updated_by") @db.Uuid
 
-  createdBy User @relation("TenantCreatedBy", fields: [createdById], references: [id])
-  updatedBy User @relation("TenantUpdatedBy", fields: [updatedById], references: [id])
+  createdBy User  @relation("TenantCreatedBy", fields: [createdById], references: [id])
+  updatedBy User  @relation("TenantUpdatedBy", fields: [updatedById], references: [id])
+  // Branding (0006): the current logo, one of the tenant's files (owner TENANT, kind TENANT_LOGO).
+  logoFile  File? @relation("TenantLogo", fields: [logoFileId], references: [id])
 
   users            User[]                         @relation("TenantUsers")
   roleRestrictions RoleModuleRestriction[]
@@ -177,7 +181,7 @@ model Tenant {
   salesTeams       SalesTeam[]
   externalAgents   ExternalAgent[]
   leads            Lead[]
-  files            File[]
+  files            File[]                         @relation("TenantFiles")
   crews            Crew[]
   dispatches       JobOrderDispatch[]
   contactAttempts  JobOrderContactAttempt[]
@@ -785,12 +789,13 @@ model File {
   updatedById  String        @map("updated_by") @db.Uuid
   deletedAt    DateTime?     @map("deleted_at") @db.Timestamptz(3)
 
-  tenant    Tenant @relation(fields: [tenantId], references: [id])
+  tenant    Tenant @relation("TenantFiles", fields: [tenantId], references: [id])
   createdBy User   @relation("FileCreatedBy", fields: [createdById], references: [id])
   updatedBy User   @relation("FileUpdatedBy", fields: [updatedById], references: [id])
 
   ibasImport IbasImport?
   reportJob  ReportJob?
+  logoOf     Tenant?     @relation("TenantLogo")
 
   @@index([ownerType, ownerId])
   @@map("files")

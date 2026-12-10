@@ -1,6 +1,8 @@
 import { detectContentType } from '@nestjs/storage';
 
 export const IMAGE_OR_PDF = ['image/jpeg', 'image/png', 'application/pdf'];
+/** Tenant logos: shown as images in the shell, so no PDF (and no SVG, which can carry script). */
+export const LOGO_IMAGES = ['image/png', 'image/jpeg'];
 export const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const XLS = 'application/vnd.ms-excel';

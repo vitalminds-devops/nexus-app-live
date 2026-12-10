@@ -17,6 +17,8 @@ describe('sales pipeline (Phase 2: 0002, 0006, 0011)', () => {
   let otherAgent: string;
   let bc: string;
   let adminB: string;
+  let root: string;
+  let tenantBId: string;
 
   beforeAll(async () => {
     app = await createApp();
@@ -26,9 +28,11 @@ describe('sales pipeline (Phase 2: 0002, 0006, 0011)', () => {
 
   beforeEach(async () => {
     await resetDb(prisma);
-    const root = await createSuperAdmin(prisma);
-    tenantA = (await createTenant(prisma, root.id)).id;
-    const tenantB = (await createTenant(prisma, root.id)).id;
+    const superAdmin = await createSuperAdmin(prisma);
+    root = await bearer(app, superAdmin);
+    tenantA = (await createTenant(prisma, superAdmin.id)).id;
+    const tenantB = (await createTenant(prisma, superAdmin.id)).id;
+    tenantBId = tenantB;
     admin = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'ADMIN' }));
     support = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'SALES_SUPPORT' }));
     const a = await createUser(prisma, { tenantId: tenantA, role: 'SALES_AGENT' });
@@ -66,6 +70,17 @@ describe('sales pipeline (Phase 2: 0002, 0006, 0011)', () => {
       await http().patch(`/plans/${plan.id}`).set('Authorization', admin).send({ isActive: false }).expect(200);
       expect((await http().get('/plans').set('Authorization', agent).expect(200)).body).toEqual([]);
       expect((await http().get('/plans?includeInactive=true').set('Authorization', agent).expect(200)).body).toHaveLength(1);
+    });
+
+    it('lets SUPER_ADMIN narrow a list to one tenant; tenantId means nothing to anyone else', async () => {
+      await post(admin, '/plans', { family: 'Fiber', name: 'A plan' }).expect(201);
+      await post(adminB, '/plans', { family: 'Fiber', name: 'B plan' }).expect(201);
+      const names = async (auth: string, query = '') => (await http().get(`/plans${query}`).set('Authorization', auth).expect(200)).body.map((p: { name: string }) => p.name);
+      expect(await names(root)).toHaveLength(2);
+      expect(await names(root, `?tenantId=${tenantA}`)).toEqual(['A plan']);
+      expect(await names(admin, `?tenantId=${tenantBId}`)).toEqual(['A plan']);
+      await post(adminB, '/log-options', { kind: 'CHANNEL', name: 'Walk-in' }).expect(201);
+      expect((await http().get(`/log-options?tenantId=${tenantA}`).set('Authorization', root).expect(200)).body).toEqual([]);
     });
 
     it('rejects a sales team from another tenant on external agents', async () => {

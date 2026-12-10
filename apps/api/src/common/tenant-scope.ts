@@ -24,3 +24,11 @@ export function tenantForCreate(user: AuthUser, requested?: string): string {
 export function tenantRead(user: AuthUser, requested?: string): { tenantId: string } {
   return { tenantId: tenantForCreate(user, requested) };
 }
+
+/**
+ * Scope for lists a SUPER_ADMIN may narrow to one tenant (Settings works on the tenant picked in the sidebar).
+ * Without `requested` a SUPER_ADMIN still sees every tenant; everyone else always gets their own.
+ */
+export function tenantList(user: AuthUser, requested?: string): { tenantId?: string } {
+  return user.role === 'SUPER_ADMIN' && requested ? { tenantId: requested } : tenantWhere(user);
+}

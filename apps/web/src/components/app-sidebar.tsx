@@ -5,6 +5,7 @@ import { Building2, ChevronsUpDown, KeyRound, LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Credit } from "@/components/credit";
+import { TenantBrand } from "@/components/tenant-logo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -158,9 +159,7 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarHeader className="gap-3 px-3 pt-5 pb-2">
         <div className="flex h-10 items-center justify-between group-data-[collapsible=icon]:justify-center">
-          {/* The tenant logo needs an authenticated download route (WEB-UI § 6); until then the Nexus logo and the tenant name. */}
-          {/* eslint-disable-next-line @next/next/no-img-element -- static SVG */}
-          <img src="/brand/nexus-one-line-light.svg" alt="Nexus" className="h-7 w-auto group-data-[collapsible=icon]:hidden" />
+          <TenantBrand dark className="h-7 w-auto group-data-[collapsible=icon]:hidden" />
           <SidebarTrigger
             aria-label="Collapse or expand the sidebar"
             className="size-9 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground max-md:hidden"

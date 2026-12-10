@@ -5,10 +5,10 @@ import { createHash, randomUUIDv7 } from 'node:crypto';
 import type { AuthUser } from '../auth/auth-user.js';
 import type { FileKind, FileOwnerType } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { CSV_ONLY, DOCUMENTS, IMAGE_OR_PDF, XLSX, sniff } from './sniff.js';
+import { CSV_ONLY, DOCUMENTS, IMAGE_OR_PDF, LOGO_IMAGES, XLSX, sniff } from './sniff.js';
 
 /** 0006: allowed types per kind, detected from the bytes, never from the declared type. Everything else is JPEG, PNG or PDF. */
-const ALLOWED: Partial<Record<FileKind, string[]>> = { DELIVERY_DOCUMENT: DOCUMENTS, IBAS_EXPORT: CSV_ONLY, REPORT_EXPORT: [XLSX] };
+const ALLOWED: Partial<Record<FileKind, string[]>> = { DELIVERY_DOCUMENT: DOCUMENTS, IBAS_EXPORT: CSV_ONLY, REPORT_EXPORT: [XLSX], TENANT_LOGO: LOGO_IMAGES };
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 const PUBLIC_FIELDS = { id: true, kind: true, originalName: true, mimeType: true, sizeBytes: true, createdAt: true, createdById: true } as const;
@@ -33,7 +33,8 @@ export class FilesService {
     const allowed = (kind && ALLOWED[kind]) ?? IMAGE_OR_PDF;
     const mimeType = sniff(upload.buffer, upload.originalname);
     if (!mimeType || !allowed.includes(mimeType)) {
-      throw new BadRequestException(allowed === IMAGE_OR_PDF ? 'Only JPEG, PNG or PDF files are accepted' : 'File type not accepted');
+      const message = allowed === IMAGE_OR_PDF ? 'Only JPEG, PNG or PDF files are accepted' : allowed === LOGO_IMAGES ? 'Only PNG or JPEG images are accepted' : 'File type not accepted';
+      throw new BadRequestException(message);
     }
     return mimeType;
   }

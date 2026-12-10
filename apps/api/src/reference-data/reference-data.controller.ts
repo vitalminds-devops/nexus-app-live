@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
-import { tenantRead } from '../common/tenant-scope.js';
+import { tenantList, tenantRead } from '../common/tenant-scope.js';
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser, Permission } from '../auth/decorators.js';
 import {
@@ -33,7 +33,7 @@ export class ReferenceDataController {
   @Permission('SALES', 'R')
   @Get('plans')
   listPlans(@CurrentUser() user: AuthUser, @Query() q: ListReferenceQuery) {
-    return this.settings.list(user, 'plan', q.includeInactive);
+    return this.settings.list(user, 'plan', q.includeInactive, tenantList(user, q.tenantId));
   }
   @Permission('SETTINGS', 'C')
   @Post('plans')
@@ -49,7 +49,7 @@ export class ReferenceDataController {
   @Permission('SALES', 'R')
   @Get('sales-sources')
   listSources(@CurrentUser() user: AuthUser, @Query() q: ListReferenceQuery) {
-    return this.settings.list(user, 'salesSource', q.includeInactive);
+    return this.settings.list(user, 'salesSource', q.includeInactive, tenantList(user, q.tenantId));
   }
   @Permission('SETTINGS', 'C')
   @Post('sales-sources')
@@ -65,7 +65,7 @@ export class ReferenceDataController {
   @Permission('SALES', 'R')
   @Get('isp-providers')
   listIsps(@CurrentUser() user: AuthUser, @Query() q: ListReferenceQuery) {
-    return this.settings.list(user, 'ispProvider', q.includeInactive);
+    return this.settings.list(user, 'ispProvider', q.includeInactive, tenantList(user, q.tenantId));
   }
   @Permission('SETTINGS', 'C')
   @Post('isp-providers')
@@ -81,7 +81,7 @@ export class ReferenceDataController {
   @Permission('SALES', 'R')
   @Get('sales-teams')
   listTeams(@CurrentUser() user: AuthUser, @Query() q: ListReferenceQuery) {
-    return this.settings.list(user, 'salesTeam', q.includeInactive);
+    return this.settings.list(user, 'salesTeam', q.includeInactive, tenantList(user, q.tenantId));
   }
   @Permission('SETTINGS', 'C')
   @Post('sales-teams')
@@ -97,7 +97,7 @@ export class ReferenceDataController {
   @Permission('SALES', 'R')
   @Get('external-agents')
   listAgents(@CurrentUser() user: AuthUser, @Query() q: ListReferenceQuery) {
-    return this.settings.list(user, 'externalAgent', q.includeInactive);
+    return this.settings.list(user, 'externalAgent', q.includeInactive, tenantList(user, q.tenantId));
   }
   @Permission('SETTINGS', 'C')
   @Post('external-agents')
@@ -114,7 +114,7 @@ export class ReferenceDataController {
   @Permission('DISPATCH', 'R')
   @Get('remark-classifications')
   listRemarkClassifications(@CurrentUser() user: AuthUser, @Query() q: ListReferenceQuery) {
-    return this.settings.list(user, 'remarkClassification', q.includeInactive);
+    return this.settings.list(user, 'remarkClassification', q.includeInactive, tenantList(user, q.tenantId));
   }
   @Permission('SETTINGS', 'C')
   @Post('remark-classifications')
@@ -213,7 +213,7 @@ export class ReferenceDataController {
   @Permission('BUSINESS_CENTER', 'R')
   @Get('log-options')
   listLogOptions(@CurrentUser() user: AuthUser, @Query() q: ListReferenceQuery) {
-    return this.settings.list(user, 'logOption', q.includeInactive);
+    return this.settings.list(user, 'logOption', q.includeInactive, tenantList(user, q.tenantId));
   }
   @Permission('SETTINGS', 'C')
   @Post('log-options')

@@ -72,7 +72,7 @@ Not tenant-owned. Platform table.
 | name | text | NOT NULL | Display name |
 | legal_name | text | NULL | |
 | primary_color | text | NULL | Branding |
-| logo_file_id | uuid | NULL → files | Branding. FK added when `files` exists (Later). |
+| logo_file_id | uuid | NULL, UNIQUE → files (ON DELETE SET NULL) | Branding: the current logo, a file with owner `TENANT`, kind `TENANT_LOGO` (migration `20261202010000_tenant_logo`). |
 | timezone | text | NOT NULL, default `Asia/Manila` | IANA zone |
 | service_area | text[] | NOT NULL, default `{}` | PSGC province codes. Legacy hardcodes Oriental Mindoro (`docs/audit/crm/TECHNICAL-DEBT.md § P3` D35). |
 | lead_window_start, lead_window_end | time | NULL | Call-card creation window. Legacy hardcodes 08:00–22:00 (`docs/audit/crm/FEATURES.md § F1–F4`). NULL = no window. |

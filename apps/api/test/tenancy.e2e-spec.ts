@@ -3,6 +3,9 @@ import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { bearer, createApp, createSuperAdmin, createTenant, createUser, resetDb } from './helpers.js';
 
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489', 'hex');
+const PDF = Buffer.from('%PDF-1.4\n%%EOF\n');
+
 describe('tenants, users and role restrictions (0003, 0004)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -163,6 +166,45 @@ describe('tenants, users and role restrictions (0003, 0004)', () => {
         .set('Authorization', await bearer(app, dispatchA))
         .send({ role: 'VIEWER', module: 'USERS', restricted: true })
         .expect(403);
+    });
+  });
+
+  describe('tenant logo (0006)', () => {
+    const logo = (auth: string, tenantId: string, file: Buffer = PNG, name = 'logo.png') => http().put(`/tenants/${tenantId}/logo`).set('Authorization', auth).attach('file', file, name);
+
+    it('an ADMIN replaces their own tenant’s logo; every user of the tenant can load it, no one else', async () => {
+      const admin = await bearer(app, adminA);
+      const dispatch = await bearer(app, dispatchA);
+      await http().get(`/tenants/${tenantA}/logo`).set('Authorization', dispatch).expect(404);
+
+      const first = (await logo(admin, tenantA).expect(200)).body.logoFileId;
+      expect(first).toBeTruthy();
+      const res = await http().get(`/tenants/${tenantA}/logo`).set('Authorization', dispatch).buffer(true).expect(200);
+      expect(res.headers['content-type']).toBe('image/png');
+      expect(res.headers['x-content-type-options']).toBe('nosniff');
+      await http().get(`/tenants/${tenantA}/logo`).set('Authorization', await bearer(app, adminB)).expect(404);
+      await http().get(`/tenants/${tenantA}/logo`).expect(401);
+      await http().get(`/tenants/${tenantA}/logo`).set('Authorization', await bearer(app, root)).expect(200);
+
+      // A new logo replaces the old one, which is soft deleted.
+      const second = (await logo(admin, tenantA).expect(200)).body.logoFileId;
+      expect(second).not.toBe(first);
+      expect((await prisma.file.findUniqueOrThrow({ where: { id: first } })).deletedAt).not.toBeNull();
+
+      await http().delete(`/tenants/${tenantA}/logo`).set('Authorization', admin).expect(204);
+      expect((await prisma.tenant.findUniqueOrThrow({ where: { id: tenantA } })).logoFileId).toBeNull();
+      expect((await prisma.file.findUniqueOrThrow({ where: { id: second } })).deletedAt).not.toBeNull();
+      await http().get(`/tenants/${tenantA}/logo`).set('Authorization', dispatch).expect(404);
+    });
+
+    it('takes only PNG or JPEG, from those who may edit the tenant', async () => {
+      const admin = await bearer(app, adminA);
+      expect((await logo(admin, tenantA, PDF, 'logo.pdf').expect(400)).body.message).toBe('Only PNG or JPEG images are accepted');
+      await logo(admin, tenantA, Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), 'logo.svg').expect(400);
+      await logo(admin, tenantB).expect(404);
+      await logo(await bearer(app, dispatchA), tenantA).expect(403);
+      await logo(await bearer(app, root), tenantB).expect(200);
+      expect(await prisma.file.count({ where: { ownerType: 'TENANT', tenantId: tenantA } })).toBe(0);
     });
   });
 });

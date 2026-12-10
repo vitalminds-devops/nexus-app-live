@@ -33,7 +33,7 @@ Option 2, behind one small storage interface (`put`, `get stream`, `delete`). Mi
 **Upload rules (server)**
 - `storage_key` = `{tenant_id}/{file id}`. The client's file name is never used as a path.
 - MIME type is detected from the file's magic bytes, not from the extension or the request header.
-- Allow-list per `kind`. KYC and JO evidence: JPEG, PNG, PDF. Delivery documents: add XLSX, DOCX, CSV.
+- Allow-list per `kind`. KYC and JO evidence: JPEG, PNG, PDF. Delivery documents: add XLSX, DOCX, CSV. Tenant logos (`TENANT_LOGO`, 2026-12-02): PNG or JPEG only, 2 MB (no SVG: it can carry script); readable by every signed-in user of the tenant, since the shell shows it to all roles.
 - Limit 10 MB per file (legacy limit, `docs/audit/crm/API-INTEGRATIONS.md § 5`).
 - The upload endpoint checks the caller may update the owner record (same rule as the owner's module in [0003](0003-roles-and-permissions.md)).
 

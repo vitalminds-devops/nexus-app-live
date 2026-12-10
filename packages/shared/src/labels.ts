@@ -1,9 +1,10 @@
 // Display labels for the enums, defined once (docs/design/DESIGN-SYSTEM.md § 7; CRM D24 status vocabulary drift).
-import type { CustomerStatus } from './business-center.js';
+import type { CustomerStatus, LogOptionKind } from './business-center.js';
 import type { CallStatus, DeclarationCategory } from './dispatch.js';
 import type { HoldReason, JobOrderSource, JobOrderStatus, JobOrderType } from './job-orders.js';
 import type { Role } from './roles.js';
-import type { KycKind, LeadStatus } from './sales.js';
+import type { Module } from './permissions.js';
+import type { KycKind, LeadStatus, SalesStep } from './sales.js';
 import type { LocationType, MaterialKind, MovementType, SerialStatus } from './warehouse.js';
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -16,6 +17,26 @@ export const ROLE_LABEL: Record<Role, string> = {
   TECHNICIAN: 'Technician',
   INVENTORY_STAFF: 'Inventory Staff',
   VIEWER: 'Viewer',
+};
+
+/** Permission modules (0003), as Settings → Role access names them. */
+export const MODULE_LABEL: Record<Module, string> = {
+  TENANTS: 'Tenant settings',
+  USERS: 'Users',
+  JOB_ORDERS: 'Job orders and customers',
+  SALES: 'Sales pipeline',
+  KYC_FILES: 'KYC files',
+  DISPATCH: 'Dispatch',
+  CONTACT_ATTEMPTS: 'Call logs',
+  TECHNICIAN_PORTAL: 'Technician portal and tool declarations',
+  WAREHOUSE: 'Warehouse',
+  USAGE: 'Material usage',
+  TERMINATED_SUBSCRIBERS: 'Terminated-subscriber recoveries',
+  BUSINESS_CENTER: 'Business center',
+  COLLECTIONS: 'Collections',
+  NETWORK: 'Network and outages',
+  REPORTS: 'Dashboards and reports',
+  SETTINGS: 'Settings and reference data',
 };
 
 export const JOB_ORDER_STATUS_LABEL: Record<JobOrderStatus, string> = {
@@ -76,6 +97,24 @@ export const CUSTOMER_STATUS_LABEL: Record<CustomerStatus, string> = {
   ADS: 'ADS',
   PDS: 'PDS',
   TERMINATED: 'Terminated',
+};
+
+export const SALES_STEP_LABEL: Record<SalesStep, string> = {
+  TEAM_LEADER: 'Team leader',
+  STEP_1: 'Step 1',
+  STEP_2: 'Step 2',
+  STEP_3: 'Step 3',
+};
+
+/** Per-tenant vocabularies kept in log_options (Business center and Collections). */
+export const LOG_OPTION_KIND_LABEL: Record<LogOptionKind, string> = {
+  CHANNEL: 'Channels',
+  CONCERN: 'Concerns',
+  ACTION: 'Actions',
+  CX_CATEGORY: 'CX categories',
+  PAYMENT_TYPE: 'Payment types',
+  BANK: 'Banks',
+  IBAS_CODE: 'IBAS codes',
 };
 
 export const KYC_KIND_LABEL: Record<KycKind, string> = {
