@@ -1,18 +1,20 @@
 import { contrastWithWhite, MIN_BRAND_CONTRAST } from '@nexus/shared';
-import { IsArray, IsBoolean, IsOptional, IsString, Matches, MaxLength, MinLength, Validate } from 'class-validator';
+import { IsArray, IsBoolean, IsOptional, IsString, Matches, MaxLength, MinLength, Validate, ValidatorConstraint } from 'class-validator';
 import { OmitOnly } from '../common/validation.js';
 
 const TIMEZONES = new Set(Intl.supportedValuesOf('timeZone'));
 
+@ValidatorConstraint()
 class IsTimeZone {
   validate(v: unknown) {
-    return typeof v === 'string' && TIMEZONES.has(v);
+    return typeof v === 'string' && (v === 'UTC' || TIMEZONES.has(v));
   }
   defaultMessage() {
     return 'timezone must be an IANA time zone';
   }
 }
 
+@ValidatorConstraint()
 class IsReadableBrand {
   validate(v: unknown) {
     return typeof v !== 'string' || contrastWithWhite(v) >= MIN_BRAND_CONTRAST;
