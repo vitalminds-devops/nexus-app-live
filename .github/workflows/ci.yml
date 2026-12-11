@@ -79,8 +79,6 @@ jobs:
         run: docker compose up --build --wait --wait-timeout 180
       - name: Bootstrap and rehearse Foundation
         run: |
-          curl --silent --show-error --retry 20 --retry-connrefused --retry-delay 2 --max-time 10 \
-            --output /dev/null --write-out '%{http_code}\n' http://localhost:3000/auth/me | grep -x 401
           docker compose exec -T -e SUPER_ADMIN_EMAIL -e SUPER_ADMIN_PASSWORD api node dist/scripts/create-super-admin.js
           node .github/scripts/foundation-smoke.mjs
       - name: Show container status and logs on failure
