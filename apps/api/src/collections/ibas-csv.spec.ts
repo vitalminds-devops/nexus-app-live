@@ -15,6 +15,10 @@ describe('parseCsv', () => {
 describe('parseIbasCsv', () => {
   const file = 'AcctNo,Receipt No,Cash,Subscriber Name,VAT Group\n1001,OR-1,"1,500.50",Cruz,V\n1002,,200,Reyes,V\n';
 
+  it('recognizes the compact subscriber header documented in the CRM schema', () => {
+    expect(parseIbasCsv('Cash,SUBSCRIBERNAME\n100,Cruz\n')[0].subscriberName).toBe('Cruz');
+  });
+
   it('maps legacy headers, parses amounts with thousands separators, keeps the raw row', () => {
     const [a, b] = parseIbasCsv(file);
     expect(a).toMatchObject({ accountNumber: '1001', receiptNumber: 'OR-1', subscriberName: 'Cruz', collectorName: null });
@@ -42,6 +46,8 @@ describe('netAmount', () => {
   it('deducts EWT on the VAT-exclusive base, rounded to centavos', () => {
     expect(netAmount(d('1120.00'), 2).toFixed(2)).toBe('1100.00');
     expect(netAmount(d('1120.00'), 7).toFixed(2)).toBe('1050.00');
+    // 1.36 × 7 / 112 is exactly 8.5 centavos of withholding.
+    expect(netAmount(d('1.36'), 7).toFixed(2)).toBe('1.27');
     // 999 / 1.12 × 2% = 17.839… → 17.84
     expect(netAmount(d('999.00'), 2).toFixed(2)).toBe('981.16');
     expect(netAmount(d('999.00'), null).toFixed(2)).toBe('999.00');

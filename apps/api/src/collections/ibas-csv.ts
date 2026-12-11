@@ -45,7 +45,7 @@ const COLUMNS = {
   amount: ['cash', 'amount', 'amount_paid'],
   accountNumber: ['acctno', 'account_no', 'account_number', 'complete_acctno'],
   receiptNumber: ['receipt_no', 'receipt_number', 'or_no', 'or_number'],
-  subscriberName: ['subscriber_name', 'name'],
+  subscriberName: ['subscriber_name', 'subscribername', 'name'],
   collectorName: ['collector_name', 'collector'],
   paymentMethod: ['payment_method'],
 } as const;
@@ -99,5 +99,5 @@ export function parseIbasCsv(text: string): IbasRow[] {
 /** Net of expanded withholding tax, computed on the VAT-exclusive base: amount − round(amount / 1.12 × rate / 100, 2). */
 export function netAmount(amount: Prisma.Decimal, ewtRate: number | null | undefined): Prisma.Decimal {
   if (!ewtRate) return amount;
-  return amount.minus(amount.div(1.12).times(ewtRate).div(100).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP));
+  return amount.minus(amount.times(ewtRate).div(112).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP));
 }

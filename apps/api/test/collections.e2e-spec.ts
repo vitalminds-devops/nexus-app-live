@@ -12,6 +12,9 @@ const IBAS_CSV = 'AcctNo,Receipt No,Cash,Subscriber Name\n1001,OR-9,"1,000.00",C
 describe('collections (Phase 6)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  let rootAuth: string;
+  let tenantA: string;
+  let tenantB: string;
   let admin: string;
   let bc: { id: string; auth: string };
   let support: string;
@@ -38,8 +41,9 @@ describe('collections (Phase 6)', () => {
   beforeEach(async () => {
     await resetDb(prisma);
     const root = await createSuperAdmin(prisma);
-    const tenantA = (await createTenant(prisma, root.id)).id;
-    const tenantB = (await createTenant(prisma, root.id)).id;
+    rootAuth = await bearer(app, root);
+    tenantA = (await createTenant(prisma, root.id)).id;
+    tenantB = (await createTenant(prisma, root.id)).id;
     admin = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'ADMIN' }));
     const bcUser = await createUser(prisma, { tenantId: tenantA, role: 'BC_OFFICER' });
     bc = { id: bcUser.id, auth: await bearer(app, bcUser) };
@@ -55,6 +59,27 @@ describe('collections (Phase 6)', () => {
   });
 
   describe('payments', () => {
+    it('uses Collections permissions for payment options and scopes platform reads to the selected tenant', async () => {
+      await option({ kind: 'CHANNEL', name: 'Phone' });
+      await http().put('/role-restrictions').set('Authorization', admin)
+        .send({ role: 'BC_OFFICER', module: 'BUSINESS_CENTER', restricted: true }).expect(200);
+      await get(bc.auth, '/log-options').expect(403);
+      const options = (await get(bc.auth, `/payments/options?tenantId=${tenantB}`).expect(200)).body;
+      expect(options).toHaveLength(4);
+      expect(options).toContainEqual({ id: opt.check, kind: 'PAYMENT_TYPE', name: 'Check', requiresBank: true });
+      await get(support, '/payments/options').expect(403);
+      await get(rootAuth, '/payments/options').expect(400);
+      expect((await get(rootAuth, `/payments/options?tenantId=${tenantB}`).expect(200)).body).toEqual([]);
+
+      await pay(bc.auth).expect(201);
+      expect((await get(rootAuth, `/payments?tenantId=${tenantA}`).expect(200)).body).toHaveLength(1);
+      expect((await get(rootAuth, `/payments?tenantId=${tenantB}`).expect(200)).body).toEqual([]);
+      expect((await get(adminB, `/payments?tenantId=${tenantA}`).expect(200)).body).toEqual([]);
+      expect((await get(rootAuth, `/customers?tenantId=${tenantA}`).expect(200)).body).toHaveLength(1);
+      expect((await get(rootAuth, `/customers?tenantId=${tenantB}`).expect(200)).body).toEqual([]);
+      expect((await get(adminB, `/customers?tenantId=${tenantA}`).expect(200)).body).toEqual([]);
+    });
+
     it('take the collector from the session, compute the net, and validate type, bank, EWT and OR number', async () => {
       // The collector is never taken from the body (CRM D9).
       await pay(bc.auth, { collectorId: bc.id }).expect(400);
@@ -102,6 +127,8 @@ describe('collections (Phase 6)', () => {
       const rows = (await get(bc.auth, `/ibas-rows?collectedOn=${DAY}`).expect(200)).body;
       expect(rows.map((r: { receiptNumber: string }) => r.receiptNumber).sort()).toEqual(['OR-10', 'OR-9']);
       expect((await get(adminB, `/ibas-rows?collectedOn=${DAY}`).expect(200)).body).toEqual([]);
+      expect((await get(rootAuth, `/ibas-rows?collectedOn=${DAY}&tenantId=${tenantB}`).expect(200)).body).toEqual([]);
+      expect((await get(rootAuth, `/ibas-rows?collectedOn=${DAY}&tenantId=${tenantA}`).expect(200)).body).toHaveLength(2);
       const file = await get(bc.auth, `/ibas-imports/${first.id}/file`).expect(200);
       expect(file.headers['content-type']).toMatch(/text\/csv/);
       await get(adminB, `/ibas-imports/${first.id}/file`).expect(404);
@@ -144,7 +171,11 @@ describe('collections (Phase 6)', () => {
     it('a change to a verified day clears the verification', async () => {
       await http().put(`/collection-days/${DAY}`).set('Authorization', bc.auth).send({ manualTotal: '0' }).expect(200);
       await post(bc.auth, `/collection-days/${DAY}/verify`).expect(200);
-      await pay(admin).expect(201);
+      const payment = (await pay(admin).expect(201)).body;
+      expect((await day()).summary.verifiedAt).toBeNull();
+
+      await post(bc.auth, `/collection-days/${DAY}/verify`).expect(200);
+      await http().patch(`/payments/${payment.id}`).set('Authorization', admin).send({ amount: '100.00' }).expect(200);
       expect((await day()).summary.verifiedAt).toBeNull();
 
       await post(bc.auth, `/collection-days/${DAY}/verify`).expect(200);

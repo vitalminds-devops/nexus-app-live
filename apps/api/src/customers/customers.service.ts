@@ -47,6 +47,7 @@ export class CustomersService {
       where: {
         AND: [
           this.scope(user),
+          user.role === 'SUPER_ADMIN' && query.tenantId ? { tenantId: query.tenantId } : {},
           q
             ? {
                 OR: [
