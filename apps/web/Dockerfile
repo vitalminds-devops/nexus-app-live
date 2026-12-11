@@ -15,4 +15,4 @@ WORKDIR /repo
 COPY --from=build /repo .
 USER node
 EXPOSE 3001
-CMD ["pnpm", "--filter", "@nexus/web", "start"]
+CMD ["node", "apps/web/node_modules/next/dist/bin/next", "start", "apps/web", "--port", "3001"]

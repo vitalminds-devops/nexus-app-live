@@ -25,6 +25,10 @@ Nexus is launching as a new system. The first tenant starts with a clean databas
 | **6. Collections** | Payment logging, IBAS audit-trail CSV uploads with duplicate detection, and daily reconciliation with separate verification and approval. | Confirm Finance settings and test payments and daily approval with sample records. Validate a representative CSV if Finance plans to use IBAS uploads at launch. [Web UI plan](WEB-UI.md#ui-6-collections-phase-6) |
 | **7. Dashboards, reports and targets** | Sales, Dispatch and Business Center dashboards, 15 Excel report types generated in the background, and activation targets by month, plan family and source. Sales dashboards use the plan points already managed in Settings. | Confirm empty-state behavior and access by role, then verify dashboard totals and workbook downloads using staging activity. Enter current activation targets when the business provides them. [Web UI plan](WEB-UI.md#ui-8-dashboards-reports-and-targets-phase-7) |
 
+### Phase 1 follow-up
+
+Phase 1 adds browser regressions for sign-in, staff account management, tenant configuration, and recovery from access and page errors. It also tests job-order transitions independently against ADR 0002. Phase 1 sign-off still requires the clean-tenant staging rehearsal with Compose and private S3-compatible storage. [Phase 1 Foundation plan](../superpowers/plans/2026-12-12-phase-1-foundation.md)
+
 ## What happens next
 
 | Order | Work | What to verify before moving on |

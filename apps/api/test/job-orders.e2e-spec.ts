@@ -1,8 +1,9 @@
 import type { INestApplication } from '@nestjs/common';
 import { JOB_ORDER_STATUSES, ROLES, type JobOrderStatus, type Role } from '@nexus/shared';
 import request from 'supertest';
-import { TRANSITIONS, type TransitionRule } from '../src/job-orders/transitions.js';
+import { TRANSITIONS } from '../src/job-orders/transitions.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { expectedTransitions, type ExpectedTransition } from './fixtures/job-order-transitions.js';
 import { bearer, createApp, createSuperAdmin, createTenant, createUser, resetDb } from './helpers.js';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489', 'hex');
@@ -102,33 +103,55 @@ describe('job orders (0002, 0009)', () => {
     http().post(`/job-orders/${id}/transitions`).set('Authorization', auth).send(body);
 
   /** A role that may update job orders in general but is not allowed this transition. */
-  const outsider = (rule: TransitionRule): Role =>
+  const outsider = (rule: ExpectedTransition): Role =>
     (['DISPATCH', 'SALES_SUPPORT', 'BC_OFFICER'] as const).find((r) => !rule.roles.includes(r))!;
 
   describe('every transition in the table', () => {
-    const cases = TRANSITIONS.flatMap((rule) =>
+    const cases = expectedTransitions.flatMap((rule) =>
       rule.from.map((from) => ({ rule, from, type: rule.activation === false ? ('REPAIR' as const) : ('ACTIVATION' as const) })),
     );
 
+    it('matches the edges, roles and job types specified by ADR 0002', () => {
+      const normalize = (rules: readonly ExpectedTransition[]) =>
+        rules.flatMap((rule) => rule.from.map((from) =>
+          JSON.stringify([from, rule.to, rule.activation ?? 'any', [...rule.roles].sort()]),
+        )).sort();
+      expect(normalize(TRANSITIONS)).toEqual(normalize(expectedTransitions));
+    });
+
+    async function expectUnchanged(id: string, status: JobOrderStatus) {
+      expect((await prisma.jobOrder.findUniqueOrThrow({ where: { id } })).status).toBe(status);
+      expect(await prisma.jobOrderStatusHistory.count({ where: { jobOrderId: id } })).toBe(0);
+    }
+
     it.each(cases)('$from → $rule.to ($type)', async ({ rule, from, type }) => {
-      // Allowed role: succeeds, writes history, clears any hold.
-      const jo = await seedJobOrder(from, type);
-      const ok = await move(users[rule.roles[0]].auth, jo.id, { to: rule.to, ...fullInput() }).expect(200);
-      expect(ok.body.status).toBe(rule.to);
-      const history = await prisma.jobOrderStatusHistory.findMany({ where: { jobOrderId: jo.id } });
-      expect(history).toMatchObject([{ fromStatus: from, toStatus: rule.to, createdById: users[rule.roles[0]].id }]);
+      for (const role of rule.roles) {
+        const jo = await seedJobOrder(from, type);
+        const ok = await move(users[role].auth, jo.id, { to: rule.to, ...fullInput() }).expect(200);
+        expect(ok.body.status).toBe(rule.to);
+        expect((await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo.id } })).status).toBe(rule.to);
+        const history = await prisma.jobOrderStatusHistory.findMany({ where: { jobOrderId: jo.id } });
+        expect(history).toMatchObject([{ fromStatus: from, toStatus: rule.to, createdById: users[role].id }]);
+      }
 
       // Wrong role: 403, nothing changes.
       const jo2 = await seedJobOrder(from, type);
       await move(users[outsider(rule)].auth, jo2.id, { to: rule.to, ...fullInput() }).expect(403);
+      await expectUnchanged(jo2.id, from);
 
       // Wrong starting status: 409.
       const wrongFrom = JOB_ORDER_STATUSES.find(
-        (s) => !TRANSITIONS.some((r) => r.to === rule.to && r.from.includes(s)) && s !== rule.to,
+        (s) => !expectedTransitions.some((r) => r.to === rule.to && r.from.includes(s)) && s !== rule.to,
       )!;
       const jo3 = await seedJobOrder(wrongFrom, type);
       await move(users.ADMIN.auth, jo3.id, { to: rule.to, ...fullInput() }).expect(409);
-      expect((await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo3.id } })).status).toBe(wrongFrom);
+      await expectUnchanged(jo3.id, wrongFrom);
+    });
+
+    it('refuses activation of a repair without changing its status or history', async () => {
+      const jo = await seedJobOrder('DISPATCHED', 'REPAIR');
+      await move(users.DISPATCH.auth, jo.id, { to: 'ACTIVATED', ...fullInput() }).expect(409);
+      await expectUnchanged(jo.id, 'DISPATCHED');
     });
   });
 

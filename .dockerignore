@@ -2,5 +2,7 @@
 **/dist
 **/.next
 **/.env
+**/.env.*
+!**/.env.example
 .git
 **/uploads
