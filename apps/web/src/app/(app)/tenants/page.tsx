@@ -5,6 +5,7 @@ import { MoreHorizontal, Plus, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { AppRecovery } from "@/components/app-recovery";
 import { Field } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
@@ -47,12 +48,7 @@ export default function TenantsPage() {
   });
 
   if (!allowed) {
-    return (
-      <>
-        <PageHeader title="Page not found" />
-        <Card className="py-16 text-center text-muted-foreground">This page does not exist, or your role cannot open it.</Card>
-      </>
-    );
+    return <AppRecovery title="Access denied" description="Your role does not have access to tenant administration." />;
   }
 
   const rows = (tenants.data ?? []).filter((t) => !term || [t.name, t.slug, t.legalName].some((v) => v?.toLowerCase().includes(term)));

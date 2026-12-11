@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { test, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 export const WEB = "http://localhost:3101";
 export const API = "http://localhost:3100";
@@ -48,6 +48,24 @@ export async function resetAndSeed(): Promise<void> {
 
 export type Username = "inventory" | "viewer" | "dispatch" | "admin" | "root" | "sales" | "tech" | "care";
 
+function fillPassword(field: Locator, password: string) {
+  // These form fields are uncontrolled. Avoid Playwright's fill action log for temporary credentials.
+  return field.evaluate((input: HTMLInputElement, value) => { input.value = value; }, password);
+}
+
+export async function submitLogin(page: Page, username: string, password: string) {
+  await page.getByLabel("Email or username").fill(username);
+  await fillPassword(page.getByLabel("Password", { exact: true }), password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+}
+
+export async function submitPasswordChange(page: Page, current: string, next: string) {
+  await fillPassword(page.getByLabel("Current password", { exact: true }), current);
+  await fillPassword(page.getByLabel("New password", { exact: true }), next);
+  await fillPassword(page.getByLabel("Confirm new password", { exact: true }), next);
+  await page.getByRole("button", { name: "Save password" }).click();
+}
+
 const contexts = new Set<BrowserContext>();
 
 /** Call at the top of each spec file: on failure, attaches a screenshot of every open page. Playwright already traces contexts made from the `browser` fixture, but only screenshots its own `page`. */
@@ -74,9 +92,7 @@ export async function signIn(browser: Browser, username: Username, viewport = { 
   context.on("close", () => contexts.delete(context));
   const page = await context.newPage();
   await page.goto("/login");
-  await page.getByLabel("Email or username").fill(username);
-  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await submitLogin(page, username, PASSWORD);
   // Below 768 px the sidebar is a drawer opened from the phone header.
   await page.getByRole("button", { name: viewport.width < 768 ? "Open menu" : "Collapse or expand the sidebar" }).waitFor();
   return page;
