@@ -145,3 +145,5 @@ Change the schema only by editing `apps/api/prisma/schema.prisma` and running `p
 ## Git workflow
 
 The repo is trunk-based: commit to `main`, or merge in a short-lived branch. Production releases are `vMAJOR.MINOR.PATCH` tags. See `CLAUDE.md` for the full project rules.
+
+See the [Nexus progress report](docs/plan/PROGRESS-REPORT.md) for delivered work, current launch readiness and next steps. Include an update to the report in the same commit or pull request as each meaningful milestone. [Progress reporting guidance](CLAUDE.md#progress-reporting)

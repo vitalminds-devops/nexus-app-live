@@ -78,6 +78,10 @@ Defined once in `packages/shared` and as a Prisma enum. Never redefine them else
 - Production releases are tags: `vMAJOR.MINOR.PATCH` (e.g. `v0.1.0`) on a commit that passed staging. Hotfixes: fix on `main`, tag a new patch version.
 - No `staging`, `development` or other long-lived branches.
 
+## Progress reporting
+
+Update the [Nexus progress report](docs/plan/PROGRESS-REPORT.md) in the same commit or pull request as each meaningful milestone. This includes delivery of a phase or major workflow, completion of a staging rehearsal, a launch or release, and decisions that change launch scope, readiness or the next milestone. Update the status date, summarize what changed and what was verified, and record remaining launch work and next steps. Link the relevant evidence when available.
+
 ## Commands
 
 pnpm workspace, Node 24. Env: copy `apps/api/.env.example` to `apps/api/.env` and `apps/web/.env.example` to `apps/web/.env.local`.

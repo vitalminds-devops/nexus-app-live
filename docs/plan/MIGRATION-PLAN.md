@@ -1,5 +1,7 @@
 # Nexus migration plan
 
+The first Nexus launch starts with a clean tenant. Use the [Nexus progress report](PROGRESS-REPORT.md) for current launch readiness and next steps. The legacy migration details below document the earlier rollout plan.
+
 Citation shorthand: `[C:FILE §x]` = `docs/audit/crm/FILE.md § x`, `[I:FILE §x]` = `docs/audit/inventory/FILE.md § x`.
 Feature IDs: **C-F#** = CRM feature [C:FEATURES], **I-F#** = Inventory feature [I:FEATURES].
 

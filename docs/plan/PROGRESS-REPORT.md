@@ -1,0 +1,42 @@
+# Nexus progress report
+
+**Status as of 11 December 2026** · `main` at `b53d871`
+
+## Executive summary
+
+Nexus is launching as a new system. The first tenant starts with a clean database and creates its operational records in Nexus. Phase 7 is the last numbered development phase. [Phase 7 pull request](https://github.com/vitalminds-devops/nexus-app-live/pull/7)
+
+| Milestone | Status | What it means |
+| --- | --- | --- |
+| Phase 7 development | 🟢 **Merged** | Dashboards, Excel reports and activation targets are on `main`. [Phase 7 pull request](https://github.com/vitalminds-devops/nexus-app-live/pull/7) |
+| Automated checks | 🟢 **Passed** | GitHub Actions passed lint, type checks, automated tests, API end-to-end tests and browser tests for this commit. [CI run](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/48718636761) |
+| Staging launch rehearsal | 🔵 **Next** | Set up a clean tenant and use test records to exercise the workflows staff will use on day one. |
+| First production launch | 🟡 **Pending** | Configure the production tenant, verify access and agree which modules staff will use on day one. |
+
+## Progress by phase
+
+| Phase | Delivered | Remaining before operational use |
+| --- | --- | --- |
+| **1. Foundation** | Login and account administration, tenant settings, role-based access, customer records, and the core job-order workflow and history. | Create the first tenant and staff accounts. Set the timezone and service area, and verify sign-in and permissions for each launch role. [Web UI plan](WEB-UI.md#ui-1-shell-and-auth-phase-1) |
+| **2. Sales** | Customer screens, leads, close deals, identity-document uploads, verification and approval queues, sales teams, and the plan catalogue. | Configure plans, sales sources, teams and document requirements. Run a test lead through close deal and the relevant approval queues. [Web UI plan](WEB-UI.md#ui-2-sales-phase-2) |
+| **3. Dispatch and field** | Dispatch board, crew assignment, monitoring, technician work list, field attachments, signed service reports and modem pull-outs. | Set up crews. Verify that dispatch can assign a job and the assigned technician can see it, submit evidence and sign the service report. [Web UI plan](WEB-UI.md#ui-3-dispatch-and-field-phase-3--cutover-a) |
+| **4. Warehouse** | Stock views, deliveries, transfers, job-order material usage and reversals, adjustments, equipment recoveries and tool declarations. | Set up materials and stock locations. Use test deliveries to check balances, serial and reel tracking, and job-order usage and reversal. |
+| **5. Business Center and Outages** | Inbound communication logs, outbound call-outs, surveys, customer experience logs, inquiries and outage tracking. Inbound logs can open a dispatch job order. | Configure log options and confirm survey labels. Test that an inbound request can open a job order and that staff can record and resolve an outage. A dedicated equipment-recovery entry for Business Center officers remains open. [Web UI plan](WEB-UI.md#ui-5-business-center-phase-5) |
+| **6. Collections** | Payment logging, IBAS audit-trail CSV uploads with duplicate detection, and daily reconciliation with separate verification and approval. | Confirm Finance settings and test payments and daily approval with sample records. Validate a representative CSV if Finance plans to use IBAS uploads at launch. [Web UI plan](WEB-UI.md#ui-6-collections-phase-6) |
+| **7. Dashboards, reports and targets** | Sales, Dispatch and Business Center dashboards, 15 Excel report types generated in the background, and activation targets by month, plan family and source. Sales dashboards use the plan points already managed in Settings. | Confirm empty-state behavior and access by role, then verify dashboard totals and workbook downloads using staging activity. Enter current activation targets when the business provides them. [Web UI plan](WEB-UI.md#ui-8-dashboards-reports-and-targets-phase-7) |
+
+## What happens next
+
+| Order | Work | What to verify before moving on |
+| --- | --- | --- |
+| 🔵 **1. Set up staging** | Deploy Nexus with a clean database and private file storage. Configure a tenant, users and roles, plans, crews, materials and Warehouse locations. [Nexus setup](../../README.md) | Verify that staff can sign in, see their assigned modules and access the right tenant data. |
+| 🟡 **2. Rehearse day-one workflows** | Use representative test records to run a sale through dispatch, field completion and material usage. Exercise Business Center, Collections and Reporting for any modules selected for launch. | Have staff confirm that records, permissions, stock changes and report totals match the test scenario. Resolve launch-blocking issues and repeat affected checks. |
+| 🟡 **3. Launch production** | Confirm the day-one module scope and set up the production tenant and staff accounts. | Verify sign-in, role access and basic application health, then have staff start recording real activity in Nexus. |
+
+## Deferred scope
+
+| Area | Status | Scope |
+| --- | --- | --- |
+| Network and field | ⚪ **Deferred** | Network access point (NAP) registry, map and related reports, plus detailed outside-plant task fields. [Migration plan](MIGRATION-PLAN.md) |
+| Collections | ⚪ **Deferred** | IBAS XLSX ingestion and background processing for uploads. CSV upload is available, and Phase 7 provides the **Daily collections** Excel report. [Collections cutover checks](COLLECTIONS-CUTOVER.md) · [Report definitions](../../apps/api/src/reports/definitions.ts) |
+| Reporting | ⚪ **Deferred** | Combined legacy workbook, liquidation template, sales-agent attendance and tenant-specific forecasts. [Reporting cutover checks](REPORTING-CUTOVER.md) |
