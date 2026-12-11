@@ -50,7 +50,9 @@ const people = [
   ['BC_OFFICER', 'care', 'Bea', 'Reyes'],
   ['ADMIN', 'admin', 'Ana', 'Lopez'],
   ['TECHNICIAN', 'tech', 'Teo', 'Ramos'],
+  ['TECHNICIAN', 'tech-member', 'Lia', 'Cruz'],
   ['SALES_AGENT', 'sales', 'Sam', 'Villa'],
+  ['SALES_SUPPORT', 'sales-support', 'Sofia', 'Reyes'],
 ];
 const ids = {};
 for (const [role, username, firstName, lastName] of people) {
@@ -127,7 +129,7 @@ if ((await call('GET', '/usages?includeReversed=true', undefined, t)).length) {
   const leaderId = ids.tech;
   const crews = await call('GET', '/crews', undefined, dispatch);
   const crew = crews.find((c) => c.name === 'Crew Alpha') ??
-    (await call('POST', '/crews', { name: 'Crew Alpha', leaderId, memberIds: [leaderId], stockLocationId: crewLoc.id }, dispatch));
+    (await call('POST', '/crews', { name: 'Crew Alpha', leaderId, memberIds: [ids['tech-member']], stockLocationId: crewLoc.id }, dispatch));
   const main = (await call('GET', '/stock-locations', undefined, t)).find((l) => l.name === 'Main warehouse');
   await call('POST', '/transfers', { fromLocationId: main.id, toLocationId: crewLoc.id, remarks: 'Connectors for Crew Alpha', items: [{ materialId: byCode['FC-SC-APC'].id, quantity: 20 }] }, t);
 

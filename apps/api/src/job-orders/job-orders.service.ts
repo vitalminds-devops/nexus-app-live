@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { CREATE_DISPATCH_ROLES, CREATE_SALES_ROLES, HOLD_REASON_STATUSES, JOB_ORDER_NUMBER_PREFIX, permissionScope, type HoldReason, type Role } from '@nexus/shared';
+import { canManageJobOrderHold, CREATE_DISPATCH_ROLES, CREATE_SALES_ROLES, HOLD_REASON_STATUSES, JOB_ORDER_NUMBER_PREFIX, permissionScope, type Role } from '@nexus/shared';
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
 import { tenantWhere } from '../common/tenant-scope.js';
@@ -224,9 +224,8 @@ export class JobOrdersService {
     if (reason === jo.holdReason) return jo;
 
     // FOR_COMPLIANCE is a Sales/OMD hold; the others are CX holds.
-    const governing: HoldReason | null = reason ?? jo.holdReason;
-    const roles: readonly Role[] = governing === 'FOR_COMPLIANCE' ? ['SALES_SUPPORT'] : ['SALES_SUPPORT', 'BC_OFFICER'];
-    if (!ADMINS.includes(user.role) && !roles.includes(user.role)) throw new ForbiddenException();
+    const governing = reason ?? jo.holdReason;
+    if (governing && !canManageJobOrderHold(user.role, governing)) throw new ForbiddenException();
     if (reason && !HOLD_REASON_STATUSES[reason].includes(jo.status)) {
       throw new ConflictException(`${reason} is not allowed in ${jo.status}`);
     }

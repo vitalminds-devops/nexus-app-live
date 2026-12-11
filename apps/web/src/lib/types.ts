@@ -50,9 +50,11 @@ export interface JobOrderSummary {
 
 export interface Lead {
   id: string;
+  tenantId: string;
   status: LeadStatus;
   customerId: string;
   agentId: string | null;
+  externalAgentId: string | null;
   existingIspId: string | null;
   remarks: string | null;
   createdAt: string;

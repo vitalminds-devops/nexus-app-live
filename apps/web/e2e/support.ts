@@ -46,7 +46,7 @@ export async function resetAndSeed(): Promise<void> {
   });
 }
 
-export type Username = "inventory" | "viewer" | "dispatch" | "admin" | "root" | "sales" | "tech" | "care";
+export type Username = "inventory" | "viewer" | "dispatch" | "admin" | "root" | "sales" | "sales-support" | "tech" | "care";
 
 function fillPassword(field: Locator, password: string) {
   // These form fields are uncontrolled. Avoid Playwright's fill action log for temporary credentials.

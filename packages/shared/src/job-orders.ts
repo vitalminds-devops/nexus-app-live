@@ -48,6 +48,11 @@ export const HOLD_REASON_STATUSES: Record<HoldReason, readonly JobOrderStatus[]>
   UNREACHABLE: ['FOR_CONFIRMATION'],
 };
 
+export function canManageJobOrderHold(role: Role, reason: HoldReason): boolean {
+  return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'SALES_SUPPORT'
+    || (role === 'BC_OFFICER' && reason !== 'FOR_COMPLIANCE');
+}
+
 /** Number prefix for new job orders: {PREFIX}-{YYYYMMDD}-{NNNN} (0009). */
 export const JOB_ORDER_NUMBER_PREFIX: Record<JobOrderType, string> = {
   ACTIVATION: 'ACT',

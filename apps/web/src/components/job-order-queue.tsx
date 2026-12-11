@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  canManageJobOrderHold,
   HOLD_REASON_LABEL,
   HOLD_REASON_STATUSES,
   HOLD_REASONS,
@@ -140,6 +141,7 @@ export function JobOrderTable({ filters, empty }: { filters: JobOrderFilters; em
 
 /** Moves and holds for one job order. `button` shows a labelled button (detail sheet) instead of the row icon. */
 export function JobOrderActions({ jo, onMove, button }: { jo: JobOrderSummary; onMove: (t: AllowedTransition) => void; button?: boolean }) {
+  const { role } = useMe();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   // Loaded when the menu opens: the server decides which moves this user may make (0002).
@@ -157,7 +159,10 @@ export function JobOrderActions({ jo, onMove, button }: { jo: JobOrderSummary; o
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : "Could not change the hold"),
   });
-  const holds = HOLD_REASONS.filter((r) => HOLD_REASON_STATUSES[r].includes(jo.status) && r !== jo.holdReason);
+  const holds = HOLD_REASONS.filter((reason) =>
+    HOLD_REASON_STATUSES[reason].includes(jo.status) && reason !== jo.holdReason && canManageJobOrderHold(role, reason),
+  );
+  const canRelease = jo.holdReason !== null && canManageJobOrderHold(role, jo.holdReason);
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
@@ -181,14 +186,14 @@ export function JobOrderActions({ jo, onMove, button }: { jo: JobOrderSummary; o
             {JOB_ORDER_STATUS_LABEL[t.to]}
           </DropdownMenuItem>
         ))}
-        {(holds.length > 0 || jo.holdReason) && <DropdownMenuSeparator />}
+        {(holds.length > 0 || canRelease) && <DropdownMenuSeparator />}
         {holds.length > 0 && <DropdownMenuLabel>Put on hold</DropdownMenuLabel>}
         {holds.map((r) => (
           <DropdownMenuItem key={r} onSelect={() => hold.mutate(r)}>
             {HOLD_REASON_LABEL[r]}
           </DropdownMenuItem>
         ))}
-        {jo.holdReason && <DropdownMenuItem onSelect={() => hold.mutate(null)}>Release hold</DropdownMenuItem>}
+        {canRelease && <DropdownMenuItem onSelect={() => hold.mutate(null)}>Release hold</DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>
   );
