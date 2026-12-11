@@ -47,6 +47,7 @@ const people = [
   ['INVENTORY_STAFF', 'inventory', 'Ivy', 'Reyes'],
   ['VIEWER', 'viewer', 'Vic', 'Santos'],
   ['DISPATCH', 'dispatch', 'Dina', 'Cruz'],
+  ['BC_OFFICER', 'care', 'Bea', 'Reyes'],
   ['ADMIN', 'admin', 'Ana', 'Lopez'],
   ['TECHNICIAN', 'tech', 'Teo', 'Ramos'],
   ['SALES_AGENT', 'sales', 'Sam', 'Villa'],

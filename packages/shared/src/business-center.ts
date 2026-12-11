@@ -20,6 +20,19 @@ export type OutboundCallType = (typeof OUTBOUND_CALL_TYPES)[number];
 export const SURVEY_TYPES = ['PIS', 'PRS'] as const;
 export type SurveyType = (typeof SURVEY_TYPES)[number];
 
+/** Array positions follow the nine legacy survey columns in crm-schema.sql. */
+export const SURVEY_RATING_FIELDS = [
+  { key: 'experience_of_the_recent_service', label: 'Experience with the recent service' },
+  { key: 'timeliness_of_the_service', label: 'Timeliness of service' },
+  { key: 'quality_of_the_service', label: 'Quality of service' },
+  { key: 'are_technicians_knowledgeable', label: 'Technician knowledge' },
+  { key: 'did_technicians_demanded', label: 'Technician demands' },
+  { key: 'technician_appearance_and_behavior_rating', label: 'Technician appearance and behavior' },
+  { key: 'installation_repair_work_quality_rating', label: 'Quality of installation or repair' },
+  { key: 'overall_service_satisfaction_rating', label: 'Overall service satisfaction' },
+  { key: 'technician_followed_procedures_rating', label: 'Technician followed procedures' },
+] as const;
+
 export const INQUIRY_TYPES = ['CLIENT', 'NON_CLIENT'] as const;
 export type InquiryType = (typeof INQUIRY_TYPES)[number];
 

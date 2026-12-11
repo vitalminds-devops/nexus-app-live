@@ -73,7 +73,7 @@ Conflicts the report lists:
 
 | Legacy column | Nexus field | Transform | Notes |
 |---|---|---|---|
-| CRM `subscribers.*` | `customers` | **UNKNOWN**: schema not audited | Q0007-1. Known columns: `account_number`, `acctno`, `subscriber_status_code`, address [C:DATABASE §5] |
+| CRM `subscribers.*` | `customers` | DDL and status codes available in the workspace schema dump | Confirm outstanding lifecycle mappings and profile account links under Q0007-1 and Q0007-2. |
 | CRM `subscribers.acctno` | `ibas_account_number` | trim | Unique on subscribers [C:DATABASE §5] |
 | CRM `clients.first/middle/last_name` | same | trim, collapse spaces | |
 | CRM `clients.birthday`, `email`, `contact_number` | `birthday`, `email`, `mobile_number` | normalize PH mobile to `+639…` | |
@@ -83,6 +83,8 @@ Conflicts the report lists:
 | Inventory `subscribers.account_number` | match key | | App-level uniqueness only [I:FEATURES §F20] |
 | Inventory `subscribers.name` | match key (exact normalized) | no match → new customer, `needs_review = true` | Single name field; split on last space |
 | Inventory `subscribers.status` | compare only | | |
+
+The local CRM schema dump supplies the subscriber DDL and documents status codes. See the [Phase 5 subscriber mapping decisions](BUSINESS-CENTER-CUTOVER.md#subscriber-identity-and-status) and [log reference values](BUSINESS-CENTER-CUTOVER.md#legacy-reference-data).
 
 ## 3. Job orders → `job_orders` + `job_order_status_history`
 

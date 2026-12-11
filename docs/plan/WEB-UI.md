@@ -124,6 +124,8 @@ Build order follows go-live order: the shell, then everything Cutover A needs, t
 | CX logs, inquiries | `/cx-logs`, `/inquiries` |
 | Outages | `/outages` |
 
+The Business center pages and Outages are implemented. See the [cutover checks and legacy values](BUSINESS-CENTER-CUTOVER.md) for tenant configuration and import decisions.
+
 ### UI-6 Collections (Phase 6)
 
 | Screen | API |

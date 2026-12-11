@@ -12,6 +12,7 @@ import type {
   CreateInquiryDto,
   CreateOutboundCallDto,
   CreateSurveyCallDto,
+  EligibleSurveyQuery,
   ListLogsQuery,
   UpdateCommunicationLogDto,
 } from './business-center.dto.js';
@@ -132,10 +133,10 @@ export class BusinessCenterService {
   }
 
   /** Job orders still waiting for a survey of this type. */
-  eligibleForSurvey(user: AuthUser, type: SurveyType) {
+  eligibleForSurvey(user: AuthUser, { type, after, limit }: EligibleSurveyQuery) {
     return this.prisma.jobOrder.findMany({
       where: {
-        AND: [tenantWhere(user)],
+        AND: [tenantWhere(user), after ? { id: { lt: after } } : {}],
         type: SURVEY_ELIGIBLE[type].type,
         status: { in: SURVEY_ELIGIBLE[type].status },
         deletedAt: null,
@@ -143,8 +144,7 @@ export class BusinessCenterService {
       },
       select: { id: true, joNumber: true, type: true, status: true, completedAt: true, customer: CUSTOMER },
       orderBy: { id: 'desc' },
-      // shortcut: newest 200; page it when the survey queue screen needs more.
-      take: 200,
+      take: Math.min(limit ?? 200, 200),
     });
   }
 
