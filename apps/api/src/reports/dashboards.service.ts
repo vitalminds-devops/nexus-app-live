@@ -106,7 +106,9 @@ export class DashboardsService {
       this.rows(Prisma.sql`
         SELECT o.name AS category, count(*)::int AS count FROM customer_experience_logs x JOIN log_options o ON o.id = x.category_id
         WHERE x.tenant_id = ${t}::uuid AND ${inRange(c, 'x.occurred_at')} GROUP BY 1 ORDER BY 2 DESC`),
-      this.prisma.outage.count({ where: { tenantId: t, resolvedAt: null } }),
+      readScope(this.prisma, user, 'NETWORK').then((scope) =>
+        scope ? this.prisma.outage.count({ where: { tenantId: t, resolvedAt: null } }) : null,
+      ),
     ]);
     // Collections trend only for roles that may see collections (BC officers, admins, viewers).
     const collections = (await readScope(this.prisma, user, 'COLLECTIONS'))
@@ -121,7 +123,7 @@ export class DashboardsService {
     const scope = await readScope(this.prisma, user, module);
     if (!scope) throw new ForbiddenException();
     if (q.to < q.from) throw new BadRequestException('to must not be before from');
-    if ((Date.parse(q.to) - Date.parse(q.from)) / 86_400_000 > 366) throw new BadRequestException('At most 366 days');
+    if ((Date.parse(q.to) - Date.parse(q.from)) / 86_400_000 + 1 > 366) throw new BadRequestException('At most 366 days');
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantForCreate(user, q.tenantId) } });
     if (!tenant) throw new BadRequestException('Unknown tenant');
     return { tenantId: tenant.id, tz: tenant.timezone, from: q.from, to: q.to, agentId: scope === 'own' ? user.id : null };

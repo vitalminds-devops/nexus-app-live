@@ -55,7 +55,7 @@ A nav item is shown when the role has `R` on its module (0003 matrix), minus the
 | Tenants | ✓ | | | | | | | | |
 | Today (field layout) | | | | | | | ★ | | |
 
-Phase 7 dashboards exist in the API (`/dashboards/sales`, `/dispatch`, `/business-center`); the Dashboard landing uses the ones the role can read.
+Dashboard and Reports are available to roles with Reports read access. Dashboard shows the views the role can read, subject to tenant module restrictions. The ★ markers above indicate the default landing page.
 
 ## 4. Screens
 
@@ -145,6 +145,17 @@ Implemented under Collections. See the [Collections cutover checks](COLLECTIONS-
 | Reference data and log options (one screen per list). **Built 2026-12-02** (Settings → Reference data; warehouse lists stay in Warehouse → Setup) | reference data routes |
 | Tenant: name, branding (colour with contrast check, logo), timezone, service area, lead window. **Logo built 2026-12-02** | `/tenants/:id`, `/tenants/:id/logo` |
 | Tenants (SUPER_ADMIN) | `/tenants` |
+
+### UI-8 Dashboards, reports and targets (Phase 7)
+
+| Screen | API |
+|---|---|
+| Dashboard with Sales, Dispatch and Business Center tabs, tenant-timezone date range, and role-scoped totals and breakdowns | `GET /dashboards/sales`, `/dashboards/dispatch`, `/dashboards/business-center` |
+| Reports with role-filtered workbook types, date range where required, background job status, errors and authenticated Excel downloads | `GET /reports/types`, `GET/POST /reports`, `GET /reports/:id/file` |
+| Settings → Activation targets with year filtering, creation and admin-only count updates | `GET/POST /activation-targets`, `PATCH /activation-targets/:id` |
+| Settings → Reference data → Plans already includes points | `GET/POST /plans`, `PATCH /plans/:id` |
+
+See [Reporting cutover](REPORTING-CUTOVER.md) for workbook acceptance and target import decisions.
 
 ## 5. Lists and paging
 

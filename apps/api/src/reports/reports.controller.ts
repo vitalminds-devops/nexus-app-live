@@ -2,7 +2,7 @@ import { Body, Controller, Get, Header, HttpCode, Param, ParseUUIDPipe, Patch, P
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser, Permission } from '../auth/decorators.js';
 import { DashboardsService } from './dashboards.service.js';
-import { CreateReportDto, CreateTargetDto, DashboardQuery, ListTargetsQuery, UpdateTargetDto } from './reports.dto.js';
+import { CreateReportDto, CreateTargetDto, DashboardQuery, ListReportsQuery, ListTargetsQuery, UpdateTargetDto } from './reports.dto.js';
 import { ReportsService } from './reports.service.js';
 
 // REPORTS gates the routes; each report type and dashboard also needs read access to the module its data comes from.
@@ -46,8 +46,8 @@ export class ReportsController {
 
   @Permission('REPORTS', 'R')
   @Get('reports')
-  list(@CurrentUser() user: AuthUser) {
-    return this.reports.list(user);
+  list(@CurrentUser() user: AuthUser, @Query() q: ListReportsQuery) {
+    return this.reports.list(user, q.tenantId);
   }
 
   @Permission('REPORTS', 'R')

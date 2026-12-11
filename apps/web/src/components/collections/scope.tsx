@@ -12,10 +12,6 @@ export function useCollectionsScope() {
   return scope;
 }
 
-export function today(timeZone: string) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-}
-
 export function CollectionDate({ day, onChange }: { day: string; onChange: (day: string) => void }) {
   return (
     <div className="mb-4 max-w-48">

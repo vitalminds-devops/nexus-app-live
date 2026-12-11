@@ -18,6 +18,8 @@ describe('dashboards, reports, targets (Phase 7)', () => {
   let inventory: string;
   let adminB: string;
   let tenantA: string;
+  let tenantB: string;
+  let platform: string;
 
   beforeAll(async () => {
     app = await createApp();
@@ -44,7 +46,7 @@ describe('dashboards, reports, targets (Phase 7)', () => {
     await resetDb(prisma);
     const root = await createSuperAdmin(prisma);
     tenantA = (await createTenant(prisma, root.id)).id;
-    const tenantB = (await createTenant(prisma, root.id)).id;
+    tenantB = (await createTenant(prisma, root.id)).id;
     const adminUser = await createUser(prisma, { tenantId: tenantA, role: 'ADMIN' });
     admin = await bearer(app, adminUser);
     support = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'SALES_SUPPORT' }));
@@ -54,6 +56,7 @@ describe('dashboards, reports, targets (Phase 7)', () => {
     dispatcher = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'DISPATCH' }));
     inventory = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'INVENTORY_STAFF' }));
     adminB = await bearer(app, await createUser(prisma, { tenantId: tenantB, role: 'ADMIN' }));
+    platform = await bearer(app, root);
 
     // Sales data written directly: the pipeline itself is covered by the sales and dispatch suites.
     const audit = { tenantId: tenantA, createdById: adminUser.id, updatedById: adminUser.id };
@@ -77,7 +80,10 @@ describe('dashboards, reports, targets (Phase 7)', () => {
       await post(support, '/activation-targets', body).expect(409);
       await post(support, '/activation-targets', { ...body, planFamily: 'Wireless' }).expect(400);
       await post(support, '/activation-targets', { ...body, month: '2026-13' }).expect(400);
+      await post(support, '/activation-targets', { ...body, target: 2_147_483_648 }).expect(400);
+      await post(agent.auth, '/activation-targets', body).expect(403);
       await http().patch(`/activation-targets/${t.id}`).set('Authorization', support).send({ target: 12 }).expect(403);
+      await http().patch(`/activation-targets/${t.id}`).set('Authorization', adminB).send({ target: 12 }).expect(404);
       await http().patch(`/activation-targets/${t.id}`).set('Authorization', admin).send({ target: 12 }).expect(200);
       expect((await get(agent.auth, '/activation-targets?year=2026').expect(200)).body).toHaveLength(1);
       expect((await get(adminB, '/activation-targets?year=2026').expect(200)).body).toEqual([]);
@@ -104,14 +110,53 @@ describe('dashboards, reports, targets (Phase 7)', () => {
       await get(inventory, `/dashboards/sales?${qs(RANGE)}`).expect(403);
       expect((await get(adminB, `/dashboards/sales?${qs(RANGE)}`).expect(200)).body.totals.closeDeals).toBe(0);
       await get(admin, '/dashboards/sales?from=2026-11-30&to=2026-11-01').expect(400);
+      await get(admin, '/dashboards/sales?from=2026-02-30&to=2026-03-01').expect(400);
+      await get(admin, '/dashboards/sales?from=2026-01-01&to=2027-01-02').expect(400);
+      const boundary = { from: '2026-12-01', to: '2026-12-01', tenantId: tenantB };
+      expect((await get(admin, `/dashboards/sales?${qs(boundary)}`).expect(200)).body.daily).toEqual([
+        { day: '2026-12-01', closeDeals: 1, activations: 0 },
+      ]);
+      expect((await get(platform, `/dashboards/sales?${qs(boundary)}`).expect(200)).body.daily).toEqual([]);
     });
 
-    it('dispatch and business center answer for their roles; collections only for collections roles', async () => {
-      const disp = (await get(dispatcher, `/dashboards/dispatch?${qs(RANGE)}`).expect(200)).body;
-      expect(disp).toMatchObject({ backlog: [], perDay: [], results: [], byCrew: [] });
-      expect((await get(bc, `/dashboards/business-center?${qs(RANGE)}`).expect(200)).body.collections).toEqual([]);
-      expect((await get(dispatcher, `/dashboards/business-center?${qs(RANGE)}`).expect(200)).body.collections).toBeNull();
-      await get(inventory, `/dashboards/business-center?${qs(RANGE)}`).expect(403);
+    it('counts Dispatch attempts by business date and keeps the current backlog independent of the range', async () => {
+      const job = await prisma.jobOrder.findFirstOrThrow({ where: { tenantId: tenantA, joNumber: 'ACT-2' } });
+      await prisma.jobOrder.update({ where: { id: job.id }, data: { status: 'FOR_DISPATCH' } });
+      await prisma.jobOrderDispatch.create({
+        data: {
+          tenantId: tenantA, jobOrderId: job.id, createdById: job.createdById, updatedById: job.updatedById,
+          dispatchDate: new Date('2026-12-01'), dispatchedAt: new Date('2026-11-30T17:00:00Z'),
+        },
+      });
+      const nov = (await get(dispatcher, `/dashboards/dispatch?${qs(RANGE)}`).expect(200)).body;
+      expect(nov).toMatchObject({ backlog: [{ status: 'FOR_DISPATCH', count: 1 }], perDay: [], results: [], byCrew: [] });
+      const dec = '/dashboards/dispatch?from=2026-12-01&to=2026-12-01';
+      expect((await get(dispatcher, dec).expect(200)).body).toMatchObject({
+        perDay: [{ day: '2026-12-01', dispatched: 1 }], results: [{ result: 'OPEN', count: 1 }],
+      });
+      expect((await get(adminB, dec).expect(200)).body).toMatchObject({ backlog: [], perDay: [], results: [], byCrew: [] });
+      await get(agent.auth, dec).expect(403);
+    });
+
+    it('counts tenant-local Business Center activity and applies Collections and Network restrictions', async () => {
+      const job = await prisma.jobOrder.findFirstOrThrow({ where: { tenantId: tenantA } });
+      const channelId = (await post(admin, '/log-options', { kind: 'CHANNEL', name: 'Call' }).expect(201)).body.id;
+      const concernId = (await post(admin, '/log-options', { kind: 'CONCERN', name: 'Billing' }).expect(201)).body.id;
+      await post(bc, '/communication-logs', {
+        customerId: job.customerId, channelId, concernId, serviceType: 'AFTER_SALES', status: 'FOR_REQUEST', startedAt: '2026-11-30T17:00:00Z',
+      }).expect(201);
+      await post(bc, '/outages', { area: 'Test area', type: 'REPORTED', startedAt: '2026-11-29T12:00:00Z' }).expect(201);
+
+      const november = (await get(bc, `/dashboards/business-center?${qs(RANGE)}`).expect(200)).body;
+      expect(november).toMatchObject({ communication: { byChannel: [] }, collections: [], openOutages: 1 });
+      const december = '/dashboards/business-center?from=2026-12-01&to=2026-12-01';
+      expect((await get(bc, december).expect(200)).body.communication.byChannel).toEqual([{ channel: 'Call', count: 1 }]);
+      expect((await get(adminB, december).expect(200)).body).toMatchObject({ communication: { byChannel: [] }, openOutages: 0 });
+      expect((await get(dispatcher, december).expect(200)).body.collections).toBeNull();
+      await get(inventory, december).expect(403);
+      await http().put('/role-restrictions').set('Authorization', admin).send({ role: 'BC_OFFICER', module: 'NETWORK', restricted: true }).expect(200);
+      await http().put('/role-restrictions').set('Authorization', admin).send({ role: 'BC_OFFICER', module: 'COLLECTIONS', restricted: true }).expect(200);
+      expect((await get(bc, december).expect(200)).body).toMatchObject({ collections: null, openOutages: null });
     });
   });
 
@@ -146,7 +191,25 @@ describe('dashboards, reports, targets (Phase 7)', () => {
 
       await get(support, `/reports/${all.job.id}`).expect(404);
       await get(support, `/reports/${all.job.id}/file`).expect(404);
+      await get(adminB, `/reports/${all.job.id}/file`).expect(404);
+      await http().get(`/reports/${all.job.id}/file`).expect(401);
+
+      const userId = all.job.createdById as string;
+      await prisma.user.update({ where: { id: userId }, data: { role: 'SALES_AGENT' } });
+      await get(admin, `/reports/${all.job.id}/file`).expect(403);
     }, 60_000);
+
+    it('lists only the requester’s jobs and filters the platform list by the selected tenant', async () => {
+      const create = (auth: string, tenantId: string) => post(auth, '/reports', { type: 'sales', ...RANGE, tenantId }).expect(202);
+      const [one, two, staff] = await Promise.all([
+        create(platform, tenantA), create(platform, tenantB), create(admin, tenantB),
+      ]);
+      expect(staff.body.tenantId).toBe(tenantA);
+      expect((await get(platform, `/reports?tenantId=${tenantA}`).expect(200)).body.map((job: { id: string }) => job.id)).toEqual([one.body.id]);
+      expect((await get(platform, `/reports?tenantId=${tenantB}`).expect(200)).body.map((job: { id: string }) => job.id)).toEqual([two.body.id]);
+      expect((await get(admin, `/reports?tenantId=${tenantB}`).expect(200)).body.map((job: { id: string }) => job.id)).toEqual([staff.body.id]);
+      await get(adminB, '/reports').expect(200, []);
+    });
 
     it('check the module behind each report, including tenant restrictions, and the range', async () => {
       const types = (await get(agent.auth, '/reports/types').expect(200)).body.map((t: { type: string }) => t.type);
@@ -156,6 +219,7 @@ describe('dashboards, reports, targets (Phase 7)', () => {
 
       await post(admin, '/reports', { type: 'sales' }).expect(400);
       await post(admin, '/reports', { type: 'sales', from: '2026-11-30', to: '2026-11-01' }).expect(400);
+      await post(admin, '/reports', { type: 'sales', from: '2026-02-30', to: '2026-03-01' }).expect(400);
       await post(admin, '/reports', { type: 'sales', from: '2025-01-01', to: '2026-11-30' }).expect(400);
       await post(admin, '/reports', { type: 'nope', ...RANGE }).expect(400);
       await post(admin, '/reports', { type: 'stock_balances' }).expect(202);

@@ -218,7 +218,7 @@ The local CRM schema dump supplies the subscriber DDL and documents status codes
 | CRM `payment_logs` | `payments` | 6 | `collector_name` is an integer user id [C:DATABASE §2.5]. Duplicate OR numbers reported before the unique constraint |
 | CRM `audit_trail_collections` | `ibas_audit_rows` | 6 | Varchar amounts and dates parsed [C:DATABASE §8]. Double imports reported. See the [Collections cutover checks](COLLECTIONS-CUTOVER.md). |
 | CRM `daily_payment_collection_summaries` | `daily_collection_summaries` + `files` | 6 | |
-| CRM `activation_targets` | `activation_targets` (rows) | 7 | One column per product → one row per product |
+| CRM `activation_targets` | `activation_targets` (rows) | 7 | One row per tenant, month, plan family and job order source. See [candidate mappings and open decisions](REPORTING-CUTOVER.md#activation-target-import-review). |
 
 ## 5. Dropped legacy tables
 
@@ -228,7 +228,7 @@ The local CRM schema dump supplies the subscriber DDL and documents status codes
 | `migration_log`, `collection_data`, `collection_monthly_report`, `port_utilization` | CRM | No code references [C:DATABASE §2.7]. Confirm they are not fed by another process (CRM Q15) |
 | `provinces`, `cities`, `barangays` | CRM | No DDL. Replaced by `psgc_locations` [C:DATABASE §2.8] |
 | `activation_targets_settings` | CRM | No DDL, handlers unrouted [C:DATABASE §2.8]. Confirm (CRM Q11) |
-| `ibas_data` | CRM | **Not dropped, not mapped.** Excluded from the CRM audit. Needs its own decision before the reports phase |
+| `ibas_data` | CRM | **Not dropped, not mapped.** Excluded from the CRM audit. Needs its own audit and decision before use in reports. |
 | `sso_tokens`, `requests`, `requested_materials`, `returns`, `returned_materials`, `tool_adjustments`, `tools_technicians_allocations` | Inventory | Live-only, no code reference [I:DATABASE §2.6]. Confirm empty or unused |
 | `tools_technician_requests`, `…_request_items`, `…_surrenders`, `…_surrender_items` | Inventory | Already migrated into `tech_declarations` by a command [I:DATABASE §2.5] |
 | `dispatch_call_logs` (local pointer) | Inventory | Duplicate of the CRM row |

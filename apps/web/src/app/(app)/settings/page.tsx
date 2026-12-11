@@ -1,9 +1,10 @@
 "use client";
 
 import { UNRESTRICTABLE_ROLES } from "@nexus/shared";
-import { Building2, ListChecks, ShieldCheck, UserCog } from "lucide-react";
+import { Building2, ListChecks, ShieldCheck, Target, UserCog } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { ReferenceDataPanel } from "@/components/reference-data-panel";
+import { ActivationTargetsPanel } from "@/components/reporting/activation-targets";
 import { RoleRestrictionsPanel } from "@/components/role-restrictions-panel";
 import { TenantSettingsPanel } from "@/components/tenant-settings-panel";
 import { UsersPanel } from "@/components/users-panel";
@@ -27,6 +28,7 @@ export default function SettingsPage() {
   const access = UNRESTRICTABLE_ROLES.includes(me.role);
   // Every role that reaches Settings reads it; which lists show depends on the module each list belongs to.
   const reference = can(me, "SETTINGS", "R");
+  const targets = reference && can(me, "SALES", "R");
 
   return (
     <>
@@ -54,6 +56,11 @@ export default function SettingsPage() {
                 <ListChecks aria-hidden /> Reference data
               </TabsTrigger>
             )}
+            {targets && (
+              <TabsTrigger value="targets" className={tabClass}>
+                <Target aria-hidden /> Activation targets
+              </TabsTrigger>
+            )}
           </TabsList>
         </div>
         {users && (
@@ -74,6 +81,11 @@ export default function SettingsPage() {
         {reference && (
           <TabsContent value="reference">
             <ReferenceDataPanel />
+          </TabsContent>
+        )}
+        {targets && (
+          <TabsContent value="targets">
+            <ActivationTargetsPanel />
           </TabsContent>
         )}
       </Tabs>
