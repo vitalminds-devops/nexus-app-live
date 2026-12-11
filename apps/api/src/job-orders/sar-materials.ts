@@ -17,14 +17,28 @@ type CatalogRow = Prisma.MaterialGetPayload<{
   select: typeof SAR_MATERIAL_SELECT;
 }>;
 
-export function sarMaterialOption(row: CatalogRow): SarMaterialOption {
-  return {
-    id: row.id,
-    code: row.code,
-    name: row.description,
-    unit: row.unit.name,
-    kind: row.kind,
-  };
+export function sarMaterialOption(
+  row: CatalogRow,
+  previous?: ReadonlyMap<string, SarMaterialOption>,
+): SarMaterialOption {
+  return (
+    previous?.get(row.id) ?? {
+      id: row.id,
+      code: row.code,
+      name: row.description,
+      unit: row.unit.name,
+      kind: row.kind,
+    }
+  );
+}
+
+export function previousSarCatalog(rows: SarMaterialSnapshot[]) {
+  const options = new Map<string, SarMaterialOption>();
+  for (const row of rows) {
+    options.set(row.material.id, row.material);
+    if (row.oldMaterial) options.set(row.oldMaterial.id, row.oldMaterial);
+  }
+  return options;
 }
 
 export async function resolveSarMaterials(
@@ -37,19 +51,17 @@ export async function resolveSarMaterials(
   const ids = input.flatMap(({ materialId, oldMaterialId }) =>
     oldMaterialId ? [materialId, oldMaterialId] : [materialId],
   );
-  const previousIds = previous.flatMap(({ materialId, oldMaterialId }) =>
-    oldMaterialId ? [materialId, oldMaterialId] : [materialId],
-  );
+  const priorCatalog = previousSarCatalog(previous);
   const catalog = await tx.material.findMany({
     where: {
       tenantId,
       id: { in: ids },
-      OR: [{ isActive: true }, { id: { in: previousIds } }],
+      OR: [{ isActive: true }, { id: { in: [...priorCatalog.keys()] } }],
     },
     select: SAR_MATERIAL_SELECT,
   });
   const options = new Map(
-    catalog.map((row) => [row.id, sarMaterialOption(row)]),
+    catalog.map((row) => [row.id, sarMaterialOption(row, priorCatalog)]),
   );
   const seenMaterials = new Set<string>();
   const seenSerials = new Set<string>();
@@ -78,6 +90,8 @@ export async function resolveSarMaterials(
     };
 
     if (material.kind === 'SERIALIZED') {
+      if (typeof row.modem !== 'boolean')
+        fail('Choose Modem or Other serialized equipment.');
       if (hasReel || row.quantity !== 1 || !newSerial)
         fail('A serialized item needs one new serial and a quantity of 1.');
       const serial = await tx.serial.findFirst({

@@ -64,6 +64,20 @@ describe('signed SAR document', () => {
     );
   });
 
+  it('rejects PNG signatures with a repeated image header or bytes after the end', () => {
+    const image = png(true);
+    expect(() =>
+      decodeSarSignature(
+        dataUrl(Buffer.concat([image.subarray(0, 33), image.subarray(8)])),
+      ),
+    ).toThrow();
+    expect(() =>
+      decodeSarSignature(
+        dataUrl(Buffer.concat([image, Buffer.from('trailer')])),
+      ),
+    ).toThrow();
+  });
+
   it('uses folio pages and keeps both images after long notes', async () => {
     const pdf = await renderSarPdf({
       number: 'SAR-20261210-0001',
@@ -81,6 +95,35 @@ describe('signed SAR document', () => {
     expect(bytes.startsWith('%PDF-')).toBe(true);
     expect(bytes).toContain('/MediaBox [0 0 612 936]');
     expect(bytes.match(/\/Type \/Page\b/g)?.length).toBeGreaterThan(1);
+    expect(
+      bytes.match(/\/ColorSpace \/DeviceRGB/g)?.length,
+    ).toBeGreaterThanOrEqual(2);
+  });
+
+  it('keeps a multiline catalog description in one measured material row', async () => {
+    const pdf = await renderSarPdf({
+      number: 'SAR-20261210-0001',
+      jobOrderNumber: 'REP-20261210-0001',
+      tenantName: 'Field Services',
+      fields: validateSarFields(repair),
+      engineerSignature: png(true),
+      customerSignature: png(true),
+      materials: [
+        {
+          materialId: 'cable',
+          quantity: 1,
+          material: {
+            id: 'cable',
+            code: 'CABLE',
+            name: 'Cable\n'.repeat(45),
+            unit: 'm',
+            kind: 'BULK',
+          },
+        },
+      ],
+    });
+    const bytes = pdf.toString('latin1');
+    expect(bytes.match(/\/Type \/Page\b/g)).toHaveLength(1);
     expect(
       bytes.match(/\/ColorSpace \/DeviceRGB/g)?.length,
     ).toBeGreaterThanOrEqual(2);

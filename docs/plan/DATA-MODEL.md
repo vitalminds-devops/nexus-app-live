@@ -280,7 +280,7 @@ Key fields only. Every table also gets `id`, `tenant_id` and the audit columns f
 | sales_sources | name (unique per tenant), roles (Role[]; empty = any role that may close deals), is_active | Source of sales as data. `roles` replaces the legacy BC Officer and agent subsets, enforced on the server (0002). |
 | files | owner_type, owner_id, kind, original_name, mime_type, size_bytes, sha256, storage_key, deleted_at | [0006](../decisions/0006-file-storage.md). KYC files are `owner_type = CUSTOMER_KYC`. |
 
-### Dispatch and field (Phase 3, built 2026-11-21 except the SAR; full fields in `schema.prisma`)
+### Dispatch and field (Phase 3, full fields in `schema.prisma`)
 
 | Entity | Key fields | Notes |
 |---|---|---|
@@ -294,8 +294,8 @@ Key fields only. Every table also gets `id`, `tenant_id` and the audit columns f
 | job_orders.quality_items | text[] | Instead of a `job_order_quality_items` table: legacy rows only held a name. Required when the evaluation is Substandard. |
 | files (`owner_type = JOB_ORDER`, kind `JO_EVIDENCE`) | | JO attachments; JPEG/PNG/PDF, 10 MB, private |
 | modem_pull_outs | job_order_id (unique), serial_number (text), modem_condition (text), visited_at, special_instruction, remarks | JO side only. Serial becomes an FK to `serials` in Phase 4. Condition values UNKNOWN (profile legacy). |
-| service_acceptance_reports | job_order_id (unique), sar_number (unique per tenant), test fields, signature file ids | **Not built**: the ~60 SAR field names and the PDF layout are not in the audit. Signatures as files. |
-| sar_materials | sar_id, material_id, quantity, serial_id, reel_id | With the SAR; materials need Phase 4 |
+| service_acceptance_reports | job_order_id (unique), number (unique per tenant) | Number assigned at first successful signed submission. |
+| service_acceptance_report_revisions | report_id and revision (unique together), dispatch_id, actor, timestamp, form fields and material snapshots, engineer and customer signature file IDs, PDF file ID | Each correction creates another signed revision. The job-order view reads the latest revision. Material snapshots preserve the recorded description and unit across corrections. The technician classifies a serialized line as a modem or other equipment because the catalog has no modem subtype. |
 
 ### Warehouse (Phase 4, see [0008](../decisions/0008-inventory-stock-model.md); core built 2026-11-21, full fields in `schema.prisma`)
 

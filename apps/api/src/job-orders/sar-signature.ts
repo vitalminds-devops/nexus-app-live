@@ -40,6 +40,7 @@ export function decodeSarSignature(input: string): Buffer {
   )
     throw invalid();
 
+  if (!hasSinglePngHeader(buffer)) throw invalid();
   let image: PNG;
   try {
     image = PNG.sync.read(buffer);
@@ -58,4 +59,18 @@ export function decodeSarSignature(input: string): Buffer {
   }
   if (inkPixels < 12) throw invalid();
   return PNG.sync.write(image);
+}
+
+/** The decoder takes its dimensions from IHDR. Require exactly the header we checked. */
+function hasSinglePngHeader(buffer: Buffer): boolean {
+  for (let offset = 33; offset + 12 <= buffer.length;) {
+    const length = buffer.readUInt32BE(offset);
+    const next = offset + 12 + length;
+    if (next > buffer.length) return false;
+    const type = buffer.toString('ascii', offset + 4, offset + 8);
+    if (type === 'IHDR') return false;
+    if (type === 'IEND') return length === 0 && next === buffer.length;
+    offset = next;
+  }
+  return false;
 }

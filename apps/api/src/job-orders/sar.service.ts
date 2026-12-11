@@ -13,7 +13,7 @@ import {
   type SarReport,
   type SarView,
 } from '@nexus/shared';
-import { randomUUIDv7 } from 'node:crypto';
+import { createHash, randomUUIDv7 } from 'node:crypto';
 import type { AuthUser } from '../auth/auth-user.js';
 import { tenantWhere } from '../common/tenant-scope.js';
 import { FilesService, type FileOwner } from '../files/files.service.js';
@@ -26,6 +26,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { assignedDispatch } from './dispatches.js';
 import { businessDay, nextNumber } from './numbers.js';
 import {
+  previousSarCatalog,
   resolveSarMaterials,
   SAR_MATERIAL_SELECT,
   sarMaterialOption,
@@ -98,6 +99,10 @@ export class SarService {
         'This job order is unavailable for SAR submission.',
       );
     const query = q.trim();
+    const previous = job.sar?.revisions[0];
+    const catalog = previousSarCatalog(
+      previous ? (previous.materials as unknown as SarMaterialSnapshot[]) : [],
+    );
     return (
       await this.prisma.material.findMany({
         where: {
@@ -112,7 +117,7 @@ export class SarService {
         take: 20,
         select: SAR_MATERIAL_SELECT,
       })
-    ).map(sarMaterialOption);
+    ).map((row) => sarMaterialOption(row, catalog));
   }
 
   async pdf(user: AuthUser, id: string) {
@@ -169,6 +174,13 @@ export class SarService {
           if ((previous?.revision ?? 0) !== dto.expectedRevision)
             throw new ConflictException(
               'The SAR changed. Reload the report before correcting it.',
+            );
+          if (existing)
+            await this.requireFreshSignatures(
+              tx,
+              existing.id,
+              engineerSignature,
+              customerSignature,
             );
           const materials = await resolveSarMaterials(
             tx,
@@ -254,6 +266,44 @@ export class SarService {
         );
       throw error;
     }
+  }
+
+  private async requireFreshSignatures(
+    tx: Prisma.TransactionClient,
+    reportId: string,
+    engineer: Buffer,
+    customer: Buffer,
+  ) {
+    const digests = [engineer, customer].map((bytes) =>
+      createHash('sha256').update(bytes).digest('hex'),
+    );
+    const match = await tx.serviceAcceptanceReportRevision.findFirst({
+      where: {
+        reportId,
+        OR: [
+          { engineerSignature: { sha256: { in: digests } } },
+          { customerSignature: { sha256: { in: digests } } },
+        ],
+      },
+      select: {
+        engineerSignature: { select: { sha256: true } },
+        customerSignature: { select: { sha256: true } },
+      },
+    });
+    if (!match) return;
+    const used = [
+      match.engineerSignature.sha256,
+      match.customerSignature.sha256,
+    ];
+    const fields: Record<string, string> = {};
+    if (used.includes(digests[0]))
+      fields.engineerSignature = 'Draw a fresh engineer signature.';
+    if (used.includes(digests[1]))
+      fields.customerSignature = 'Draw a fresh customer signature.';
+    throw new BadRequestException({
+      message: 'Corrections require fresh signatures.',
+      fields,
+    });
   }
 
   private async scope(

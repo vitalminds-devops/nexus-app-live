@@ -13,10 +13,18 @@ import {
   resetDb,
 } from './helpers.js';
 
-const image = new PNG({ width: 32, height: 24 });
-image.data.fill(255);
-for (let i = 0; i < 64; i += 4) image.data.fill(0, i, i + 3);
-const signature = `data:image/png;base64,${PNG.sync.write(image).toString('base64')}`;
+function signature(row: number) {
+  const image = new PNG({ width: 32, height: 24 });
+  image.data.fill(255);
+  for (let i = row * 128; i < row * 128 + 64; i += 4)
+    image.data.fill(0, i, i + 3);
+  return `data:image/png;base64,${PNG.sync.write(image).toString('base64')}`;
+}
+
+const freshSignatures = {
+  engineerSignature: signature(3),
+  customerSignature: signature(4),
+};
 
 describe('service acceptance reports', () => {
   let app: INestApplication;
@@ -44,8 +52,8 @@ describe('service acceptance reports', () => {
       .set('Authorization', auth)
       .send({
         expectedRevision: 0,
-        engineerSignature: signature,
-        customerSignature: signature,
+        engineerSignature: signature(1),
+        customerSignature: signature(2),
         materials: [],
         fields: {
           description: 'Repair',
@@ -223,11 +231,18 @@ describe('service acceptance reports', () => {
     expect((await get(outsider).expect(200)).body.report.number).toBe(
       first.number,
     );
+    const replay = await put(member, { expectedRevision: 1 }).expect(400);
+    expect(replay.body.fields).toMatchObject({
+      engineerSignature: expect.any(String),
+      customerSignature: expect.any(String),
+    });
     const results = await Promise.all([
-      put(member, { expectedRevision: 1 }),
-      put(outsider, { expectedRevision: 1 }),
+      put(member, { expectedRevision: 1, ...freshSignatures }),
+      put(outsider, { expectedRevision: 1, ...freshSignatures }),
     ]);
-    expect(results.map((res) => res.status).sort((a, b) => a - b)).toEqual([200, 409]);
+    expect(results.map((res) => res.status).sort((a, b) => a - b)).toEqual([
+      200, 409,
+    ]);
     expect((await get(staff).expect(200)).body.report).toMatchObject({
       number: first.number,
       revision: 2,
@@ -240,20 +255,45 @@ describe('service acceptance reports', () => {
     const before = (await get(staff, '/pdf').expect(200)).body;
     const disk = app.get(StorageDisk);
     const realPut = disk.put.bind(disk);
+    const attemptedKeys: string[] = [];
     const failure = vi
       .spyOn(disk, 'put')
       .mockImplementation((key, data, options) => {
+        attemptedKeys.push(key);
         if (options?.contentType === 'application/pdf')
           return Promise.reject(new Error('Test disk write failure'));
         return realPut(key, data, options);
       });
     try {
-      await put(leader, { expectedRevision: 1 }).expect(500);
+      await put(leader, { expectedRevision: 1, ...freshSignatures }).expect(
+        500,
+      );
     } finally {
       failure.mockRestore();
     }
     expect((await get(staff, '/pdf').expect(200)).body).toEqual(before);
     expect(await prisma.file.count()).toBe(3);
+    expect(attemptedKeys).toHaveLength(3);
+    expect(
+      await Promise.all(attemptedKeys.map((key) => disk.exists(key))),
+    ).toEqual([false, false, false]);
+  });
+
+  it('allows signed submission after Dispatch resolves the job', async () => {
+    await http()
+      .post(`/job-orders/${id}/transitions`)
+      .set('Authorization', staff)
+      .send({
+        to: 'RESOLVED',
+        accountNumber: 'ACC-SAR',
+        completedAt: new Date(Date.now() + 60_000),
+      })
+      .expect(200);
+    expect((await get(member).expect(200)).body.canSubmit).toBe(true);
+    await put(member).expect(200);
+    expect(
+      (await prisma.jobOrder.findUniqueOrThrow({ where: { id } })).status,
+    ).toBe('RESOLVED');
   });
 
   it('records catalog material quantities after stock is used', async () => {
@@ -303,7 +343,26 @@ describe('service acceptance reports', () => {
     expect(
       (await put(leader, { materials: [row] }).expect(200)).body.materials,
     ).toMatchObject([{ quantity: 25, material: { code: 'DROP', unit: 'm' } }]);
-    await put(leader, { expectedRevision: 1, materials: [row] }).expect(200);
+    await prisma.material.update({
+      where: { id: material.id },
+      data: { description: 'Renamed cable' },
+    });
+    await prisma.unit.update({
+      where: { id: unit.id },
+      data: { name: 'meter' },
+    });
+    const catalog = (await get(leader, '/materials?q=DROP').expect(200)).body;
+    expect(catalog).toMatchObject([
+      { id: material.id, name: 'Drop cable', unit: 'm' },
+    ]);
+    const corrected = await put(leader, {
+      expectedRevision: 1,
+      ...freshSignatures,
+      materials: [row],
+    }).expect(200);
+    expect(corrected.body.materials).toMatchObject([
+      { quantity: 25, material: { name: 'Drop cable', unit: 'm' } },
+    ]);
     expect(
       (await prisma.reel.findUniqueOrThrow({ where: { id: reel.id } }))
         .remainingMeters,

@@ -98,19 +98,22 @@ function writeReport(pdf: PDFKit.PDFDocument, input: SarPdfInput) {
 
   if (input.materials.length) {
     const columnWidths = [54, 51, 205, 115, 115];
-    function cells(values: string[], header = false) {
-      const y = pdf.y;
-      let x = MARGIN;
+    function measure(values: string[], header = false) {
       pdf
         .font(header ? 'Helvetica-Bold' : 'Helvetica')
         .fontSize(8)
         .fillColor(INK);
-      const height =
+      return (
         Math.max(
           ...values.map((value, index) =>
             pdf.heightOfString(value, { width: columnWidths[index] - 10 }),
           ),
-        ) + 10;
+        ) + 10
+      );
+    }
+    function cells(values: string[], height: number) {
+      const y = pdf.y;
+      let x = MARGIN;
       for (const [index, value] of values.entries()) {
         const width = columnWidths[index];
         pdf.strokeColor('#a6b6b3').rect(x, y, width, height).stroke();
@@ -128,27 +131,32 @@ function writeReport(pdf: PDFKit.PDFDocument, input: SarPdfInput) {
       'New serial / reel',
     ];
     fit(100);
-    cells(labels, true);
+    cells(labels, measure(labels, true));
     for (const row of input.materials) {
-      if (pdf.y + 120 > PAGE_END) {
-        pdf.addPage();
-        heading('Materials and equipment (continued)');
-        cells(labels, true);
-      }
-      const description = `${row.material.code}  ${row.material.name}`;
+      const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
+      const description = oneLine(`${row.material.code} ${row.material.name}`);
       const reel = row.reelNumber
-        ? `${row.reelNumber}\n${row.startMeter} m to ${row.endMeter} m`
+        ? `${oneLine(row.reelNumber)}\n${row.startMeter} m to ${row.endMeter} m`
         : '';
       const oldSerial = [row.oldSerial, row.oldMaterial?.code]
+        .map((value) => oneLine(value ?? ''))
         .filter(Boolean)
         .join('\n');
-      cells([
-        row.material.unit,
+      const values = [
+        oneLine(row.material.unit),
         String(row.quantity),
         description,
         oldSerial,
-        row.newSerial || reel,
-      ]);
+        row.newSerial ? oneLine(row.newSerial) : reel,
+      ];
+      let height = measure(values);
+      if (pdf.y + height > PAGE_END) {
+        pdf.addPage();
+        heading('Materials and equipment (continued)');
+        cells(labels, measure(labels, true));
+        height = measure(values);
+      }
+      cells(values, height);
     }
     pdf.moveDown();
   }
