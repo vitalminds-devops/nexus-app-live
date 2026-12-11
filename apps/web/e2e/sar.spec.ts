@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Route } from "@playwright/test";
-import { captureFailures, resetAndSeed, signIn, WEB } from "./support";
+import { API, PASSWORD, captureFailures, resetAndSeed, signIn, WEB } from "./support";
 
 captureFailures();
 
@@ -43,6 +43,19 @@ test("a technician signs and corrects a SAR on a phone and Dispatch downloads th
     await sheet.getByRole("searchbox", { name: "Material", exact: true }).fill("FC-SC-APC");
     await sheet.getByRole("button", { name: /FC-SC-APC.*Fast connector/ }).click();
     await sheet.getByLabel(/^Quantity/).fill("2");
+    for (const code of ["ONU-HG8145", "FDC-1C"]) {
+      await sheet.getByRole("button", { name: "Add material" }).click();
+      await sheet.getByRole("searchbox", { name: "Material", exact: true }).fill(code);
+      await sheet.getByRole("button", { name: new RegExp(`^${code}`) }).click();
+    }
+    await sheet.getByLabel("New serial", { exact: true }).fill("HWTC5A3C1005");
+    await sheet.getByRole("combobox", { name: "Equipment type" }).selectOption("true", { timeout: 5_000 });
+    await sheet.getByRole("searchbox", { name: "Old modem material", exact: true }).fill("ONU-HG8145");
+    await sheet.getByRole("button", { name: /^ONU-HG8145/ }).click();
+    await sheet.getByLabel("Old modem serial", { exact: true }).fill("HWTC5A3C1001");
+    await sheet.getByLabel("Reel number", { exact: true }).fill("R-0001");
+    await sheet.getByLabel("Start meter", { exact: true }).fill("2000");
+    await sheet.getByLabel("End meter", { exact: true }).fill("1990");
     await sheet.getByRole("button", { name: "Submit signed SAR" }).click();
     await expect(sheet.getByText("Draw the engineer signature.")).toBeVisible();
     await sign(sheet.getByLabel("Engineer signature", { exact: true }));
@@ -59,6 +72,7 @@ test("a technician signs and corrects a SAR on a phone and Dispatch downloads th
     await expect(sheet.getByRole("button", { name: "Clear engineer signature" })).toBeEnabled();
     await expect(sheet.getByRole("button", { name: "Clear customer signature" })).toBeEnabled();
     await tech.unroute("**/job-orders/*/sar", unavailable);
+    const submitted = tech.waitForResponse((response) => response.request().method() === "PUT" && response.url().endsWith("/sar") && response.ok());
     await sheet.getByRole("button", { name: "Submit signed SAR" }).click();
     const number = sheet.getByText(/^SAR-\d{8}-\d{4}$/);
     await expect(number).toBeVisible();
@@ -92,6 +106,28 @@ test("a technician signs and corrects a SAR on a phone and Dispatch downloads th
     const bytes = await readFile(pdfPath);
     expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
     expect(bytes.toString("latin1").match(/\/ColorSpace \/DeviceRGB/g)?.length).toBeGreaterThanOrEqual(2);
+
+    const auth = await staff.request.post(`${API}/auth/login`, { data: { login: "dispatch", password: PASSWORD } });
+    const { accessToken } = await auth.json();
+    const jobUrl = (await submitted).url().replace(/\/sar$/, "");
+    const resolved = await staff.request.post(`${jobUrl}/transitions`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      data: { to: "RESOLVED", completedAt: new Date(Date.now() + 60_000), accountNumber: "ACC-DEMO-1002" },
+    });
+    expect(resolved.status()).toBe(200);
+    await staff.reload();
+    await staff.getByRole("button", { name: /Jose Rizal.*VIS-.*Visit/ }).click();
+    await staffSheet.getByRole("button", { name: "Encode materials" }).click();
+    const usage = staff.getByRole("dialog", { name: "Encode materials" });
+    await expect(usage.getByLabel(/^Quantity/)).toHaveValue("2");
+    await expect(usage.getByRole("listitem").filter({ hasText: "HWTC5A3C1005" }).getByRole("textbox")).toHaveValue("HWTC5A3C1001");
+    await usage.getByLabel("Taken from").selectOption({ label: "Main warehouse" });
+    await expect(usage.getByLabel("Reel", { exact: true }).locator("option:checked")).toContainText("R-0001");
+    await expect(usage.getByLabel("Meters used")).toHaveValue("10");
+    await usage.getByLabel(/^Quantity/).fill("3");
+    await usage.getByRole("button", { name: "Encode materials" }).click();
+    await expect(usage).toBeHidden();
+    await expect(staffSheet.getByRole("listitem").filter({ hasText: "FC-SC-APC" })).toContainText("3 pc");
   } finally {
     await tech.context().close();
     await staff.context().close();

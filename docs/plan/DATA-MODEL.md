@@ -312,7 +312,7 @@ As built: balances count **usable** stock only (GOOD serials, remaining reel met
 | reels | material_id, reel_no, serial_no, total_meters, remaining_meters (CHECK ≥ 0), location_id | |
 | deliveries, delivery_lines | delivery_date, mrf_number, shipping_number / material_id, quantity | |
 | transfers, transfer_lines, transfer_serials | from_location_id, to_location_id, remarks / material_id, quantity / serial_id | No pipe strings |
-| usages, usage_lines | job_order_id (unique), from_location_id, sar_id / material_id, quantity, serial_id, old_serial_id, reel_id, meters | Reversible by a reversal movement, not by delete |
+| usages | job_order_id, location_id, remarks, reversal metadata | Line items are recorded in stock movements. The job order connects the usage form to the signed SAR for prefill. |
 | terminated_subscriber_recoveries | customer_id, serial_id, pulled_out_at, crew_name, nap | |
 | stock_adjustments | material_id, location_id, quantity_delta, reason | Replaces `adjustments`, `activation_error` |
 | tools, tool_declarations, tool_declaration_items | name, total/available/defective qty / technician_id, category, declared_at / tool_id, good, defective, missing, returned | Ported as is. The legacy feature is tested and self-contained (`docs/audit/inventory/MIGRATION-READINESS.md § 4`). |

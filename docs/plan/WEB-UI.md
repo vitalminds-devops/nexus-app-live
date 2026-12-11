@@ -94,7 +94,7 @@ Build order follows go-live order: the shell, then everything Cutover A needs, t
 | New job order (not a close deal): customer, type, service address, schedule, remarks. **Built 2026-12-01**; instant-install activations, source and Converge JO number **built 2026-12-02** | `POST /job-orders` |
 | Technician Today, job detail, and attachments (phone first). **Built 2026-12-01** | `GET /technician/today`, JO detail and attachments |
 | SAR tab on the job order. The current crew can submit with engineer and customer signatures while Dispatched or after an eligible outcome. Corrections need two fresh signatures. Staff with Technician Portal read access can review and download the signed PDF. | `GET/PUT /job-orders/:id/sar`, `GET /job-orders/:id/sar/materials`, `GET /job-orders/:id/sar/pdf` |
-| Usage encoding on a JO, reversal (moved from UI-4). **Built 2026-11-26** | `/job-orders/:id/usage`, `/usage/reverse` |
+| Usage encoding on a JO and reversal (moved from UI-4). Encode materials prefills editable lines from the latest signed SAR and supports manual entry without one. Staff review the stock location, serials, reels, and quantities before saving. | `/job-orders/:id/usage`, `/usage/reverse`, `GET /job-orders/:id/sar` |
 | Modem pull-out receipt (moved from UI-4). **Built 2026-12-01** on the JO sheet's Pull-out tab | `POST /job-orders/:id/modem-pull-out/receive` |
 | Technician tool declarations, field layout (moved from UI-4). **Built 2026-12-01** (technician side); staff view in Warehouse → Tool declarations **built 2026-12-02** | `/tool-declarations`, `/tool-declarations/technicians` |
 
