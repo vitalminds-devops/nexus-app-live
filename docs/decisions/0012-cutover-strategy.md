@@ -22,15 +22,16 @@ Option 2.
 
 - **Phase 1 and 2:** import scripts run nightly into a staging Nexus from production snapshots. Reconciliation reports are reviewed every run.
 - **Cutover A (end of Phase 3):** freeze both legacy apps (read-only). Run the final import. Switch users to Nexus for identity, job orders, sales and dispatch. Revoke Inventory's CRM DB credentials the same day.
-- **Later phases:** each module is imported and switched separately. The legacy screens for that module are turned off.
+- **Warehouse (Phase 4):** launch with Cutover A, as confirmed on 2026-12-11. Rehearse the stock import before the freeze and reconcile the final stock snapshot before opening Nexus for warehouse writes. See the [Warehouse cutover checks](../plan/WAREHOUSE-CUTOVER.md).
+- **Phases 5 and later:** each module is imported and switched separately. The legacy screens for that module are turned off.
 - **Rollback window for Cutover A:** legacy apps stay read-only, not deleted, for 30 days.
 
 ## Consequences
 
 - Nobody uses Nexus in production until Phase 3 is done.
-- Warehouse (Phase 4) depends on job orders. Between Cutover A and the warehouse go-live, usage encoding must stay possible. Either Phase 4 ships together with Cutover A, or Inventory keeps running for warehouse work, reading job orders from Nexus. Q0012-2.
+- Warehouse and job orders switch together so staff can encode usage in Nexus when operations resume. Warehouse import and reconciliation are part of the Cutover A readiness decision.
 
 ## Questions for you
 
 - **Q0012-1:** Is a single weekend freeze of both legacy apps acceptable to the business?
-- **Q0012-2:** Should the warehouse module (Phase 4) go live together with Cutover A, so the legacy Inventory app can be switched off in one step? Proposed: yes, if the schedule allows.
+- **Q0012-2:** Answered on 2026-12-11. Warehouse goes live with Cutover A.
