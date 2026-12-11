@@ -87,3 +87,7 @@
 Build, lint and type checks passed. The unit suites passed 77 tests, the API suite passed 161, and Chromium passed 107, including the nine new Phase 1 browser regressions. Removing the allowed blacklist transition in a temporary test run failed the ADR coverage assertion. The original rule was restored before the passing API run.
 
 Staging sign-off is pending. Docker is unavailable in the local environment, so this run exercised PostgreSQL and local private uploads through the test harness. The staging rehearsal must exercise Compose and S3-compatible storage.
+
+## Pull request rehearsal
+
+The **Phase 1 Compose rehearsal** GitHub Actions job creates an isolated Compose stack on each pull request. It checks the web sign-in page, creates the first platform administrator, signs in as every role, verifies tenant settings and job-order history, and checks that MinIO keeps a real tenant logo private. The job removes the disposable containers and volumes afterward. Record the green run as deployment rehearsal evidence. Staff acceptance on the intended launch environment remains a separate step. [CI workflow](../../../.github/workflows/ci.yml)
