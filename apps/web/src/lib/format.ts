@@ -2,6 +2,10 @@
 
 const peso = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
 
+export function today(timeZone: string) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
 /** Money arrives as a decimal string; it is formatted for display only, never used in arithmetic here. */
 export function money(value: string | number | null | undefined) {
   return value === null || value === undefined || value === "" ? "—" : peso.format(Number(value));

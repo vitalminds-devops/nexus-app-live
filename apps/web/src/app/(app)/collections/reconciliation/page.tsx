@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { FormError, LogDialog } from "@/components/business-center/common";
-import { CollectionDate, today, useCollectionsScope } from "@/components/collections/scope";
+import { CollectionDate, useCollectionsScope } from "@/components/collections/scope";
 import { Field } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
@@ -16,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { LoadError } from "@/components/warehouse/list-parts";
 import { api, downloadFile } from "@/lib/api";
-import { dateTime, fullName, money, qs } from "@/lib/format";
+import { dateTime, fullName, money, qs, today } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
 

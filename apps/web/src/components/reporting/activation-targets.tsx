@@ -1,0 +1,118 @@
+"use client";
+
+import { JOB_ORDER_SOURCES, JOB_ORDER_SOURCE_LABEL, type JobOrderSource } from "@nexus/shared";
+import { useQuery } from "@tanstack/react-query";
+import { useId, useState } from "react";
+import { LogDialog, LogForm, text } from "@/components/business-center/common";
+import { Field, selectClass } from "@/components/customer-form";
+import { ReportingTable, ReportingTenant, type ReportingScope } from "@/components/reporting/common";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { LoadError } from "@/components/warehouse/list-parts";
+import { api } from "@/lib/api";
+import { qs, today } from "@/lib/format";
+import { can } from "@/lib/nav";
+import { useMe } from "@/lib/session";
+
+type Target = { id: string; month: string; planFamily: string; source: JobOrderSource; target: number };
+const path = "/activation-targets";
+
+export function ActivationTargetsPanel() {
+  return <ReportingTenant title="Activation targets">{(scope) => <ActivationTargets scope={scope} />}</ReportingTenant>;
+}
+
+function ActivationTargets({ scope }: { scope: ReportingScope }) {
+  const id = useId();
+  const me = useMe();
+  const currentMonth = today(scope.timezone).slice(0, 7);
+  const [year, setYear] = useState(() => Number(currentMonth.slice(0, 4)));
+  const [editor, setEditor] = useState<Target | "new" | null>(null);
+  const params = { year, tenantId: scope.tenantId };
+  const targets = useQuery({ queryKey: [path, params], queryFn: () => api<Target[]>("GET", `${path}${qs(params)}`) });
+  const mayEdit = can(me, "SETTINGS", "U");
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <form className="flex items-end gap-3" onSubmit={(event) => {
+          event.preventDefault();
+          setYear(Number(new FormData(event.currentTarget).get("year")));
+        }}>
+          <Field label="Year" htmlFor={id}>
+            <Input id={id} name="year" className="w-28" type="number" defaultValue={year} min={2000} max={9999} required />
+          </Field>
+          <Button type="submit" variant="outline">Show year</Button>
+        </form>
+        {can(me, "SETTINGS", "C") && <Button onClick={() => setEditor("new")}>New target</Button>}
+      </div>
+      {targets.isError ? <LoadError error={targets.error} onRetry={() => void targets.refetch()} /> : targets.isPending ? (
+        <p role="status" className="text-sm text-muted-foreground">Loading activation targets…</p>
+      ) : (
+        <ReportingTable title={`Activation targets for ${year}`} headings={["Month", "Plan family", "Source", "Target", ...(mayEdit ? [""] : [])]}
+          empty="No activation targets for this year."
+          rows={targets.data.map((row) => ({
+            key: row.id,
+            cells: [
+              row.month.slice(0, 7), row.planFamily, JOB_ORDER_SOURCE_LABEL[row.source], row.target.toLocaleString("en-PH"),
+              ...(mayEdit ? [<Button key="edit" variant="outline" size="sm" onClick={() => setEditor(row)}>Edit target</Button>] : []),
+            ],
+          }))} />
+      )}
+      {editor && <TargetEditor target={editor === "new" ? undefined : editor} year={year}
+        month={currentMonth.startsWith(`${year}-`) ? currentMonth : `${year}-01`}
+        tenantId={scope.tenantId} close={() => setEditor(null)} />}
+    </div>
+  );
+}
+
+function TargetEditor({ target, year, month, tenantId, close }: {
+  target?: Target;
+  year: number;
+  month: string;
+  tenantId?: string;
+  close: () => void;
+}) {
+  const id = useId();
+  const plans = useQuery({
+    queryKey: ["/plans", { includeInactive: true, tenantId }],
+    queryFn: () => api<{ family: string }[]>("GET", `/plans${qs({ includeInactive: true, tenantId })}`),
+    enabled: !target,
+  });
+  const families = [...new Map(plans.data?.map(({ family }) => [family.toLowerCase(), family])).values()]
+    .sort((a, b) => a.localeCompare(b));
+
+  return (
+    <LogDialog title={target ? "Edit activation target" : "New activation target"}
+      description={target ? `${target.month.slice(0, 7)} · ${target.planFamily} · ${JOB_ORDER_SOURCE_LABEL[target.source]}` : "Set a monthly activation count for a plan family and job order source."}
+      close={close}>
+      {!target && plans.isError && <LoadError error={plans.error} onRetry={() => void plans.refetch()} />}
+      <LogForm path={target ? `${path}/${target.id}` : path} method={target ? "PATCH" : "POST"} close={close}
+        disabled={!target && (!families.length || plans.isError)} refresh={["dashboards"]} success="Activation target saved."
+        serialize={(form) => {
+          const value = Number(text(form, "target"));
+          return target ? { target: value } : { target: value, month: text(form, "month"), planFamily: text(form, "family"), source: text(form, "source"), tenantId };
+        }}>
+        {!target && <>
+          <Field label="Month" htmlFor={`${id}-month`}>
+            <Input id={`${id}-month`} name="month" type="month" min={`${year}-01`} max={`${year}-12`} defaultValue={month} required />
+          </Field>
+          <Field label="Plan family" htmlFor={`${id}-family`}>
+            <select id={`${id}-family`} name="family" className={selectClass} defaultValue="" required>
+              <option value="" disabled>{plans.isPending ? "Loading plans…" : families.length ? "Choose a plan family" : "No plan families available"}</option>
+              {families.map((family) => <option key={family}>{family}</option>)}
+            </select>
+          </Field>
+          <Field label="Source" htmlFor={`${id}-source`}>
+            <select id={`${id}-source`} name="source" className={selectClass} defaultValue="" required>
+              <option value="" disabled>Choose a source</option>
+              {JOB_ORDER_SOURCES.map((source) => <option key={source} value={source}>{JOB_ORDER_SOURCE_LABEL[source]}</option>)}
+            </select>
+          </Field>
+        </>}
+        <Field label="Target activations" htmlFor={`${id}-target`}>
+          <Input id={`${id}-target`} name="target" type="number" min={0} max={2147483647} defaultValue={target?.target} required />
+        </Field>
+      </LogForm>
+    </LogDialog>
+  );
+}

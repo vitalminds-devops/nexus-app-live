@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
-import { tenantForCreate, tenantWhere } from '../common/tenant-scope.js';
+import { tenantForCreate, tenantList, tenantWhere } from '../common/tenant-scope.js';
 import { FilesService } from '../files/files.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { readScope } from './access.js';
@@ -48,12 +48,16 @@ export class ReportsService {
   }
 
   /** The caller's own requests, newest first. Report contents can be sensitive, so they are not shared by default. */
-  list(user: AuthUser) {
-    return this.prisma.reportJob.findMany({ where: { createdById: user.id }, orderBy: { id: 'desc' }, take: 50 });
+  list(user: AuthUser, tenantId?: string) {
+    return this.prisma.reportJob.findMany({
+      where: { createdById: user.id, ...tenantList(user, tenantId) },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 50,
+    });
   }
 
   async get(user: AuthUser, id: string) {
-    const job = await this.prisma.reportJob.findFirst({ where: { id, createdById: user.id } });
+    const job = await this.prisma.reportJob.findFirst({ where: { id, createdById: user.id, ...tenantWhere(user) } });
     if (!job) throw new NotFoundException();
     return job;
   }
@@ -62,7 +66,9 @@ export class ReportsService {
     const job = await this.get(user, id);
     if (job.status !== 'DONE' || !job.fileId) throw new ConflictException(`The report is ${job.status.toLowerCase()}`);
     // Permissions are rechecked: a role change or restriction since the request applies to the download too.
-    if ((await this.allowed(user, job.type as ReportType)) === null) throw new ForbiddenException();
+    const scope = await this.allowed(user, job.type as ReportType);
+    const params = job.params as { agentId?: string };
+    if (scope === null || (scope === 'own' && params.agentId !== user.id)) throw new ForbiddenException();
     return this.files.download('REPORT', job.id, job.fileId);
   }
 

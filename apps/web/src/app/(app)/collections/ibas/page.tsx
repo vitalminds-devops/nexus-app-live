@@ -3,14 +3,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { FormError, LogTable, useLogPage } from "@/components/business-center/common";
-import { CollectionDate, today, useCollectionsScope } from "@/components/collections/scope";
+import { CollectionDate, useCollectionsScope } from "@/components/collections/scope";
 import { Field } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
-import { money, qs } from "@/lib/format";
+import { money, qs, today } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
 
