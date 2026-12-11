@@ -1,6 +1,6 @@
 "use client";
 
-import { LOCATION_TYPE_LABEL, LOCATION_TYPES, MATERIAL_KIND_LABEL, SERIAL_STATUS_LABEL, USAGE_STATUSES, type SerialStatus } from "@nexus/shared";
+import { LOCATION_TYPE_LABEL, LOCATION_TYPES, MATERIAL_KIND_LABEL, SERIAL_STATUS_LABEL, USAGE_STATUSES, type SarMaterialOption, type SarView, type SerialStatus } from "@nexus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, ScanBarcode, X } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -53,6 +53,8 @@ interface Line {
   materialId: string;
   units: Unit[];
   reelId: string;
+  reportedReelNo?: string;
+  reportedMaterial?: SarMaterialOption;
   meters: string;
   quantity: string;
 }
@@ -173,6 +175,80 @@ export function JobOrderMaterials({ jo }: { jo: JobOrderDetail }) {
 }
 
 function EncodeUsageDialog({ jo, onClose }: { jo: JobOrderDetail; onClose: () => void }) {
+  const me = useMe();
+  const { tenantId } = useSession();
+  const canReadSar = can(me, "TECHNICIAN_PORTAL", "R");
+  const prefill = useQuery({
+    queryKey: ["usage-sar-prefill", jo.id, tenantId],
+    queryFn: () => loadSarUsage(jo.id, tenantId),
+    enabled: canReadSar,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  const loading = canReadSar && !prefill.isFetchedAfterMount;
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Encode materials</DialogTitle>
+          <DialogDescription>{jo.joNumber} · {fullName(jo.customer)}</DialogDescription>
+        </DialogHeader>
+        {loading ? <p role="status" className="text-sm text-muted-foreground">Checking for signed SAR materials…</p> : (
+          <EncodeUsageForm jo={jo} onClose={onClose} prefill={canReadSar ? prefill.data : undefined} prefillFailed={prefill.isError} />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+async function loadSarUsage(jobOrderId: string, tenantId: string | null) {
+  const { report } = await api<SarView>("GET", `/job-orders/${jobOrderId}/sar`);
+  if (!report?.materials.length) return null;
+
+  const serialNos = [...new Set(report.materials.flatMap((row) => [row.newSerial, row.oldSerial])
+    .filter((serial): serial is string => !!serial && serial.length <= 100))];
+  const found = new Map<string, Found>();
+  let serialCheckFailed = false;
+  if (serialNos.length) {
+    try {
+      const result = await api<{ found: Found[] }>("POST", "/serials/lookup", { serialNos, tenantId: tenantId ?? undefined });
+      for (const unit of result.found) found.set(`${unit.materialId}/${lower(unit.serialNo)}`, unit);
+    } catch {
+      serialCheckFailed = true;
+    }
+  }
+
+  const lines: Line[] = [];
+  const serialized = new Map<string, Line>();
+  for (const row of report.materials) {
+    const existing = serialized.get(row.materialId);
+    const line: Line = existing ?? {
+      key: nextKey(), materialId: row.materialId, reportedMaterial: row.material,
+      units: [], reelId: "", reportedReelNo: row.reelNumber,
+      meters: row.material.kind === "REEL" ? String(row.quantity) : "",
+      quantity: row.material.kind === "BULK" ? String(row.quantity) : "",
+    };
+    if (!existing) lines.push(line);
+    if (row.material.kind === "SERIALIZED") {
+      serialized.set(row.materialId, line);
+      if (row.newSerial) line.units.push({
+        serialNo: row.newSerial,
+        found: found.get(`${row.materialId}/${lower(row.newSerial)}`) ?? null,
+        old: row.oldSerial ? { serialNo: row.oldSerial, found: found.get(`${row.oldMaterialId}/${lower(row.oldSerial)}`) ?? null } : undefined,
+      });
+    }
+  }
+  return { number: report.number, lines, serialCheckFailed };
+}
+
+function EncodeUsageForm({ jo, onClose, prefill, prefillFailed }: {
+  jo: JobOrderDetail;
+  onClose: () => void;
+  prefill?: Awaited<ReturnType<typeof loadSarUsage>>;
+  prefillFailed: boolean;
+}) {
   const refs = useRefs();
   const qc = useQueryClient();
   const dispatches = useQuery({ queryKey: ["job-order", jo.id, "dispatches"], queryFn: () => api<DispatchCrew[]>("GET", `/job-orders/${jo.id}/dispatches`) });
@@ -181,7 +257,7 @@ function EncodeUsageDialog({ jo, onClose }: { jo: JobOrderDetail; onClose: () =>
   // The crew's stock location until the user picks another (the server's default too).
   const locationId = picked ?? crew?.stockLocationId ?? "";
   const [remarks, setRemarks] = useState("");
-  const [lines, setLines] = useState<Line[]>([]);
+  const [lines, setLines] = useState<Line[]>(() => prefill?.lines ?? []);
   const update = useCallback<Update>((key, fn) => setLines((xs) => xs.map((x) => (x.key === key ? fn(x) : x))), []);
 
   const kindOf = (l: Line) => refs.materials.get(l.materialId)?.kind;
@@ -192,7 +268,9 @@ function EncodeUsageDialog({ jo, onClose }: { jo: JobOrderDetail; onClose: () =>
     return [{ materialId: l.materialId, quantity: Number(l.quantity) }];
   });
   const lineValid = (l: Line) => {
-    const kind = kindOf(l);
+    const material = refs.materials.get(l.materialId);
+    if (!material?.isActive || (l.reportedMaterial && l.reportedMaterial.kind !== material.kind)) return false;
+    const { kind } = material;
     if (kind === "SERIALIZED") return l.units.length > 0 && l.units.every((u) => u.found && !unitProblem(u, locationId, refs) && (!u.old || (u.old.found && !oldProblem(u.old))));
     if (kind === "REEL") return !!l.reelId && whole(l.meters);
     return whole(l.quantity);
@@ -227,16 +305,12 @@ function EncodeUsageDialog({ jo, onClose }: { jo: JobOrderDetail; onClose: () =>
   const active = refs.locationList.filter((l) => l.isActive || l.id === locationId);
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Encode materials</DialogTitle>
-          <DialogDescription>
-            {jo.joNumber} · {fullName(jo.customer)}
-          </DialogDescription>
-        </DialogHeader>
+    <>
         {/* Scanners end every read with Enter: never let one submit the form from a text field. */}
         <form id="usage-form" onSubmit={submit} onKeyDown={(e) => e.key === "Enter" && e.target instanceof HTMLInputElement && e.preventDefault()} className="space-y-5">
+          {prefillFailed && <p role="status" className="text-sm text-muted-foreground">Could not load signed SAR materials. You can enter the materials manually.</p>}
+          {prefill && <p className="text-sm text-muted-foreground">Prefilled from {prefill.number}. Review the materials before encoding.</p>}
+          {prefill?.serialCheckFailed && <p role="status" className="text-sm text-muted-foreground">Could not check the SAR serials. Remove and scan them again before saving.</p>}
           {save.isError && (
             <Alert variant="destructive">
               <AlertDescription>{save.error instanceof ApiError ? save.error.message : "Could not encode the materials."}</AlertDescription>
@@ -246,7 +320,10 @@ function EncodeUsageDialog({ jo, onClose }: { jo: JobOrderDetail; onClose: () =>
             {dispatches.isPending || refs.isPending ? (
               <Skeleton className="h-9 w-full" />
             ) : (
-              <select id="usage-location" required value={locationId} onChange={(e) => setPicked(e.target.value)} className={selectClass}>
+              <select id="usage-location" required value={locationId} onChange={(e) => {
+                setPicked(e.target.value);
+                setLines((current) => current.map((line) => line.reelId ? { ...line, reelId: "" } : line));
+              }} className={selectClass}>
                 <option value="">Select a location</option>
                 {/* Crews first: materials are usually drawn from the crew's stock. */}
                 {(["CREW", ...LOCATION_TYPES.filter((t) => t !== "CREW")] as const).map((t) => (
@@ -268,7 +345,14 @@ function EncodeUsageDialog({ jo, onClose }: { jo: JobOrderDetail; onClose: () =>
           <div className="space-y-3">
             {lines.map((l) => {
               const m = refs.materials.get(l.materialId);
-              if (!m) return null;
+              if (!m?.isActive || (l.reportedMaterial && l.reportedMaterial.kind !== m.kind)) {
+                if (refs.isPending) return <Skeleton key={l.key} className="h-16 w-full" />;
+                const code = l.reportedMaterial?.code ?? m?.code ?? "material";
+                return <div key={l.key} className="flex items-center justify-between gap-2 rounded-lg border p-4">
+                  <p className="text-sm text-destructive">{code} is unavailable for usage. Remove the line to continue.</p>
+                  <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${code}`} onClick={() => setLines((xs) => xs.filter((x) => x.key !== l.key))}><X /></Button>
+                </div>;
+              }
               const unit = refs.units.get(m.unitId)?.name ?? "";
               return (
                 <div key={l.key} className="space-y-3 rounded-lg border p-4">
@@ -321,8 +405,7 @@ function EncodeUsageDialog({ jo, onClose }: { jo: JobOrderDetail; onClose: () =>
             {save.isPending ? "Saving…" : "Encode materials"}
           </Button>
         </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    </>
   );
 }
 
@@ -430,18 +513,19 @@ function SerialLine({ line, code, locationId, refs, update }: { line: Line; code
 function ReelLine({ line, locationId, locationName, update }: { line: Line; locationId: string; locationName?: string; update: Update }) {
   const reels = useWarehouseQuery<Reel[]>("/reels", { materialId: line.materialId, locationId }, !!locationId);
   const reel = reels.data?.find((r) => r.id === line.reelId);
-  // A reel picked under another location is not offered at this one.
+  const reported = reels.data?.find((r) => line.reportedReelNo && lower(r.reelNo) === lower(line.reportedReelNo));
+  const selectedId = line.reportedReelNo ? (reported?.id ?? "") : (reel?.id ?? "");
   useEffect(() => {
-    if (reels.data && line.reelId && !reel) update(line.key, (x) => ({ ...x, reelId: "" }));
-  }, [reels.data, line.reelId, line.key, reel, update]);
+    if (reels.data && line.reelId !== selectedId) update(line.key, (x) => ({ ...x, reelId: selectedId }));
+  }, [reels.data, line.reelId, line.key, selectedId, update]);
 
   if (!locationId) return <p className="text-sm text-muted-foreground">Pick where the materials came from to see its reels.</p>;
   if (!reels.data) return <Skeleton className="h-9 w-full" />;
-  if (!reels.data.length) return <p className="text-sm text-muted-foreground">No reels of this material at {locationName ?? "this location"}.</p>;
+  if (!reels.data.length && !line.reportedReelNo) return <p className="text-sm text-muted-foreground">No reels of this material at {locationName ?? "this location"}.</p>;
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <Field label="Reel" htmlFor={`reel-${line.key}`}>
-        <select id={`reel-${line.key}`} required value={line.reelId} onChange={(e) => update(line.key, (x) => ({ ...x, reelId: e.target.value }))} className={`${selectClass} font-mono`}>
+        <select id={`reel-${line.key}`} required value={selectedId} onChange={(e) => update(line.key, (x) => ({ ...x, reelId: e.target.value, reportedReelNo: undefined }))} className={`${selectClass} font-mono`}>
           <option value="">Select a reel</option>
           {reels.data.map((r) => (
             <option key={r.id} value={r.id}>
@@ -449,6 +533,7 @@ function ReelLine({ line, locationId, locationName, update }: { line: Line; loca
             </option>
           ))}
         </select>
+        {line.reportedReelNo && !reported && <p className="text-xs text-warning">SAR reel {line.reportedReelNo} is unavailable at {locationName ?? "this location"}.</p>}
       </Field>
       <Field label="Meters used" htmlFor={`meters-${line.key}`}>
         <Input id={`meters-${line.key}`} type="number" min={1} step={1} required value={line.meters} onChange={(e) => update(line.key, (x) => ({ ...x, meters: e.target.value }))} />

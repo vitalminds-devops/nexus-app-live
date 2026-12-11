@@ -4,6 +4,7 @@ import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
 import { tenantForCreate, tenantWhere } from '../common/tenant-scope.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { assignedDispatch } from '../job-orders/dispatches.js';
 import { businessDay } from '../job-orders/numbers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { BoardQuery, CreateCrewDto, SequenceDto, UpdateCrewDto, UpdateDispatchRowDto } from './dispatch.dto.js';
@@ -105,7 +106,7 @@ export class DispatchService {
     if (!user.tenantId) return [];
     const { timezone } = await this.prisma.tenant.findUniqueOrThrow({ where: { id: user.tenantId } });
     return this.prisma.jobOrderDispatch.findMany({
-      where: { AND: [tenantWhere(user), this.crewOf(user)], dispatchDate: new Date(businessDay(new Date(), timezone)) },
+      where: { AND: [tenantWhere(user), assignedDispatch(user.id)], dispatchDate: new Date(businessDay(new Date(), timezone)) },
       include: BOARD_INCLUDE,
       orderBy: BOARD_ORDER,
     });
@@ -130,14 +131,10 @@ export class DispatchService {
     return this.prisma.jobOrderDispatch.update({ where: { id }, data: { ...dto, updatedById: user.id }, include: BOARD_INCLUDE });
   }
 
-  private crewOf(user: AuthUser): Prisma.JobOrderDispatchWhereInput {
-    return { OR: [{ leaderId: user.id }, { members: { some: { userId: user.id } } }] };
-  }
-
   /** DISPATCH read scope (0003): TECHNICIAN sees only the rows they are on. */
   private dispatchScope(user: AuthUser): Prisma.JobOrderDispatchWhereInput {
     const own = permissionScope(user.role, 'DISPATCH', 'R') === 'own';
-    return own ? { AND: [tenantWhere(user), this.crewOf(user)] } : tenantWhere(user);
+    return own ? { AND: [tenantWhere(user), assignedDispatch(user.id)] } : tenantWhere(user);
   }
 
   private crewScope(user: AuthUser): Prisma.CrewWhereInput {

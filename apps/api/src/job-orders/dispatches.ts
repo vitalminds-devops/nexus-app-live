@@ -22,6 +22,11 @@ export interface ResolvedCrew {
   remarks: string | null;
 }
 
+/** A driver only has field access when also recorded as the leader or a member. */
+export function assignedDispatch(userId: string): Prisma.JobOrderDispatchWhereInput {
+  return { OR: [{ leaderId: userId }, { members: { some: { userId } } }] };
+}
+
 /**
  * Validates the crew against the tenant: active crew, active TECHNICIAN users, active classifications.
  * `required` (dispatch day is today or earlier, 0002 / Inventory W6): crew, leader and at least one member.

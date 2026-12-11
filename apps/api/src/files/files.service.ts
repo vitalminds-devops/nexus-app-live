@@ -3,12 +3,15 @@ import { BadRequestException, Injectable, NotFoundException, StreamableFile } fr
 import { StorageDisk } from '@nestjs/storage';
 import { createHash, randomUUIDv7 } from 'node:crypto';
 import type { AuthUser } from '../auth/auth-user.js';
-import type { FileKind, FileOwnerType } from '../generated/prisma/client.js';
+import type { FileKind, FileOwnerType, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CSV_ONLY, DOCUMENTS, IMAGE_OR_PDF, LOGO_IMAGES, XLSX, sniff } from './sniff.js';
 
 /** 0006: allowed types per kind, detected from the bytes, never from the declared type. Everything else is JPEG, PNG or PDF. */
-const ALLOWED: Partial<Record<FileKind, string[]>> = { DELIVERY_DOCUMENT: DOCUMENTS, IBAS_EXPORT: CSV_ONLY, REPORT_EXPORT: [XLSX], TENANT_LOGO: LOGO_IMAGES };
+const ALLOWED: Partial<Record<FileKind, string[]>> = {
+  DELIVERY_DOCUMENT: DOCUMENTS, IBAS_EXPORT: CSV_ONLY, REPORT_EXPORT: [XLSX], TENANT_LOGO: LOGO_IMAGES,
+  SAR_ENGINEER_SIGNATURE: ['image/png'], SAR_CUSTOMER_SIGNATURE: ['image/png'], SAR_PDF: ['application/pdf'],
+};
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 const PUBLIC_FIELDS = { id: true, kind: true, originalName: true, mimeType: true, sizeBytes: true, createdAt: true, createdById: true } as const;
@@ -41,29 +44,62 @@ export class FilesService {
 
   async store(user: AuthUser, owner: FileOwner, kind: FileKind, upload: Express.Multer.File | undefined) {
     const mimeType = this.check(upload, kind);
-    upload = upload!;
+    return this.write(this.prisma, user, owner, kind, randomUUIDv7(), upload!.originalname, upload!.buffer, mimeType);
+  }
 
-    const id = randomUUIDv7();
+  /** Callers composing a transaction supply IDs so they can discard only their own unreferenced bytes on failure. */
+  async storeBytes(
+    db: Pick<Prisma.TransactionClient, 'file'>,
+    user: AuthUser,
+    owner: FileOwner,
+    kind: FileKind,
+    id: string,
+    name: string,
+    bytes: Buffer,
+  ) {
+    const allowed = ALLOWED[kind] ?? IMAGE_OR_PDF;
+    const mimeType = sniff(bytes, name);
+    if (!mimeType || !allowed.includes(mimeType)) throw new BadRequestException('File type not accepted');
+    return this.write(db, user, owner, kind, id, name, bytes, mimeType);
+  }
+
+  private async write(
+    db: Pick<Prisma.TransactionClient, 'file'>,
+    user: AuthUser,
+    owner: FileOwner,
+    kind: FileKind,
+    id: string,
+    name: string,
+    bytes: Buffer,
+    mimeType: string,
+  ) {
     const storageKey = `${owner.tenantId}/${id}`;
     // Object first, row second: a failed insert leaves an unreferenced object, never a row without bytes.
-    await this.disk.put(storageKey, upload.buffer, { contentType: mimeType });
-    return this.prisma.file.create({
+    await this.disk.put(storageKey, bytes, { contentType: mimeType });
+    return db.file.create({
       data: {
         id,
         tenantId: owner.tenantId,
         ownerType: owner.type,
         ownerId: owner.id,
         kind,
-        originalName: upload.originalname.slice(0, 255),
+        originalName: name.slice(0, 255),
         mimeType,
-        sizeBytes: upload.size,
-        sha256: createHash('sha256').update(upload.buffer).digest('hex'),
+        sizeBytes: bytes.length,
+        sha256: createHash('sha256').update(bytes).digest('hex'),
         storageKey,
         createdById: user.id,
         updatedById: user.id,
       },
       select: PUBLIC_FIELDS,
     });
+  }
+
+  async discardUnpublished(tenantId: string, ids: string[]) {
+    if (!ids.length) return;
+    const saved = await this.prisma.file.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true } });
+    const keys = ids.filter((id) => !saved.some((row) => row.id === id)).map((id) => `${tenantId}/${id}`);
+    if (keys.length) await this.disk.delete(keys);
   }
 
   list(ownerType: FileOwnerType, ownerId: string) {

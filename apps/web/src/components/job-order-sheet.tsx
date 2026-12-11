@@ -14,6 +14,7 @@ import { useState } from "react";
 import { JobOrderMaterials } from "@/components/job-order-materials";
 import { ContactAttempts, DispatchAttempts, JobOrderAttachments, ModemPullOutRecord } from "@/components/job-order-records";
 import { JobOrderActions } from "@/components/job-order-queue";
+import { JobOrderSar } from "@/components/job-order-sar";
 import { StatusBadge } from "@/components/status-badge";
 import { TransitionDialog } from "@/components/transition-dialog";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -193,6 +194,7 @@ export function JobOrderSheet({ id, onClose }: { id: string | null; onClose: () 
               <TabsTrigger value="dispatches" className="flex-none px-3">Dispatches</TabsTrigger>
               {can(me, "CONTACT_ATTEMPTS", "R") && <TabsTrigger value="calls" className="flex-none px-3">Calls</TabsTrigger>}
               <TabsTrigger value="files" className="flex-none px-3">Files</TabsTrigger>
+              {can(me, "TECHNICIAN_PORTAL", "R") && <TabsTrigger value="sar" className="flex-none px-3">SAR</TabsTrigger>}
               {j.type === "MODEM_PULL_OUT" && <TabsTrigger value="pull-out" className="flex-none px-3">Pull-out</TabsTrigger>}
             </TabsList>
             <TabsContent value="overview">
@@ -274,6 +276,9 @@ export function JobOrderSheet({ id, onClose }: { id: string | null; onClose: () 
             <TabsContent value="files" className="px-6 py-6">
               <JobOrderAttachments jo={j} />
             </TabsContent>
+            {can(me, "TECHNICIAN_PORTAL", "R") && <TabsContent value="sar" className="min-w-0 px-4 py-5 sm:px-6">
+              <JobOrderSar jobOrderId={j.id} />
+            </TabsContent>}
             <TabsContent value="pull-out" className="px-6 py-6">
               <ModemPullOutRecord jo={j} />
             </TabsContent>

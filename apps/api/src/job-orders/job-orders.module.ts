@@ -5,11 +5,13 @@ import { JobOrderRecordsController, TechnicianAttachmentsController } from './jo
 import { JobOrderRecordsService } from './job-order-records.service.js';
 import { JobOrdersController } from './job-orders.controller.js';
 import { JobOrdersService } from './job-orders.service.js';
+import { SarController } from './sar.controller.js';
+import { SarService } from './sar.service.js';
 
 @Module({
   imports: [FilesModule, LocationsModule],
-  controllers: [JobOrdersController, JobOrderRecordsController, TechnicianAttachmentsController],
-  providers: [JobOrdersService, JobOrderRecordsService],
+  controllers: [JobOrdersController, JobOrderRecordsController, TechnicianAttachmentsController, SarController],
+  providers: [JobOrdersService, JobOrderRecordsService, SarService],
   exports: [JobOrdersService],
 })
 export class JobOrdersModule {}

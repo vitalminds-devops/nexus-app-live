@@ -35,7 +35,7 @@ Each row lists the legacy steps, the Nexus steps, and the steps removed. Busines
 | | Legacy | Nexus |
 |---|---|---|
 | Serials | Typed as text on the JO [C:DATABASE §2.3], then picked again when usage is encoded [I:WORKFLOWS §W7] | Picked once at activation from the crew's stock location. The JO references the `serials` row (Phase 4). |
-| SAR → usage | The technician lists materials on the SAR. A dispatcher re-encodes them as usage and types the SAR number as free text [I:WORKFLOWS §W11] | Usage lines are **pre-filled from the SAR**. The dispatcher or warehouse confirms. SAR is linked by FK. The rule "usage needs a SAR" is kept. |
+| SAR → usage | The technician lists materials on the SAR. A dispatcher re-encodes them as usage and types the SAR number as free text [I:WORKFLOWS §W11] | The latest signed SAR prefills editable lines for Dispatch and Warehouse. Staff confirm the entries before posting stock movements. Jobs without a signed SAR use manual encoding. |
 | Materials done | Separate `system_status = Done`; re-encoding a Done JO not blocked [I:TECHNICAL-DEBT §P1-10] | `materials_encoded_at` on the JO. One usage per JO (unique). Reversal by movement, not delete. |
 | Modem pull-out | The CRM creates an MP job order and a pull-out record [C:WORKFLOWS §4]. Inventory later encodes a second pull-out record and writes the serial back to the CRM [I:WORKFLOWS §W8] | One `modem_pull_outs` row on the `MODEM_PULL_OUT` JO. Completed in the `RESOLVED` transition with the serial. The stock movement is in the same transaction. |
 | Call logs | The CRM modal posts `user_id` from the browser [C:WORKFLOWS §2.4]. Inventory inserts into the CRM table plus a local pointer row [I:DATABASE §2.2] | One `job_order_contact_attempts` table, used from both the Dispatch and CX screens. Actor from the session. |
@@ -104,7 +104,7 @@ Every rule below is kept, and is enforced on the server even where the legacy ap
 | `current_stage`, `workflow_status`, four stage statuses, two dispatch statuses, `system_status` | [C:WORKFLOWS §1.2], [I:WORKFLOWS §W6] | `status` + `hold_reason`; stage is derived |
 | Crew members per JO **and** per dispatch log; remarks per JO **and** per log (6 pivot tables) | [I:DATABASE §2.2] | `job_order_dispatch_members`, `job_order_remarks` |
 | `usages` copies JO fields (subscriber, description, plan) | [I:DATABASE §2.3] | `usages.job_order_id` |
-| SAR number typed as text on usage | [I:WORKFLOWS §W11] | FK to `service_acceptance_reports` |
+| SAR number typed as text on usage | [I:WORKFLOWS §W11] | The usage form finds the signed SAR through the job order when prefilling. |
 | Serial typed as text on JO + `serials` table | [C:DATABASE §2.3], [I:DATABASE §2.3] | FK to `serials` (Phase 4) |
 | Three stock counters + mixed-type location column | [I:WORKFLOWS §W2] | Movement ledger + balances ([0008](../decisions/0008-inventory-stock-model.md)) |
 | `teams.driver` text + `driver_id` | [I:DATABASE §2.1] | `crews.driver_id` |

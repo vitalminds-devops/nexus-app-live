@@ -98,6 +98,20 @@ test("an admin opens a visit from Lena's customer panel", async () => {
   await expect(admin.getByRole("dialog").filter({ hasText: "Visit · Lena Bautista" })).toBeVisible();
 });
 
+test("dispatch opens an OSP job through the standard job-order flow", async () => {
+  await dispatch.goto("/job-orders");
+  await dispatch.getByRole("button", { name: "New job order" }).click();
+  const dialog = dispatch.getByRole("dialog", { name: "New job order" });
+  await dialog.getByLabel("Customer", { exact: true }).fill("Maria");
+  await dialog.getByRole("button", { name: /^Maria Dela Cruz/ }).click();
+  await dialog.getByLabel("Type").selectOption({ label: "OSP" });
+  await dialog.getByRole("button", { name: "Create job order" }).click();
+  const sheet = dispatch.getByRole("dialog").filter({ hasText: "OSP · Maria Dela Cruz" });
+  await expect(sheet.getByRole("heading", { name: /^OSP-\d{8}-\d{4}$/ })).toBeVisible();
+  await expect(sheet.getByText("For dispatch", { exact: true }).first()).toBeVisible();
+  await dispatch.keyboard.press("Escape");
+});
+
 test("a sales agent can't open a dispatch job order", async () => {
   await sales.goto("/job-orders");
   await expect(sales.getByRole("heading", { name: "Job orders" })).toBeVisible();
