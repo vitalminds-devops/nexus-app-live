@@ -1,13 +1,13 @@
 # 0007: Customer identity
 
-**Status:** PROPOSED (the CRM `subscribers` schema is unknown)
+**Status:** PROPOSED (account cardinality and some lifecycle mappings remain open)
 
 ## Context
 
 There are three customer records today.
 
 - **CRM `clients`**: prospects created with a call card. Names, birthday, contact, free-text address, `account_number` (partial unique) and `order_number` entered after installation (`docs/audit/crm/DATABASE.md § 2.2`; `docs/audit/crm/FEATURES.md § F7`). The duplicate-client check is an exact name match, global across partners (`docs/audit/crm/FEATURES.md § F1–F4`).
-- **CRM `subscribers`**: active accounts. Every call-center and payment log hangs off it, with CASCADE deletes (`docs/audit/crm/DATABASE.md § 2.4–2.5`). The module was **excluded** from the CRM audit, so its columns are UNKNOWN except those referenced elsewhere: `account_number`, `acctno` (IBAS), `subscriber_status_code` (ADS/PDS), address (`docs/audit/crm/README.md § Scope exclusions`; `docs/audit/crm/DATABASE.md § 5`; `docs/audit/inventory/WORKFLOWS.md § W5`).
+- **CRM `subscribers`**: subscriber accounts. Call-center and payment logs link to this table with CASCADE deletes (`docs/audit/crm/DATABASE.md § 2.4–2.5`). The module was excluded from the original CRM audit. The workspace schema dump provides the DDL and documents six status codes.
 - **Inventory local `subscribers`**: name, account number, status. No CRM id. Matched by lower-cased name OR account number and auto-created during dispatch sync (`docs/audit/inventory/DATABASE.md § 8` #4–5; `docs/audit/inventory/TECHNICAL-DEBT.md § P1-14`).
 
 `clients.account_number` and `subscribers.account_number` overlap (`docs/audit/crm/MIGRATION-READINESS.md § 6`). A job order may point at a client, a subscriber, or both (`docs/audit/crm/DATABASE.md § 2.3`).
@@ -15,7 +15,7 @@ There are three customer records today.
 ## Options
 
 1. Keep `clients` and `subscribers` as two tables, as in the CRM.
-2. **One `customers` table** with a lifecycle field: `PROSPECT` (no account yet) → `ACTIVE` → `ADS` / `PDS` / `TERMINATED` (exact list from the subscriber status codes, still UNKNOWN).
+2. **One `customers` table** with a lifecycle field: `PROSPECT` (no account yet) → `ACTIVE` → `ADS` / `PDS` / `TERMINATED`.
 
 ## Decision (proposed)
 
@@ -39,5 +39,5 @@ Option 2.
 
 ## Questions for you
 
-- **Q0007-1:** Provide the CRM `subscribers` DDL and the list of `subscriber_status_code` values. Needed before the Phase 2 data model is final.
+- **Q0007-1:** The workspace schema provides the DDL and documented codes. Confirm the mapping for `APL`, `CNL`, `DEA`, null, and any other values found when profiling the staging snapshot. See the [Phase 5 subscriber mapping](../plan/BUSINESS-CENTER-CUTOVER.md#subscriber-identity-and-status).
 - **Q0007-2:** Is a CRM `clients` row ever linked to more than one subscriber (for example a customer with two accounts)? If yes, customer and account must be two tables.

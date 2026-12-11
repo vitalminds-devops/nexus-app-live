@@ -55,13 +55,15 @@ export class CreateSurveyCallDto {
   @Type(() => Date) @IsDate() calledAt!: Date;
   @IsOptional() @Type(() => Date) @IsDate() endedAt?: Date;
   /** Nine 1–5 ratings, required when CONTACTED and rejected otherwise. */
-  @IsOptional() @IsInt({ each: true }) @Min(1, { each: true }) @Max(5, { each: true }) @ArrayMaxSize(9) ratings?: number[];
+  @OmitOnly() @IsInt({ each: true }) @Min(1, { each: true }) @Max(5, { each: true }) @ArrayMaxSize(9) ratings?: number[];
   @IsOptional() @IsString() @MaxLength(2000) clientRemarks?: string;
   @IsOptional() @IsString() @MaxLength(2000) remarks?: string;
 }
 
 export class EligibleSurveyQuery {
   @IsIn(SURVEY_TYPES) type!: SurveyType;
+  @IsOptional() @IsUUID() after?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) limit?: number;
 }
 
 export class CreateCxLogDto {

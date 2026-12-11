@@ -143,6 +143,29 @@ describe('business center and network (Phase 5)', () => {
   });
 
   describe('surveys', () => {
+    it('pages PIS eligibility across installed activations and excludes unqualified or other-tenant orders', async () => {
+      const activation = async (status: 'ACTIVATED' | 'FOC_INSTALLED' | 'FOR_DISPATCH', customerId = customer) => {
+        const auth = customerId === customer ? admin : adminB;
+        const jo = (await post(auth, '/job-orders', { type: 'REPAIR', customerId }).expect(201)).body.id;
+        return prisma.jobOrder.update({ where: { id: jo }, data: { type: 'ACTIVATION', status } });
+      };
+      const activated = await activation('ACTIVATED');
+      const installed = await activation('FOC_INSTALLED');
+      await activation('FOR_DISPATCH');
+      await activation('ACTIVATED', customerB);
+      const first = await get(bc, '/surveys/eligible-job-orders?type=PIS&limit=1').expect(200);
+      expect(first.body.map((j: { id: string }) => j.id)).toEqual([installed.id]);
+      const second = await get(bc, `/surveys/eligible-job-orders?type=PIS&limit=1&after=${installed.id}`).expect(200);
+      expect(second.body.map((j: { id: string }) => j.id)).toEqual([activated.id]);
+      await post(dispatcher, '/surveys', { jobOrderId: installed.id, type: 'PIS', callStatus: 'BUSY_TONE', calledAt: now() }).expect(403);
+      await post(bc, '/surveys', { jobOrderId: installed.id, type: 'PIS', callStatus: 'BUSY_TONE', calledAt: now() }).expect(201);
+      expect((await get(adminB, '/surveys').expect(200)).body).toEqual([]);
+      await http().put('/role-restrictions').set('Authorization', admin).send({
+        role: 'BC_OFFICER', module: 'BUSINESS_CENTER', restricted: true,
+      }).expect(200);
+      await get(bc, '/surveys/eligible-job-orders?type=PIS').expect(403);
+    });
+
     it('only eligible job orders, ratings iff contacted, one per JO per type', async () => {
       const jo = (await post(dispatcher, '/job-orders', { type: 'REPAIR', customerId: customer }).expect(201)).body.id;
       const survey = { jobOrderId: jo, type: 'PRS', callStatus: 'CONTACTED', calledAt: now(), ratings: [5, 4, 5, 5, 3, 4, 5, 5, 5] };
@@ -152,6 +175,7 @@ describe('business center and network (Phase 5)', () => {
       await post(bc, '/surveys', { ...survey, type: 'PIS' }).expect(409);
 
       await post(bc, '/surveys', { ...survey, ratings: undefined }).expect(400);
+      await post(bc, '/surveys', { ...survey, ratings: null }).expect(400);
       await post(bc, '/surveys', { ...survey, ratings: [5, 5] }).expect(400);
       await post(bc, '/surveys', { ...survey, ratings: [6, 4, 5, 5, 3, 4, 5, 5, 5] }).expect(400);
       await post(bc, '/surveys', { ...survey, callStatus: 'BUSY_TONE' }).expect(400);

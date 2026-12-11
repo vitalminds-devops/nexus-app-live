@@ -72,6 +72,8 @@ flowchart LR
 | **Data import** | `technical_logs`, `non_technical_logs`, outbound, survey, CX logs, inquiries, NAP ports (CRM + Inventory `naps`), outages. |
 | **Replaces** | C-F8 Inbound logs, C-F9 Outbound, C-F10 Survey, C-F11 CX logs, C-F12 Inquiries, C-F16 Car Crew lists, C-F18 NAP ports, C-F19 Outages. |
 
+UI-5 now covers the seven requested Business Center and Outages workflows. The [Phase 5 cutover checks](BUSINESS-CENTER-CUTOVER.md) record values confirmed from the workspace schema and the decisions still needed before import.
+
 ## Phase 6: Collections
 
 | | |

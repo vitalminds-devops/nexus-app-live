@@ -57,7 +57,7 @@ export class BusinessCenterController {
   @Permission('BUSINESS_CENTER', 'R')
   @Get('surveys/eligible-job-orders')
   eligibleForSurvey(@CurrentUser() user: AuthUser, @Query() q: EligibleSurveyQuery) {
-    return this.bc.eligibleForSurvey(user, q.type);
+    return this.bc.eligibleForSurvey(user, q);
   }
 
   @Permission('BUSINESS_CENTER', 'C')
