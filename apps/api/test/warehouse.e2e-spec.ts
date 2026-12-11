@@ -235,6 +235,32 @@ describe('warehouse (Phase 4, 0008)', () => {
       expect(dispatches.at(-1).crew.stockLocationId).toBe(crewLoc);
     });
 
+    it('rejects a usage reversal while its reel is at another location', async () => {
+      await stockCrew();
+      const jo = await resolvedJo();
+      await resolve(jo);
+      const reel = await reelId();
+      const usage = await id(post(dispatcher, `/job-orders/${jo}/usage`, {
+        items: [{ materialId: connector, quantity: 5 }, { materialId: cable, reelId: reel, meters: 30 }],
+      }));
+      const transferReel = (fromLocationId: string, toLocationId: string) =>
+        post(stock, '/transfers', { fromLocationId, toLocationId, remarks: 'Relocate reel', items: [{ materialId: cable, reelIds: [reel] }] }).expect(201);
+      await transferReel(crewLoc, main);
+
+      const undo = () => post(dispatcher, `/job-orders/${jo}/usage/reverse`, { reason: 'Wrong materials', usageId: usage });
+      const blocked = await undo().expect(409);
+      expect(blocked.body.message).toContain('reel has moved');
+      expect(await prisma.reel.findUniqueOrThrow({ where: { id: reel } })).toMatchObject({ locationId: main, remainingMeters: 1970 });
+      expect([await balance(cable, crewLoc), await balance(cable, main), await balance(connector, crewLoc)]).toEqual([0, 1970, 35]);
+      expect(await prisma.stockMovement.count({ where: { sourceId: usage, type: 'USAGE_REVERSAL' } })).toBe(0);
+      expect(await prisma.usage.findUniqueOrThrow({ where: { id: usage } })).toMatchObject({ reversedAt: null });
+
+      await transferReel(main, crewLoc);
+      await undo().expect(200);
+      expect(await prisma.reel.findUniqueOrThrow({ where: { id: reel } })).toMatchObject({ locationId: crewLoc, remainingMeters: 2000 });
+      expect([await balance(cable, crewLoc), await balance(cable, main), await balance(connector, crewLoc)]).toEqual([2000, 0, 40]);
+    });
+
     it('checks stock at the location and returns a replaced unit as defective', async () => {
       await stockCrew();
       const jo1 = await resolvedJo();

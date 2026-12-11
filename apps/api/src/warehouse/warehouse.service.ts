@@ -331,7 +331,13 @@ export class WarehouseService {
             });
             if (done.count !== 1) throw new ConflictException('An installed serial has changed since; reverse by hand');
           }
-          if (m.reelId) await tx.reel.update({ where: { id: m.reelId }, data: { remainingMeters: { increment: -m.quantity }, updatedById: user.id } });
+          if (m.reelId) {
+            const restored = await tx.reel.updateMany({
+              where: { id: m.reelId, tenantId: jo.tenantId, materialId: m.materialId, locationId: m.locationId },
+              data: { remainingMeters: { increment: -m.quantity }, updatedById: user.id },
+            });
+            if (restored.count !== 1) throw new ConflictException('A reel has moved since usage was encoded. Transfer it back to the usage location before reversing.');
+          }
           await move(tx, { ...base, type: 'USAGE_REVERSAL', materialId: m.materialId, locationId: m.locationId, quantity: -m.quantity, serialId: m.serialId ?? undefined, reelId: m.reelId ?? undefined });
         } else if (m.type === 'PULL_OUT' && m.serialId) {
           const back = await tx.serial.updateMany({

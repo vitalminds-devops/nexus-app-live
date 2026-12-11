@@ -202,7 +202,7 @@ Conflicts the report lists:
 | Inventory local `dispatch_call_logs` | Dropped | 3 | Pointer copy of the CRM row [I:DATABASE §2.2] |
 | Inventory `service_acceptance_reports`, `sar_materials` | same | 3 | Base64 signatures → PNG files |
 | CRM `modem_pull_out` + Inventory `modem_pull_out` | `modem_pull_outs` | 3 | Merge on JO |
-| Inventory `units`, `categories`, `materials`, `locations`, `allocations`, `serials`, `reels` | same / `stock_locations`, `stock_balances` | 4 | Literal `main`/`installed` → location row / status [I:DATABASE §8 #3]. Opening-balance movements ([0008](../decisions/0008-inventory-stock-model.md)) |
+| Inventory `units`, `categories`, `materials`, `locations`, `allocations`, `serials`, `reels` | same / `stock_locations`, `stock_balances` | 4 | Literal `main`/`installed` → location row / status [I:DATABASE §8 #3]. See [Warehouse cutover checks](WAREHOUSE-CUTOVER.md) for status mappings and opening-balance reconciliation. |
 | Inventory `deliveries`, `delivered_materials`, `delivery_attachments` | `deliveries`, `delivery_lines`, `files` | 4 | Pipe-string attachments [I:DATABASE §8 #2] |
 | Inventory `transfers`, `transferred_materials` | `transfers`, `transfer_lines`, `transfer_serials` | 4 | Pipe-string serials split |
 | Inventory `usages`, `used_materials` | `usages`, `usage_lines` | 4 | |
