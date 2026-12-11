@@ -26,18 +26,18 @@ export class CreatePaymentDto extends UpdatePaymentDto {
   @IsUUID() declare paymentTypeId: string;
 }
 
-export class ListPaymentsQuery {
+/** SUPER_ADMIN has no tenant and names one; everyone else uses their own (0004). */
+export class TenantQuery {
+  @IsOptional() @IsUUID() tenantId?: string;
+}
+
+export class ListPaymentsQuery extends TenantQuery {
   @IsOptional() @IsUUID() customerId?: string;
   @IsOptional() @Type(() => Date) @IsDate() from?: Date;
   @IsOptional() @Type(() => Date) @IsDate() to?: Date;
   /** Keyset cursor: the last id of the previous page. */
   @IsOptional() @IsUUID() after?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) limit?: number;
-}
-
-/** SUPER_ADMIN has no tenant and names one; everyone else uses their own (0004). */
-export class TenantQuery {
-  @IsOptional() @IsUUID() tenantId?: string;
 }
 
 export class DayParam {

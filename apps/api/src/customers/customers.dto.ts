@@ -37,6 +37,7 @@ export class CreateCustomerDto extends UpdateCustomerDto {
 
 export class ListCustomersQuery {
   @IsOptional() @IsString() @MaxLength(100) q?: string;
+  @IsOptional() @IsUUID() tenantId?: string;
   /** ADS / PDS = the business center call-out lists (CRM F16). */
   @IsOptional() @IsIn(CUSTOMER_STATUSES) status?: CustomerStatus;
   /** Keyset cursor: the last id of the previous page (newest first). */

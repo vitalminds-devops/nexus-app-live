@@ -16,7 +16,6 @@ import {
 } from './collections.dto.js';
 import { CollectionsService } from './collections.service.js';
 
-// Payment types, banks and IBAS codes are /log-options (PAYMENT_TYPE, BANK, IBAS_CODE).
 @Controller()
 export class CollectionsController {
   constructor(private readonly collections: CollectionsService) {}
@@ -25,6 +24,12 @@ export class CollectionsController {
   @Get('payments')
   listPayments(@CurrentUser() user: AuthUser, @Query() q: ListPaymentsQuery) {
     return this.collections.listPayments(user, q);
+  }
+
+  @Permission('COLLECTIONS', 'R')
+  @Get('payments/options')
+  paymentOptions(@CurrentUser() user: AuthUser, @Query() q: TenantQuery) {
+    return this.collections.paymentOptions(user, q.tenantId);
   }
 
   @Permission('COLLECTIONS', 'C')

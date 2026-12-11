@@ -5,7 +5,7 @@ import { randomUUIDv7 } from 'node:crypto';
 import type { AuthUser } from '../auth/auth-user.js';
 import { audit } from '../common/audit.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
-import { tenantForCreate, tenantWhere } from '../common/tenant-scope.js';
+import { tenantForCreate, tenantList, tenantWhere } from '../common/tenant-scope.js';
 import { FilesService } from '../files/files.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { businessDay } from '../job-orders/numbers.js';
@@ -41,7 +41,7 @@ export class CollectionsService {
   listPayments(user: AuthUser, q: ListPaymentsQuery) {
     return this.prisma.payment.findMany({
       where: {
-        AND: [tenantWhere(user), q.after ? { id: { lt: q.after } } : {}],
+        AND: [tenantList(user, q.tenantId), q.after ? { id: { lt: q.after } } : {}],
         customerId: q.customerId,
         collectedAt: { gte: q.from, lt: q.to },
         deletedAt: null,
@@ -55,6 +55,18 @@ export class CollectionsService {
       },
       orderBy: { id: 'desc' },
       take: Math.min(q.limit ?? 50, 200),
+    });
+  }
+
+  paymentOptions(user: AuthUser, tenantId?: string) {
+    return this.prisma.logOption.findMany({
+      where: {
+        tenantId: tenantForCreate(user, tenantId),
+        kind: { in: ['PAYMENT_TYPE', 'BANK', 'IBAS_CODE'] },
+        isActive: true,
+      },
+      select: { id: true, name: true, kind: true, requiresBank: true },
+      orderBy: { name: 'asc' },
     });
   }
 
@@ -178,7 +190,7 @@ export class CollectionsService {
 
   listIbasRows(user: AuthUser, q: ListIbasRowsQuery) {
     return this.prisma.ibasAuditRow.findMany({
-      where: { AND: [tenantWhere(user), q.after ? { id: { lt: q.after } } : {}], collectedOn: asDate(q.collectedOn) },
+      where: { AND: [tenantList(user, q.tenantId), q.after ? { id: { lt: q.after } } : {}], collectedOn: asDate(q.collectedOn) },
       orderBy: { id: 'desc' },
       take: Math.min(q.limit ?? 50, 500),
     });

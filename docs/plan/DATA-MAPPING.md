@@ -216,7 +216,7 @@ The local CRM schema dump supplies the subscriber DDL and documents status codes
 | CRM `nap_ports` + Inventory `naps` | `nap_ports` | 5 | No natural key in CRM [C:DATABASE §2.3] |
 | CRM `outages` | `outages` | 5 | Split date/time → `timestamptz` |
 | CRM `payment_logs` | `payments` | 6 | `collector_name` is an integer user id [C:DATABASE §2.5]. Duplicate OR numbers reported before the unique constraint |
-| CRM `audit_trail_collections` | `ibas_audit_trail_rows` | 6 | Varchar amounts and dates parsed [C:DATABASE §8]. Double imports reported |
+| CRM `audit_trail_collections` | `ibas_audit_rows` | 6 | Varchar amounts and dates parsed [C:DATABASE §8]. Double imports reported. See the [Collections cutover checks](COLLECTIONS-CUTOVER.md). |
 | CRM `daily_payment_collection_summaries` | `daily_collection_summaries` + `files` | 6 | |
 | CRM `activation_targets` | `activation_targets` (rows) | 7 | One column per product → one row per product |
 

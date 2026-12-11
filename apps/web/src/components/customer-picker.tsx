@@ -10,13 +10,13 @@ import type { Customer } from "@/lib/types";
 import { useDebounced } from "@/lib/warehouse";
 
 /** Search a customer by name or account number, then show the pick with Change. `id` labels the search box. */
-export function CustomerPicker({ id, value, onChange }: { id: string; value: Customer | null; onChange: (c: Customer | null) => void }) {
+export function CustomerPicker({ id, value, onChange, tenantId }: { id: string; value: Customer | null; onChange: (c: Customer | null) => void; tenantId?: string }) {
   const [search, setSearch] = useState("");
   const q = useDebounced(search.trim());
-  // /customers takes no tenantId (it rejects one) and scopes by the caller.
+  const params = { q, tenantId, limit: 6 };
   const customers = useQuery({
-    queryKey: ["/customers", q],
-    queryFn: () => api<Customer[]>("GET", `/customers${qs({ q, limit: 6 })}`),
+    queryKey: ["/customers", params],
+    queryFn: () => api<Customer[]>("GET", `/customers${qs(params)}`),
     enabled: q.length >= 2 && !value,
   });
 

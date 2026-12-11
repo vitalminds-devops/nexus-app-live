@@ -128,6 +128,8 @@ The Business center pages and Outages are implemented. See the [cutover checks a
 
 ### UI-6 Collections (Phase 6)
 
+Implemented under Collections. See the [Collections cutover checks](COLLECTIONS-CUTOVER.md) for legacy reference data and sign-off dependencies.
+
 | Screen | API |
 |---|---|
 | Payments list and form (net amount preview, bank required for types that need it) | `/payments` |
