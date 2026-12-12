@@ -297,9 +297,13 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
   const { tenantId } = useSession();
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  const [customer, setCustomer] = useState<Pick<Customer, "id" | "firstName" | "lastName"> | null>(null);
+  const [customer, setCustomer] = useState<Pick<Customer, "id" | "tenantId" | "firstName" | "lastName"> | null>(null);
   const [newProspect, setNewProspect] = useState(false);
   const [search, setSearch] = useState("");
+  const [existingIspId, setExistingIspId] = useState(lead?.existingIspId ?? "");
+  const [externalAgentId, setExternalAgentId] = useState(lead?.externalAgentId ?? "");
+  const referenceTenantId = lead?.tenantId ?? customer?.tenantId ?? tenantId;
+  const referenceQuery = qs({ tenantId: referenceTenantId });
   const q = useDeferredValue(search.trim());
   const matches = useQuery({
     queryKey: ["customers", q, "", "pick"],
@@ -308,11 +312,28 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
   });
   const pickAgent = me.role !== "SALES_AGENT";
   const agents = useQuery({
-    queryKey: ["people", tenantId, "SALES_AGENT"],
-    queryFn: () => api<Person[]>("GET", `/users/lookup${qs({ role: "SALES_AGENT", tenantId })}`),
-    enabled: pickAgent,
+    queryKey: ["people", referenceTenantId, "SALES_AGENT"],
+    queryFn: () => api<Person[]>("GET", `/users/lookup${qs({ role: "SALES_AGENT", tenantId: referenceTenantId })}`),
+    enabled: pickAgent && referenceTenantId !== null,
   });
-  const isps = useQuery({ queryKey: ["isp-providers"], queryFn: () => api<Named[]>("GET", "/isp-providers") });
+  const isps = useQuery({
+    queryKey: ["isp-providers", referenceTenantId],
+    queryFn: () => api<Named[]>("GET", `/isp-providers${referenceQuery}`),
+    enabled: referenceTenantId !== null,
+  });
+  const externalAgents = useQuery({
+    queryKey: ["external-agents", referenceTenantId],
+    queryFn: () => api<Person[]>("GET", `/external-agents${referenceQuery}`),
+    enabled: referenceTenantId !== null,
+  });
+
+  function selectCustomer(next: typeof customer) {
+    if ((next?.tenantId ?? tenantId) !== referenceTenantId) {
+      setExistingIspId("");
+      setExternalAgentId("");
+    }
+    setCustomer(next);
+  }
 
   const save = useMutation({
     mutationFn: async (form: FormData) => {
@@ -320,7 +341,8 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
       const fields = {
         status: String(form.get("status")),
         remarks: opt("remarks"),
-        existingIspId: opt("existingIspId"),
+        existingIspId: existingIspId === (lead?.existingIspId ?? "") ? undefined : existingIspId || null,
+        externalAgentId: externalAgentId === (lead?.externalAgentId ?? "") ? undefined : externalAgentId || null,
         agentId: pickAgent ? String(form.get("agentId") ?? "") || undefined : undefined,
       };
       if (lead) return api<Lead>("PATCH", `/leads/${lead.id}`, fields);
@@ -372,7 +394,7 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
               </div>
               <div className="rounded-lg border">
                 {matches.data?.map((c) => (
-                  <button type="button" key={c.id} className="flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => setCustomer(c)}>
+                  <button type="button" key={c.id} className="flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => selectCustomer(c)}>
                     <span className="font-medium">{fullName(c)}</span>
                     <span className="text-muted-foreground">{c.mobileNumber ?? c.accountNumber ?? ""}</span>
                   </button>
@@ -386,7 +408,7 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
           {customer && (
             <div className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
               <span className="font-medium">{fullName(customer)}</span>
-              <Button type="button" variant="ghost" size="sm" onClick={() => setCustomer(null)}>
+              <Button type="button" variant="ghost" size="sm" onClick={() => selectCustomer(null)}>
                 Change
               </Button>
             </div>
@@ -419,12 +441,26 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
               </select>
             </Field>
             <Field label="Current ISP" htmlFor="existingIspId">
-              <select id="existingIspId" name="existingIspId" defaultValue={lead?.existingIspId ?? ""} className={selectClass}>
+              <select id="existingIspId" value={existingIspId} onChange={(e) => setExistingIspId(e.target.value)} className={selectClass}>
                 <option value="">None / unknown</option>
+                {lead?.existingIspId && !isps.data?.some((i) => i.id === lead.existingIspId) && (
+                  <option value={lead.existingIspId}>Previously selected ISP</option>
+                )}
                 {isps.data?.map((i) => (
                   <option key={i.id} value={i.id}>
                     {i.name}
                   </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="External agent" htmlFor="externalAgentId">
+              <select id="externalAgentId" value={externalAgentId} onChange={(e) => setExternalAgentId(e.target.value)} className={selectClass}>
+                <option value="">None</option>
+                {lead?.externalAgentId && !externalAgents.data?.some((a) => a.id === lead.externalAgentId) && (
+                  <option value={lead.externalAgentId}>Previously selected external agent</option>
+                )}
+                {externalAgents.data?.map((agent) => (
+                  <option key={agent.id} value={agent.id}>{fullName(agent)}</option>
                 ))}
               </select>
             </Field>
@@ -464,8 +500,10 @@ function CloseDealDialog({ lead, onClose, onClosed }: { lead: Lead; onClose: () 
   const [error, setError] = useState<string | null>(null);
   const [planId, setPlanId] = useState("");
   const [complementary, setComplementary] = useState(false);
-  const plans = useQuery({ queryKey: ["plans"], queryFn: () => api<Plan[]>("GET", "/plans") });
-  const sources = useQuery({ queryKey: ["sales-sources"], queryFn: () => api<Named[]>("GET", "/sales-sources") });
+  const [alternateAddress, setAlternateAddress] = useState(false);
+  const referenceQuery = qs({ tenantId: lead.tenantId });
+  const plans = useQuery({ queryKey: ["plans", lead.tenantId], queryFn: () => api<Plan[]>("GET", `/plans${referenceQuery}`) });
+  const sources = useQuery({ queryKey: ["sales-sources", lead.tenantId], queryFn: () => api<Named[]>("GET", `/sales-sources${referenceQuery}`) });
   const files = useKycFiles(lead.customerId);
   const plan = plans.data?.find((p) => p.id === planId);
   const missing = plan?.requiredKycKinds.filter((k) => !files.data?.some((f) => f.kind === k)) ?? [];
@@ -487,6 +525,16 @@ function CloseDealDialog({ lead, onClose, onClosed }: { lead: Lead; onClose: () 
     e.preventDefault();
     setError(null);
     const form = new FormData(e.currentTarget);
+    const serviceProvinceCode = String(form.get("provinceCode") ?? "");
+    const serviceCityCode = String(form.get("cityCode") ?? "");
+    const serviceBarangayCode = String(form.get("barangayCode") ?? "");
+    const serviceStreet = String(form.get("street") ?? "").trim();
+    if (alternateAddress && (!serviceProvinceCode || !serviceCityCode || !serviceBarangayCode)) {
+      return setError("Pick the province, city and barangay of the service address.");
+    }
+    if (alternateAddress && (!serviceStreet || serviceStreet.length > 300)) {
+      return setError("Enter a street address of up to 300 characters.");
+    }
     save.mutate({
       planId,
       salesSourceId: String(form.get("salesSourceId")),
@@ -494,6 +542,7 @@ function CloseDealDialog({ lead, onClose, onClosed }: { lead: Lead; onClose: () 
       closedDealAt: fromLocalInput(String(form.get("closedDealAt"))),
       installationSchedule: fromLocalInput(String(form.get("installationSchedule") ?? "")),
       isComplementary: complementary,
+      ...(alternateAddress && { serviceProvinceCode, serviceCityCode, serviceBarangayCode, serviceStreet }),
     });
   }
 
@@ -542,6 +591,22 @@ function CloseDealDialog({ lead, onClose, onClosed }: { lead: Lead; onClose: () 
           <label className="flex items-center gap-2 self-end pb-2 text-sm">
             <Checkbox checked={complementary} onCheckedChange={(v) => setComplementary(v === true)} /> Complementary
           </label>
+          <fieldset className="space-y-2 sm:col-span-2">
+            <legend className="mb-1.5 text-sm font-medium">Service address</legend>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="radio" name="serviceAddress" checked={!alternateAddress} onChange={() => setAlternateAddress(false)} />
+              The customer&apos;s address
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="radio" name="serviceAddress" checked={alternateAddress} onChange={() => setAlternateAddress(true)} />
+              Another address
+            </label>
+            {alternateAddress && (
+              <div className="grid gap-4 pt-2 sm:grid-cols-2">
+                <AddressFields />
+              </div>
+            )}
+          </fieldset>
           {plan && (
             <div className="space-y-2 sm:col-span-2">
               <div className="text-sm font-medium">

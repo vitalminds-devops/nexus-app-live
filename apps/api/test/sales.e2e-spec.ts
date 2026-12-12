@@ -129,10 +129,12 @@ describe('sales pipeline (Phase 2: 0002, 0006, 0011)', () => {
 
     it('closes once into an ACTIVATION job order in FOR_VERIFICATION', async () => {
       const { plan, source, lead } = await setup();
+      const { id: externalAgentId } = (await post(admin, '/external-agents', { firstName: 'Ari', lastName: 'External' }).expect(201)).body;
+      await http().patch(`/leads/${lead.id}`).set('Authorization', agent).send({ externalAgentId }).expect(200);
       const res = await post(agent, `/leads/${lead.id}/close-deal`, deal(plan.id, source.id)).expect(200);
       expect(res.body.jobOrder).toMatchObject({ status: 'FOR_VERIFICATION' });
       const jo = await prisma.jobOrder.findUniqueOrThrow({ where: { id: res.body.jobOrder.id } });
-      expect(jo).toMatchObject({ type: 'ACTIVATION', agentId, planId: plan.id, salesSourceId: source.id, customerId: lead.customerId });
+      expect(jo).toMatchObject({ type: 'ACTIVATION', agentId, externalAgentId, planId: plan.id, salesSourceId: source.id, customerId: lead.customerId });
 
       await post(agent, `/leads/${lead.id}/close-deal`, deal(plan.id, source.id)).expect(409);
       await http().patch(`/leads/${lead.id}`).set('Authorization', agent).send({ status: 'OTHERS' }).expect(409);
