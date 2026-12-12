@@ -57,6 +57,7 @@ const dispatched = await move(dispatch, "DISPATCHED", { crewId: crew.id });
 const [attempt] = await get(dispatch, `${orderPath}/dispatches`);
 const completion = new Date(Math.max(Date.now(), Date.parse(dispatched.dispatchedAt))).toISOString();
 const activated = await move(dispatch, "ACTIVATED", {
+  expectedDispatchId: dispatched.openDispatchId,
   completedAt: completion, activatedAt: completion, accountNumber: "REPORT-ACCOUNT", orderNumber: "REPORT-ORDER",
   napCode: "REPORT-NAP", napPortNumber: 1, modemSerialNumber: "REPORT-MODEM", bundleBoxSerialNumber: "REPORT-BOX", convergeJoNumber: "REPORT-CV",
 });

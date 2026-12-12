@@ -87,9 +87,9 @@ const crew = await post("/crews", {
 const customer = await post("/customers", { firstName: "Example", lastName: "Warehouse" }, admin);
 const order = await post("/job-orders", { type: "REPAIR", customerId: customer.id }, dispatch);
 const orderPath = `/job-orders/${order.id}`;
-const move = (body) => request("POST", `${orderPath}/transitions`, 200, { token: dispatch, body });
-await move({ to: "DISPATCHED", crewId: crew.id });
-await move({ to: "RESOLVED", accountNumber: "ACC-PHASE4" });
+const move = (body) => json("POST", `${orderPath}/transitions`, 200, { token: dispatch, body });
+const dispatched = await move({ to: "DISPATCHED", crewId: crew.id });
+await move({ to: "RESOLVED", accountNumber: "ACC-PHASE4", expectedDispatchId: dispatched.openDispatchId });
 const usagePath = `${orderPath}/usage`;
 const usage = await post(usagePath, {
   items: [
@@ -110,8 +110,8 @@ const replacementPath = `/serials?serialNo=${replacementNo}`;
 const [replacement] = await get(replacementPath);
 const swap = await post("/job-orders", { type: "REPAIR", customerId: customer.id }, dispatch);
 const swapPath = `/job-orders/${swap.id}/usage`;
-await request("POST", `/job-orders/${swap.id}/transitions`, 200, { token: dispatch, body: { to: "DISPATCHED", crewId: crew.id } });
-await request("POST", `/job-orders/${swap.id}/transitions`, 200, { token: dispatch, body: { to: "RESOLVED", accountNumber: "ACC-PHASE4" } });
+const swapDispatch = await json("POST", `/job-orders/${swap.id}/transitions`, 200, { token: dispatch, body: { to: "DISPATCHED", crewId: crew.id } });
+await request("POST", `/job-orders/${swap.id}/transitions`, 200, { token: dispatch, body: { to: "RESOLVED", accountNumber: "ACC-PHASE4", expectedDispatchId: swapDispatch.openDispatchId } });
 const replacementUsage = await post(swapPath, {
   items: [{ materialId: onu.id, serialId: replacement.id, oldSerialId: serial.id }],
 }, dispatch);

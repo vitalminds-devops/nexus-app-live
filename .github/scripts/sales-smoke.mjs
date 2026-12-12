@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { bootstrap, createStaff, json, request, storage } from "./compose-smoke.mjs";
 
 const root = await bootstrap();
@@ -43,6 +44,22 @@ assert.equal((await json("GET", "/external-agents", 200, { token: agent }))[0].s
 const customer = await post("/customers", agent, {
   firstName: "Example", lastName: "Prospect", provinceCode, cityCode, barangayCode: "1705205001", street: "1 Prospect Street",
 });
+const quickAdd = {
+  submissionId: randomUUID(),
+  customer: { firstName: "Original", lastName: "QuickAddRehearsal" },
+  lead: { status: "LEAD" },
+};
+const firstQuickAdd = await post("/leads/prospect", agent, quickAdd);
+assert.equal((await post("/leads/prospect", agent, quickAdd)).id, firstQuickAdd.id);
+const mismatch = await json("POST", "/leads/prospect", 409, {
+  token: agent, body: { ...quickAdd, customer: { ...quickAdd.customer, firstName: "Changed" } },
+});
+assert.equal(mismatch.code, "PROSPECT_SUBMISSION_COMMITTED");
+assert.equal((await json("GET", `/leads/prospect/${quickAdd.submissionId}`, 200, { token: agent })).id, firstQuickAdd.id);
+assert.deepEqual((await json("GET", "/customers?q=QuickAddRehearsal", 200, { token: agent }))
+  .map(({ id, firstName, createdById }) => [id, firstName, createdById]), [[firstQuickAdd.customerId, "Original", salesAgent.id]]);
+assert.deepEqual((await json("GET", `/leads?customerId=${firstQuickAdd.customerId}`, 200, { token: agent }))
+  .map(({ id, agentId, prospectSubmissionId }) => [id, agentId, prospectSubmissionId]), [[firstQuickAdd.id, salesAgent.id, quickAdd.submissionId]]);
 const customerPath = `/customers/${customer.id}`;
 const lead = await post("/leads", agent, {
   customerId: customer.id, status: "OPPORTUNITY", existingIspId: isp.id, externalAgentId: externalAgent.id,
@@ -130,6 +147,7 @@ const completedAt = new Date(Date.parse(dispatched.dispatchedAt) + 60_000).toISO
 const activatedAt = new Date(Date.parse(completedAt) + 60_000).toISOString();
 const accountNumber = "ACC-REHEARSAL-001";
 await move(dispatch, "ACTIVATED", {
+  expectedDispatchId: dispatched.openDispatchId,
   completedAt, activatedAt, accountNumber, orderNumber: "ORDER-REHEARSAL-001",
   napCode: "NAP-REHEARSAL", napPortNumber: 2, modemSerialNumber: "MODEM-REHEARSAL",
   bundleBoxSerialNumber: "BOX-REHEARSAL", convergeJoNumber: "CV-REHEARSAL",

@@ -61,6 +61,24 @@ assert.match(signedOut.headers.get("set-cookie"), /^nx_rt=;/);
 await request("POST", "/auth/refresh", 401, { cookie: successor });
 console.log("Business Center role access and refresh rotation followed by logout passed.");
 
+const lifecycle = await createStaff(root, "VIEWER", tenant.id, "lifecycle-viewer");
+const lifecyclePath = `/users/${lifecycle.user.id}`;
+const lifecycleCookie = lifecycle.refreshCookie.split(";")[0];
+await request("PATCH", lifecyclePath, 200, { token: staff.ADMIN, body: { firstName: "Updated" } });
+const rotatedLifecycle = await request("POST", "/auth/refresh", 200, { cookie: lifecycleCookie });
+const lifecycleSuccessor = rotatedLifecycle.headers.get("set-cookie")?.split(";")[0];
+assert(lifecycleSuccessor?.startsWith("nx_rt="));
+const session = await rotatedLifecycle.json();
+await request("PATCH", lifecyclePath, 200, { token: staff.ADMIN, body: { role: "DISPATCH", isActive: false } });
+const inactive = await json("GET", lifecyclePath, 200, { token: staff.ADMIN });
+assert.equal(inactive.firstName, "Updated");
+assert.equal(inactive.role, "DISPATCH");
+assert.equal(inactive.isActive, false);
+await request("PATCH", lifecyclePath, 200, { token: staff.ADMIN, body: { isActive: true } });
+assert.equal((await json("GET", lifecyclePath, 200, { token: staff.ADMIN })).isActive, true);
+await request("GET", "/auth/me", 401, { token: session.accessToken });
+await request("POST", "/auth/refresh", 401, { cookie: lifecycleSuccessor });
+
 const png = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489", "hex");
 const logo = new FormData();
 logo.set("file", new Blob([png], { type: "image/png" }), "rehearsal.png");
