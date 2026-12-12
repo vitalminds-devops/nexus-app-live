@@ -3,7 +3,7 @@ import { permissionScope } from '@nexus/shared';
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
 import { tenantForCreate, tenantWhere } from '../common/tenant-scope.js';
-import type { Prisma } from '../generated/prisma/client.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { assignedDispatch } from '../job-orders/dispatches.js';
 import { businessDay } from '../job-orders/numbers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -114,14 +114,24 @@ export class DispatchService {
 
   /** Sets the day's order. Every id must be a dispatch row of that day in the caller's tenant. */
   async setSequence(user: AuthUser, dto: SequenceDto) {
-    const rows = await this.prisma.jobOrderDispatch.findMany({
-      where: { AND: [tenantWhere(user)], id: { in: dto.dispatchIds }, dispatchDate: new Date(dto.date) },
-      select: { id: true },
-    });
-    if (rows.length !== dto.dispatchIds.length) throw new BadRequestException('Every id must be a dispatch of that day');
-    await this.prisma.$transaction(
-      dto.dispatchIds.map((id, i) => this.prisma.jobOrderDispatch.update({ where: { id }, data: { sequence: i + 1, updatedById: user.id } })),
-    );
+    const dispatchDate = new Date(dto.date);
+    const ids = dto.dispatchIds.map((id) => id.toLowerCase());
+    if (new Set(ids).size !== ids.length) throw new BadRequestException('Every id must be a dispatch of that day');
+    // Board position follows the request. Lock order follows the canonical UUID.
+    const rows = ids.map((id, i) => ({ id, sequence: i + 1 })).sort((a, b) => a.id.localeCompare(b.id));
+    try {
+      await this.prisma.$transaction(rows.map(({ id, sequence }) =>
+        this.prisma.jobOrderDispatch.update({
+          where: { AND: [tenantWhere(user)], id, dispatchDate },
+          data: { sequence, updatedById: user.id },
+        }),
+      ));
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        throw new BadRequestException('Every id must be a dispatch of that day');
+      }
+      throw error;
+    }
     return this.board(user, { date: dto.date });
   }
 

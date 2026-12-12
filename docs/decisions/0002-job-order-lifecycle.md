@@ -141,11 +141,14 @@ stateDiagram-v2
 Rules that apply to **every** transition:
 - The API rejects any pair not in this table (HTTP 409) and any role not listed (HTTP 403). The UI only hides buttons.
 - The update is conditional on the current status (`UPDATE … WHERE id = $1 AND status = $from`). If it changed meanwhile, the API returns 409. No last-write-wins.
+- A field result from `DISPATCHED` also checks the dispatch timestamp on the write. A concurrent reschedule returns 409 so the result can be checked against the new date.
 - One row is written to `job_order_status_history`: `from_status`, `to_status`, `from_hold_reason`, `to_hold_reason`, `note`, `changed_by`, `changed_at`. A `hold_reason`-only change also writes a row.
 - Status, side effects and history are written in one DB transaction.
 - `TECHNICIAN` performs no transition in Phase 1. Field updates from technicians (SAR) arrive in Phase 3 and go through `DISPATCH`.
 
 The transition map lives once, in the API job-orders module. The web app asks `GET /job-orders/:id/transitions` for the allowed next statuses. It does not keep a copy.
+
+Editing an open attempt uses the same job-order lock as transitions. A crew-only edit keeps the stored board day. The API validates the crew against the day being saved, including the roster requirement for today or earlier. If the request names an attempt that was replaced, the API returns 409.
 
 ## Consequences
 

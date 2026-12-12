@@ -98,6 +98,8 @@ Build order follows go-live order: the shell, then everything Cutover A needs, t
 | Modem pull-out receipt (moved from UI-4). **Built 2026-12-01** on the JO sheet's Pull-out tab | `POST /job-orders/:id/modem-pull-out/receive` |
 | Technician tool declarations, field layout (moved from UI-4). **Built 2026-12-01** (technician side); staff view in Warehouse → Tool declarations **built 2026-12-02** | `/tool-declarations`, `/tool-declarations/technicians` |
 
+**Changing a dispatch crew or date.** A crew-only edit keeps the open attempt's saved board day. Dispatch validates the roster against the date that will be saved. Today and earlier require a crew, a leader and at least one member. If another dispatcher moves the attempt to today first, an incomplete roster is rejected. The dialog targets the attempt it opened on and shows the API error if that attempt has been replaced. A field result needs a fresh submission if the attempt is rescheduled while the result is being saved. Board reordering rejects the entire save if a requested row has moved to a different day.
+
 ### UI-4 Warehouse (Phase 4)
 
 **Built 2026-11-23.** Tabs Setup, Stock, Serials & reels, Deliveries, Movements, Usage, Recoveries, Tool declarations (2026-12-02), plus New delivery and New transfer. Deliveries and transfers are entered by scanning or pasting serial numbers, checked through `POST /serials/lookup`; transfers send numbers, not IDs. SUPER_ADMIN works on the tenant picked in the sidebar (`tenantId` on warehouse reads). Usage encoding, the pull-out receipt and technician tool declarations live on the JO and technician screens, so they moved to UI-3.

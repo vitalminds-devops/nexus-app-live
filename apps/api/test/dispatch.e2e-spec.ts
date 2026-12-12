@@ -1,7 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { onTestFinished } from 'vitest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { bearer, createApp, createSuperAdmin, createTenant, createUser, resetDb } from './helpers.js';
+import { bearer, createApp, createSuperAdmin, createTenant, createUser, deferred, resetDb } from './helpers.js';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489', 'hex');
 const DAY = 86_400_000;
@@ -55,6 +56,29 @@ describe('dispatch and field (Phase 3)', () => {
     (await post(dispatcher, '/crews', { name: `Crew ${Math.random()}`, leaderId: leader.id, memberIds: [member.id] }).expect(201)).body.id as string;
   const move = (id: string, body: object) => post(dispatcher, `/job-orders/${id}/transitions`, body);
   const soon = () => new Date(Date.now() + 60_000).toISOString();
+  const get = (url: string, auth = dispatcher) => http().get(url).set('Authorization', auth).expect(200);
+
+  async function overlap(first: ReturnType<typeof put>, second: () => Promise<void>) {
+    const entered = deferred<void>();
+    const release = deferred<void>();
+    const transact = prisma.$transaction.bind(prisma);
+    // Pause before taking any locks. On the old path, the stale validation already ran here.
+    const transaction = vi.spyOn(prisma, '$transaction').mockImplementationOnce(async (operation, options) => {
+      entered.resolve();
+      await release.promise;
+      return transact(operation, options);
+    });
+    const pending = Promise.resolve(first);
+    try {
+      await Promise.race([entered.promise, pending.then(() => { throw new Error('Request ended before reaching its transaction'); })]);
+      await second();
+    } finally {
+      release.resolve();
+      await Promise.allSettled([pending]);
+      transaction.mockRestore();
+    }
+    return pending;
+  }
 
   describe('crews', () => {
     it('take only active technicians of the tenant, and are managed by Dispatch', async () => {
@@ -70,6 +94,124 @@ describe('dispatch and field (Phase 3)', () => {
   });
 
   describe('dispatching', () => {
+    it.each([
+      { name: 'rejects a paused incomplete handoff after rescheduling to today', handoffFirst: false, complete: false },
+      { name: 'reschedules to today after the incomplete handoff commits first', handoffFirst: true, complete: false },
+      { name: 'accepts a paused complete handoff on the changed effective day', handoffFirst: false, complete: true },
+    ])('$name', async ({ handoffFirst, complete }) => {
+      vi.setSystemTime(new Date());
+      onTestFinished(() => { vi.useRealTimers(); });
+      const jo = await newJo();
+      const path = `/job-orders/${jo}`;
+      const { tenantId } = await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo } });
+      const scheduler = await createUser(prisma, { tenantId, role: 'DISPATCH' });
+      const schedulerAuth = await bearer(app, scheduler);
+      const nextLeader = await createUser(prisma, { tenantId, role: 'TECHNICIAN' });
+      const nextMember = await createUser(prisma, { tenantId, role: 'TECHNICIAN' });
+      const nextCrewId = (await post(dispatcher, '/crews', {
+        name: 'Replacement', leaderId: nextLeader.id, memberIds: [nextMember.id],
+      }).expect(201)).body.id;
+      const crewId = await crew();
+      const future = new Date(Date.now() + 2 * DAY).toISOString();
+      const classification = (await post(admin, '/remark-classifications', { name: 'Retained' }).expect(201)).body.id;
+      await move(jo, { to: 'DISPATCHED', dispatchedAt: future, crewId, remarks: 'Keep this', remarkClassificationIds: [classification] }).expect(200);
+      const [attempt] = (await get(`${path}/dispatches`)).body;
+      await http().patch(`/dispatches/${attempt.id}`).set('Authorization', dispatcher).send({ municipalityGroup: 'Calapan' }).expect(200);
+      await put(dispatcher, '/dispatches/sequence', { date: manilaDay(new Date(future)), dispatchIds: [attempt.id] }).expect(200);
+      await http().patch(`/remark-classifications/${classification}`).set('Authorization', admin).send({ isActive: false }).expect(200);
+      const history = (await get(`${path}/history`)).body;
+      const dispatchedAt = new Date().toISOString();
+      const reschedule = () => put(schedulerAuth, `${path}/dispatch`, { expectedDispatchId: attempt.id, dispatchedAt, crewId });
+      const handoff = () => put(dispatcher, `${path}/dispatch`, { expectedDispatchId: attempt.id, ...(complete ? { crewId: nextCrewId } : {}) });
+      if (handoffFirst) {
+        const result = await overlap(reschedule(), async () => {
+          await handoff().expect(200);
+          expect((await get(`${path}/dispatches`)).body[0]).toMatchObject({ id: attempt.id, dispatchedAt: future, crewId: null, members: [] });
+        });
+        expect(result.status).toBe(200);
+      } else {
+        const readState = async () => ({ order: (await get(path)).body, attempts: (await get(`${path}/dispatches`)).body });
+        let rescheduled: Awaited<ReturnType<typeof readState>> | undefined;
+        const result = await overlap(handoff(), async () => {
+          await reschedule().expect(200);
+          rescheduled = await readState();
+        });
+        expect(result.status).toBe(complete ? 200 : 400);
+        if (!complete) {
+          expect(result.body.message).toMatch(/crew with a leader and members is required/i);
+          expect(await readState()).toEqual(rescheduled);
+        }
+      }
+
+      const day = manilaDay(new Date(dispatchedAt));
+      const actorId = complete ? attempt.updatedById : scheduler.id;
+      const [row] = (await get(`${path}/dispatches`)).body;
+      expect(row).toMatchObject({
+        id: attempt.id, createdById: attempt.createdById, updatedById: actorId, statusAtEnd: null,
+        dispatchedAt, dispatchDate: `${day}T00:00:00.000Z`, municipalityGroup: 'Calapan', sequence: 1, remarks: 'Keep this',
+        crewId: complete ? nextCrewId : crewId, leaderId: complete ? nextLeader.id : leader.id,
+        members: [{ userId: complete ? nextMember.id : member.id }],
+        remarkClassifications: [{ classification: { id: classification } }],
+      });
+      expect((await get(path)).body).toMatchObject({ dispatchedAt, updatedById: actorId, status: 'DISPATCHED' });
+      expect((await get(`${path}/history`)).body).toEqual(history);
+      expect((await get(`/dispatches?date=${day}`)).body.map((entry: { id: string }) => entry.id)).toEqual([attempt.id]);
+      expect((await get(`/dispatches?date=${manilaDay(new Date(future))}`)).body).toEqual([]);
+      for (const [auth, visible] of [
+        [leader.auth, !complete], [member.auth, !complete],
+        [await bearer(app, nextLeader), complete], [await bearer(app, nextMember), complete],
+      ] as const) {
+        const today = (await get('/technician/today', auth)).body;
+        expect(today.map((entry: { jobOrderId: string }) => entry.jobOrderId)).toEqual(visible ? [jo] : []);
+      }
+    });
+
+    it('rejects a paused edit if its dispatch attempt is replaced', async () => {
+      const jo = await newJo();
+      const path = `/job-orders/${jo}`;
+      const crewId = await crew();
+      await move(jo, { to: 'DISPATCHED', crewId }).expect(200);
+      const snapshot = async () => ({
+        order: (await get(path)).body, history: (await get(`${path}/history`)).body, attempts: (await get(`${path}/dispatches`)).body,
+      });
+      const [attempt] = (await snapshot()).attempts;
+      const future = new Date(Date.now() + 2 * DAY).toISOString();
+      let replacement: Awaited<ReturnType<typeof snapshot>> | undefined;
+      const result = await overlap(put(dispatcher, `${path}/dispatch`, {
+        expectedDispatchId: attempt.id, dispatchedAt: future, remarks: 'Stale edit',
+      }), async () => {
+        await move(jo, { to: 'PENDING', completedAt: soon() }).expect(200);
+        await move(jo, { to: 'FOR_DISPATCH', installationSchedule: future }).expect(200);
+        await move(jo, { to: 'DISPATCHED', crewId }).expect(200);
+        replacement = await snapshot();
+      });
+      expect(result.status).toBe(409);
+      expect(result.body.message).toMatch(/dispatch attempt changed/i);
+      const current = await snapshot();
+      expect(current).toEqual(replacement);
+      expect(current.attempts).toMatchObject([{ id: attempt.id, statusAtEnd: 'PENDING' }, { crewId, statusAtEnd: null }]);
+      expect(current.attempts[1].id).not.toBe(attempt.id);
+    });
+
+    it('rejects a field outcome validated before the attempt was rescheduled', async () => {
+      const jo = await newJo();
+      const path = `/job-orders/${jo}`;
+      const crewId = await crew();
+      await move(jo, { to: 'DISPATCHED', crewId }).expect(200);
+      const history = (await get(`${path}/history`)).body;
+      const [attempt] = (await get(`${path}/dispatches`)).body;
+      const future = new Date(Date.now() + 2 * DAY).toISOString();
+      let rescheduled: unknown;
+      const result = await overlap(move(jo, { to: 'PENDING', completedAt: soon() }), async () => {
+        await put(dispatcher, `${path}/dispatch`, { expectedDispatchId: attempt.id, dispatchedAt: future, crewId }).expect(200);
+        rescheduled = (await get(`${path}/dispatches`)).body;
+      });
+      expect(result.status).toBe(409);
+      expect((await get(path)).body).toMatchObject({ status: 'DISPATCHED', dispatchedAt: future, completedAt: null });
+      expect((await get(`${path}/history`)).body).toEqual(history);
+      expect((await get(`${path}/dispatches`)).body).toEqual(rescheduled);
+    });
+
     it('keeps the recorded board day after the tenant timezone changes', async () => {
       const jo = await newJo();
       const crewId = await crew();
@@ -200,6 +342,40 @@ describe('dispatch and field (Phase 3)', () => {
   });
 
   describe('monitoring board', () => {
+    it('rejects different spellings of the same dispatch ID in one sequence', async () => {
+      const jo = await newJo();
+      const dispatchedAt = new Date(Date.now() + 2 * DAY);
+      await move(jo, { to: 'DISPATCHED', dispatchedAt }).expect(200);
+      const id = '2aa05a45-7eb3-4011-85f8-e63e131618f7';
+      const row = await prisma.jobOrderDispatch.findFirstOrThrow({ where: { jobOrderId: jo } });
+      await prisma.jobOrderDispatch.update({ where: { id: row.id }, data: { id } });
+      const date = manilaDay(dispatchedAt);
+      const url = `/dispatches?date=${date}`;
+      const before = (await get(url)).body;
+      await put(dispatcher, '/dispatches/sequence', { date, dispatchIds: [id, id.toUpperCase()] }).expect(400);
+      expect((await get(url)).body).toEqual(before);
+    });
+
+    it('rolls back a paused sequence write when a dispatch moves to another day', async () => {
+      const crewId = await crew();
+      const dispatchedAt = new Date(Date.now() + 2 * DAY);
+      for (const jo of [await newJo(), await newJo()]) await move(jo, { to: 'DISPATCHED', dispatchedAt, crewId }).expect(200);
+      const date = manilaDay(dispatchedAt);
+      const board = async (day: string) => (await get(`/dispatches?date=${day}`)).body;
+      const [stay, moved] = [...await board(date)].sort((a, b) => a.id.localeCompare(b.id));
+      const future = new Date(dispatchedAt.getTime() + DAY);
+      const futureDay = manilaDay(future);
+      let before: unknown;
+      const result = await overlap(put(dispatcher, '/dispatches/sequence', { date, dispatchIds: [stay.id, moved.id] }), async () => {
+        await put(dispatcher, `/job-orders/${moved.jobOrderId}/dispatch`, { expectedDispatchId: moved.id, crewId, dispatchedAt: future }).expect(200);
+        before = [await board(date), await board(futureDay)];
+      });
+      expect(result.status).toBe(400);
+      expect(await board(date)).toMatchObject([{ id: stay.id, sequence: null }]);
+      expect(await board(futureDay)).toMatchObject([{ id: moved.id, sequence: null }]);
+      expect([await board(date), await board(futureDay)]).toEqual(before);
+    });
+
     it('orders a day by sequence and municipality group, within the tenant', async () => {
       const crewId = await crew();
       const [a, b] = [await newJo(), await newJo()];
