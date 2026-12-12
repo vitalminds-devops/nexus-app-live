@@ -6,6 +6,7 @@ import { buffer } from 'node:stream/consumers';
 import request from 'supertest';
 import { vi } from 'vitest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { ReportsWorker } from '../src/reports/reports.worker.js';
 import { bearer, createApp, createSuperAdmin, createTenant, createUser, resetDb } from './helpers.js';
 import { seedReportWorkbooks, workbookExpectations } from './report-workbook-fixture.js';
 
@@ -307,23 +308,23 @@ describe('dashboards, reports, targets (Phase 7)', () => {
       }
 
       const first = { from: '2026-11-01', to: '2026-11-01' };
+      const middle = { from: '2026-11-10', to: '2026-11-10' };
       const stockRange = { from: '2000-01-01', to: '2000-01-01' };
       const extra = await Promise.all([
         queue(admin, 'sales_agent_performance', first),
         queue(admin, 'sales_agent_performance', { ...RANGE, to: '2026-12-01' }),
-        queue(admin, 'activation_targets', first),
+        queue(admin, 'activation_targets', middle),
         queue(admin, 'stock_balances', stockRange),
       ]);
       expect((await readWorkbook(admin, extra[0], 'sales_agent_performance', 2)).rows).toEqual([
         ['2026-11', 'Own Agent', 1, 0, 0], ['2026-11', 'Peer Admin', 0, 1, 7],
       ]);
       expect((await readWorkbook(admin, extra[1], 'sales_agent_performance', 3)).rows).toEqual([
-        ...workbookExpectations.sales_agent_performance.rows, ['2026-12', 'Own Agent', 1, 0, 0],
+        ...workbookExpectations.sales_agent_performance.rows, ['2026-12', 'Own Agent', 1, 1, 5],
       ]);
-      expect((await readWorkbook(admin, extra[2], 'activation_targets', 3)).rows).toEqual([
-        ['2026-11', 'Fiber Export', 'INTERNAL', 10, 0, -10],
+      expect((await readWorkbook(admin, extra[2], 'activation_targets', 2)).rows).toEqual([
+        ['2026-11', 'Fiber Export', 'INTERNAL', 10, 1, -9],
         ['2026-11', 'Fiber Export', 'EXTERNAL_CLIENT', 4, 0, -4],
-        ['2026-11', 'wireless export', 'CONVERGE', null, 1, null],
       ]);
       const snapshot = await readWorkbook(admin, extra[3], 'stock_balances', 1);
       expect(snapshot.job.params).toEqual({});
@@ -331,6 +332,13 @@ describe('dashboards, reports, targets (Phase 7)', () => {
     }, 60_000);
 
     it('downloads a header-only workbook when no surveys match', async () => {
+      const order = await prisma.jobOrder.findFirstOrThrow({ where: { tenantId: tenantA, joNumber: 'ACT-1' } });
+      await prisma.surveyCallLog.create({
+        data: {
+          tenantId: tenantA, customerId: order.customerId, jobOrderId: order.id, createdById: adminId,
+          type: 'PIS', callStatus: 'CONTACTED', calledAt: new Date('2026-11-30T16:00:00Z'), ratings: [5, 4, 3, 2, 1, 2, 3, 4, 5],
+        },
+      });
       const job = await queue(admin, 'surveys');
       expect((await readWorkbook(admin, job, 'surveys', 0)).rows).toEqual([]);
     });
@@ -387,6 +395,83 @@ describe('dashboards, reports, targets (Phase 7)', () => {
         transaction.mockRestore();
       }
     }, 20_000);
+
+    it('leaves a reclaimed report to its current worker when the first claim goes stale', async () => {
+      const worker = app.get(ReportsWorker);
+      worker.onModuleDestroy();
+      const query = prisma.$queryRaw.bind(prisma);
+      let spy: ReturnType<typeof vi.spyOn> | undefined;
+      try {
+        const id = await queue(admin, 'sales');
+        const startedAt = new Date(Date.now() + 60_000);
+        const before = await reportFiles();
+        let reclaimed = false;
+        spy = vi.spyOn(prisma, '$queryRaw').mockImplementation((sql, ...values) => {
+          const result = query(sql, ...values);
+          if (!Array.isArray(sql) || !sql.join('').includes("SET status = 'RUNNING'")) return result;
+          return result.then(async (rows) => {
+            if (Array.isArray(rows) && rows.some((row) => row.id === id)) {
+              // Let another worker's claim take effect before the original claimant reads the job.
+              await prisma.reportJob.update({ where: { id }, data: { startedAt } });
+              reclaimed = true;
+            }
+            return rows;
+          }) as typeof result;
+        });
+        await worker.tick();
+        expect(reclaimed).toBe(true);
+        expect(await prisma.reportJob.findUniqueOrThrow({ where: { id } })).toMatchObject({
+          status: 'RUNNING', startedAt, fileId: null, rowCount: null, finishedAt: null,
+        });
+        expect(await reportFiles()).toEqual(before);
+      } finally {
+        spy?.mockRestore();
+        worker.onApplicationBootstrap();
+      }
+    });
+
+    it('preserves a report object when publication commits despite a lost acknowledgement', async () => {
+      const worker = app.get(ReportsWorker);
+      worker.onModuleDestroy();
+      const transact = prisma.$transaction.bind(prisma);
+      let announceCommit!: () => void;
+      let releaseCommit!: () => void;
+      let publication: Promise<void> | undefined;
+      let tick: Promise<void> | undefined;
+      const commitReady = new Promise<void>((resolve) => { announceCommit = resolve; });
+      const mayCommit = new Promise<void>((resolve) => { releaseCommit = resolve; });
+      const transaction = vi.spyOn(prisma, '$transaction').mockImplementationOnce((operation, options) => {
+        // Let the transaction commit independently after the worker loses its acknowledgement.
+        publication = transact(async (tx) => {
+          await operation(tx);
+          announceCommit();
+          await mayCommit;
+        }, options);
+        return commitReady.then(() => { throw new Error('Test disconnect during report commit'); });
+      });
+      try {
+        const id = await queue(admin, 'sales');
+        tick = worker.tick();
+        await vi.waitFor(async () => {
+          const [waiting] = await prisma.$queryRaw<{ blocked: boolean }[]>`
+            SELECT EXISTS (
+              SELECT 1 FROM pg_stat_activity
+              WHERE pid <> pg_backend_pid() AND query LIKE '%report_jobs%'
+                AND cardinality(pg_blocking_pids(pid)) > 0
+            ) AS blocked`;
+          expect(waiting.blocked).toBe(true);
+        }, { timeout: 5_000, interval: 50 });
+        releaseCommit();
+        await tick;
+        await publication;
+        await readWorkbook(admin, id, 'sales', 2);
+      } finally {
+        releaseCommit();
+        await Promise.allSettled([tick, publication]);
+        transaction.mockRestore();
+        worker.onApplicationBootstrap();
+      }
+    }, 15_000);
 
     it('limits a completed download to the requester with current scope', async () => {
       const all = await readWorkbook(admin, await queue(admin, 'sales'), 'sales', 2);

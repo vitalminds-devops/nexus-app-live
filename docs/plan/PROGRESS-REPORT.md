@@ -51,6 +51,10 @@ Collections commits IBAS source metadata and evidence edits under the day lock. 
 
 **Finance launch acceptance is pending.** Confirm the launch configuration and whether IBAS CSV import is in scope. Have the intended staff rehearse a payment and daily sign-off in staging. Record Finance acceptance and the evidence-retention decision in the cutover checklist. [Collections cutover](COLLECTIONS-CUTOVER.md#finance-launch-acceptance)
 
+### Phase 7 reporting follow-up
+
+The API tests read all 15 generated XLSX workbooks and check file cleanup after a worker failure. Chromium checks the persisted failed state and target editing roles. The Phase 7 Compose rehearsal exercises representative private exports and dashboard totals from a clean synthetic tenant. Launch acceptance remains open for the selected reports and dashboards, role restrictions, target values, and staging workbook comparisons. [Phase 7 plan](../superpowers/plans/2026-12-12-phase-7-reporting.md) · [Reporting launch acceptance](REPORTING-CUTOVER.md#launch-acceptance-record)
+
 ## What happens next
 
 | Order | Work | What to verify before moving on |

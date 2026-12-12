@@ -15,7 +15,7 @@ const barangayCode = "1705205001";
 await request("PATCH", `/tenants/${tenant.id}`, 200, { token: root, body: { serviceArea: [provinceCode] } });
 const staff = (role, name) => createStaff(root, role, tenant.id, `phase7-${name}`);
 const { token: admin } = await staff("ADMIN", "admin");
-const { token: support } = await staff("SALES_SUPPORT", "support");
+const { token: support, user: salesSupport } = await staff("SALES_SUPPORT", "support");
 const { token: agent, user: salesAgent } = await staff("SALES_AGENT", "agent");
 const { token: dispatch } = await staff("DISPATCH", "dispatch");
 const { token: bc } = await staff("BC_OFFICER", "care");
@@ -23,14 +23,14 @@ const { user: technician } = await staff("TECHNICIAN", "tech");
 const { token: outsider } = await createStaff(root, "ADMIN", other.id, "phase7-outsider");
 
 const plan = await post(admin, "/plans", { family: "Fiber", name: "Rehearsal Fiber", points: 5 });
-const source = await post(admin, "/sales-sources", { name: "Rehearsal referral", roles: ["SALES_AGENT", "ADMIN"] });
+const source = await post(admin, "/sales-sources", { name: "Rehearsal referral", roles: ["SALES_AGENT", "SALES_SUPPORT"] });
 const address = { provinceCode, cityCode, barangayCode, street: "1 Rehearsal Street" };
 const serviceAddress = {
   serviceProvinceCode: provinceCode, serviceCityCode: cityCode, serviceBarangayCode: barangayCode, serviceStreet: address.street,
 };
 const makeCustomer = (token, name) => post(token, "/customers", { firstName: "Sample", lastName: name, ...address });
 const customer = await makeCustomer(agent, "Activated");
-const peerCustomer = await makeCustomer(admin, "Pending");
+const peerCustomer = await makeCustomer(support, "Pending");
 const manilaDay = (timestamp) => new Date(new Date(timestamp).getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
 const closeDay = manilaDay(new Date());
 async function closeDeal(token, customerId, minute) {
@@ -44,7 +44,8 @@ async function closeDeal(token, customerId, minute) {
   return jobOrder;
 }
 const own = await closeDeal(agent, customer.id, "00");
-const peer = await closeDeal(admin, peerCustomer.id, "01");
+const peer = await closeDeal(support, peerCustomer.id, "01");
+assert.equal(peer.agentId, salesSupport.id);
 const orderPath = `/job-orders/${own.id}`;
 const move = (token, to, body = {}) => json("POST", `${orderPath}/transitions`, 200, { token, body: { to, ...body } });
 await move(support, "FOR_VALIDATION");
@@ -117,13 +118,15 @@ console.log("Persisted Manila-day Sales, Dispatch and Business Center totals, ta
 
 async function complete({ id, type }) {
   const deadline = Date.now() + 25_000;
+  let status = "QUEUED";
   while (Date.now() < deadline) {
     const job = await get(admin, `/reports/${id}`);
-    assert.notEqual(job.status, "FAILED", `${type} worker failed: ${job.error}`);
-    if (job.status === "DONE") return job;
-    await delay(250);
+    status = job.status;
+    assert.notEqual(status, "FAILED", `${type} worker failed: ${job.error}`);
+    if (status === "DONE") return job;
+    await delay(1000);
   }
-  assert.fail(`Timed out waiting for ${type}`);
+  assert.fail(`${type} did not finish before the deadline (last status ${status})`);
 }
 
 async function download(job) {

@@ -1,6 +1,7 @@
 import { randomUUIDv7 } from 'node:crypto';
 import type { LogOptionKind, Prisma } from '../src/generated/prisma/client.js';
 import type { PrismaService } from '../src/prisma/prisma.service.js';
+import { createUser } from './helpers.js';
 
 const first = new Date('2026-10-31T16:00:00Z');
 const before = new Date('2026-10-31T15:59:00Z');
@@ -34,19 +35,26 @@ export async function seedReportWorkbooks(prisma: PrismaService, tenantId: strin
   await order('ACT-ONLY', {
     agentId: adminId, closedDealAt: before, activatedAt: first, status: 'ACTIVATED', source: 'CONVERGE', planId: radio.id, serviceCity: 'El Nido',
   });
-  await order('DEC', { joAt: after, closedDealAt: after });
+  await order('DEC', { joAt: after, closedDealAt: after, activatedAt: after, status: 'ACTIVATED' });
   await order('OCT', { closedDealAt: before });
+  await order('CANCELLED', { status: 'CANCELLED', activatedAt: mid });
   await order('DELETED', { joAt: mid, closedDealAt: mid, activatedAt: mid, status: 'ACTIVATED', deletedAt: mid });
   await prisma.activationTarget.createMany({ data: [
     { ...stamp, planFamily: fiber.family, month: new Date('2026-11-01'), source: 'INTERNAL', target: 10 },
     { ...stamp, planFamily: fiber.family, month: new Date('2026-11-01'), source: 'EXTERNAL_CLIENT', target: 4 },
   ] });
 
-  const crew = await prisma.crew.create({ data: { ...stamp, name: `${tag} Crew`, leaderId: agentId } });
-  const dispatch = { ...stamp, crewId: crew.id, leaderId: agentId, municipalityGroup: 'North' };
+  async function makeCrew(name: string, lastName: string) {
+    const user = await createUser(prisma, { tenantId, role: 'TECHNICIAN' });
+    const leader = await prisma.user.update({ where: { id: user.id }, data: { firstName: tag, lastName } });
+    const crew = await prisma.crew.create({ data: { ...stamp, name: `${tag} ${name}`, leaderId: leader.id } });
+    return { ...stamp, crewId: crew.id, leaderId: leader.id, municipalityGroup: 'North' };
+  }
+  const dispatch = await makeCrew('Crew', 'Lead');
+  const secondCrew = await makeCrew('Second Crew', 'Second Lead');
   await prisma.jobOrderDispatch.createMany({ data: [
     { ...dispatch, jobOrderId: own.id, dispatchDate: new Date('2026-11-01'), dispatchedAt: before, sequence: 1 },
-    { ...dispatch, jobOrderId: peer.id, dispatchDate: new Date('2026-11-01'), dispatchedAt: first, sequence: 2, statusAtEnd: 'ACTIVATED', endedAt: mid },
+    { ...secondCrew, jobOrderId: peer.id, dispatchDate: new Date('2026-11-01'), dispatchedAt: first, sequence: 2, statusAtEnd: 'ACTIVATED', endedAt: mid },
     { ...dispatch, jobOrderId: own.id, dispatchDate: new Date('2026-12-01'), dispatchedAt: last, sequence: 1 },
   ] });
   const pulled = await order('PULL', { type: 'MODEM_PULL_OUT', status: 'RESOLVED' });
@@ -71,15 +79,18 @@ export async function seedReportWorkbooks(prisma: PrismaService, tenantId: strin
     { ...communication, startedAt: after, remarks: 'Next month' },
   ] });
   const call = { ...agentStamp, customerId };
+  const caller = await createUser(prisma, { tenantId, role: 'BC_OFFICER' });
+  await prisma.user.update({ where: { id: caller.id }, data: { firstName: tag, lastName: 'Caller' } });
   await prisma.outboundCallLog.createMany({ data: [
     { ...call, callType: 'ADS', callStatus: 'CONTACTED', calledAt: first, remarks: 'Reached' },
-    { ...call, createdById: adminId, callType: 'PDS', callStatus: 'BUSY_TONE', calledAt: last, remarks: 'Try later' },
+    { ...call, createdById: caller.id, callType: 'PDS', callStatus: 'BUSY_TONE', calledAt: last, remarks: 'Try later' },
     { ...call, callType: 'PDS', callStatus: 'CBR', calledAt: after },
   ] });
   await prisma.surveyCallLog.createMany({ data: [
     { ...call, jobOrderId: own.id, type: 'PIS', callStatus: 'CONTACTED', calledAt: first,
       ratings: [5, 4, 3, 2, 1, 2, 3, 4, 1], clientRemarks: 'Clear instructions', remarks: 'Complete' },
-    { ...call, createdById: adminId, jobOrderId: peer.id, type: 'PRS', callStatus: 'CBR', calledAt: last, ratings: [], remarks: 'Call back' },
+    { ...call, createdById: caller.id, jobOrderId: peer.id, type: 'PRS', callStatus: 'CBR', calledAt: last, ratings: [], remarks: 'Call back' },
+    { ...call, jobOrderId: own.id, type: 'PRS', callStatus: 'CBR', calledAt: after, ratings: [], remarks: 'Outside range' },
   ] });
   await prisma.customerExperienceLog.create({ data: { ...call, categoryId: category.id, occurredAt: mid } });
   await prisma.inquiry.createMany({ data: [
@@ -152,6 +163,7 @@ const middle = '2026-11-10 10:00';
 const end = '2026-11-30 23:59';
 const own = 'Own Agent';
 const peer = 'Peer Admin';
+const caller = 'Local Caller';
 const subscriber = 'Local Subscriber';
 const account = 'Local-1001';
 const fiber = 'Fiber Export';
@@ -201,8 +213,8 @@ export const workbookExpectations = {
     sheet: 'Dispatch results',
     headers: 'Dispatch day|Seq.|JO number|Type|Crew|Leader|Municipality group|Result|Ended',
     rows: [
-      ['2026-11-01', 1, 'Local-OWN', 'ACTIVATION', 'Local Crew', own, 'North', 'OPEN', null],
-      ['2026-11-01', 2, 'Local-PEER', 'ACTIVATION', 'Local Crew', own, 'North', 'ACTIVATED', middle],
+      ['2026-11-01', 1, 'Local-OWN', 'ACTIVATION', 'Local Crew', 'Local Lead', 'North', 'OPEN', null],
+      ['2026-11-01', 2, 'Local-PEER', 'ACTIVATION', 'Local Second Crew', 'Local Second Lead', 'North', 'ACTIVATED', middle],
     ],
   },
   modem_pull_outs: {
@@ -224,20 +236,20 @@ export const workbookExpectations = {
   outbound_calls: {
     sheet: 'ADS - PDS call-outs',
     headers: 'Called|Call type|Customer|Account no.|Outcome|Remarks|Called by',
-    rows: [[start, 'ADS', subscriber, account, 'CONTACTED', 'Reached', own], [end, 'PDS', subscriber, account, 'BUSY_TONE', 'Try later', peer]],
+    rows: [[start, 'ADS', subscriber, account, 'CONTACTED', 'Reached', own], [end, 'PDS', subscriber, account, 'BUSY_TONE', 'Try later', caller]],
   },
   surveys: {
     sheet: 'Survey call logs',
     headers: 'Called|Type|JO number|Customer|Outcome|Rating 1|Rating 2|Rating 3|Rating 4|Rating 5|Rating 6|Rating 7|Rating 8|Rating 9|Client remarks|Remarks|Called by',
     rows: [
       [start, 'PIS', 'Local-OWN', subscriber, 'CONTACTED', 5, 4, 3, 2, 1, 2, 3, 4, 1, 'Clear instructions', 'Complete', own],
-      [end, 'PRS', 'Local-PEER', subscriber, 'CBR', null, null, null, null, null, null, null, null, null, null, 'Call back', peer],
+      [end, 'PRS', 'Local-PEER', subscriber, 'CBR', null, null, null, null, null, null, null, null, null, null, 'Call back', caller],
     ],
   },
   bc_productivity: {
     sheet: 'Business center productivity',
     headers: 'User|Communication logs|Call-outs|Surveys|CX logs|Inquiries|Total',
-    rows: [[own, 2, 1, 1, 1, 1, 2 + 1 + 1 + 1 + 1], [peer, 0, 1, 1, 0, 1, 1 + 1 + 1]],
+    rows: [[own, 2, 1, 1, 1, 1, 2 + 1 + 1 + 1 + 1], [caller, 0, 1, 1, 0, 0, 1 + 1], [peer, 0, 0, 0, 0, 1, 1]],
   },
   payments: {
     sheet: 'Payments',

@@ -12,6 +12,7 @@ const POLL_MS = 2000;
 export const MAX_ROWS = 200_000;
 /** A RUNNING job older than this belonged to a process that died; it is queued again. */
 const STALE_MINUTES = 15;
+type ClaimedReport = { id: string; startedAt: Date };
 
 /**
  * Builds queued reports outside the request (Inventory P3-8: 2 GB synchronous exports). Jobs are claimed with
@@ -44,8 +45,8 @@ export class ReportsWorker implements OnApplicationBootstrap, OnModuleDestroy {
       await this.prisma.$executeRaw`
         UPDATE report_jobs SET status = 'QUEUED', started_at = NULL
         WHERE status = 'RUNNING' AND started_at < now() - make_interval(mins => ${STALE_MINUTES})`;
-      let id: string | undefined;
-      while ((id = await this.claim())) await this.run(id);
+      let claim: ClaimedReport | undefined;
+      while ((claim = await this.claim())) await this.run(claim);
     } catch (e) {
       this.logger.error(e);
     } finally {
@@ -53,17 +54,18 @@ export class ReportsWorker implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
-  private async claim() {
-    const [job] = await this.prisma.$queryRaw<{ id: string }[]>`
+  private async claim(): Promise<ClaimedReport | undefined> {
+    const [claim] = await this.prisma.$queryRaw<ClaimedReport[]>`
       UPDATE report_jobs SET status = 'RUNNING', started_at = now()
       WHERE id = (SELECT id FROM report_jobs WHERE status = 'QUEUED' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED)
-      RETURNING id`;
-    return job?.id;
+      RETURNING id, started_at AS "startedAt"`;
+    return claim;
   }
 
-  private async run(id: string) {
-    const job = await this.prisma.reportJob.findUniqueOrThrow({ where: { id }, include: { tenant: true } });
-    const claim = { id, status: 'RUNNING', startedAt: job.startedAt } as const;
+  private async run({ id, startedAt }: ClaimedReport) {
+    const claim = { id, status: 'RUNNING', startedAt } as const;
+    const job = await this.prisma.reportJob.findUnique({ where: claim, include: { tenant: true } });
+    if (!job) return;
     const fileId = randomUUIDv7();
     let pendingFile: ReturnType<FilesService['storeBytes']> | undefined;
     try {
@@ -89,6 +91,8 @@ export class ReportsWorker implements OnApplicationBootstrap, OnModuleDestroy {
     } catch (e) {
       if (pendingFile) {
         await Promise.allSettled([pendingFile]);
+        // A failed commit acknowledgement can arrive while the report update still holds its row lock.
+        await this.prisma.$queryRaw`SELECT id FROM report_jobs WHERE id = ${id}::uuid FOR UPDATE`;
         await this.files.discardUnpublished(job.tenantId, [fileId], AbortSignal.timeout(5_000)).catch(() => {
           this.logger.warn(`Unable to discard unpublished report file ${job.tenantId}/${fileId}`);
         });
