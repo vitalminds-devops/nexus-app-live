@@ -759,6 +759,7 @@ model Lead {
   remarks         String?
   jobOrderId      String?    @unique @map("job_order_id") @db.Uuid
   prospectSubmissionId String? @map("prospect_submission_id") @db.Uuid
+  prospectIntentHash String? @map("prospect_intent_hash")
   createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   createdById     String     @map("created_by") @db.Uuid

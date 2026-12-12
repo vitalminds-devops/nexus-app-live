@@ -76,6 +76,64 @@ test("a quick-add retry recovers a committed lead after a rejected save and a lo
   expect(await leads.json()).toEqual([expect.objectContaining({ id: committed!.id })]);
 });
 
+test("a changed quick-add can recover the original and explicitly start a distinct submission", async ({ browser }) => {
+  await resetAndSeed();
+  const sales = await signIn(browser, "sales");
+  await sales.goto(leadPath);
+  await sales.getByRole("button", { name: "New lead" }).click();
+  const dialog = sales.getByRole("dialog", { name: "New lead" });
+  await dialog.getByRole("button", { name: /Add a new prospect/ }).click();
+  await dialog.getByLabel("First name").fill("Rae");
+  await dialog.getByLabel("Last name").fill("Conflictcheck");
+  const save = dialog.getByRole("button", { name: "Save", exact: true });
+  const ids: string[] = [];
+  let authorization: string | null = null;
+  let original: { id: string; customerId: string } | undefined;
+  await sales.route("**/leads/prospect", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    authorization = await route.request().headerValue("authorization");
+    ids.push(route.request().postDataJSON().submissionId);
+    if (ids.length !== 1) return route.continue();
+    const response = await route.fetch();
+    expect(response.status()).toBe(201);
+    original = await response.json();
+    await route.abort("failed");
+  });
+
+  await save.click();
+  await expect(dialog.getByText("Could not save the lead")).toBeVisible();
+  await dialog.getByLabel("First name").fill("Tess");
+  await save.click();
+  await expect(dialog.getByText(/The original submission has already been saved/)).toBeVisible();
+  await expect(save).toBeDisabled();
+  await expect(rowFor(sales, "Tess Conflictcheck")).toHaveCount(0);
+  expect(ids).toEqual([ids[0], ids[0]]);
+
+  await dialog.getByRole("button", { name: "Recover original submission" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("Original saved prospect: Rae Conflictcheck");
+  await expect(dialog.getByLabel("First name")).toHaveValue("Tess");
+  await dialog.getByRole("button", { name: "Start distinct submission" }).click();
+  expect(ids).toHaveLength(2);
+  await save.click();
+  await expect(dialog).toBeHidden();
+  expect(ids).toHaveLength(3);
+  expect(ids[2]).not.toBe(ids[0]);
+
+  const headers = { Authorization: authorization! };
+  const customers = await sales.request.get(`${API}/customers?q=Conflictcheck`, { headers });
+  const leads = await sales.request.get(`${API}/leads`, { headers });
+  expect(customers.ok() && leads.ok()).toBe(true);
+  const savedCustomers = await customers.json();
+  expect(savedCustomers).toEqual([
+    expect.objectContaining({ firstName: "Tess" }),
+    expect.objectContaining({ id: original!.customerId, firstName: "Rae" }),
+  ]);
+  expect(await leads.json()).toEqual([
+    expect.objectContaining({ customerId: savedCustomers[0].id, prospectSubmissionId: ids[2] }),
+    expect.objectContaining({ id: original!.id, customerId: original!.customerId, prospectSubmissionId: ids[0] }),
+  ]);
+});
+
 test("dismissing a quick-add after a lost response shows the saved lead without a reload", async ({ browser }) => {
   await resetAndSeed();
   const sales = await signIn(browser, "sales");
