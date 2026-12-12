@@ -1,6 +1,6 @@
 import { EWT_RATES, type EwtRate } from '@nexus/shared';
 import { Type } from 'class-transformer';
-import { IsDate, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, MaxLength, Min, MinLength } from 'class-validator';
+import { IsDate, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, MaxLength, Min, MinLength } from 'class-validator';
 import { OmitOnly } from '../common/validation.js';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -42,7 +42,7 @@ export class ListPaymentsQuery extends TenantQuery {
 
 export class DayParam {
   /** Business day, YYYY-MM-DD in the tenant timezone. */
-  @Matches(DAY) date!: string;
+  @Matches(DAY) @IsDateString({ strict: true }) date!: string;
 }
 
 export class DayFileParam extends DayParam {
@@ -56,11 +56,11 @@ export class SaveDailyDto {
 
 export class ImportIbasDto {
   /** The collection day the rows count toward. */
-  @Matches(DAY) collectedOn!: string;
+  @Matches(DAY) @IsDateString({ strict: true }) collectedOn!: string;
 }
 
 export class ListIbasRowsQuery extends TenantQuery {
-  @Matches(DAY) collectedOn!: string;
+  @Matches(DAY) @IsDateString({ strict: true }) collectedOn!: string;
   @IsOptional() @IsUUID() after?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) limit?: number;
 }

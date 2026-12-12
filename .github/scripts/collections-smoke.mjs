@@ -36,11 +36,12 @@ const customer = await json("POST", "/customers", 201, {
 const date = "2026-11-20";
 const dayUrl = `/collection-days/${date}`;
 const receipt = "PHASE6-OR";
+const paymentInput = {
+  customerId: customer.id, collectedAt: `${date}T02:00:00Z`, orNumber: receipt, amount: "1120.00",
+  ewtRate: 2, paymentTypeId: check.id, bankId: bank.id, ibasCodeId: code.id,
+};
 const payment = await json("POST", "/payments", 201, {
-  token: bc, body: {
-    customerId: customer.id, collectedAt: `${date}T02:00:00Z`, orNumber: receipt, amount: "1120.00",
-    ewtRate: 2, paymentTypeId: check.id, bankId: bank.id, ibasCodeId: code.id,
-  },
+  token: bc, body: paymentInput,
 });
 assert.equal(payment.collectorId, verifier.id);
 assert.equal(Number(payment.netAmount), 1100);
@@ -134,10 +135,26 @@ function objectIds() {
 
 const objects = objectIds();
 assert.deepEqual(objects, [first.fileId, retry.fileId, file.id].sort());
+const nextDay = "2026-11-21";
+const nextDayUrl = `/collection-days/${nextDay}`;
+const nextPayment = await json("POST", "/payments", 201, {
+  token: bc, body: { ...paymentInput, orNumber: "PHASE6-SECOND-OR", collectedAt: `${nextDay}T02:00:00Z` },
+});
+const nextBefore = await get(nextDayUrl);
+const paymentsBefore = await get("/payments");
+assert.equal(Number(nextBefore.systemTotal), 1100);
+await request("POST", "/payments", 409, { token: bc, body: { ...paymentInput, orNumber: "PHASE6-REFUSED-OR" } });
+await request("PATCH", `/payments/${payment.id}`, 409, { token: bc, body: { amount: "2240.00" } });
+await request("PATCH", `/payments/${payment.id}`, 409, { token: bc, body: { collectedAt: `${nextDay}T02:00:00Z` } });
+await request("PATCH", `/payments/${nextPayment.id}`, 409, { token: bc, body: { collectedAt: paymentInput.collectedAt } });
+await request("DELETE", `/payments/${payment.id}`, 409, { token: admin });
 await request("POST", `${dayUrl}/files`, 409, { token: bc, body: evidenceUpload() });
 await request("DELETE", evidenceUrl, 409, { token: bc });
 await request("POST", "/ibas-imports", 409, { token: bc, body: ibasUpload(csv.replace(receipt, "PHASE6-REFUSED")) });
-assert.deepEqual(await snapshot(), approved);
+const after = await snapshot();
+assert.deepEqual(after.payments, paymentsBefore);
+assert.deepEqual({ ...after, payments: after.payments.filter(({ id }) => id !== nextPayment.id) }, approved);
+assert.deepEqual(await get(nextDayUrl), nextBefore);
 assert.deepEqual(objectIds(), objects);
 await checkDownload(sourceUrl, /^text\/csv/, Buffer.from(csv));
 await checkDownload(evidenceUrl, /^application\/pdf/, pdf);

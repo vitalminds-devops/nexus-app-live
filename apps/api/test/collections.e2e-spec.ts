@@ -91,7 +91,7 @@ describe('collections (Phase 6)', () => {
     return writers[0].pid;
   }
 
-  async function waitForBlockedQuery(blocker: number, statement: string, requestFinished: () => boolean) {
+  async function observesBlockedQuery(blocker: number, statement: string, requestFinished: () => boolean) {
     const deadline = Date.now() + 3_000;
     while (!requestFinished() && Date.now() < deadline) {
       const [{ blocked }] = await prisma.$queryRaw<{ blocked: boolean }[]>`
@@ -100,10 +100,51 @@ describe('collections (Phase 6)', () => {
           WHERE datname = current_database() AND pid <> pg_backend_pid()
             AND query LIKE ${statement} AND ${blocker}::int = ANY(pg_blocking_pids(pid))
         ) AS blocked`;
-      if (blocked) return;
+      if (blocked) return true;
       await delay(20);
     }
+    if (requestFinished()) return false;
     throw new Error('Expected the concurrent request to wait on the day lock');
+  }
+
+  function pauseNextTransaction({ loseAcknowledgement = false, before = false } = {}) {
+    let markReady!: (pid: number) => void;
+    let resume!: () => void;
+    const ready = new Promise<number>((resolve) => { markReady = resolve; });
+    const release = new Promise<void>((resolve) => { resume = resolve; });
+    const transact = prisma.$transaction.bind(prisma);
+    let publishing: Promise<unknown> | undefined;
+    const spy = vi.spyOn(prisma, '$transaction').mockImplementationOnce((operation, options) => {
+      if (before) {
+        markReady(0);
+        return release.then(() => transact(operation, options));
+      }
+      publishing = transact(async (tx) => {
+        const [{ pid }] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+        const result = await operation(tx);
+        markReady(pid);
+        await release;
+        return result;
+      }, options);
+      if (!loseAcknowledgement) return publishing;
+      return Promise.race([
+        publishing,
+        ready.then(() => { throw new Error('Test disconnect during Collections commit'); }),
+      ]);
+    });
+    return {
+      ready,
+      resume,
+      async finish() {
+        resume();
+        await Promise.allSettled([publishing]);
+        spy.mockRestore();
+      },
+    };
+  }
+
+  function waitForPause(pause: ReturnType<typeof pauseNextTransaction>, response: PromiseLike<unknown>) {
+    return Promise.race([pause.ready, response.then(() => { throw new Error('Request ended before transaction barrier'); })]);
   }
 
   beforeEach(async () => {
@@ -130,6 +171,103 @@ describe('collections (Phase 6)', () => {
   });
 
   describe('payments', () => {
+    it('serializes the first payment with first summary creation and approval', async () => {
+      const pause = pauseNextTransaction();
+      const creating = pay(bc.auth).then((response) => response);
+      let saving: typeof creating | undefined;
+      let saved = false;
+      let earlyApproval: { systemTotal: string } | undefined;
+      try {
+        const blocker = await waitForPause(pause, creating);
+        saving = saveDay().then((response) => {
+          saved = true;
+          return response;
+        });
+        if (!await observesBlockedQuery(blocker, '%pg_advisory_xact_lock%', () => saved)) {
+          expect((await saving).status).toBe(200);
+          await post(bc.auth, `${DAY_URL}/verify`).expect(200);
+          earlyApproval = (await post(admin, `${DAY_URL}/approve`).expect(200)).body;
+        }
+      } finally {
+        await pause.finish();
+        await Promise.allSettled([creating, saving]);
+      }
+      expect((await creating).status).toBe(201);
+      expect((await saving!).status).toBe(200);
+      if (earlyApproval) expect((await day()).systemTotal).toBe(earlyApproval.systemTotal);
+      await post(bc.auth, `${DAY_URL}/verify`).expect(200);
+      await post(admin, `${DAY_URL}/approve`).expect(200);
+      expect(Number((await day()).systemTotal)).toBe(1120);
+      const approved = await day();
+      await pay(bc.auth).expect(409);
+      expect(await day()).toEqual(approved);
+      expect(await prisma.payment.count({ where: { tenantId: tenantA } })).toBe(1);
+    }, 12_000);
+
+    it.each(['edit', 'delete'])('refuses a stale %s after a payment moves to an approved day', async (mutation) => {
+      const destination = '/collection-days/2026-11-21';
+      const { id } = (await pay(bc.auth).expect(201)).body;
+      const url = `/payments/${id}`;
+      const pause = pauseNextTransaction({ before: true });
+      const mutating = (mutation === 'edit'
+        ? http().patch(url).set('Authorization', admin).send({ amount: '560' })
+        : http().delete(url).set('Authorization', admin)).then((response) => response);
+      try {
+        await waitForPause(pause, mutating);
+        await http().patch(url).set('Authorization', admin).send({ collectedAt: '2026-11-20T16:00:00Z' }).expect(200);
+        await http().put(destination).set('Authorization', bc.auth).send({ manualTotal: '1120' }).expect(200);
+        const evidence = (await http().post(`${destination}/files`).set('Authorization', bc.auth).attach('file', PNG, 'moved.png').expect(201)).body;
+        await post(bc.auth, `${destination}/verify`).expect(200);
+        await post(admin, `${destination}/approve`).expect(200);
+        const before = {
+          payment: await prisma.payment.findUniqueOrThrow({ where: { id } }),
+          source: await day(),
+          destination: (await get(admin, destination).expect(200)).body,
+          files: await filesSnapshot(),
+        };
+        pause.resume();
+        const status = (await mutating).status;
+        expect({
+          payment: await prisma.payment.findUniqueOrThrow({ where: { id } }),
+          source: await day(),
+          destination: (await get(admin, destination).expect(200)).body,
+          files: await filesSnapshot(),
+        }).toEqual(before);
+        expect(status).toBe(409);
+        expect(Number(before.source.systemTotal)).toBe(0);
+        expect(Number(before.destination.systemTotal)).toBe(1120);
+        expect((await get(admin, `${destination}/files/${evidence.id}`).expect(200)).body).toEqual(PNG);
+      } finally {
+        await pause.finish();
+        await Promise.allSettled([mutating]);
+      }
+    }, 15_000);
+
+    it('derives net from the current amount and rate across concurrent edits', async () => {
+      const { id } = (await pay(bc.auth).expect(201)).body;
+      const edit = (body: object) => http().patch(`/payments/${id}`).set('Authorization', admin).send(body);
+      const pause = pauseNextTransaction();
+      const amount = edit({ amount: '560' }).then((response) => response);
+      let rate: typeof amount | undefined;
+      let finished = false;
+      try {
+        const blocker = await waitForPause(pause, amount);
+        rate = edit({ ewtRate: 7 }).then((response) => {
+          finished = true;
+          return response;
+        });
+        expect(await observesBlockedQuery(blocker, '%payments%', () => finished)).toBe(true);
+      } finally {
+        await pause.finish();
+        await Promise.allSettled([amount, rate]);
+      }
+      expect((await amount).status).toBe(200);
+      expect((await rate!).status).toBe(200);
+      const payment = await prisma.payment.findUniqueOrThrow({ where: { id } });
+      expect([Number(payment.amount), payment.ewtRate, Number(payment.netAmount)]).toEqual([560, 7, 525]);
+      expect(Number((await day()).systemTotal)).toBe(525);
+    }, 12_000);
+
     it('uses Collections permissions for payment options and scopes platform reads to the selected tenant', async () => {
       await option({ kind: 'CHANNEL', name: 'Phone' });
       await http().put('/role-restrictions').set('Authorization', admin)
@@ -261,7 +399,7 @@ describe('collections (Phase 6)', () => {
           saved = true;
           return response;
         });
-        await waitForBlockedQuery(blocker, '%pg_advisory_xact_lock%', () => saved);
+        expect(await observesBlockedQuery(blocker, '%pg_advisory_xact_lock%', () => saved)).toBe(true);
       } finally {
         pause.resume();
         await Promise.allSettled([importing, saving]);
@@ -275,7 +413,92 @@ describe('collections (Phase 6)', () => {
     }, 12_000);
   });
 
+  describe('upload transaction outcomes', () => {
+    it.each(['IBAS source', 'daily evidence'])('keeps committed %s bytes after losing the commit acknowledgement', async (kind) => {
+      const importing = kind === 'IBAS source';
+      const bytes = importing ? Buffer.from(IBAS_CSV) : PNG;
+      const pause = pauseNextTransaction({ loseAcknowledgement: true });
+      let responseFinished = false;
+      const uploading = (importing ? importCsv(bc.auth, IBAS_CSV) : attach()).then((response) => {
+        responseFinished = true;
+        return response;
+      });
+      try {
+        const blocker = await waitForPause(pause, uploading);
+        const cleanupWaited = await observesBlockedQuery(blocker, '%pg_advisory_xact_lock%', () => responseFinished);
+        pause.resume();
+        expect((await uploading).status).toBe(500);
+        await pause.finish();
+
+        const snapshot = await filesSnapshot();
+        expect(snapshot.metadata).toHaveLength(1);
+        const [file] = snapshot.metadata;
+        expect(file).toMatchObject({
+          tenantId: tenantA, kind: importing ? 'IBAS_EXPORT' : 'COLLECTION_EVIDENCE',
+          ownerType: importing ? 'IBAS_IMPORT' : 'DAILY_COLLECTION', deletedAt: null,
+        });
+        let url: string;
+        if (importing) {
+          const receipt = await prisma.ibasImport.findUniqueOrThrow({ where: { id: file.ownerId } });
+          expect(receipt).toMatchObject({ tenantId: tenantA, fileId: file.id, rowCount: 2, skippedCount: 0 });
+          expect(await prisma.ibasAuditRow.count({ where: { tenantId: tenantA, importId: receipt.id } })).toBe(2);
+          url = `/ibas-imports/${receipt.id}/file`;
+        } else {
+          const saved = await day();
+          expect(saved.summary.id).toBe(file.ownerId);
+          expect(saved.files).toMatchObject([{ id: file.id }]);
+          url = `${DAY_URL}/files/${file.id}`;
+        }
+        expect(snapshot.objects).toEqual([[file.storageKey, bytes]]);
+        const download = await get(viewer, url).expect(200);
+        expect(importing ? Buffer.from(download.text) : download.body).toEqual(bytes);
+        await http().put(DAY_URL).set('Authorization', adminB).send({ manualTotal: '0' }).expect(200);
+        await get(adminB, `${url}?tenantId=${tenantA}`).expect(404);
+        expect(cleanupWaited).toBe(true);
+      } finally {
+        await pause.finish();
+        await Promise.allSettled([uploading]);
+      }
+    }, 15_000);
+
+    it('removes unpublished evidence bytes after a genuine rollback', async () => {
+      await attach().expect(201);
+      await post(bc.auth, `${DAY_URL}/verify`).expect(200);
+      const before = { day: await day(), files: await filesSnapshot() };
+      const transact = prisma.$transaction.bind(prisma);
+      const spy = vi.spyOn(prisma, '$transaction').mockImplementationOnce((operation, options) =>
+        transact(async (tx) => {
+          await operation(tx);
+          throw new Error('Test rollback after evidence metadata and bytes were written');
+        }, options),
+      );
+      try {
+        await attach('rolled-back.png').expect(500);
+        expect({ day: await day(), files: await filesSnapshot() }).toEqual(before);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
+
   describe('daily reconciliation', () => {
+    it('refuses a nonexistent date that would resolve to a different day for sign-off', async () => {
+      const december = '/collection-days/2026-12-01';
+      const alias = '/collection-days/2026-11-31';
+      await http().put(december).set('Authorization', bc.auth).send({ manualTotal: '0' }).expect(200);
+      await post(bc.auth, `${december}/verify`).expect(200);
+      const before = (await get(admin, december).expect(200)).body;
+      const attempted = await post(admin, `${alias}/approve`);
+      expect((await get(admin, december).expect(200)).body).toEqual(before);
+      expect(attempted.status).toBe(400);
+      await post(admin, `${december}/approve`).expect(200);
+      await post(admin, `${alias}/reopen`).expect(400);
+      await importCsv(bc.auth, IBAS_CSV, '2026-11-31').expect(400);
+      await get(admin, '/ibas-rows?collectedOn=2026-11-31').expect(400);
+      expect((await get(admin, december).expect(200)).body.summary.approvedById).toBe(adminId);
+      expect(await prisma.ibasImport.count({ where: { tenantId: tenantA } })).toBe(0);
+    });
+
     it('shows the three totals', async () => {
       await pay(bc.auth, { ewtRate: 2 }).expect(201);
       await pay(bc.auth, { collectedAt: '2026-11-20T17:00:00Z' }).expect(201); // 01:00 on the 21st in Manila
@@ -374,7 +597,7 @@ describe('collections (Phase 6)', () => {
           verified = true;
           return response;
         });
-        await waitForBlockedQuery(blocker, '%UPDATE%"daily_collection_summaries"%', () => verified);
+        expect(await observesBlockedQuery(blocker, '%pg_advisory_xact_lock%', () => verified)).toBe(true);
       } finally {
         pause.resume();
         await Promise.allSettled([attaching, verifying]);

@@ -1,6 +1,6 @@
 # Nexus progress report
 
-**Status as of 12 December 2026**
+**Status as of 5 April 2027**
 
 ## Executive summary
 
@@ -53,7 +53,9 @@ BC officers can record an installed unit in **Business center → Recoveries**. 
 
 ### Phase 6 follow-up
 
-Collections commits IBAS source metadata and evidence edits under the day lock. The Phase 6 Compose rehearsal uses a clean synthetic tenant and private MinIO storage to check payment, CSV deduplication, separate sign-off, authorized downloads, and stable state after refused changes to an approved day. [Phase 6 plan](../superpowers/plans/2026-12-12-phase-6-collections.md)
+Collections serializes payments, IBAS imports, evidence edits, summary creation and sign-off by tenant business day. Payment edits and deletions lock and reload the payment, including moves between days. Upload compensation waits for the transaction outcome before deleting unpublished bytes. The PostgreSQL regression cases reproduced six failures at the independent audit baseline and passed after remediation. Review also reproduced approval through a nonexistent date, which the API now rejects. [Remediation plan](../superpowers/plans/2027-04-05-phase-6-collections-integrity.md)
+
+The Phase 6 Compose rehearsal now also checks approved-day payment creation, edits, date moves and deletion. It compares persisted records and the private MinIO inventory after refusals. Docker was unavailable locally, and the hosted rehearsal for this revision is pending. An unresolved upload outcome or a cleanup failure can leave private orphan bytes. [Collections cutover](COLLECTIONS-CUTOVER.md#collections-integrity-remediation)
 
 **Finance launch acceptance is pending.** Confirm the launch configuration and whether IBAS CSV import is in scope. Have the intended staff rehearse a payment and daily sign-off in staging. Record Finance acceptance and the evidence-retention decision in the cutover checklist. [Collections cutover](COLLECTIONS-CUTOVER.md#finance-launch-acceptance)
 

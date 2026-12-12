@@ -2,6 +2,16 @@
 
 UI-6 uses the existing Collections API for payments, IBAS CSV uploads and daily reconciliation. The API computes the saved net payment, deduplicates rows by hash within a tenant, and enforces separate verification and approval. A change to a verified day clears verification. An administrator can reopen an approved day.
 
+## Collections integrity remediation
+
+Payment updates and deletions reload the locked payment before deciding which tenant business days to lock. Moves lock both dates in chronological order. Payment writes, IBAS imports, evidence changes, summary saves and sign-off all use the same tenant/day lock, including days with no summary yet. Calendar-date inputs reject nonexistent dates that could otherwise resolve to a different day.
+
+IBAS and evidence compensation waits for the publishing transaction to finish before checking for file metadata. A committed upload remains available through its authenticated download even if the original request reports an error. A confirmed rollback allows the service to remove its unpublished object. If the service cannot establish the outcome or delete the object, it logs the failure and may leave bytes for later cleanup. There is no durable orphan sweeper for process or storage failures.
+
+Long same-day writes can exhaust the sign-off transaction’s wait budget. Reload the day and retry sign-off when the write finishes. The tenant’s configured timezone still determines how timestamps are assigned to business days, including historical payments.
+
+The API regression suite reproduces first-payment and sign-off races, concurrent payment edits, both lost commit acknowledgements and confirmed rollbacks using PostgreSQL barriers. The Collections Compose rehearsal checks approved-day payment and evidence refusals, unchanged totals and object keys, and private MinIO downloads in a disposable environment. The hosted rehearsal for this revision is pending.
+
 ## Legacy references
 
 | Question | Workspace evidence | Before go-live |

@@ -77,8 +77,9 @@ export class CollectionsService {
     if (!customer) throw new BadRequestException('Unknown customer');
     await this.checkPaymentOptions(customer.tenantId, dto);
     const amount = positive(dto.amount);
-    return this.writePayment(customer.tenantId, [dto.collectedAt], (tx) =>
-      tx.payment.create({
+    return this.writePayment(async (tx) => {
+      await this.touchPaymentDays(tx, customer.tenantId, [dto.collectedAt]);
+      return tx.payment.create({
         data: {
           ...dto,
           amount,
@@ -88,61 +89,73 @@ export class CollectionsService {
           createdById: user.id,
           updatedById: user.id,
         },
-      }),
-    );
+      });
+    });
   }
 
   /** The collector stays the original one (legacy overwrote it with the editor, CRM D9). */
   async updatePayment(user: AuthUser, id: string, dto: UpdatePaymentDto) {
-    const payment = await this.payment(user, id);
-    await this.checkPaymentOptions(payment.tenantId, {
-      paymentTypeId: dto.paymentTypeId ?? payment.paymentTypeId,
-      bankId: dto.bankId === undefined ? payment.bankId : dto.bankId,
-      ibasCodeId: dto.ibasCodeId === undefined ? payment.ibasCodeId : dto.ibasCodeId,
+    return this.writePayment(async (tx) => {
+      const payment = await this.lockPayment(tx, user, id);
+      await this.checkPaymentOptions(payment.tenantId, {
+        paymentTypeId: dto.paymentTypeId ?? payment.paymentTypeId,
+        bankId: dto.bankId === undefined ? payment.bankId : dto.bankId,
+        ibasCodeId: dto.ibasCodeId === undefined ? payment.ibasCodeId : dto.ibasCodeId,
+      }, tx);
+      const amount = dto.amount === undefined ? payment.amount : positive(dto.amount);
+      const ewtRate = dto.ewtRate === undefined ? payment.ewtRate : dto.ewtRate;
+      await this.touchPaymentDays(tx, payment.tenantId, [payment.collectedAt, dto.collectedAt ?? payment.collectedAt]);
+      return tx.payment.update({ where: { id }, data: { ...dto, amount, netAmount: netAmount(amount, ewtRate), updatedById: user.id } });
     });
-    const amount = dto.amount === undefined ? payment.amount : positive(dto.amount);
-    const ewtRate = dto.ewtRate === undefined ? payment.ewtRate : dto.ewtRate;
-    return this.writePayment(payment.tenantId, [payment.collectedAt, dto.collectedAt ?? payment.collectedAt], (tx) =>
-      tx.payment.update({ where: { id }, data: { ...dto, amount, netAmount: netAmount(amount, ewtRate), updatedById: user.id } }),
-    );
   }
 
   /** Soft delete, admins only (legacy: Admin hard delete). */
   async removePayment(user: AuthUser, id: string) {
     if (!ADMINS.includes(user.role)) throw new ForbiddenException();
-    const payment = await this.payment(user, id);
-    await this.writePayment(payment.tenantId, [payment.collectedAt], (tx) =>
-      tx.payment.update({ where: { id }, data: { deletedAt: new Date(), updatedById: user.id } }),
-    );
+    await this.writePayment(async (tx) => {
+      const payment = await this.lockPayment(tx, user, id);
+      await this.touchPaymentDays(tx, payment.tenantId, [payment.collectedAt]);
+      await tx.payment.update({ where: { id }, data: { deletedAt: new Date(), updatedById: user.id } });
+    });
   }
 
-  private async payment(user: AuthUser, id: string) {
-    const payment = await this.prisma.payment.findFirst({ where: { AND: [{ id }, tenantWhere(user)], deletedAt: null } });
-    if (!payment) throw new NotFoundException();
-    return payment;
+  /** Payment writers take the payment row lock before taking any day lock. */
+  private async lockPayment(tx: Prisma.TransactionClient, user: AuthUser, id: string) {
+    const scope = tenantWhere(user);
+    const [locked] = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM payments WHERE id = ${id}::uuid AND deleted_at IS NULL
+      ${user.role === 'SUPER_ADMIN' ? Prisma.empty : Prisma.sql`AND tenant_id = ${scope.tenantId ?? null}::uuid`}
+      FOR UPDATE`;
+    if (!locked) throw new NotFoundException();
+    return tx.payment.findUniqueOrThrow({ where: { id: locked.id, ...scope } });
   }
 
-  private async checkPaymentOptions(tenantId: string, f: { paymentTypeId: string; bankId?: string | null; ibasCodeId?: string | null }) {
-    const type = await this.option(tenantId, 'PAYMENT_TYPE', f.paymentTypeId);
-    if (f.bankId) await this.option(tenantId, 'BANK', f.bankId);
+  private async checkPaymentOptions(
+    tenantId: string,
+    f: { paymentTypeId: string; bankId?: string | null; ibasCodeId?: string | null },
+    db: Pick<Prisma.TransactionClient, 'logOption'> = this.prisma,
+  ) {
+    const type = await this.option(db, tenantId, 'PAYMENT_TYPE', f.paymentTypeId);
+    if (f.bankId) await this.option(db, tenantId, 'BANK', f.bankId);
     else if (type.requiresBank) throw new BadRequestException(`A ${type.name} payment needs a bank`);
-    if (f.ibasCodeId) await this.option(tenantId, 'IBAS_CODE', f.ibasCodeId);
+    if (f.ibasCodeId) await this.option(db, tenantId, 'IBAS_CODE', f.ibasCodeId);
   }
 
-  private async option(tenantId: string, kind: 'PAYMENT_TYPE' | 'BANK' | 'IBAS_CODE', id: string) {
-    const option = await this.prisma.logOption.findFirst({ where: { id, tenantId, kind, isActive: true } });
+  private async option(db: Pick<Prisma.TransactionClient, 'logOption'>, tenantId: string, kind: 'PAYMENT_TYPE' | 'BANK' | 'IBAS_CODE', id: string) {
+    const option = await db.logOption.findFirst({ where: { id, tenantId, kind, isActive: true } });
     if (!option) throw new BadRequestException(`Unknown ${kind.toLowerCase().replace('_', ' ')}`);
     return option;
   }
 
-  /** Runs a payment write with its business day(s) locked. */
-  private async writePayment<T>(tenantId: string, at: Date[], write: (tx: Prisma.TransactionClient) => Promise<T>) {
-    const { timezone } = await this.prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+  private async touchPaymentDays(tx: Prisma.TransactionClient, tenantId: string, at: Date[]) {
+    const { timezone } = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+    const days = [...new Set(at.map((date) => businessDay(date, timezone)))].sort();
+    for (const day of days) await this.touchDay(tx, tenantId, day);
+  }
+
+  private async writePayment<T>(write: (tx: Prisma.TransactionClient) => Promise<T>) {
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        for (const day of new Set(at.map((d) => businessDay(d, timezone)))) await this.touchDay(tx, tenantId, day);
-        return write(tx);
-      });
+      return await this.prisma.$transaction(write);
     } catch (e) {
       rethrowUniqueViolation(e, 'OR number already used');
     }
@@ -237,7 +250,6 @@ export class CollectionsService {
   async saveDay(user: AuthUser, tenantIdParam: string | undefined, date: string, dto: SaveDailyDto) {
     const tenant = await this.tenant(user, tenantIdParam);
     await this.prisma.$transaction(async (tx) => {
-      await this.lockDayCreation(tx, tenant.id, date);
       await this.touchDay(tx, tenant.id, date);
       await this.upsertDay(tx, tenant.id, date, user, dto);
     });
@@ -246,24 +258,29 @@ export class CollectionsService {
 
   async verifyDay(user: AuthUser, tenantIdParam: string | undefined, date: string) {
     const tenant = await this.tenant(user, tenantIdParam);
-    const now = new Date();
-    const { count } = await this.prisma.dailyCollectionSummary.updateMany({
-      where: { tenantId: tenant.id, summaryDate: asDate(date), verifiedAt: null },
-      data: { verifiedById: user.id, verifiedAt: now, updatedById: user.id },
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockDay(tx, tenant.id, date);
+      const { count } = await tx.dailyCollectionSummary.updateMany({
+        where: { tenantId: tenant.id, summaryDate: asDate(date), verifiedAt: null },
+        data: { verifiedById: user.id, verifiedAt: new Date(), updatedById: user.id },
+      });
+      if (count === 0) await this.signOffConflict(tx, tenant.id, date, 'already verified');
     });
-    if (count === 0) await this.signOffConflict(tenant.id, date, 'already verified');
     return this.day(user, tenant.id, date);
   }
 
   async approveDay(user: AuthUser, tenantIdParam: string | undefined, date: string) {
     const tenant = await this.tenant(user, tenantIdParam);
-    const summary = await this.prisma.dailyCollectionSummary.findUnique({ where: { tenantId_summaryDate: { tenantId: tenant.id, summaryDate: asDate(date) } } });
-    if (summary?.verifiedById === user.id) throw new ForbiddenException('The approver must not be the verifier');
-    const { count } = await this.prisma.dailyCollectionSummary.updateMany({
-      where: { tenantId: tenant.id, summaryDate: asDate(date), verifiedAt: { not: null }, approvedAt: null, verifiedById: { not: user.id } },
-      data: { approvedById: user.id, approvedAt: new Date(), updatedById: user.id },
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockDay(tx, tenant.id, date);
+      const summary = await tx.dailyCollectionSummary.findUnique({ where: { tenantId_summaryDate: { tenantId: tenant.id, summaryDate: asDate(date) } } });
+      if (summary?.verifiedById === user.id) throw new ForbiddenException('The approver must not be the verifier');
+      const { count } = await tx.dailyCollectionSummary.updateMany({
+        where: { tenantId: tenant.id, summaryDate: asDate(date), verifiedAt: { not: null }, approvedAt: null, verifiedById: { not: user.id } },
+        data: { approvedById: user.id, approvedAt: new Date(), updatedById: user.id },
+      });
+      if (count === 0) await this.signOffConflict(tx, tenant.id, date, 'not verified, or already approved');
     });
-    if (count === 0) await this.signOffConflict(tenant.id, date, 'not verified, or already approved');
     return this.day(user, tenant.id, date);
   }
 
@@ -272,6 +289,7 @@ export class CollectionsService {
     if (!ADMINS.includes(user.role)) throw new ForbiddenException();
     const tenant = await this.tenant(user, tenantIdParam);
     await this.prisma.$transaction(async (tx) => {
+      await this.lockDay(tx, tenant.id, date);
       const summary = await tx.dailyCollectionSummary.findUnique({ where: { tenantId_summaryDate: { tenantId: tenant.id, summaryDate: asDate(date) } } });
       if (!summary?.verifiedAt) throw new ConflictException('The day is not signed off');
       await tx.dailyCollectionSummary.update({
@@ -312,7 +330,6 @@ export class CollectionsService {
     let pendingFile: ReturnType<FilesService['storeBytes']> | undefined;
     try {
       return await this.prisma.$transaction(async (tx) => {
-        await this.lockDayCreation(tx, tenantId, date);
         await this.touchDay(tx, tenantId, date);
         return write(tx, (owner) => {
           pendingFile = this.files.storeBytes(tx, user, owner, kind, id, upload.originalname, upload.buffer, AbortSignal.timeout(15_000));
@@ -322,9 +339,14 @@ export class CollectionsService {
     } catch (error) {
       if (pendingFile) {
         await Promise.allSettled([pendingFile]);
-        await this.files.discardUnpublished(tenantId, [id], AbortSignal.timeout(5_000)).catch(() => {
+        try {
+          // A lost acknowledgement can precede commit. Once the day lock is granted,
+          // the publisher has finished and the fresh metadata read can see its outcome.
+          await this.prisma.$transaction((tx) => this.lockDay(tx, tenantId, date));
+          await this.files.discardUnpublished(tenantId, [id], AbortSignal.timeout(5_000));
+        } catch {
           this.logger.warn(`Unable to discard unpublished Collections file ${tenantId}/${id}`);
-        });
+        }
       }
       throw error;
     }
@@ -336,10 +358,11 @@ export class CollectionsService {
   }
 
   async removeDayFile(user: AuthUser, tenantIdParam: string | undefined, date: string, fileId: string) {
-    const summary = await this.summary(user, tenantIdParam, date);
+    const tenant = await this.tenant(user, tenantIdParam);
     await this.prisma.$transaction(async (tx) => {
-      await this.touchDay(tx, summary.tenantId, date);
-      await this.files.remove(user, 'DAILY_COLLECTION', summary.id, fileId, tx);
+      const summaryId = await this.touchDay(tx, tenant.id, date);
+      if (!summaryId) throw new NotFoundException();
+      await this.files.remove(user, 'DAILY_COLLECTION', summaryId, fileId, tx);
     });
   }
 
@@ -358,8 +381,8 @@ export class CollectionsService {
     });
   }
 
-  /** Serializes uploads with summary creation before there is a summary row to lock. */
-  private async lockDayCreation(tx: Prisma.TransactionClient, tenantId: string, day: string): Promise<void> {
+  /** Serializes all day changes, including the first write before a summary exists. */
+  private async lockDay(tx: Prisma.TransactionClient, tenantId: string, day: string): Promise<void> {
     await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${`collections:${tenantId}:${day}`}, 0))`;
   }
 
@@ -368,6 +391,7 @@ export class CollectionsService {
    * refuses the change, a verified one loses its verification.
    */
   private async touchDay(tx: Prisma.TransactionClient, tenantId: string, day: string) {
+    await this.lockDay(tx, tenantId, day);
     const [summary] = await tx.$queryRaw<{ id: string; verified_at: Date | null; approved_at: Date | null }[]>`
       SELECT id, verified_at, approved_at FROM daily_collection_summaries
       WHERE tenant_id = ${tenantId}::uuid AND summary_date = ${day}::date FOR UPDATE`;
@@ -375,10 +399,11 @@ export class CollectionsService {
     if (summary?.verified_at) {
       await tx.dailyCollectionSummary.update({ where: { id: summary.id }, data: { verifiedById: null, verifiedAt: null } });
     }
+    return summary?.id;
   }
 
-  private async signOffConflict(tenantId: string, date: string, reason: string): Promise<never> {
-    const exists = await this.prisma.dailyCollectionSummary.findUnique({ where: { tenantId_summaryDate: { tenantId, summaryDate: asDate(date) } } });
+  private async signOffConflict(tx: Prisma.TransactionClient, tenantId: string, date: string, reason: string): Promise<never> {
+    const exists = await tx.dailyCollectionSummary.findUnique({ where: { tenantId_summaryDate: { tenantId, summaryDate: asDate(date) } } });
     if (!exists) throw new NotFoundException('Save the day (manual total) before signing it off');
     throw new ConflictException(`The day is ${reason}`);
   }
