@@ -141,7 +141,7 @@ stateDiagram-v2
 Rules that apply to **every** transition:
 - The API rejects any pair not in this table (HTTP 409) and any role not listed (HTTP 403). The UI only hides buttons.
 - The update is conditional on the current status (`UPDATE … WHERE id = $1 AND status = $from`). If it changed meanwhile, the API returns 409. No last-write-wins.
-- A field result from `DISPATCHED` also checks the dispatch timestamp on the write. A concurrent reschedule returns 409 so the result can be checked against the new date.
+- A field result from `DISPATCHED` requires `expectedDispatchId` in `POST /job-orders/:id/transitions`. Job-order reads and transition responses expose `openDispatchId`. Use the ID from the order displayed when the outcome form opens. The API locks the job order, reloads the attempt and its schedule, closes only that attempt, and returns 409 if the identified attempt or schedule changed during the operation. A missing ID for an otherwise valid field outcome returns 400.
 - One row is written to `job_order_status_history`: `from_status`, `to_status`, `from_hold_reason`, `to_hold_reason`, `note`, `changed_by`, `changed_at`. A `hold_reason`-only change also writes a row.
 - Status, side effects and history are written in one DB transaction.
 - `TECHNICIAN` performs no transition in Phase 1. Field updates from technicians (SAR) arrive in Phase 3 and go through `DISPATCH`.

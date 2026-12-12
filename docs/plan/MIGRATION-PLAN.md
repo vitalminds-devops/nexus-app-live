@@ -2,6 +2,12 @@
 
 The first Nexus launch starts with a clean tenant. Use the [Nexus progress report](PROGRESS-REPORT.md) for current launch readiness and next steps. The legacy migration details below document the earlier rollout plan.
 
+## Foundation, Sales and Dispatch remediation rollout
+
+1. Deploy Prisma migration `20261213010000_prospect_intent_hash` before starting the new API. It adds a nullable field and preserves the existing tenant/creator/submission uniqueness constraint. Earlier quick-add records retain their original submission ID and are recoverable through the scoped GET. Their POST replays return 409 because the original intent cannot be verified.
+2. Drain old API writers before enabling quick-add or field outcomes on the new release. Roll out the API and web together, update direct field-outcome callers, and refresh open field forms. Requests from old clients that omit the attempt ID will receive 400 when submitting a valid outcome from Dispatched. For a Dispatched record with no consistent open attempt, verify its roster and schedule through the existing dispatch workflow before recording an outcome.
+3. Rehearse on a synthetic tenant. Check session rotation and revocation after reactivation, prospect recovery and distinct submission, and stale attempt refusal with persisted history. Run all seven Compose rehearsals with private MinIO on the pinned candidate and record independent verification separately from launch acceptance.
+
 Citation shorthand: `[C:FILE §x]` = `docs/audit/crm/FILE.md § x`, `[I:FILE §x]` = `docs/audit/inventory/FILE.md § x`.
 Feature IDs: **C-F#** = CRM feature [C:FEATURES], **I-F#** = Inventory feature [I:FEATURES].
 

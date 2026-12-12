@@ -270,6 +270,8 @@ Key fields only. Every table also gets `id`, `tenant_id` and the audit columns f
 
 ### Sales (Phase 2, built 2026-11-21; see `apps/api/prisma/schema.prisma` for the full fields)
 
+Quick-add leads hold a submission UUID unique within the effective tenant and creator and a SHA-256 hash of the original normalized customer and lead fields. The hash stays fixed when either record is edited. Birthdays normalize to a UTC calendar date, equivalent decimal credit limits and UUID casing normalize, and omitted nullable fields match null. Text fields retain their stored spelling. Legacy submission IDs with a null hash can be recovered through the scoped read endpoint.
+
 | Entity | Key fields | Notes |
 |---|---|---|
 | leads | customer_id, agent_id, external_agent_id, status (LEAD, OPPORTUNITY, FINANCIAL_CONCERN, NOT_INTERESTED, CONNECTED_WITH_OTHER_ISP, OTHERS), existing_isp_id, remarks, job_order_id (set on close deal) | Call cards that are not (yet) close deals. Legacy `call_card_tracker` (`docs/audit/crm/WORKFLOWS.md § 1.2`). |
