@@ -25,9 +25,15 @@ export class JobOrdersService {
     private readonly locations: LocationsService,
   ) {}
 
-  /** `onCreated` runs inside the creating transaction (a lead's close deal links itself there). */
-  async create(user: AuthUser, dto: CreateJobOrderDto, onCreated?: (tx: Prisma.TransactionClient, jo: JobOrder) => Promise<unknown>) {
-    const customer = await this.prisma.customer.findFirst({
+  /** Callbacks and lead closes share the transaction that writes the order and its initial history. */
+  async create(
+    user: AuthUser,
+    dto: CreateJobOrderDto,
+    onCreated?: (tx: Prisma.TransactionClient, jo: JobOrder) => Promise<unknown>,
+    leadClose?: { tx: Prisma.TransactionClient; agentId: string | null },
+  ) {
+    const db = leadClose?.tx ?? this.prisma;
+    const customer = await db.customer.findFirst({
       where: { AND: [{ id: dto.customerId }, tenantWhere(user)], deletedAt: null },
       include: { tenant: true },
     });
@@ -48,51 +54,53 @@ export class JobOrdersService {
       if (missing.length) throw new BadRequestException(`Required for ${salesDeal ? 'a close deal' : 'an instant install'}: ${missing.join(', ')}`);
     }
     if (salesDeal) this.checkLeadWindow(tenant);
-    const plan = await this.activePlan(tenant.id, dto.planId);
-    await this.checkSalesSource(user, tenant.id, dto.salesSourceId);
+    const plan = await this.activePlan(tenant.id, dto.planId, db);
+    await this.checkSalesSource(user, tenant.id, dto.salesSourceId, db);
     if (dto.externalAgentId) {
-      const agent = await this.prisma.externalAgent.findFirst({ where: { id: dto.externalAgentId, tenantId: tenant.id, isActive: true } });
+      const agent = await db.externalAgent.findFirst({ where: { id: dto.externalAgentId, tenantId: tenant.id, isActive: true } });
       if (!agent) throw new BadRequestException('Unknown external agent');
     }
     if (activation && plan) {
       // 0002: KYC files are required on the server; which ones is the plan's setting.
-      const missing = await this.files.missingKyc(customer.id, plan.requiredKycKinds);
+      const missing = await this.files.missingKyc(customer.id, plan.requiredKycKinds, db);
       if (missing.length) throw new BadRequestException(`Missing KYC files: ${missing.join(', ')}`);
     }
 
-    const agentId = await this.resolveAgent(user, customer.tenantId, dto.agentId);
+    if (leadClose?.agentId) await this.resolveAgent(user, tenant.id, leadClose.agentId, db);
+    const agentId = leadClose ? leadClose.agentId : await this.resolveAgent(user, tenant.id, dto.agentId, db);
     const { serviceProvinceCode: provinceCode, serviceCityCode: cityCode, serviceBarangayCode: barangayCode } = dto;
-    const address = provinceCode || cityCode || barangayCode ? await this.locations.resolve(tenant.id, { provinceCode, cityCode, barangayCode }) : customer;
+    const address = provinceCode || cityCode || barangayCode ? await this.locations.resolve(tenant.id, { provinceCode, cityCode, barangayCode }, db) : customer;
     const now = new Date();
-    try {
-      return await this.prisma.$transaction(async (tx) => {
-        const joNumber = await nextNumber(tx, tenant.id, JOB_ORDER_NUMBER_PREFIX[dto.type], businessDay(now, tenant.timezone));
-        const jo = await tx.jobOrder.create({
-          data: {
-            ...dto,
-            agentId,
-            tenantId: tenant.id,
-            joNumber,
-            status,
-            source: dto.source ?? 'INTERNAL',
-            joAt: now,
-            serviceProvince: address.province,
-            serviceCity: address.city,
-            serviceBarangay: address.barangay,
-            serviceProvinceCode: address.provinceCode,
-            serviceCityCode: address.cityCode,
-            serviceBarangayCode: address.barangayCode,
-            serviceStreet: dto.serviceStreet ?? customer.street,
-            createdById: user.id,
-            updatedById: user.id,
-          },
-        });
-        await tx.jobOrderStatusHistory.create({
-          data: { tenantId: tenant.id, jobOrderId: jo.id, toStatus: status, origin: 'NEXUS', createdById: user.id, createdAt: now },
-        });
-        await onCreated?.(tx, jo);
-        return jo;
+    const write = async (tx: Prisma.TransactionClient) => {
+      const joNumber = await nextNumber(tx, tenant.id, JOB_ORDER_NUMBER_PREFIX[dto.type], businessDay(now, tenant.timezone));
+      const jo = await tx.jobOrder.create({
+        data: {
+          ...dto,
+          agentId,
+          tenantId: tenant.id,
+          joNumber,
+          status,
+          source: dto.source ?? 'INTERNAL',
+          joAt: now,
+          serviceProvince: address.province,
+          serviceCity: address.city,
+          serviceBarangay: address.barangay,
+          serviceProvinceCode: address.provinceCode,
+          serviceCityCode: address.cityCode,
+          serviceBarangayCode: address.barangayCode,
+          serviceStreet: dto.serviceStreet ?? customer.street,
+          createdById: user.id,
+          updatedById: user.id,
+        },
       });
+      await tx.jobOrderStatusHistory.create({
+        data: { tenantId: tenant.id, jobOrderId: jo.id, toStatus: status, origin: 'NEXUS', createdById: user.id, createdAt: now },
+      });
+      await onCreated?.(tx, jo);
+      return jo;
+    };
+    try {
+      return await (leadClose ? write(leadClose.tx) : this.prisma.$transaction(write));
     } catch (e) {
       rethrowUniqueViolation(e, 'Job order number collision, retry');
     }
@@ -287,27 +295,27 @@ export class JobOrdersService {
   }
 
   /** The sales owner: the caller if they are a SALES_AGENT, else an active sales user of the tenant. */
-  async resolveAgent(user: AuthUser, tenantId: string, requested?: string): Promise<string | null> {
+  async resolveAgent(user: AuthUser, tenantId: string, requested?: string, db: Prisma.TransactionClient = this.prisma): Promise<string | null> {
     if (user.role === 'SALES_AGENT') return user.id;
     if (!requested) return SALES_ROLES.includes(user.role) ? user.id : null;
-    const agent = await this.prisma.user.findFirst({
+    const agent = await db.user.findFirst({
       where: { id: requested, tenantId, role: { in: [...SALES_ROLES] }, isActive: true, deletedAt: null },
     });
     if (!agent) throw new BadRequestException('agentId must be an active sales user of the tenant');
     return agent.id;
   }
 
-  private async activePlan(tenantId: string, planId: string | undefined) {
+  private async activePlan(tenantId: string, planId: string | undefined, db: Prisma.TransactionClient = this.prisma) {
     if (!planId) return null;
-    const plan = await this.prisma.plan.findFirst({ where: { id: planId, tenantId, isActive: true } });
+    const plan = await db.plan.findFirst({ where: { id: planId, tenantId, isActive: true } });
     if (!plan) throw new BadRequestException('Unknown or inactive plan');
     return plan;
   }
 
   /** 0002: the per-role source-of-sales subset is enforced here, not only in the UI. The subset is tenant data. */
-  private async checkSalesSource(user: AuthUser, tenantId: string, salesSourceId: string | undefined) {
+  private async checkSalesSource(user: AuthUser, tenantId: string, salesSourceId: string | undefined, db: Prisma.TransactionClient) {
     if (!salesSourceId) return;
-    const source = await this.prisma.salesSource.findFirst({ where: { id: salesSourceId, tenantId, isActive: true } });
+    const source = await db.salesSource.findFirst({ where: { id: salesSourceId, tenantId, isActive: true } });
     if (!source) throw new BadRequestException('Unknown or inactive sales source');
     if (source.roles.length && !ADMINS.includes(user.role) && !source.roles.includes(user.role)) {
       throw new ForbiddenException('This sales source is not available to your role');

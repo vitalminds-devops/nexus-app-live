@@ -758,6 +758,7 @@ model Lead {
   existingIspId   String?    @map("existing_isp_id") @db.Uuid
   remarks         String?
   jobOrderId      String?    @unique @map("job_order_id") @db.Uuid
+  prospectSubmissionId String? @map("prospect_submission_id") @db.Uuid
   createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   createdById     String     @map("created_by") @db.Uuid
@@ -775,6 +776,7 @@ model Lead {
   @@index([tenantId, status])
   @@index([agentId])
   @@index([customerId])
+  @@unique([tenantId, createdById, prospectSubmissionId], map: "leads_prospect_submission_key")
   @@map("leads")
 }
 

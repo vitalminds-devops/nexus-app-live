@@ -39,6 +39,10 @@ The Foundation Compose script now checks cookie attributes, refresh rotation, lo
 
 Sales staff can assign an external agent on the lead and choose an alternate service address at close. The browser regression follows one job order through KYC, Verification, OMD validation, CX confirmation, and activation, then reloads the customer to verify the account number and saved terms. Pull requests run a Phase 2 Sales Compose rehearsal with a clean synthetic tenant and private MinIO storage. The implementation plan also tracks staff acceptance with the launch configuration. [Phase 2 Sales plan](../superpowers/plans/2026-12-12-phase-2-sales.md)
 
+Lead edits and closes share a PostgreSQL row lock. An edit that commits first supplies the internal and external agent attribution for the activation order. A close that commits first links one order and rejects a waiting edit with HTTP 409. The Sales rehearsal checks the saved lead link, both agent IDs and the customer's order count before continuing to activation.
+
+Sales quick-add saves the prospect and lead in one transaction. A failed lead save rolls back the prospect. The open form reuses a submission ID scoped to the creator and tenant, so a retry after a lost response returns the saved lead. After leaving the form, staff can look up the committed lead in Pipeline or its prospect in Customers. The standalone customer and existing-customer lead paths retain their own endpoints. [Phase 2 integrity plan](../superpowers/plans/2026-12-12-phase-2-sales-integrity.md)
+
 ### Phase 3 follow-up
 
 Dispatch can change the crew on an open attempt, and the board offers a retry when its read fails. Browser coverage follows the crew handoff through Today, checks the saved board grouping and order, and records a field outcome through the job-order dialog. Pull requests run a Phase 3 Dispatch and Field Compose rehearsal with a clean synthetic tenant and private MinIO storage. [Phase 3 Dispatch and Field plan](../superpowers/plans/2026-12-12-phase-3-dispatch-and-field.md)

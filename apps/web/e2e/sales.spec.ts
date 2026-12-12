@@ -16,6 +16,89 @@ const plan = "Phase 2 ID";
 const team = "Phase 2 Sales";
 const leadPath = "/sales";
 
+test("a quick-add retry recovers a committed lead after a rejected save and a lost response", async ({ browser }) => {
+  await resetAndSeed();
+  const sales = await signIn(browser, "sales");
+  await sales.goto(leadPath);
+  await sales.getByRole("button", { name: "New lead" }).click();
+  const dialog = sales.getByRole("dialog", { name: "New lead" });
+  await dialog.getByRole("button", { name: /Add a new prospect/ }).click();
+  await dialog.getByLabel("First name").fill("Rae");
+  await dialog.getByLabel("Last name").fill("Retry");
+  const save = dialog.getByRole("button", { name: "Save", exact: true });
+  let submissions = 0;
+  let committed: { id: string; customerId: string } | undefined;
+  let authorization: string | null = null;
+  await sales.route(/\/leads(?:\/prospect)?$/, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    authorization = await route.request().headerValue("authorization");
+    submissions++;
+    if (submissions === 1) {
+      const body = route.request().postDataJSON();
+      const invalidAgent = { externalAgentId: "00000000-0000-4000-8000-000000000001" };
+      const response = await route.fetch({
+        postData: body.lead ? { ...body, lead: { ...body.lead, ...invalidAgent } } : { ...body, ...invalidAgent },
+      });
+      return route.fulfill({ response });
+    }
+    if (submissions === 2) {
+      const response = await route.fetch();
+      if (response.ok()) committed = await response.json();
+      return route.abort("failed");
+    }
+    return route.continue();
+  });
+
+  async function savedCustomers() {
+    const response = await sales.request.get(`${API}/customers?q=Retry`, { headers: { Authorization: authorization! } });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  }
+
+  await save.click();
+  await expect(dialog.getByText("Unknown external agent")).toBeVisible();
+  expect(await savedCustomers()).toEqual([]);
+
+  await save.click();
+  await expect(dialog.getByText("Could not save the lead")).toBeVisible();
+  expect(committed).toBeDefined();
+  await dialog.locator("form").evaluate((form: HTMLFormElement) => {
+    form.requestSubmit();
+    form.requestSubmit();
+  });
+  await expect(dialog).toBeHidden();
+  expect(submissions).toBe(3);
+  await sales.reload();
+  await expect(rowFor(sales, "Rae Retry")).toHaveCount(1);
+  expect(await savedCustomers()).toEqual([expect.objectContaining({ id: committed!.customerId, status: "PROSPECT" })]);
+  const leads = await sales.request.get(`${API}/leads?customerId=${committed!.customerId}`, { headers: { Authorization: authorization! } });
+  expect(leads.ok()).toBe(true);
+  expect(await leads.json()).toEqual([expect.objectContaining({ id: committed!.id })]);
+});
+
+test("dismissing a quick-add after a lost response shows the saved lead without a reload", async ({ browser }) => {
+  await resetAndSeed();
+  const sales = await signIn(browser, "sales");
+  await sales.goto(leadPath);
+  await expect(sales.getByText("No leads here.")).toBeVisible();
+  await sales.getByRole("button", { name: "New lead" }).click();
+  const dialog = sales.getByRole("dialog", { name: "New lead" });
+  await dialog.getByRole("button", { name: /Add a new prospect/ }).click();
+  await dialog.getByLabel("First name").fill("Rae");
+  await dialog.getByLabel("Last name").fill("Retry");
+  await sales.route("**/leads/prospect", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const response = await route.fetch();
+    expect(response.status()).toBe(201);
+    await route.abort("failed");
+  });
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog.getByText("Could not save the lead")).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(rowFor(sales, "Rae Retry")).toHaveCount(1);
+});
+
 const queueTab = (page: Page, name: string) => page.getByRole("tab", { name: new RegExp(`^${name} `, "i") });
 const rowFor = (page: Page, text: string) => page.locator("tbody").getByRole("row").filter({ hasText: text });
 const queueActions = (page: Page, jo: string) => page.getByRole("button", { name: `Actions for ${jo}`, exact: true });
@@ -134,7 +217,7 @@ test("a KYC-gated lead reaches activation through the Sales queues", async ({ br
     await pickAddress(dialog, "1 Prospect Street");
     await dialog.getByLabel("Current ISP").selectOption({ label: isp });
     const [externalAgentId] = await dialog.getByLabel("External agent").selectOption({ label: externalAgent });
-    const created = responseTo(sales, "POST", "/leads");
+    const created = responseTo(sales, "POST", "/leads/prospect");
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     const response = await created;
     const saved = await response.json();
@@ -358,7 +441,7 @@ test("close deal can use the customer address and omit external attribution", as
   await lead.getByLabel("First name").fill("Mara");
   await lead.getByLabel("Last name").fill("Salescheck");
   const customerAddress = await pickAddress(lead, "1 Prospect Street");
-  const created = responseTo(sales, "POST", "/leads");
+  const created = responseTo(sales, "POST", "/leads/prospect");
   await lead.getByRole("button", { name: "Save", exact: true }).click();
   const { id } = await (await created).json();
   const dialog = await leadAction(sales, prospect, "Close deal");

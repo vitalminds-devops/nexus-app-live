@@ -88,8 +88,15 @@ assert.equal(anonymous.status, 403, "MinIO must deny anonymous access to KYC");
 
 const { jobOrder } = await json("POST", closeDeal, 200, { token: agent, body: deal });
 await request("POST", closeDeal, 409, { token: agent, body: deal });
+const closedLead = await json("GET", leadPath, 200, { token: support });
+assert.equal(closedLead.jobOrderId, jobOrder.id);
+assert.equal(closedLead.agentId, salesAgent.id);
+assert.equal(closedLead.externalAgentId, externalAgent.id);
+const orders = await json("GET", `/job-orders?customerId=${customer.id}`, 200, { token: support });
+assert.deepEqual(orders.map(({ id }) => id), [jobOrder.id]);
 const [verified] = await queue("FOR_VERIFICATION", [jobOrder.id]);
-assert.equal(verified.externalAgentId, externalAgent.id);
+assert.equal(verified.agentId, closedLead.agentId);
+assert.equal(verified.externalAgentId, closedLead.externalAgentId);
 for (const [key, value] of Object.entries(address)) assert.equal(verified[key], value);
 assert.equal((await json("GET", customerPath, 200, { token: support })).street, "1 Prospect Street");
 console.log("Sales catalogue, lead attribution, private KYC and exactly one Verification order passed.");

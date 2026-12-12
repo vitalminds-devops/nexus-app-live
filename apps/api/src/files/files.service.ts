@@ -127,9 +127,9 @@ export class FilesService {
   }
 
   /** KYC kinds of `kinds` the customer has no live file for. */
-  async missingKyc(customerId: string, kinds: readonly FileKind[]): Promise<FileKind[]> {
+  async missingKyc(customerId: string, kinds: readonly FileKind[], db: Prisma.TransactionClient = this.prisma): Promise<FileKind[]> {
     if (!kinds.length) return [];
-    const present = await this.prisma.file.findMany({
+    const present = await db.file.findMany({
       where: { ownerType: 'CUSTOMER_KYC', ownerId: customerId, kind: { in: [...kinds] }, deletedAt: null },
       select: { kind: true },
       distinct: ['kind'],

@@ -36,10 +36,10 @@ export class AuthGuard implements CanActivate {
     }
     if (!roles.includes(user.role)) throw new ForbiddenException();
 
-    const permission = this.reflector.getAllAndOverride<RequiredPermission | undefined>(PERMISSION, targets);
-    if (permission && user.tenantId) {
-      const restricted = await this.prisma.roleModuleRestriction.findUnique({
-        where: { tenantId_role_module: { tenantId: user.tenantId, role: user.role, module: permission.module } },
+    const permissions = this.reflector.getAllAndOverride<RequiredPermission[] | undefined>(PERMISSION, targets);
+    if (permissions && user.tenantId) {
+      const restricted = await this.prisma.roleModuleRestriction.findFirst({
+        where: { tenantId: user.tenantId, role: user.role, module: { in: permissions.map((p) => p.module) } },
         select: { id: true },
       });
       if (restricted) throw new ForbiddenException();
