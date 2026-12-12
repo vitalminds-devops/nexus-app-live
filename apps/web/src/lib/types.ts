@@ -38,6 +38,7 @@ export interface Customer {
 
 export interface JobOrderSummary {
   id: string;
+  openDispatchId: string | null;
   joNumber: string;
   type: JobOrderType;
   status: JobOrderStatus;

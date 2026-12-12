@@ -94,8 +94,12 @@ describe('warehouse (Phase 4, 0008)', () => {
     await post(dispatcher, `/job-orders/${jo}/transitions`, { to: 'DISPATCHED', crewId }).expect(200);
     return jo;
   }
-  const resolve = (jo: string) =>
-    post(dispatcher, `/job-orders/${jo}/transitions`, { to: 'RESOLVED', accountNumber: 'ACC-1', completedAt: new Date(Date.now() + 60_000) }).expect(200);
+  const resolve = async (jo: string) => {
+    const attempt = await prisma.jobOrderDispatch.findFirstOrThrow({ where: { jobOrderId: jo, statusAtEnd: null } });
+    return post(dispatcher, `/job-orders/${jo}/transitions`, {
+      to: 'RESOLVED', accountNumber: 'ACC-1', completedAt: new Date(Date.now() + 60_000), expectedDispatchId: attempt.id,
+    }).expect(200);
+  };
 
   describe('deliveries', () => {
     it('receive serials, reels and bulk into a warehouse, all or nothing', async () => {

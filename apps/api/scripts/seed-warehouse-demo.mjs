@@ -147,8 +147,10 @@ if ((await call('GET', '/usages?includeReversed=true', undefined, t)).length) {
   for (const [i, [firstName, lastName, mobileNumber]] of people.entries()) {
     const customer = await call('POST', '/customers', { firstName, lastName, mobileNumber }, admin);
     const jo = await call('POST', '/job-orders', { type: 'REPAIR', customerId: customer.id }, dispatch);
-    await call('POST', `/job-orders/${jo.id}/transitions`, { to: 'DISPATCHED', crewId: crew.id }, dispatch);
-    await call('POST', `/job-orders/${jo.id}/transitions`, { to: 'RESOLVED', accountNumber: `ACC-DEMO-${1001 + i}`, completedAt: new Date(Date.now() + 60_000) }, dispatch);
+    const dispatched = await call('POST', `/job-orders/${jo.id}/transitions`, { to: 'DISPATCHED', crewId: crew.id }, dispatch);
+    await call('POST', `/job-orders/${jo.id}/transitions`, {
+      to: 'RESOLVED', accountNumber: `ACC-DEMO-${1001 + i}`, completedAt: new Date(Date.now() + 60_000), expectedDispatchId: dispatched.openDispatchId,
+    }, dispatch);
     const serialNo = `HWTC5A3C100${i}`;
     const [serial] = await call('GET', `/serials?serialNo=${serialNo}`, undefined, t);
     await call('POST', `/job-orders/${jo.id}/usage`, { items: [{ materialId: byCode['ONU-HG8145'].id, serialId: serial.id }, { materialId: byCode['FC-SC-APC'].id, quantity: 2 }] }, dispatch);
@@ -157,8 +159,10 @@ if ((await call('GET', '/usages?includeReversed=true', undefined, t)).length) {
   await call('POST', `/job-orders/${jos[2].jo.id}/usage/reverse`, { reason: 'Encoded on the wrong job order' }, dispatch);
   // For the JO sheet's Pull-out tab: resolved, so the unit can be received; no record yet.
   const pullOut = await call('POST', '/job-orders', { type: 'MODEM_PULL_OUT', customerId: jos[1].jo.customerId }, dispatch);
-  await call('POST', `/job-orders/${pullOut.id}/transitions`, { to: 'DISPATCHED', crewId: crew.id }, dispatch);
-  await call('POST', `/job-orders/${pullOut.id}/transitions`, { to: 'RESOLVED', accountNumber: 'ACC-DEMO-1002', completedAt: new Date(Date.now() + 60_000) }, dispatch);
+  const dispatchedPullOut = await call('POST', `/job-orders/${pullOut.id}/transitions`, { to: 'DISPATCHED', crewId: crew.id }, dispatch);
+  await call('POST', `/job-orders/${pullOut.id}/transitions`, {
+    to: 'RESOLVED', accountNumber: 'ACC-DEMO-1002', completedAt: new Date(Date.now() + 60_000), expectedDispatchId: dispatchedPullOut.openDispatchId,
+  }, dispatch);
   // For the technician's Today screen: still open, so it's on the to-do list with the Call button.
   const visit = await call('POST', '/job-orders', { type: 'VISIT', customerId: jos[1].jo.customerId, dispatchRemarks: 'Slow connection in the evenings' }, dispatch);
   await call('POST', `/job-orders/${visit.id}/transitions`, { to: 'DISPATCHED', crewId: crew.id }, dispatch);

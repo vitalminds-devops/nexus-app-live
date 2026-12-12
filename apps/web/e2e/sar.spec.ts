@@ -110,9 +110,13 @@ test("a technician signs and corrects a SAR on a phone and Dispatch downloads th
     const auth = await staff.request.post(`${API}/auth/login`, { data: { login: "dispatch", password: PASSWORD } });
     const { accessToken } = await auth.json();
     const jobUrl = (await submitted).url().replace(/\/sar$/, "");
+    const headers = { Authorization: `Bearer ${accessToken}` };
+    const job = await staff.request.get(jobUrl, { headers });
+    expect(job.ok()).toBe(true);
+    const { openDispatchId } = await job.json();
     const resolved = await staff.request.post(`${jobUrl}/transitions`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      data: { to: "RESOLVED", completedAt: new Date(Date.now() + 60_000), accountNumber: "ACC-DEMO-1002" },
+      headers,
+      data: { to: "RESOLVED", completedAt: new Date(Date.now() + 60_000), accountNumber: "ACC-DEMO-1002", expectedDispatchId: openDispatchId },
     });
     expect(resolved.status()).toBe(200);
     await staff.reload();

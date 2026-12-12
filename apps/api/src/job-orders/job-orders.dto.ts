@@ -49,6 +49,7 @@ export class UpdateJobOrderDispatchDto extends CrewDto {
 }
 
 export class TransitionDto extends CrewDto {
+  @IsOptional() @IsUUID() expectedDispatchId?: string;
   @IsIn(JOB_ORDER_STATUSES) to!: JobOrderStatus;
   @IsOptional() @IsString() @MinLength(1) @MaxLength(2000) note?: string;
   @IsOptional() @Type(() => Date) @IsDate() installationSchedule?: Date;

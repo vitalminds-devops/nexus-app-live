@@ -35,6 +35,8 @@ const SUPPORTED = new Set<string>([...Object.keys(TEXT_FIELDS), ...Object.keys(D
 export function TransitionDialog({ jo, transition, onClose }: { jo: JobOrderSummary & { planId?: string | null }; transition: AllowedTransition; onClose: () => void }) {
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
+  const [fieldOutcome] = useState(jo.status === "DISPATCHED");
+  const [expectedDispatchId] = useState(jo.openDispatchId);
   const [quality, setQuality] = useState("");
   // Dispatch crew: the leader is picked first (it brings its crew), then who of the crew goes out, then the driver.
   const [crewId, setCrewId] = useState("");
@@ -92,11 +94,16 @@ export function TransitionDialog({ jo, transition, onClose }: { jo: JobOrderSumm
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (fieldOutcome && !expectedDispatchId) {
+      setError("There is no open dispatch attempt. Reload the job order before recording an outcome.");
+      return;
+    }
     const form = new FormData(e.currentTarget);
     const text = (name: string) => String(form.get(name) ?? "").trim() || undefined;
     const port = text("napPortNumber");
     save.mutate({
       to: transition.to,
+      expectedDispatchId: fieldOutcome ? expectedDispatchId : undefined,
       note: text("note"),
       ...Object.fromEntries(Object.keys(TEXT_FIELDS).map((k) => [k, text(k)])),
       ...Object.fromEntries(Object.keys(DATE_FIELDS).map((k) => [k, fromLocalInput(text(k) ?? "")])),

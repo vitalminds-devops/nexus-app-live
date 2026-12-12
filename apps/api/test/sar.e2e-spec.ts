@@ -280,11 +280,13 @@ describe('service acceptance reports', () => {
   });
 
   it('allows signed submission after Dispatch resolves the job', async () => {
+    const attempt = await prisma.jobOrderDispatch.findFirstOrThrow({ where: { jobOrderId: id, statusAtEnd: null } });
     await http()
       .post(`/job-orders/${id}/transitions`)
       .set('Authorization', staff)
       .send({
         to: 'RESOLVED',
+        expectedDispatchId: attempt.id,
         accountNumber: 'ACC-SAR',
         completedAt: new Date(Date.now() + 60_000),
       })
