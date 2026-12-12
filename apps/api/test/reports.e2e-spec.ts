@@ -2,21 +2,25 @@ import type { INestApplication } from '@nestjs/common';
 import ExcelJS from 'exceljs';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { REPORT_TYPES } from '../src/reports/definitions.js';
 import { bearer, createApp, createSuperAdmin, createTenant, createUser, resetDb } from './helpers.js';
+import { seedReportWorkbooks, workbookExpectations } from './report-workbook-fixture.js';
 
 const RANGE = { from: '2026-11-01', to: '2026-11-30' };
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+type WorkbookType = keyof typeof workbookExpectations;
 
 describe('dashboards, reports, targets (Phase 7)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let admin: string;
+  let adminId: string;
   let support: string;
   let agent: { id: string; auth: string };
   let bc: string;
   let dispatcher: string;
   let inventory: string;
   let adminB: string;
+  let adminBId: string;
   let tenantA: string;
   let tenantB: string;
   let platform: string;
@@ -42,12 +46,55 @@ describe('dashboards, reports, targets (Phase 7)', () => {
     throw new Error(`report ${id} did not finish`);
   }
 
+  async function queue(auth: string, type: WorkbookType, range: Partial<typeof RANGE> = RANGE) {
+    return (await post(auth, '/reports', { type, ...range }).expect(202)).body.id as string;
+  }
+
+  async function download(auth: string, id: string) {
+    return get(auth, `/reports/${id}/file`).buffer(true).parse((response, done) => {
+      const chunks: Buffer[] = [];
+      response.on('data', (chunk: Buffer) => chunks.push(chunk));
+      response.on('end', () => done(null, Buffer.concat(chunks)));
+      response.on('error', (error: Error) => done(error, undefined));
+    }).expect(200);
+  }
+
+  async function readWorkbook(auth: string, id: string, type: WorkbookType, expectedCount: number) {
+    const job = await finished(auth, id);
+    expect(job).toMatchObject({ type, status: 'DONE', error: null, rowCount: expectedCount, fileId: expect.any(String) });
+    const response = await download(auth, id);
+    expect(response.headers).toMatchObject({
+      'content-type': XLSX_MIME, 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store',
+    });
+    const attachment = response.headers['content-disposition'];
+    if (type === 'stock_balances') {
+      expect(attachment).toMatch(/^attachment; filename\*=UTF-8''stock_balances-\d{4}-\d{2}-\d{2}\.xlsx$/);
+    } else {
+      expect(attachment).toBe(`attachment; filename*=UTF-8''${type}-${job.params.from}-${job.params.to}.xlsx`);
+    }
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(response.body as unknown as ExcelJS.Buffer);
+    const definition = workbookExpectations[type];
+    expect(book.worksheets.map((sheet) => sheet.name)).toEqual([definition.sheet]);
+    const sheet = book.worksheets[0];
+    expect(sheet.getRow(1).cellCount).toBe(definition.headers.split('|').length);
+    const headers = definition.headers.split('|');
+    const values = (row: number) => headers.map((_, i) => sheet.getCell(row, i + 1).value);
+    expect(values(1)).toEqual(headers);
+    expect(sheet.rowCount).toBe(expectedCount + 1);
+    if ('money' in definition) {
+      for (const header of definition.money) expect(sheet.getCell(2, headers.indexOf(header) + 1).numFmt).toBe('#,##0.00');
+    }
+    return { job, rows: Array.from({ length: expectedCount }, (_, i) => values(i + 2)) };
+  }
+
   beforeEach(async () => {
     await resetDb(prisma);
     const root = await createSuperAdmin(prisma);
     tenantA = (await createTenant(prisma, root.id)).id;
     tenantB = (await createTenant(prisma, root.id)).id;
     const adminUser = await createUser(prisma, { tenantId: tenantA, role: 'ADMIN' });
+    adminId = adminUser.id;
     admin = await bearer(app, adminUser);
     support = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'SALES_SUPPORT' }));
     const agentUser = await createUser(prisma, { tenantId: tenantA, role: 'SALES_AGENT' });
@@ -55,7 +102,9 @@ describe('dashboards, reports, targets (Phase 7)', () => {
     bc = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'BC_OFFICER' }));
     dispatcher = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'DISPATCH' }));
     inventory = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'INVENTORY_STAFF' }));
-    adminB = await bearer(app, await createUser(prisma, { tenantId: tenantB, role: 'ADMIN' }));
+    const otherAdmin = await createUser(prisma, { tenantId: tenantB, role: 'ADMIN' });
+    adminBId = otherAdmin.id;
+    adminB = await bearer(app, otherAdmin);
     platform = await bearer(app, root);
 
     // Sales data written directly: the pipeline itself is covered by the sales and dispatch suites.
@@ -161,34 +210,74 @@ describe('dashboards, reports, targets (Phase 7)', () => {
   });
 
   describe('reports', () => {
-    it('every report type builds a workbook', async () => {
-      const ids = await Promise.all(REPORT_TYPES.map(async (type) => (await post(admin, '/reports', { type, ...RANGE }).expect(202)).body.id as string));
-      for (const id of ids) {
-        const job = await finished(admin, id);
-        expect({ type: job.type, status: job.status, error: job.error }).toEqual({ type: job.type, status: 'DONE', error: null });
+    it('downloads every workbook with the seeded business dates, rows, grouping and scope', async () => {
+      await prisma.jobOrder.deleteMany({ where: { tenantId: tenantA } });
+      await prisma.user.update({ where: { id: agent.id }, data: { firstName: 'Own', lastName: 'Agent' } });
+      await prisma.user.update({ where: { id: adminId }, data: { firstName: 'Peer', lastName: 'Admin' } });
+      const foreignAgent = await createUser(prisma, { tenantId: tenantB, role: 'SALES_AGENT' });
+      await seedReportWorkbooks(prisma, tenantA, adminId, agent.id, 'Local');
+      await seedReportWorkbooks(prisma, tenantB, adminBId, foreignAgent.id, 'Foreign');
+
+      const types = Object.keys(workbookExpectations) as WorkbookType[];
+      const allowed = (await get(admin, '/reports/types').expect(200)).body.map(({ type }: { type: string }) => type);
+      expect(allowed.sort()).toEqual([...types].sort());
+
+      const requests = await Promise.all(types.map(async (type) => {
+        const dates = type === 'stock_balances' ? {} : type === 'collection_days' ? { ...RANGE, to: '2026-11-02' } : RANGE;
+        return { type, id: await queue(admin, type, dates) };
+      }));
+      for (const { type, id } of requests) {
+        const expected = workbookExpectations[type].rows;
+        const { rows } = await readWorkbook(admin, id, type, expected.length);
+        expect(rows, type).toEqual(expected);
       }
+
+      const ownExports = {
+        job_orders: [workbookExpectations.job_orders.rows[0]],
+        sales: [workbookExpectations.sales.rows[0], workbookExpectations.sales.rows[2]],
+        sales_agent_performance: [workbookExpectations.sales_agent_performance.rows[0]],
+      };
+      const ownRequests = await Promise.all(Object.entries(ownExports).map(async ([key, expected]) => {
+        const type = key as keyof typeof ownExports;
+        return { type, expected, id: await queue(agent.auth, type) };
+      }));
+      for (const { type, expected, id } of ownRequests) {
+        const { rows, job } = await readWorkbook(agent.auth, id, type, expected.length);
+        expect(job.params.agentId).toBe(agent.id);
+        expect(rows, type).toEqual(expected);
+      }
+
+      const first = { from: '2026-11-01', to: '2026-11-01' };
+      const stockRange = { from: '2000-01-01', to: '2000-01-01' };
+      const extra = await Promise.all([
+        queue(admin, 'sales_agent_performance', first),
+        queue(admin, 'sales_agent_performance', { ...RANGE, to: '2026-12-01' }),
+        queue(admin, 'activation_targets', first),
+        queue(admin, 'stock_balances', stockRange),
+      ]);
+      expect((await readWorkbook(admin, extra[0], 'sales_agent_performance', 2)).rows).toEqual([
+        ['2026-11', 'Own Agent', 1, 0, 0], ['2026-11', 'Peer Admin', 0, 1, 7],
+      ]);
+      expect((await readWorkbook(admin, extra[1], 'sales_agent_performance', 3)).rows).toEqual([
+        ...workbookExpectations.sales_agent_performance.rows, ['2026-12', 'Own Agent', 1, 0, 0],
+      ]);
+      expect((await readWorkbook(admin, extra[2], 'activation_targets', 3)).rows).toEqual([
+        ['2026-11', 'Fiber Export', 'INTERNAL', 10, 0, -10],
+        ['2026-11', 'Fiber Export', 'EXTERNAL_CLIENT', 4, 0, -4],
+        ['2026-11', 'wireless export', 'CONVERGE', null, 1, null],
+      ]);
+      const snapshot = await readWorkbook(admin, extra[3], 'stock_balances', 1);
+      expect(snapshot.job.params).toEqual({});
+      expect(snapshot.rows).toEqual(workbookExpectations.stock_balances.rows);
     }, 60_000);
 
-    it('apply the range in the tenant timezone, narrow to own deals, and download as xlsx', async () => {
-      const read = async (auth: string, type: string) => {
-        const job = await finished(auth, (await post(auth, '/reports', { type, ...RANGE }).expect(202)).body.id);
-        const res = await get(auth, `/reports/${job.id}/file`).buffer(true).parse((r, cb) => {
-          const chunks: Buffer[] = [];
-          r.on('data', (c: Buffer) => chunks.push(c));
-          r.on('end', () => cb(null, Buffer.concat(chunks)));
-        });
-        expect(res.status).toBe(200);
-        expect(res.headers['content-type']).toMatch(/spreadsheetml/);
-        const book = new ExcelJS.Workbook();
-        await book.xlsx.load(res.body as unknown as ExcelJS.Buffer);
-        const sheet = book.worksheets[0];
-        return { job, header: sheet.getRow(1).values, rows: sheet.rowCount - 1, sheet };
-      };
-      const all = await read(admin, 'sales');
-      expect(all.rows).toBe(2);
-      expect(all.header).toContain('JO number');
-      expect((await read(agent.auth, 'sales')).rows).toBe(1);
+    it('downloads a header-only workbook when no surveys match', async () => {
+      const job = await queue(admin, 'surveys');
+      expect((await readWorkbook(admin, job, 'surveys', 0)).rows).toEqual([]);
+    });
 
+    it('limits a completed download to the requester with current scope', async () => {
+      const all = await readWorkbook(admin, await queue(admin, 'sales'), 'sales', 2);
       await get(support, `/reports/${all.job.id}`).expect(404);
       await get(support, `/reports/${all.job.id}/file`).expect(404);
       await get(adminB, `/reports/${all.job.id}/file`).expect(404);
@@ -209,6 +298,7 @@ describe('dashboards, reports, targets (Phase 7)', () => {
       expect((await get(platform, `/reports?tenantId=${tenantB}`).expect(200)).body.map((job: { id: string }) => job.id)).toEqual([two.body.id]);
       expect((await get(admin, `/reports?tenantId=${tenantB}`).expect(200)).body.map((job: { id: string }) => job.id)).toEqual([staff.body.id]);
       await get(adminB, '/reports').expect(200, []);
+      await Promise.all([finished(platform, one.body.id), finished(platform, two.body.id), finished(admin, staff.body.id)]);
     });
 
     it('check the module behind each report, including tenant restrictions, and the range', async () => {
@@ -222,7 +312,8 @@ describe('dashboards, reports, targets (Phase 7)', () => {
       await post(admin, '/reports', { type: 'sales', from: '2026-02-30', to: '2026-03-01' }).expect(400);
       await post(admin, '/reports', { type: 'sales', from: '2025-01-01', to: '2026-11-30' }).expect(400);
       await post(admin, '/reports', { type: 'nope', ...RANGE }).expect(400);
-      await post(admin, '/reports', { type: 'stock_balances' }).expect(202);
+      const snapshot = await queue(admin, 'stock_balances', {});
+      expect((await finished(admin, snapshot)).status).toBe('DONE');
 
       expect((await get(bc, '/reports/types').expect(200)).body.map((t: { type: string }) => t.type)).toContain('payments');
       await http().put('/role-restrictions').set('Authorization', admin).send({ role: 'BC_OFFICER', module: 'COLLECTIONS', restricted: true }).expect(200);
