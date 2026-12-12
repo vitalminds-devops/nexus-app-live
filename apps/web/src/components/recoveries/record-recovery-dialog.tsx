@@ -88,7 +88,10 @@ function RecordForm({ source, onDone }: { source: Source; onDone: () => void }) 
   const installed = businessCenter
     ? lookupRequested && recoveryLookup.isSuccess ? recoveryLookup.data : []
     : warehouseCandidates;
-  const serial = installed.length === 1 ? installed[0] : installed.find((hit) => hit.id === pickedId);
+  const picked = installed.find((hit) => hit.id === pickedId);
+  const choiceExpired = businessCenter && !!pickedId && !picked;
+  const needsMaterial = installed.length > 1 || (choiceExpired && installed.length === 1);
+  const serial = needsMaterial ? picked : installed[0];
   let serialProblem: string | undefined;
   if (lookupRequested && lookup.isSuccess && installed.length === 0) {
     if (businessCenter) {
@@ -118,12 +121,20 @@ function RecordForm({ source, onDone }: { source: Source; onDone: () => void }) 
       onDone();
     },
     onError: (error) => {
-      if (!businessCenter) toast.error(error instanceof ApiError ? error.message : "Could not record the recovery");
+      if (!businessCenter) {
+        toast.error(error instanceof ApiError ? error.message : "Could not record the recovery");
+        return;
+      }
+      if (error instanceof ApiError && error.status === 404) void receiving.refetch();
+      if (error instanceof ApiError && error.status === 409) void recoveryLookup.refetch();
     },
   });
 
-  const locationReady = businessCenter ? locations.some((location) => location.id === locationId) : !!locationId;
-  const valid = !!customer && !!serial && locationReady && !!fromLocalInput(pulledOutAt);
+  const locationReady = businessCenter
+    ? receiving.isSuccess && !receiving.isFetching && locations.some((location) => location.id === locationId)
+    : !!locationId;
+  const serialReady = !!serial && (!businessCenter || !recoveryLookup.isFetching);
+  const valid = !!customer && serialReady && locationReady && !!fromLocalInput(pulledOutAt);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (valid && !save.isPending) save.mutate();
@@ -159,9 +170,9 @@ function RecordForm({ source, onDone }: { source: Source; onDone: () => void }) 
           </div>
         )}
         {serialProblem && <p role="status" className="text-xs text-destructive">{serialProblem}</p>}
-        {installed.length > 1 && (
-          <select aria-label="Material" value={pickedId} onChange={(e) => setPickedId(e.target.value)} className={selectClass}>
-            <option value="">This number exists on several materials. Pick one</option>
+        {needsMaterial && (
+          <select aria-label="Material" value={picked?.id ?? ""} onChange={(e) => setPickedId(e.target.value)} className={selectClass}>
+            <option value="">{choiceExpired ? "Pick an available material" : "This number exists on several materials. Pick one"}</option>
             {installed.map((hit) => <option key={hit.id} value={hit.id}>{hit.materialCode}</option>)}
           </select>
         )}

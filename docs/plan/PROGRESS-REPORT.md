@@ -1,6 +1,6 @@
 # Nexus progress report
 
-**Status as of 11 December 2026** · `main` at `b53d871`
+**Status as of 12 December 2026**
 
 ## Executive summary
 
@@ -9,7 +9,7 @@ Nexus is launching as a new system. The first tenant starts with a clean databas
 | Milestone | Status | What it means |
 | --- | --- | --- |
 | Phase 7 development | 🟢 **Merged** | Dashboards, Excel reports and activation targets are on `main`. [Phase 7 pull request](https://github.com/vitalminds-devops/nexus-app-live/pull/7) |
-| Automated checks | 🟢 **Passed** | GitHub Actions passed lint, type checks, automated tests, API end-to-end tests and browser tests for this commit. [CI run](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/48718636761) |
+| Automated checks | 🟢 **Passed** | GitHub Actions passed lint, type checks, automated tests, API end-to-end tests and browser tests for the Phase 7 milestone. [CI run](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/48718636761) |
 | Staging launch rehearsal | 🔵 **Next** | Set up a clean tenant and use test records to exercise the workflows staff will use on day one. |
 | First production launch | 🟡 **Pending** | Configure the production tenant, verify access and agree which modules staff will use on day one. |
 
@@ -21,7 +21,7 @@ Nexus is launching as a new system. The first tenant starts with a clean databas
 | **2. Sales** | Customer screens, leads, close deals, identity-document uploads, verification and approval queues, sales teams, and the plan catalogue. | Configure plans, sales sources, teams and document requirements. Run a test lead through close deal and the relevant approval queues. [Web UI plan](WEB-UI.md#ui-2-sales-phase-2) |
 | **3. Dispatch and field** | Dispatch board, crew assignment, monitoring, technician work list, field attachments, signed service reports and modem pull-outs. | Set up crews. Verify that dispatch can assign a job and the assigned technician can see it, submit evidence and sign the service report. [Web UI plan](WEB-UI.md#ui-3-dispatch-and-field-phase-3--cutover-a) |
 | **4. Warehouse** | Stock views, deliveries, transfers, job-order material usage and reversals, adjustments, equipment recoveries and tool declarations. | Set up materials and stock locations. Use test deliveries to check balances, serial and reel tracking, and job-order usage and reversal. |
-| **5. Business Center and Outages** | Inbound communication logs, outbound call-outs, surveys, customer experience logs, inquiries and outage tracking. Inbound logs can open a dispatch job order. | Configure log options and confirm survey labels. Test that an inbound request can open a job order and that staff can record and resolve an outage. A dedicated equipment-recovery entry for Business Center officers remains open. [Web UI plan](WEB-UI.md#ui-5-business-center-phase-5) |
+| **5. Business Center and Outages** | Inbound communication logs, outbound call-outs, surveys, customer experience logs, inquiries, outage tracking, and equipment recovery by Business Center officers. Inbound logs can open a Dispatch job order. | Configure launch log options, confirm survey prompts and scale, and rehearse linked Dispatch creation, outage recording and resolution, and equipment recovery with the intended roles and receiving locations. [Web UI plan](WEB-UI.md#ui-5-business-center-phase-5) |
 | **6. Collections** | Payment logging, IBAS audit-trail CSV uploads with duplicate detection, and daily reconciliation with separate verification and approval. | Confirm Finance settings and test payments and daily approval with sample records. Validate a representative CSV if Finance plans to use IBAS uploads at launch. [Web UI plan](WEB-UI.md#ui-6-collections-phase-6) |
 | **7. Dashboards, reports and targets** | Sales, Dispatch and Business Center dashboards, 15 Excel report types generated in the background, and activation targets by month, plan family and source. Sales dashboards use the plan points already managed in Settings. | Confirm empty-state behavior and access by role, then verify dashboard totals and workbook downloads using staging activity. Enter current activation targets when the business provides them. [Web UI plan](WEB-UI.md#ui-8-dashboards-reports-and-targets-phase-7) |
 
@@ -38,6 +38,12 @@ Sales staff can assign an external agent on the lead and choose an alternate ser
 Dispatch can change the crew on an open attempt, and the board offers a retry when its read fails. Browser coverage follows the crew handoff through Today, checks the saved board grouping and order, and records a field outcome through the job-order dialog. Pull requests run a Phase 3 Dispatch and Field Compose rehearsal with a clean synthetic tenant and private MinIO storage. [Phase 3 Dispatch and Field plan](../superpowers/plans/2026-12-12-phase-3-dispatch-and-field.md)
 
 **Launch acceptance is pending.** On staging, use the launch timezone, service area, role restrictions, crew configuration, and private storage. Dispatch and technician staff should rehearse assignment and handoff, board order and grouping after reload, evidence upload, signed SAR and authorized PDF download, and resolution with persisted history. Record the date, revision, tenant configuration, test job number, staff sign-off, and any blockers.
+
+### Phase 5 follow-up
+
+BC officers can record an installed unit in **Business center → Recoveries**. Inventory Staff can see the same serial as **Terminated** at its receiving location. The browser regression also checks that a refused recovery leaves records and stock unchanged. Pull requests run a clean-tenant Phase 5 Compose rehearsal for recovery, linked Dispatch creation, and outage recording and resolution. [Phase 5 plan](../superpowers/plans/2026-12-12-phase-5-business-center-and-outages.md)
+
+**Launch acceptance is pending.** In staging, use the launch timezone, service area, log options, concern and action matrix, role restrictions, and receiving locations. Have Business Center staff confirm all nine survey prompts and the meaning and direction of the 1–5 scale. With synthetic records, have BC officers and Inventory Staff rehearse recovery and verify the saved serial and location. Have Business Center and Dispatch staff verify the linked job order and confirm that an outage can be recorded and resolved. Record the date, revision, tenant configuration, synthetic record IDs, staff sign-off, and any blockers. [Business Center cutover](BUSINESS-CENTER-CUTOVER.md#go-live-gates)
 
 ## What happens next
 

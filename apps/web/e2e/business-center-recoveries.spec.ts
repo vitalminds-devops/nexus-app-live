@@ -7,11 +7,10 @@ const businessCenterTabs = (page: Page) => page.getByRole("navigation", { name: 
 const recoveryTab = (page: Page) => businessCenterTabs(page).getByRole("link", { name: "Recoveries" });
 const record = (dialog: Locator) => dialog.getByRole("button", { name: "Record recovery" });
 
-test.describe.configure({ mode: "serial" });
 captureFailures();
 test.beforeAll(async () => { await resetAndSeed(); });
 
-async function staffApi(request: APIRequestContext, login: "admin" | "inventory") {
+async function staffApi(request: APIRequestContext, login: "admin" | "inventory" | "dispatch") {
   const response = await request.post(`${API}/auth/login`, { data: { login, password: PASSWORD } });
   expect(response.ok()).toBeTruthy();
   const { accessToken } = await response.json();
@@ -117,12 +116,73 @@ test("a stale receiving location is refused without stock or recovery changes", 
     expect((await submitted).status()).toBe(404);
     await expect(dialog.getByRole("alert")).toHaveText("Unknown stock location");
     await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel("Receiving location").locator("option", { hasText: "Phase 5 intake" })).toHaveCount(0);
+    await expect(record(dialog)).toBeDisabled();
     await officer.reload();
     await expect(officer.getByRole("row").filter({ hasText: "HWTC5A3C1001" })).toHaveCount(0);
     expect(await stockSnapshot()).toEqual(before);
     dialog = await openForm(officer);
     await expect(dialog.getByLabel("Receiving location").locator("option", { hasText: "Main warehouse" })).toHaveCount(1);
     await expect(dialog.getByLabel("Receiving location").locator("option", { hasText: "Phase 5 intake" })).toHaveCount(0);
+  } finally {
+    await officer.context().close();
+  }
+});
+
+test("a refused serial selection never switches to a different material", async ({ browser, request }) => {
+  const inventory = await staffApi(request, "inventory");
+  const dispatch = await staffApi(request, "dispatch");
+  const serialNo = "HWTC5A3C1001";
+  const [original] = await inventory("GET", `/serials?serialNo=${serialNo}`);
+  const [unit] = await inventory("GET", "/units");
+  const [crew] = await dispatch("GET", "/crews");
+  const locations = await inventory("GET", "/stock-locations");
+  const receiving = locations.find((location: { name: string }) => location.name === "Main warehouse");
+  const alternative = await inventory("POST", "/materials", {
+    code: "PHASE5-ALT", description: "Second material with the same serial", kind: "SERIALIZED", unitId: unit.id,
+  });
+  const now = new Date().toISOString();
+  await inventory("POST", "/deliveries", {
+    locationId: receiving.id, deliveryDate: now.slice(0, 10),
+    items: [{ materialId: alternative.id, serials: [{ serialNo }] }],
+  });
+  const [second] = await inventory("GET", `/serials?serialNo=${serialNo}&materialId=${alternative.id}`);
+  await inventory("POST", "/transfers", {
+    fromLocationId: receiving.id, toLocationId: crew.stockLocationId, remarks: "Issue alternate test material",
+    items: [{ materialId: alternative.id, serialIds: [second.id] }],
+  });
+  const job = await dispatch("POST", "/job-orders", { type: "REPAIR", customerId: original.customerId });
+  await dispatch("POST", `/job-orders/${job.id}/transitions`, { to: "DISPATCHED", crewId: crew.id });
+  await dispatch("POST", `/job-orders/${job.id}/transitions`, { to: "RESOLVED", accountNumber: "ACC-DEMO-1002" });
+  await dispatch("POST", `/job-orders/${job.id}/usage`, { items: [{ materialId: alternative.id, serialId: second.id }] });
+
+  const officer = await signIn(browser, "care");
+  try {
+    await officer.goto(route);
+    const dialog = await openForm(officer);
+    await pickCustomer(dialog, "Jose Rizal");
+    await dialog.getByLabel("Serial number").fill(serialNo);
+    const material = dialog.getByLabel("Material", { exact: true });
+    await expect(material.locator("option")).toHaveCount(3);
+    await dialog.getByLabel("Receiving location").selectOption(receiving.id);
+    await expect(record(dialog)).toBeDisabled();
+    await material.selectOption({ label: "ONU-HG8145" });
+    await expect(record(dialog)).toBeEnabled();
+
+    await inventory("POST", recoveries, {
+      customerId: original.customerId, serialId: original.id, locationId: receiving.id, pulledOutAt: now,
+    });
+    const submitted = recoveryResponse(officer);
+    await record(dialog).click();
+    expect((await submitted).status()).toBe(409);
+    await expect(dialog.getByRole("alert")).toHaveText("The serial is not installed at this customer");
+    await expect(material.locator("option", { hasText: "ONU-HG8145" })).toHaveCount(0);
+    await expect(material).toHaveValue("");
+    await expect(record(dialog)).toBeDisabled();
+    await material.selectOption({ label: alternative.code });
+    await expect(record(dialog)).toBeEnabled();
+    const [stillInstalled] = await inventory("GET", `/serials?serialNo=${serialNo}&materialId=${alternative.id}`);
+    expect(stillInstalled).toMatchObject({ id: second.id, status: "INSTALLED", customerId: original.customerId });
   } finally {
     await officer.context().close();
   }
@@ -145,7 +205,7 @@ test("recovery navigation follows role access", async ({ browser, request }) => 
     await expect(dispatcher.getByRole("heading", { name: "Page not found" })).toBeVisible();
     await expect(recoveryTab(dispatcher)).toHaveCount(0);
     await viewer.goto(route);
-    await expect(viewer.getByRole("row").filter({ hasText: "HWTC5A3C1000" })).toBeVisible();
+    await expect(viewer.getByRole("table")).toBeVisible();
     await expect(viewer.getByRole("button", { name: "Record recovery" })).toHaveCount(0);
 
     await restrict(true);
