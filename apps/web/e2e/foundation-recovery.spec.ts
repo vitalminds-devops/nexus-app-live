@@ -33,6 +33,27 @@ test("an unknown child of a known module shows the missing page", async ({ brows
   }
 });
 
+test("a sales agent can recover from denied Business Center and Warehouse screens", async ({ browser }) => {
+  const sales = await signIn(browser, "sales");
+  try {
+    for (const path of ["/business-center/surveys", "/warehouse"]) {
+      await sales.goto(path);
+      await expect(sales.getByRole("heading", { name: "Access denied" })).toBeVisible();
+      await expect(sales.getByRole("main").getByRole("table")).toHaveCount(0);
+      await sales.getByRole("link", { name: "Go to your start page" }).click();
+      await expect(sales).toHaveURL(/\/sales$/);
+    }
+    for (const path of ["/business-center/surveys/missing-page", "/warehouse/recoveries/missing-page"]) {
+      await sales.goto(path);
+      await expect(sales.getByRole("heading", { name: "Page not found" })).toBeVisible();
+      await sales.getByRole("link", { name: "Go to your start page" }).click();
+      await expect(sales).toHaveURL(/\/sales$/);
+    }
+  } finally {
+    await sales.context().close();
+  }
+});
+
 test("a page render error offers a working return to the start page", async ({ browser }) => {
   const admin = await signIn(browser, "admin");
   let intercepted = false;
@@ -67,6 +88,17 @@ test("staff with no accessible modules can return to sign in", async ({ browser,
     await page.goto("/login");
     await submitLogin(page, "tech", PASSWORD);
     await expect(page.getByRole("heading", { name: "No pages available" })).toBeVisible();
+    for (const [path, heading] of [
+      ["/business-center", "Access denied"],
+      ["/warehouse/missing-page", "Page not found"],
+    ]) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+      await page.getByRole("link", { name: "Go to your start page" }).click();
+      await expect(page).toHaveURL(/\/no-access$/);
+      await expect(page.getByRole("heading", { name: "No pages available" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Go to your start page" })).toHaveCount(0);
+    }
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await expect(page).toHaveURL(/\/login$/);
   } finally {

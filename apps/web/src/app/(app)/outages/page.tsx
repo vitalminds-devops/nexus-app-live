@@ -2,7 +2,8 @@
 
 import { OUTAGE_TYPES, type OutageType } from "@nexus/shared";
 import { useState } from "react";
-import { AccessDenied, DateField, LogDialog, LogForm, LogTable, NotesField, Remarks, instant, text, useLogPage } from "@/components/business-center/common";
+import { AccessDenied } from "@/components/app-recovery";
+import { DateField, LogDialog, LogForm, LogTable, NotesField, Remarks, instant, text, useLogPage } from "@/components/business-center/common";
 import { Field, pillSelectClass, selectClass } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";

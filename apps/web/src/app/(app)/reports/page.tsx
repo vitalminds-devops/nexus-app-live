@@ -3,7 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useId, useState } from "react";
-import { AccessDenied, FormError } from "@/components/business-center/common";
+import { AccessDenied } from "@/components/app-recovery";
+import { FormError } from "@/components/business-center/common";
 import { Field, selectClass } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
 import { DateRangeFields, ReportingTable, ReportingTenant, monthToDate, rangeError, readRange, type ReportingScope } from "@/components/reporting/common";

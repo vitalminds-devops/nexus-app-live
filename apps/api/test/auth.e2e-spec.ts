@@ -1,11 +1,12 @@
 import { Controller, Get, type INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcryptjs';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { Roles } from '../src/auth/decorators.js';
 import { setAuthRateLimitMultiplier } from '../src/auth/rate-limit.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { createApp, createSuperAdmin, createTenant, createUser, resetDb } from './helpers.js';
+import { createApp, createSuperAdmin, createTenant, createUser, deferred, resetDb } from './helpers.js';
 
 @Controller('test')
 class ProbeController {
@@ -125,6 +126,66 @@ describe('auth (0005)', () => {
     const cookie = refreshCookie(await login(user.username!).expect(200));
     await http().post('/auth/logout').set('Cookie', cookie).expect(204);
     await http().post('/auth/refresh').set('Cookie', cookie).expect(401);
+  });
+
+  it.each([
+    { action: 'token reuse', route: '/auth/refresh', status: 401 },
+    { action: 'logout', route: '/auth/logout', status: 204 },
+  ])('leaves no active tokens when $action overlaps rotation', async ({ route, status }) => {
+    const user = await createUser(prisma, { tenantId, role: 'DISPATCH' });
+    const first = refreshCookie(await login(user.username!).expect(200));
+    const jwt = app.get(JwtService);
+    const sign = jwt.signAsync.bind(jwt);
+    const signing = deferred<void>();
+    const publish = deferred<void>();
+    const pause = vi.spyOn(jwt, 'signAsync').mockImplementationOnce(async (...args) => {
+      signing.resolve();
+      await publish.promise;
+      return sign(...args);
+    });
+
+    const rotation = http().post('/auth/refresh').set('Cookie', first).then((response) => response);
+    let revocation: Promise<request.Response> | undefined;
+    try {
+      await Promise.race([
+        signing.promise,
+        rotation.then(() => { throw new Error('Rotation finished before reaching the publication gate'); }),
+      ]);
+      let finished = false;
+      revocation = http().post(route).set('Cookie', first).then((response) => {
+        finished = true;
+        return response;
+      });
+      // Wait for the overlap to reach the database or finish. Release rotation only
+      // after either event so the test exercises both the old and serialized paths.
+      const deadline = Date.now() + 3_000;
+      while (!finished) {
+        const [{ blocked }] = await prisma.$queryRaw<{ blocked: boolean }[]>`
+          SELECT EXISTS (
+            SELECT 1 FROM pg_stat_activity AS waiter
+            JOIN pg_stat_activity AS writer ON writer.pid = ANY(pg_blocking_pids(waiter.pid))
+            WHERE waiter.datname = current_database()
+              AND writer.state = 'idle in transaction'
+              AND writer.query LIKE '%"refresh_tokens"%'
+          ) AS blocked`;
+        if (blocked) break;
+        if (Date.now() >= deadline) throw new Error('Concurrent revocation did not finish or wait on rotation');
+      }
+    } finally {
+      publish.resolve();
+      await Promise.allSettled([rotation, revocation]);
+      pause.mockRestore();
+    }
+
+    const rotated = await rotation;
+    expect(rotated.status).toBe(200);
+    expect((await revocation)?.status).toBe(status);
+    const rows = await prisma.refreshToken.findMany({ where: { userId: user.id } });
+    expect(rows).toHaveLength(2);
+    expect(new Set(rows.map((row) => row.familyId)).size).toBe(1);
+    expect(rows.filter((row) => row.revokedAt === null)).toHaveLength(0);
+    await http().post('/auth/refresh').set('Cookie', refreshCookie(rotated)).expect(401);
+    await http().post('/auth/refresh').set('Cookie', first).expect(401);
   });
 
   it('forces a password change before anything else, and enforces the policy', async () => {

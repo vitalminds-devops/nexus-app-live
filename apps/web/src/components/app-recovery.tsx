@@ -7,8 +7,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { landing } from "@/lib/nav";
 import { useSession } from "@/lib/session";
 
-export function AppRecovery({ title, description, reload = false }: { title: string; description: string; reload?: boolean }) {
-  const { session, logout } = useSession();
+export function AppRecovery({ title, description, reload = false, signOut = false }: {
+  title: string;
+  description: string;
+  reload?: boolean;
+  signOut?: boolean;
+}) {
+  const { session, logout, logoutStatus } = useSession();
   const startPage = session.status === "authenticated" ? landing(session.me) : "/";
   const linkClass = "rounded-sm text-sm font-medium underline underline-offset-4";
 
@@ -18,8 +23,8 @@ export function AppRecovery({ title, description, reload = false }: { title: str
       <Card>
         <CardContent className="flex flex-col items-center gap-4 px-4 py-12 text-center sm:py-16">
           <p className="max-w-md text-muted-foreground">{description}</p>
-          {startPage === "/no-access" ? (
-            <Button variant="outline" onClick={() => void logout()}>Sign out</Button>
+          {signOut ? (
+            <Button variant="outline" disabled={logoutStatus === "pending"} onClick={() => void logout()}>Sign out</Button>
           ) : reload ? (
             // Clear the failed render and its cached data.
             <a href={startPage} className={linkClass}>Go to your start page</a>
@@ -30,4 +35,8 @@ export function AppRecovery({ title, description, reload = false }: { title: str
       </Card>
     </>
   );
+}
+
+export function AccessDenied({ description = "Your role does not have access to this page." }: { description?: string }) {
+  return <AppRecovery title="Access denied" description={description} />;
 }

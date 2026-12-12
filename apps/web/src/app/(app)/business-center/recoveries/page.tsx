@@ -2,7 +2,8 @@
 
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { AccessDenied, CustomerCell, LogTable } from "@/components/business-center/common";
+import { AccessDenied } from "@/components/app-recovery";
+import { CustomerCell, LogTable } from "@/components/business-center/common";
 import { PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { PageHeader } from "@/components/page-header";
 import { RecordRecoveryDialog } from "@/components/recoveries/record-recovery-dialog";

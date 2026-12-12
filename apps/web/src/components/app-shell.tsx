@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { TenantBrand } from "@/components/tenant-logo";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSession } from "@/lib/session";
@@ -13,7 +15,7 @@ import { useSession } from "@/lib/session";
  * A user who still has to change their password goes there first (0005).
  */
 export function AppShell({ children }: { children: ReactNode }) {
-  const { session } = useSession();
+  const { session, logout, logoutStatus } = useSession();
   const router = useRouter();
 
   useEffect(() => {
@@ -47,7 +49,18 @@ export function AppShell({ children }: { children: ReactNode }) {
           <TenantBrand className="h-6 w-auto" />
           {session.me.tenant && <span className="ml-auto truncate text-xs text-muted-foreground">{session.me.tenant.name}</span>}
         </header>
-        <div className="min-w-0 flex-1 px-4 py-6 sm:px-6 md:py-8 lg:px-8">{children}</div>
+        <div className="min-w-0 flex-1 px-4 py-6 sm:px-6 md:py-8 lg:px-8">
+          {logoutStatus === "failed" && (
+            <Alert variant="destructive" className="mb-4">
+              <AlertTitle>Sign-out could not be confirmed</AlertTitle>
+              <AlertDescription>Your session may still be active. Try signing out again.</AlertDescription>
+              <Button className="mt-2 justify-self-start" size="sm" variant="outline" onClick={() => void logout()}>
+                Retry sign out
+              </Button>
+            </Alert>
+          )}
+          {children}
+        </div>
       </SidebarInset>
     </SidebarProvider>
   );

@@ -30,6 +30,7 @@ interface SessionApi {
   setTenantId(id: string | null): void;
   login(login: string, password: string): Promise<void>;
   changePassword(current: string, next: string): Promise<void>;
+  logoutStatus: "idle" | "pending" | "failed";
   logout(): Promise<void>;
   /** Reloads `me`, e.g. after the user's own tenant (name, colour, timezone) changed. */
   refreshMe(): Promise<void>;
@@ -41,6 +42,7 @@ const SessionContext = createContext<SessionApi | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session>({ status: "loading" });
   const [pickedTenant, setPickedTenant] = useState<string | null>(null);
+  const [logoutStatus, setLogoutStatus] = useState<SessionApi["logoutStatus"]>("idle");
   const queryClient = useQueryClient();
 
   const loadMe = useCallback(async () => {
@@ -67,16 +69,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await client.changePassword(current, next);
         await loadMe();
       },
-      refreshMe: loadMe,
+      refreshMe: async () => {
+        const me = await client.api<Me>("GET", "/auth/me");
+        setSession((current) => current.status === "authenticated" && current.me.id === me.id
+          ? { status: "authenticated", me }
+          : current);
+      },
+      logoutStatus,
       logout: async () => {
-        await client.logout();
+        setLogoutStatus("pending");
+        try {
+          await client.logout();
+        } catch {
+          setLogoutStatus("failed");
+          return;
+        }
         // Cached data belongs to the user who signed out.
         queryClient.clear();
         setPickedTenant(null);
         setSession({ status: "anonymous" });
+        setLogoutStatus("idle");
       },
     }),
-    [session, loadMe, pickedTenant, queryClient],
+    [session, loadMe, logoutStatus, pickedTenant, queryClient],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

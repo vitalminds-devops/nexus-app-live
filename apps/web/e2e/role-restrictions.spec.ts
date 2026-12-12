@@ -41,7 +41,7 @@ test("switching Warehouse off for Dispatch takes it away, switching it on gives 
   await expect(dispatch.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(sidebarLink(dispatch, "Warehouse")).toHaveCount(0);
   await dispatch.goto("/warehouse");
-  await expect(dispatch.getByText("This page does not exist, or your role cannot open it.")).toBeVisible();
+  await expect(dispatch.getByRole("heading", { name: "Access denied" })).toBeVisible();
 
   await admin.getByRole("switch", { name: /^Warehouse/ }).click();
   await expect(admin.getByRole("switch", { name: /^Warehouse/ })).toBeChecked();

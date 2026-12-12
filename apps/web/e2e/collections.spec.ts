@@ -117,7 +117,7 @@ test("Collections supports payment, import and reconciliation with separate sign
     await expect(viewer.getByText("Matched against the receipt.")).toBeVisible();
     await expect(viewer.getByRole("button", { name: /Verify|Approve|Reopen|Attach evidence|Save reconciliation/ })).toHaveCount(0);
     await dispatch.goto("/collections/reconciliation");
-    await expect(dispatch.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await expect(dispatch.getByRole("heading", { name: "Access denied" })).toBeVisible();
 
     await admin.getByRole("button", { name: "Reopen", exact: true }).click();
     await expect(admin.getByRole("button", { name: "Verify", exact: true })).toBeEnabled();

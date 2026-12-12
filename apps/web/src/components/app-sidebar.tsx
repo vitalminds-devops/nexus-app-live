@@ -103,7 +103,7 @@ function TenantSwitcher() {
 
 function UserMenu() {
   const me = useMe();
-  const { logout } = useSession();
+  const { logout, logoutStatus } = useSession();
   const { isMobile } = useSidebar();
   const router = useRouter();
   return (
@@ -136,12 +136,7 @@ function UserMenu() {
         <DropdownMenuItem onSelect={() => router.push("/change-password")}>
           <KeyRound /> Change password
         </DropdownMenuItem>
-        <DropdownMenuItem
-          onSelect={async () => {
-            await logout();
-            router.replace("/login");
-          }}
-        >
+        <DropdownMenuItem disabled={logoutStatus === "pending"} onSelect={() => void logout()}>
           <LogOut /> Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>

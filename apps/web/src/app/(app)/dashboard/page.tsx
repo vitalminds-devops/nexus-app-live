@@ -3,7 +3,8 @@
 import { CALL_STATUS_LABEL, JOB_ORDER_SOURCE_LABEL, JOB_ORDER_STATUS_LABEL, SURVEY_RATING_FIELDS, permissionScope, type CallStatus, type JobOrderSource, type JobOrderStatus, type Module } from "@nexus/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { AccessDenied, FormError } from "@/components/business-center/common";
+import { AccessDenied } from "@/components/app-recovery";
+import { FormError } from "@/components/business-center/common";
 import { PageHeader } from "@/components/page-header";
 import { DateRangeFields, ReportingTable, ReportingTenant, monthToDate, rangeError, readRange, type DateRange, type ReportingScope } from "@/components/reporting/common";
 import { Button } from "@/components/ui/button";

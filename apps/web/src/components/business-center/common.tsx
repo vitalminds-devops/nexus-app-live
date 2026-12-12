@@ -6,7 +6,6 @@ import { useId, type ReactNode } from "react";
 import { toast } from "sonner";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { Field, selectClass } from "@/components/customer-form";
-import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -110,10 +109,6 @@ export function CustomerCell({ customer }: { customer: Pick<CustomerSummary, "fi
 
 export function Remarks({ value }: { value?: string | null }) {
   return <span className="block min-w-32 max-w-72 whitespace-pre-wrap wrap-anywhere">{value || "—"}</span>;
-}
-
-export function AccessDenied() {
-  return <PageHeader title="Page not found" description="This page does not exist, or your role cannot open it." />;
 }
 
 export function useCanWriteLogs() {
