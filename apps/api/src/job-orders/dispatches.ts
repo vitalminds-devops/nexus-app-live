@@ -1,6 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
 import type { JobOrderStatus, Prisma } from '../generated/prisma/client.js';
-import type { PrismaService } from '../prisma/prisma.service.js';
 
 /** Who goes out on a dispatch. Leader, driver and members default to the crew's own. */
 export interface CrewInput {
@@ -31,7 +30,7 @@ export function assignedDispatch(userId: string): Prisma.JobOrderDispatchWhereIn
  * Validates the crew against the tenant: active crew, active TECHNICIAN users, active classifications.
  * `required` (dispatch day is today or earlier, 0002 / Inventory W6): crew, leader and at least one member.
  */
-export async function resolveCrew(prisma: PrismaService, tenantId: string, input: CrewInput, required: boolean): Promise<ResolvedCrew> {
+export async function resolveCrew(prisma: Prisma.TransactionClient, tenantId: string, input: CrewInput, required: boolean): Promise<ResolvedCrew> {
   let crew = null;
   if (input.crewId) {
     crew = await prisma.crew.findFirst({ where: { id: input.crewId, tenantId, isActive: true }, include: { members: true } });

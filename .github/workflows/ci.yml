@@ -34,10 +34,11 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
-      - name: API E2E (including Foundation, Warehouse and Collections PostgreSQL concurrency)
+      - name: API E2E (including Dispatch and other PostgreSQL concurrency regressions)
         run: pnpm test:e2e
       - run: node --check .github/scripts/compose-smoke.mjs
       - run: node --check .github/scripts/foundation-smoke.mjs
+      - run: node --check .github/scripts/dispatch-smoke.mjs
       - run: node --check .github/scripts/collections-smoke.mjs
       - run: node --check .github/scripts/warehouse-smoke.mjs
       - name: Read Playwright version

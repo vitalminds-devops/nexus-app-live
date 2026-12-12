@@ -165,9 +165,9 @@ export class JobOrdersService {
 
     try {
       return await this.prisma.$transaction(async (tx) => {
-        // Conditional on the status we checked: a concurrent change makes this a 409, not last-write-wins.
+        // Field outcomes also depend on the dispatch timestamp checked by the transition rule.
         const { count } = await tx.jobOrder.updateMany({
-          where: { id, status: jo.status },
+          where: { id, status: jo.status, dispatchedAt: jo.status === 'DISPATCHED' ? jo.dispatchedAt : undefined },
           data: { ...(effect.jobOrder as Prisma.JobOrderUncheckedUpdateManyInput), status: to, holdReason: null, updatedById: user.id },
         });
         if (count === 0) throw new ConflictException('The job order changed meanwhile; reload and retry');
@@ -200,14 +200,14 @@ export class JobOrdersService {
   async updateDispatch(user: AuthUser, id: string, input: UpdateJobOrderDispatchDto) {
     const jo = await this.get(user, id);
     if (jo.status !== 'DISPATCHED') throw new ConflictException('Only a dispatched job order has a crew to change');
-    const dispatch = await this.planDispatch(jo.tenantId, { ...input, dispatchedAt: input.dispatchedAt ?? jo.dispatchedAt ?? undefined }, new Date());
-    if (dispatch.at < jo.joAt) throw new BadRequestException('dispatchedAt cannot be earlier than the job order');
     return this.prisma.$transaction(async (tx) => {
-      const { count } = await tx.jobOrder.updateMany({
-        where: { id, status: 'DISPATCHED' },
-        data: { dispatchedAt: input.dispatchedAt ? dispatch.at : undefined, updatedById: user.id },
+      // Take the same job-order lock as status transitions before reading the attempt's schedule.
+      const [locked] = await tx.jobOrder.updateManyAndReturn({
+        where: { id, tenantId: jo.tenantId, status: 'DISPATCHED', deletedAt: null },
+        data: { updatedById: user.id },
+        select: { dispatchedAt: true, joAt: true },
       });
-      if (count === 0) throw new ConflictException('The job order changed meanwhile; reload and retry');
+      if (!locked) throw new ConflictException('The job order changed meanwhile; reload and retry');
       const open = await tx.jobOrderDispatch.findFirst({
         where: { jobOrderId: id, statusAtEnd: null },
         select: { id: true, dispatchedAt: true, dispatchDate: true, remarks: true, remarkClassifications: { select: { classificationId: true } } },
@@ -215,19 +215,22 @@ export class JobOrdersService {
       if (input.expectedDispatchId && input.expectedDispatchId !== open?.id) {
         throw new ConflictException('The dispatch attempt changed meanwhile; reload and retry');
       }
+      const { timezone } = await tx.tenant.findUniqueOrThrow({ where: { id: jo.tenantId }, select: { timezone: true } });
+      const now = new Date();
+      const at = input.dispatchedAt ?? open?.dispatchedAt ?? locked.dispatchedAt ?? now;
+      const day = open && !input.dispatchedAt ? open.dispatchDate.toISOString().slice(0, 10) : businessDay(at, timezone);
+      if (at < locked.joAt) throw new BadRequestException('dispatchedAt cannot be earlier than the job order');
+      const crew = await resolveCrew(tx, jo.tenantId, input, day <= businessDay(now, timezone));
       if (open) {
-        if (!input.dispatchedAt) {
-          dispatch.at = open.dispatchedAt;
-          dispatch.day = open.dispatchDate.toISOString().slice(0, 10);
-        }
-        if (input.remarks === undefined) dispatch.crew.remarks = open.remarks;
+        if (input.remarks === undefined) crew.remarks = open.remarks;
         if (input.remarkClassificationIds === undefined) {
-          dispatch.crew.remarkClassificationIds = open.remarkClassifications.map(({ classificationId }) => classificationId);
+          crew.remarkClassificationIds = open.remarkClassifications.map(({ classificationId }) => classificationId);
         }
-      } else if (!input.dispatchedAt) {
-        await tx.jobOrder.update({ where: { id }, data: { dispatchedAt: dispatch.at } });
       }
-      return recordDispatch(tx, jo, dispatch.at, dispatch.day, dispatch.crew, user.id);
+      if (locked.dispatchedAt?.getTime() !== at.getTime()) {
+        await tx.jobOrder.update({ where: { id }, data: { dispatchedAt: at } });
+      }
+      return recordDispatch(tx, jo, at, day, crew, user.id);
     });
   }
 

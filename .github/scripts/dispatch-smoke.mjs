@@ -51,7 +51,10 @@ async function checkToday(technicians, expected) {
 const open = [{ id: attempt.id, statusAtEnd: null }];
 await checkToday([leader, member], open);
 await checkToday([nextLeader, nextMember], []);
-await request("PUT", `${orderPath}/dispatch`, 200, { token: dispatch, body: { crewId: replacementCrew.id } });
+const editDispatch = (status, body) => request("PUT", `${orderPath}/dispatch`, status, {
+  token: dispatch, body: { expectedDispatchId: attempt.id, ...body },
+});
+await editDispatch(200, { crewId: replacementCrew.id });
 const attempts = await get(`${orderPath}/dispatches`);
 assert.equal(attempts.length, 1);
 const [updated] = attempts;
@@ -60,9 +63,45 @@ assert.equal(updated.crewId, replacementCrew.id);
 assert.equal(updated.leaderId, nextLeader.user.id);
 assert.deepEqual(updated.members.map((row) => row.userId), [nextMember.user.id]);
 assert.equal(updated.remarks, "Use side gate");
+assert.equal(updated.dispatchedAt, attempt.dispatchedAt);
+assert.equal(updated.dispatchDate, attempt.dispatchDate);
 await checkToday([leader, member], []);
 await checkToday([nextLeader, nextMember], open);
-console.log("Dispatch assignment, attempt roster and technician handoff passed.");
+
+const future = new Date(Date.parse(attempt.dispatchedAt) + 2 * 86_400_000).toISOString();
+const futureDay = new Date(Date.parse(attempt.dispatchDate) + 2 * 86_400_000).toISOString().slice(0, 10);
+await editDispatch(200, { dispatchedAt: future });
+const futureAttempts = await get(`${orderPath}/dispatches`);
+assert.equal(futureAttempts.length, 1);
+assert.equal(futureAttempts[0].id, attempt.id);
+assert.equal(futureAttempts[0].dispatchedAt, future);
+assert.equal(futureAttempts[0].dispatchDate.slice(0, 10), futureDay);
+assert.equal(futureAttempts[0].crewId, null);
+assert.deepEqual((await get(`/dispatches?date=${day}`)).map((row) => row.id), []);
+assert.deepEqual((await get(`/dispatches?date=${futureDay}`)).map((row) => row.id), [attempt.id]);
+await checkToday([leader, member, nextLeader, nextMember], []);
+
+const historyBefore = await get(`${orderPath}/history`);
+await editDispatch(400, { dispatchedAt: attempt.dispatchedAt, crewId: replacementCrew.id, memberIds: [] });
+assert.deepEqual(await get(`${orderPath}/dispatches`), futureAttempts);
+assert.equal((await get(orderPath)).dispatchedAt, future);
+assert.deepEqual(await get(`${orderPath}/history`), historyBefore);
+
+await editDispatch(200, { dispatchedAt: attempt.dispatchedAt, crewId: replacementCrew.id });
+const [restored] = await get(`${orderPath}/dispatches`);
+assert.equal(restored.id, attempt.id);
+assert.equal(restored.dispatchedAt, attempt.dispatchedAt);
+assert.equal(restored.dispatchDate, attempt.dispatchDate);
+assert.equal((await get(orderPath)).dispatchedAt, attempt.dispatchedAt);
+assert.equal(restored.crewId, replacementCrew.id);
+assert.equal(restored.leaderId, nextLeader.user.id);
+assert.deepEqual(restored.members.map((row) => row.userId), [nextMember.user.id]);
+assert.equal(restored.remarks, "Use side gate");
+assert.deepEqual((await get(`/dispatches?date=${day}`)).map((row) => row.id), [attempt.id]);
+assert.deepEqual((await get(`/dispatches?date=${futureDay}`)).map((row) => row.id), []);
+await checkToday([leader, member], []);
+await checkToday([nextLeader, nextMember], open);
+console.log("Dispatch assignment, rescheduling, roster validation and technician handoff passed.");
 
 const evidence = await readFile(new URL("../../apps/web/e2e/fixtures/sample.pdf", import.meta.url));
 const form = new FormData();
