@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
 import { tenantForCreate, tenantWhere } from '../common/tenant-scope.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 /** Per-tenant reference data (sales, dispatch, warehouse). Rows are deactivated, never deleted. */
@@ -96,13 +97,13 @@ export class ReferenceDataService {
   }
 
   /** A reference (sales team, unit, stock location…) must point at a row of the same tenant. Also used by users and crews. */
-  async checkRef(tenantId: string, model: ReferenceModel, id: string | null | undefined) {
-    if (id && !(await this.delegate(model).findFirst({ where: { id, tenantId } }))) {
+  async checkRef(tenantId: string, model: ReferenceModel, id: string | null | undefined, db: Prisma.TransactionClient = this.prisma) {
+    if (id && !(await this.delegate(model, db).findFirst({ where: { id, tenantId } }))) {
       throw new BadRequestException(`Unknown ${model}`);
     }
   }
 
-  private delegate(model: ReferenceModel): Delegate {
-    return this.prisma[model] as unknown as Delegate;
+  private delegate(model: ReferenceModel, db: Prisma.TransactionClient = this.prisma): Delegate {
+    return db[model] as unknown as Delegate;
   }
 }

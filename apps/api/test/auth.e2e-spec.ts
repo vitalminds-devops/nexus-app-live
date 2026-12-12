@@ -129,11 +129,15 @@ describe('auth (0005)', () => {
   });
 
   it.each([
-    { action: 'token reuse', route: '/auth/refresh', status: 401 },
-    { action: 'logout', route: '/auth/logout', status: 204 },
-  ])('leaves no active tokens when $action overlaps rotation', async ({ route, status }) => {
+    { action: 'token reuse', route: '/auth/refresh', status: 401, edit: null },
+    { action: 'logout', route: '/auth/logout', status: 204, edit: null },
+    { action: 'administrative role change', route: null, status: 200, edit: { role: 'VIEWER' } },
+    { action: 'administrative deactivation', route: null, status: 200, edit: { isActive: false } },
+  ])('leaves no active tokens when $action overlaps rotation', async ({ route, status, edit }) => {
     const user = await createUser(prisma, { tenantId, role: 'DISPATCH' });
     const first = refreshCookie(await login(user.username!).expect(200));
+    const admin = edit ? await createUser(prisma, { tenantId, role: 'ADMIN' }) : null;
+    const bearer = admin ? `Bearer ${(await login(admin.username!).expect(200)).body.accessToken}` : '';
     const jwt = app.get(JwtService);
     const sign = jwt.signAsync.bind(jwt);
     const signing = deferred<void>();
@@ -152,7 +156,10 @@ describe('auth (0005)', () => {
         rotation.then(() => { throw new Error('Rotation finished before reaching the publication gate'); }),
       ]);
       let finished = false;
-      revocation = http().post(route).set('Cookie', first).then((response) => {
+      const revoke = route
+        ? http().post(route).set('Cookie', first)
+        : http().patch(`/users/${user.id}`).set('Authorization', bearer).send(edit ?? undefined);
+      revocation = revoke.then((response) => {
         finished = true;
         return response;
       });
@@ -184,8 +191,104 @@ describe('auth (0005)', () => {
     expect(rows).toHaveLength(2);
     expect(new Set(rows.map((row) => row.familyId)).size).toBe(1);
     expect(rows.filter((row) => row.revokedAt === null)).toHaveLength(0);
+    if (edit) {
+      const saved = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+      expect(saved).toMatchObject({ ...edit, tokenVersion: user.tokenVersion + 1 });
+      expect(await prisma.auditLog.findMany({ where: { entityId: user.id } })).toEqual([
+        expect.objectContaining({ action: edit.role ? 'user.role' : 'user.deactivate', createdById: admin!.id }),
+      ]);
+      if (edit.isActive === false) {
+        await http().patch(`/users/${user.id}`).set('Authorization', bearer).send({ isActive: true }).expect(200);
+      }
+      await http().get('/auth/me').set('Authorization', `Bearer ${rotated.body.accessToken}`).expect(401);
+    }
     await http().post('/auth/refresh').set('Cookie', refreshCookie(rotated)).expect(401);
     await http().post('/auth/refresh').set('Cookie', first).expect(401);
+  });
+
+  it.each([
+    { scenario: 'role changes', initialActive: true, firstEdit: { role: 'VIEWER' }, secondEdit: { role: 'DISPATCH' }, versionBumps: 2,
+      actions: ['user.role', 'user.role'], data: [{ from: 'DISPATCH', to: 'VIEWER' }, { from: 'VIEWER', to: 'DISPATCH' }] },
+    { scenario: 'activation followed by deactivation', initialActive: false, firstEdit: { isActive: true }, secondEdit: { isActive: false }, versionBumps: 1,
+      actions: ['user.activate', 'user.deactivate'], data: [null, null] },
+    { scenario: 'deactivation followed by reactivation', initialActive: true, firstEdit: { isActive: false }, secondEdit: { isActive: true }, versionBumps: 1,
+      actions: ['user.deactivate', 'user.activate'], data: [null, null] },
+  ])('uses committed account state for competing $scenario', async ({ initialActive, firstEdit, secondEdit, versionBumps, actions, data }) => {
+    const target = await createUser(prisma, { tenantId, role: 'DISPATCH' });
+    const session = await login(target.username!).expect(200);
+    const cookie = refreshCookie(session);
+    if (!initialActive) {
+      await prisma.user.update({ where: { id: target.id }, data: { isActive: false } });
+    }
+    const admins = await Promise.all([createUser(prisma, { tenantId, role: 'ADMIN' }), createUser(prisma, { tenantId, role: 'ADMIN' })]);
+    const tokens = await Promise.all(admins.map(async (admin) => `Bearer ${(await login(admin.username!).expect(200)).body.accessToken}`));
+    const edit = (admin: number, fields: object) =>
+      http().patch(`/users/${target.id}`).set('Authorization', tokens[admin]!).send(fields);
+    const requests: Promise<request.Response>[] = [];
+    try {
+      await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM users WHERE id = ${target.id}::uuid FOR NO KEY UPDATE`;
+        for (const [admin, fields] of [firstEdit, secondEdit].entries()) {
+          requests.push(edit(admin, fields).then((response) => response));
+          const deadline = Date.now() + 3_000;
+          while (true) {
+            const [{ waiting }] = await tx.$queryRaw<{ waiting: number }[]>`
+              SELECT count(*)::int AS waiting FROM pg_stat_activity
+              WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%users%'
+                AND cardinality(pg_blocking_pids(pid)) > 0`;
+            if (waiting === admin + 1) break;
+            if (Date.now() >= deadline) throw new Error('Account edit did not queue on the target lock');
+            await tx.$executeRaw`SELECT pg_stat_clear_snapshot()`;
+          }
+        }
+      });
+    } finally {
+      await Promise.allSettled(requests);
+    }
+
+    expect((await Promise.all(requests)).map(({ status }) => status)).toEqual([200, 200]);
+    const saved = await prisma.user.findUniqueOrThrow({ where: { id: target.id } });
+    expect(saved).toMatchObject({ role: 'DISPATCH', isActive: initialActive, tokenVersion: target.tokenVersion + versionBumps });
+    const audits = await prisma.auditLog.findMany({ where: { entityId: target.id }, orderBy: { id: 'asc' } });
+    expect(audits.map(({ action, createdById, data }) => ({ action, createdById, data }))).toEqual(admins.map((admin, i) => ({
+      action: actions[i], createdById: admin.id, data: data[i],
+    })));
+    const refresh = await prisma.refreshToken.findMany({ where: { userId: target.id } });
+    expect(refresh).toHaveLength(1);
+    expect(refresh[0]?.revokedAt).toBeInstanceOf(Date);
+
+    if (!initialActive) await edit(0, { isActive: true }).expect(200);
+    await http().post('/auth/refresh').set('Cookie', cookie).expect(401);
+    await http().get('/auth/me').set('Authorization', `Bearer ${session.body.accessToken}`).expect(401);
+  });
+
+  it('keeps sessions on profile edits and refuses account writes by an unauthorized user', async () => {
+    const admin = await createUser(prisma, { tenantId, role: 'ADMIN' });
+    const target = await createUser(prisma, { tenantId, role: 'DISPATCH' });
+    const original = await login(target.username!).expect(200);
+    const adminSession = await login(admin.username!).expect(200);
+    const update = (token: string, fields: object) =>
+      http().patch(`/users/${target.id}`).set('Authorization', `Bearer ${token}`).send(fields);
+
+    await update(original.body.accessToken, { role: 'ADMIN' }).expect(403);
+    const adminPath = `/users/${admin.id.toUpperCase()}`;
+    const adminBearer = `Bearer ${adminSession.body.accessToken}`;
+    await http().patch(adminPath).set('Authorization', adminBearer).send({ isActive: false }).expect(400);
+    await http().patch(adminPath).set('Authorization', adminBearer).send({ role: 'VIEWER' }).expect(400);
+    await http().delete(adminPath).set('Authorization', adminBearer).expect(400);
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: admin.id } })).toMatchObject({
+      role: 'ADMIN', isActive: true, deletedAt: null, tokenVersion: admin.tokenVersion,
+    });
+    await update(adminSession.body.accessToken, { firstName: 'Updated Profile' }).expect(200);
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: target.id } })).toMatchObject({
+      firstName: 'Updated Profile', role: 'DISPATCH', isActive: true, tokenVersion: target.tokenVersion,
+    });
+    expect(await prisma.auditLog.count({ where: { entityId: target.id } })).toBe(0);
+    expect(await prisma.refreshToken.findMany({ where: { userId: target.id } })).toEqual([
+      expect.objectContaining({ revokedAt: null }),
+    ]);
+    await http().get('/auth/me').set('Authorization', `Bearer ${original.body.accessToken}`).expect(200);
+    await http().post('/auth/refresh').set('Cookie', refreshCookie(original)).expect(200);
   });
 
   it('forces a password change before anything else, and enforces the policy', async () => {
