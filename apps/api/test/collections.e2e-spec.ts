@@ -1,5 +1,10 @@
 import type { INestApplication } from '@nestjs/common';
+import { StorageDisk } from '@nestjs/storage';
+import { randomUUIDv7 } from 'node:crypto';
+import { buffer } from 'node:stream/consumers';
+import { setTimeout as delay } from 'node:timers/promises';
 import request from 'supertest';
+import { vi } from 'vitest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { bearer, createApp, createSuperAdmin, createTenant, createUser, resetDb } from './helpers.js';
 
@@ -8,15 +13,19 @@ const DAY = '2026-11-20';
 // 10:00 in Manila (UTC+8), the tenant default timezone.
 const AT = '2026-11-20T02:00:00Z';
 const IBAS_CSV = 'AcctNo,Receipt No,Cash,Subscriber Name\n1001,OR-9,"1,000.00",Cruz\n1002,OR-10,100.50,Reyes\n';
+const DAY_URL = `/collection-days/${DAY}`;
 
 describe('collections (Phase 6)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  let disk: StorageDisk;
   let rootAuth: string;
   let tenantA: string;
   let tenantB: string;
   let admin: string;
+  let adminId: string;
   let bc: { id: string; auth: string };
+  let viewer: string;
   let support: string;
   let adminB: string;
   let customer: string;
@@ -25,6 +34,7 @@ describe('collections (Phase 6)', () => {
   beforeAll(async () => {
     app = await createApp();
     prisma = app.get(PrismaService);
+    disk = app.get(StorageDisk);
   });
   afterAll(() => app.close());
 
@@ -37,6 +47,64 @@ describe('collections (Phase 6)', () => {
   const importCsv = (auth: string, csv: string, collectedOn = DAY, name = 'trail.csv') =>
     http().post('/ibas-imports').set('Authorization', auth).field('collectedOn', collectedOn).attach('file', Buffer.from(csv), name);
   const day = async (auth = admin) => (await get(auth, `/collection-days/${DAY}`).expect(200)).body;
+  const saveDay = (notes = 'checked') => http().put(DAY_URL).set('Authorization', bc.auth).send({ manualTotal: '0', notes });
+  const attach = (name = 'slip.png') => http().post(`${DAY_URL}/files`).set('Authorization', bc.auth).attach('file', PNG, name);
+  const remove = (id: string) => http().delete(`${DAY_URL}/files/${id}`).set('Authorization', bc.auth);
+
+  async function filesSnapshot() {
+    const metadata = await prisma.file.findMany({ where: { tenantId: tenantA }, orderBy: { id: 'asc' } });
+    const { entries, cursor } = await disk.list({ prefix: `${tenantA}/` });
+    expect(cursor).toBeUndefined();
+    const objects = await Promise.all(entries.map(async ({ key }) => [key, await buffer((await disk.get(key)).body)]));
+    return { metadata, objects };
+  }
+
+  async function importsSnapshot() {
+    return {
+      imports: await prisma.ibasImport.findMany({ where: { tenantId: tenantA }, orderBy: { id: 'asc' } }),
+      rows: await prisma.ibasAuditRow.findMany({ where: { tenantId: tenantA }, orderBy: { id: 'asc' } }),
+      files: await filesSnapshot(),
+      day: await day(),
+    };
+  }
+
+  function pauseNextPut() {
+    let markEntered!: () => void;
+    let resume!: () => void;
+    const entered = new Promise<void>((resolve) => { markEntered = resolve; });
+    const resumed = new Promise<void>((resolve) => { resume = resolve; });
+    const put = disk.put.bind(disk);
+    const spy = vi.spyOn(disk, 'put').mockImplementationOnce(async (...args) => {
+      markEntered();
+      await resumed;
+      return put(...args);
+    });
+    return { entered, resume, restore: () => spy.mockRestore() };
+  }
+
+  async function pausedWriterPid() {
+    const writers = await prisma.$queryRaw<{ pid: number }[]>`
+      SELECT pid FROM pg_stat_activity
+      WHERE datname = current_database() AND state = 'idle in transaction'
+        AND query LIKE '%daily_collection_summaries%'`;
+    expect(writers).toHaveLength(1);
+    return writers[0].pid;
+  }
+
+  async function waitForBlockedQuery(blocker: number, statement: string, requestFinished: () => boolean) {
+    const deadline = Date.now() + 3_000;
+    while (!requestFinished() && Date.now() < deadline) {
+      const [{ blocked }] = await prisma.$queryRaw<{ blocked: boolean }[]>`
+        SELECT EXISTS (
+          SELECT 1 FROM pg_stat_activity
+          WHERE datname = current_database() AND pid <> pg_backend_pid()
+            AND query LIKE ${statement} AND ${blocker}::int = ANY(pg_blocking_pids(pid))
+        ) AS blocked`;
+      if (blocked) return;
+      await delay(20);
+    }
+    throw new Error('Expected the concurrent request to wait on the day lock');
+  }
 
   beforeEach(async () => {
     await resetDb(prisma);
@@ -44,10 +112,13 @@ describe('collections (Phase 6)', () => {
     rootAuth = await bearer(app, root);
     tenantA = (await createTenant(prisma, root.id)).id;
     tenantB = (await createTenant(prisma, root.id)).id;
-    admin = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'ADMIN' }));
+    const adminUser = await createUser(prisma, { tenantId: tenantA, role: 'ADMIN' });
+    admin = await bearer(app, adminUser);
+    adminId = adminUser.id;
     const bcUser = await createUser(prisma, { tenantId: tenantA, role: 'BC_OFFICER' });
     bc = { id: bcUser.id, auth: await bearer(app, bcUser) };
     support = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'SALES_SUPPORT' }));
+    viewer = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'VIEWER' }));
     adminB = await bearer(app, await createUser(prisma, { tenantId: tenantB, role: 'ADMIN' }));
     customer = (await post(admin, '/customers', { firstName: 'Pay', lastName: 'Er', status: 'ACTIVE' }).expect(201)).body.id;
     opt = {
@@ -131,8 +202,77 @@ describe('collections (Phase 6)', () => {
       expect((await get(rootAuth, `/ibas-rows?collectedOn=${DAY}&tenantId=${tenantA}`).expect(200)).body).toHaveLength(2);
       const file = await get(bc.auth, `/ibas-imports/${first.id}/file`).expect(200);
       expect(file.headers['content-type']).toMatch(/text\/csv/);
+      expect(file.headers['content-disposition']).toBe("attachment; filename*=UTF-8''trail.csv");
+      expect(file.headers['x-content-type-options']).toBe('nosniff');
+      expect(file.headers['cache-control']).toBe('private, no-store');
+      expect(file.text).toBe(IBAS_CSV);
+      const metadata = await prisma.file.findUniqueOrThrow({ where: { id: first.fileId } });
+      expect(metadata).toMatchObject({ tenantId: tenantA, ownerType: 'IBAS_IMPORT', ownerId: first.id, storageKey: `${tenantA}/${first.fileId}` });
+      expect(again.fileId).not.toBe(first.fileId);
+      expect((await get(bc.auth, `/ibas-imports/${again.id}/file`).expect(200)).text).toBe(IBAS_CSV);
       await get(adminB, `/ibas-imports/${first.id}/file`).expect(404);
     });
+
+    it('refuses an approved-day import without changing rows, files or bytes', async () => {
+      await importCsv(bc.auth, IBAS_CSV).expect(201);
+      await saveDay().expect(200);
+      await post(bc.auth, `${DAY_URL}/verify`).expect(200);
+      await post(admin, `${DAY_URL}/approve`).expect(200);
+      const before = await importsSnapshot();
+      const put = vi.spyOn(disk, 'put');
+      try {
+        await importCsv(bc.auth, IBAS_CSV.replace('OR-9', 'OR-11')).expect(409);
+        expect(await importsSnapshot()).toEqual(before);
+        expect(put).not.toHaveBeenCalled();
+      } finally {
+        put.mockRestore();
+      }
+    });
+
+    it('rolls back an IBAS import after its source and rows were written', async () => {
+      await importCsv(bc.auth, IBAS_CSV).expect(201);
+      await saveDay().expect(200);
+      await post(bc.auth, `${DAY_URL}/verify`).expect(200);
+      const before = await importsSnapshot();
+      const transact = prisma.$transaction.bind(prisma);
+      const transaction = vi.spyOn(prisma, '$transaction').mockImplementationOnce((operation, options) =>
+        transact(async (tx) => {
+          await operation(tx);
+          throw new Error('Test failure before IBAS commit');
+        }, options),
+      );
+      try {
+        await importCsv(bc.auth, IBAS_CSV.replace('OR-9', 'OR-11')).expect(500);
+        expect(await importsSnapshot()).toEqual(before);
+      } finally {
+        transaction.mockRestore();
+      }
+    });
+
+    it('serializes the first IBAS import with creation of the day summary', async () => {
+      const pause = pauseNextPut();
+      const importing = importCsv(bc.auth, IBAS_CSV).then((response) => response);
+      let saving: typeof importing | undefined;
+      let saved = false;
+      try {
+        await Promise.race([pause.entered, importing.then(() => { throw new Error('Import ended before storage'); })]);
+        const blocker = await pausedWriterPid();
+        saving = saveDay().then((response) => {
+          saved = true;
+          return response;
+        });
+        await waitForBlockedQuery(blocker, '%pg_advisory_xact_lock%', () => saved);
+      } finally {
+        pause.resume();
+        await Promise.allSettled([importing, saving]);
+        pause.restore();
+      }
+      expect((await importing).status).toBe(201);
+      expect((await saving!).status).toBe(200);
+      await post(bc.auth, `${DAY_URL}/verify`).expect(200);
+      await post(admin, `${DAY_URL}/approve`).expect(200);
+      expect(Number((await day()).ibasTotal)).toBe(1100.5);
+    }, 12_000);
   });
 
   describe('daily reconciliation', () => {
@@ -185,6 +325,119 @@ describe('collections (Phase 6)', () => {
       expect(d.files.map((f: { id: string }) => f.id)).toEqual([file.id]);
       await get(bc.auth, `/collection-days/${DAY}/files/${file.id}`).expect(200);
       await get(adminB, `/collection-days/${DAY}/files/${file.id}`).expect(404);
+
+      await post(bc.auth, `${DAY_URL}/verify`).expect(200);
+      await remove(file.id).expect(204);
+      expect(await day()).toMatchObject({ summary: { verifiedAt: null, verifiedById: null }, files: [] });
+      await get(bc.auth, `${DAY_URL}/files/${file.id}`).expect(404);
+      const removed = await prisma.file.findUniqueOrThrow({ where: { id: file.id } });
+      expect(removed).toMatchObject({ deletedAt: expect.any(Date), updatedById: bc.id });
+      expect(await buffer((await disk.get(removed.storageKey)).body)).toEqual(PNG);
+      await post(bc.auth, `${DAY_URL}/verify`).expect(200);
+    });
+
+    it('preserves verified evidence when storage or removal fails', async () => {
+      await saveDay().expect(200);
+      await attach().expect(201);
+      const other = (await http().post('/collection-days/2026-11-21/files').set('Authorization', bc.auth)
+        .attach('file', PNG, 'other.png').expect(201)).body;
+      await post(bc.auth, `${DAY_URL}/verify`).expect(200);
+      const before = { day: await day(), files: await filesSnapshot() };
+      const put = disk.put.bind(disk);
+      const fault = vi.spyOn(disk, 'put').mockImplementationOnce(async (...args) => {
+        await put(...args);
+        throw new Error('Test storage failure after write');
+      });
+      try {
+        await attach('failed.png').expect(500);
+        expect({ day: await day(), files: await filesSnapshot() }).toEqual(before);
+      } finally {
+        fault.mockRestore();
+      }
+      for (const id of [randomUUIDv7(), other.id]) {
+        await remove(id).expect(404);
+        expect({ day: await day(), files: await filesSnapshot() }).toEqual(before);
+      }
+    });
+
+    it('serializes an evidence upload with verification and approval', async () => {
+      await saveDay().expect(200);
+      const original = (await attach().expect(201)).body;
+      const pause = pauseNextPut();
+      const attaching = attach('second.png').then((response) => response);
+      let verifying: typeof attaching | undefined;
+      let verified = false;
+      try {
+        await Promise.race([pause.entered, attaching.then(() => { throw new Error('Attachment ended before storage'); })]);
+        const blocker = await pausedWriterPid();
+        verifying = post(bc.auth, `${DAY_URL}/verify`).then((response) => {
+          verified = true;
+          return response;
+        });
+        await waitForBlockedQuery(blocker, '%UPDATE%"daily_collection_summaries"%', () => verified);
+      } finally {
+        pause.resume();
+        await Promise.allSettled([attaching, verifying]);
+        pause.restore();
+      }
+      const upload = await attaching;
+      const verification = await verifying!;
+      expect(upload.status).toBe(201);
+      expect(verification.status).toBe(200);
+      const evidence = [original.id as string, upload.body.id as string].sort();
+      expect(verification.body.files.map((f: { id: string }) => f.id).sort()).toEqual(evidence);
+      const approval = (await post(admin, `${DAY_URL}/approve`).expect(200)).body;
+      const approved = await day();
+      expect(approved.files.map((f: { id: string }) => f.id).sort()).toEqual(evidence);
+      expect(approved.summary).toEqual(approval.summary);
+      expect(approved.summary).toMatchObject({ verifiedById: bc.id, approvedById: adminId, verifiedAt: expect.any(String), approvedAt: expect.any(String) });
+      for (const id of evidence) {
+        expect((await get(admin, `${DAY_URL}/files/${id}`).expect(200)).body).toEqual(PNG);
+      }
+
+      const before = await filesSnapshot();
+      const put = vi.spyOn(disk, 'put');
+      try {
+        await attach('refused.png').expect(409);
+        await remove(original.id).expect(409);
+        expect(await filesSnapshot()).toEqual(before);
+        expect(await day()).toEqual(approved);
+        expect(put).not.toHaveBeenCalled();
+      } finally {
+        put.mockRestore();
+      }
+    }, 12_000);
+
+    it('scopes private file reads by tenant and module and refuses viewer mutations', async () => {
+      const batch = (await importCsv(bc.auth, IBAS_CSV).expect(201)).body;
+      const evidence = (await attach().expect(201)).body;
+      const sourceUrl = `/ibas-imports/${batch.id}/file`;
+      const evidenceUrl = `${DAY_URL}/files/${evidence.id}`;
+      await http().put(DAY_URL).set('Authorization', adminB).send({ manualTotal: '0' }).expect(200);
+
+      expect((await get(viewer, sourceUrl).expect(200)).text).toBe(IBAS_CSV);
+      expect((await get(viewer, evidenceUrl).expect(200)).body).toEqual(PNG);
+      await http().get(sourceUrl).expect(401);
+      await http().get(evidenceUrl).expect(401);
+      await get(adminB, `${sourceUrl}?tenantId=${tenantA}`).expect(404);
+      await get(adminB, `${evidenceUrl}?tenantId=${tenantA}`).expect(404);
+
+      const before = await importsSnapshot();
+      await pay(viewer).expect(403);
+      await importCsv(viewer, IBAS_CSV).expect(403);
+      await http().put(DAY_URL).set('Authorization', viewer).send({ notes: 'refused' }).expect(403);
+      await http().post(`${DAY_URL}/files`).set('Authorization', viewer).attach('file', PNG, 'refused.png').expect(403);
+      await http().delete(evidenceUrl).set('Authorization', viewer).expect(403);
+      for (const action of ['verify', 'approve', 'reopen']) {
+        await post(viewer, `${DAY_URL}/${action}`).expect(403);
+      }
+      expect(await importsSnapshot()).toEqual(before);
+      expect(await prisma.payment.count({ where: { tenantId: tenantA } })).toBe(0);
+
+      await http().put('/role-restrictions').set('Authorization', admin)
+        .send({ role: 'VIEWER', module: 'COLLECTIONS', restricted: true }).expect(200);
+      await get(viewer, sourceUrl).expect(403);
+      await get(viewer, evidenceUrl).expect(403);
     });
   });
 });

@@ -13,6 +13,7 @@ const ALLOWED: Partial<Record<FileKind, string[]>> = {
   SAR_ENGINEER_SIGNATURE: ['image/png'], SAR_CUSTOMER_SIGNATURE: ['image/png'], SAR_PDF: ['application/pdf'],
 };
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+export const MAX_IBAS_UPLOAD_BYTES = 20 * 1024 * 1024;
 
 const PUBLIC_FIELDS = { id: true, kind: true, originalName: true, mimeType: true, sizeBytes: true, createdAt: true, createdById: true } as const;
 
@@ -56,11 +57,12 @@ export class FilesService {
     id: string,
     name: string,
     bytes: Buffer,
+    signal?: AbortSignal,
   ) {
     const allowed = ALLOWED[kind] ?? IMAGE_OR_PDF;
     const mimeType = sniff(bytes, name);
     if (!mimeType || !allowed.includes(mimeType)) throw new BadRequestException('File type not accepted');
-    return this.write(db, user, owner, kind, id, name, bytes, mimeType);
+    return this.write(db, user, owner, kind, id, name, bytes, mimeType, signal);
   }
 
   private async write(
@@ -72,10 +74,11 @@ export class FilesService {
     name: string,
     bytes: Buffer,
     mimeType: string,
+    signal?: AbortSignal,
   ) {
     const storageKey = `${owner.tenantId}/${id}`;
     // Object first, row second: a failed insert leaves an unreferenced object, never a row without bytes.
-    await this.disk.put(storageKey, bytes, { contentType: mimeType });
+    await this.disk.put(storageKey, bytes, { contentType: mimeType, signal });
     return db.file.create({
       data: {
         id,
@@ -95,11 +98,11 @@ export class FilesService {
     });
   }
 
-  async discardUnpublished(tenantId: string, ids: string[]) {
+  async discardUnpublished(tenantId: string, ids: string[], signal?: AbortSignal) {
     if (!ids.length) return;
     const saved = await this.prisma.file.findMany({ where: { tenantId, id: { in: ids } }, select: { id: true } });
     const keys = ids.filter((id) => !saved.some((row) => row.id === id)).map((id) => `${tenantId}/${id}`);
-    if (keys.length) await this.disk.delete(keys);
+    if (keys.length) await this.disk.delete(keys, { signal });
   }
 
   list(ownerType: FileOwnerType, ownerId: string) {
@@ -118,9 +121,9 @@ export class FilesService {
   }
 
   /** Soft delete only. The object stays until a retention purge (Q0006-1: purge nothing yet). */
-  async remove(user: AuthUser, ownerType: FileOwnerType, ownerId: string, id: string) {
-    await this.find(ownerType, ownerId, id);
-    await this.prisma.file.update({ where: { id }, data: { deletedAt: new Date(), updatedById: user.id } });
+  async remove(user: AuthUser, ownerType: FileOwnerType, ownerId: string, id: string, db: Pick<Prisma.TransactionClient, 'file'> = this.prisma) {
+    await this.find(ownerType, ownerId, id, db);
+    await db.file.update({ where: { id }, data: { deletedAt: new Date(), updatedById: user.id } });
   }
 
   /** KYC kinds of `kinds` the customer has no live file for. */
@@ -134,8 +137,8 @@ export class FilesService {
     return kinds.filter((k) => !present.some((p) => p.kind === k));
   }
 
-  private async find(ownerType: FileOwnerType, ownerId: string, id: string) {
-    const file = await this.prisma.file.findFirst({ where: { id, ownerType, ownerId, deletedAt: null } });
+  private async find(ownerType: FileOwnerType, ownerId: string, id: string, db: Pick<Prisma.TransactionClient, 'file'> = this.prisma) {
+    const file = await db.file.findFirst({ where: { id, ownerType, ownerId, deletedAt: null } });
     if (!file) throw new NotFoundException();
     return file;
   }

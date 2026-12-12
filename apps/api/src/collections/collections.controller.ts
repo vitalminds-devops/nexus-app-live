@@ -3,6 +3,7 @@ import { Body, Controller, Delete, Get, Header, HttpCode, Param, ParseUUIDPipe, 
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser, Permission } from '../auth/decorators.js';
 import { uploadInterceptor } from '../files/files.controller.js';
+import { MAX_IBAS_UPLOAD_BYTES } from '../files/files.service.js';
 import {
   CreatePaymentDto,
   DayFileParam,
@@ -53,7 +54,7 @@ export class CollectionsController {
 
   @Permission('COLLECTIONS', 'C')
   @Post('ibas-imports')
-  @UseInterceptors(uploadInterceptor(20 * 1024 * 1024))
+  @UseInterceptors(uploadInterceptor(MAX_IBAS_UPLOAD_BYTES))
   importIbas(@CurrentUser() user: AuthUser, @Query() q: TenantQuery, @Body() dto: ImportIbasDto, @UploadedFile() file: Express.Multer.File | undefined) {
     return this.collections.importIbas(user, q.tenantId, dto.collectedOn, file);
   }
