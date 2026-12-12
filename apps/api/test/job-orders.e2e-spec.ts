@@ -95,7 +95,12 @@ describe('job orders (0002, 0009)', () => {
         completedAt: status === 'FOC_INSTALLED' ? hours(2) : null,
         createdById: users.ADMIN.id,
         updatedById: users.ADMIN.id,
+        dispatches: status === 'DISPATCHED' ? { create: {
+          tenantId, dispatchedAt: hours(1), dispatchDate: new Date(hours(1).toISOString().slice(0, 10)),
+          createdById: users.ADMIN.id, updatedById: users.ADMIN.id,
+        } } : undefined,
       },
+      include: { dispatches: true },
     });
   };
 
@@ -127,7 +132,7 @@ describe('job orders (0002, 0009)', () => {
     it.each(cases)('$from → $rule.to ($type)', async ({ rule, from, type }) => {
       for (const role of rule.roles) {
         const jo = await seedJobOrder(from, type);
-        const ok = await move(users[role].auth, jo.id, { to: rule.to, ...fullInput() }).expect(200);
+        const ok = await move(users[role].auth, jo.id, { to: rule.to, ...fullInput(), expectedDispatchId: jo.dispatches[0]?.id }).expect(200);
         expect(ok.body.status).toBe(rule.to);
         expect((await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo.id } })).status).toBe(rule.to);
         const history = await prisma.jobOrderStatusHistory.findMany({ where: { jobOrderId: jo.id } });
@@ -136,7 +141,7 @@ describe('job orders (0002, 0009)', () => {
 
       // Wrong role: 403, nothing changes.
       const jo2 = await seedJobOrder(from, type);
-      await move(users[outsider(rule)].auth, jo2.id, { to: rule.to, ...fullInput() }).expect(403);
+      await move(users[outsider(rule)].auth, jo2.id, { to: rule.to, ...fullInput(), expectedDispatchId: jo2.dispatches[0]?.id }).expect(403);
       await expectUnchanged(jo2.id, from);
 
       // Wrong starting status: 409.
@@ -234,10 +239,11 @@ describe('job orders (0002, 0009)', () => {
 
     it('enforces date order on activation and updates the customer', async () => {
       const jo = await seedJobOrder('DISPATCHED', 'ACTIVATION');
-      await move(users.DISPATCH.auth, jo.id, { to: 'ACTIVATED', ...fullInput(), activatedAt: hours(2).toISOString() }).expect(400);
+      const expectedDispatchId = jo.dispatches[0]?.id;
+      await move(users.DISPATCH.auth, jo.id, { to: 'ACTIVATED', ...fullInput(), activatedAt: hours(2).toISOString(), expectedDispatchId }).expect(400);
 
       const input = fullInput();
-      await move(users.DISPATCH.auth, jo.id, { to: 'ACTIVATED', ...input }).expect(200);
+      await move(users.DISPATCH.auth, jo.id, { to: 'ACTIVATED', ...input, expectedDispatchId }).expect(200);
       const customer = await prisma.customer.findUniqueOrThrow({ where: { id: customerA } });
       expect(customer).toMatchObject({ status: 'ACTIVE', accountNumber: input.accountNumber, orderNumber: input.orderNumber });
     });

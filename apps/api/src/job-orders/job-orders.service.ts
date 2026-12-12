@@ -16,6 +16,12 @@ const ADMINS: readonly Role[] = ['SUPER_ADMIN', 'ADMIN'];
 const SALES_ROLES: readonly Role[] = ['SALES_SUPPORT', 'SALES_AGENT'];
 
 const CUSTOMER_SUMMARY = { select: { id: true, firstName: true, lastName: true, accountNumber: true, status: true } } as const;
+const OPEN_ATTEMPT = { where: { statusAtEnd: null }, select: { id: true, dispatchedAt: true, dispatchDate: true } } as const;
+const JOB_ORDER_READ = { customer: CUSTOMER_SUMMARY, dispatches: OPEN_ATTEMPT } as const;
+
+function withOpenDispatchId<T extends { dispatches: { id: string }[] }>({ dispatches, ...jo }: T) {
+  return { ...jo, openDispatchId: dispatches.length === 1 ? dispatches[0]!.id : null };
+}
 
 @Injectable()
 export class JobOrdersService {
@@ -110,8 +116,8 @@ export class JobOrdersService {
     }
   }
 
-  list(user: AuthUser, q: ListJobOrdersQuery) {
-    return this.prisma.jobOrder.findMany({
+  async list(user: AuthUser, q: ListJobOrdersQuery) {
+    const orders = await this.prisma.jobOrder.findMany({
       where: {
         AND: [this.scope(user), q.after ? { id: { lt: q.after } } : {}],
         status: q.status,
@@ -120,10 +126,11 @@ export class JobOrdersService {
         customerId: q.customerId,
         deletedAt: null,
       },
-      include: { customer: CUSTOMER_SUMMARY },
+      include: JOB_ORDER_READ,
       orderBy: { id: 'desc' },
       take: Math.min(q.limit ?? 50, 200),
     });
+    return orders.map(withOpenDispatchId);
   }
 
   /** Job orders per status in the caller's read scope, for the counts on the pipeline tabs. */
@@ -133,9 +140,13 @@ export class JobOrdersService {
   }
 
   async get(user: AuthUser, id: string) {
-    const jo = await this.prisma.jobOrder.findFirst({
+    return withOpenDispatchId(await this.readOrder(user, id, this.prisma));
+  }
+
+  private async readOrder(user: AuthUser, id: string, db: Prisma.TransactionClient) {
+    const jo = await db.jobOrder.findFirst({
       where: { AND: [{ id }, this.scope(user)], deletedAt: null },
-      include: { customer: CUSTOMER_SUMMARY },
+      include: JOB_ORDER_READ,
     });
     if (!jo) throw new NotFoundException();
     return jo;
@@ -155,55 +166,73 @@ export class JobOrdersService {
   }
 
   async transition(user: AuthUser, id: string, dto: TransitionDto) {
-    const { customer: _, ...jo } = await this.get(user, id);
+    const jo = await this.readOrder(user, id, this.prisma);
+    const fieldOutcome = jo.status === 'DISPATCHED';
+    const staleAttempt = () => new ConflictException('The dispatch attempt or schedule changed meanwhile; reload and retry');
+    if (dto.expectedDispatchId && !fieldOutcome) throw staleAttempt();
     const rule = findTransition(jo, dto.to, user.role);
     if (rule === 'invalid') throw new ConflictException(`Cannot move from ${jo.status} to ${dto.to}`);
     if (rule === 'forbidden') throw new ForbiddenException();
 
-    const { to, ...input } = dto as TransitionDto & TransitionInput;
+    const { to, expectedDispatchId, ...input } = dto as TransitionDto & TransitionInput;
     const missing = (rule.requires ?? []).filter((k) => input[k] === undefined || input[k] === null);
     if (missing.length) throw new BadRequestException(`Required: ${missing.join(', ')}`);
-    await this.activePlan(jo.tenantId, input.planId);
+    const [attempt] = jo.dispatches;
+    if (fieldOutcome && !expectedDispatchId) throw new BadRequestException('expectedDispatchId is required for a field outcome');
+    if (expectedDispatchId && (jo.dispatches.length !== 1 || attempt?.id !== expectedDispatchId.toLowerCase())) {
+      throw staleAttempt();
+    }
+    if (!fieldOutcome) await this.activePlan(jo.tenantId, input.planId);
 
     const now = new Date();
     const dispatch = to === 'DISPATCHED' ? await this.planDispatch(jo.tenantId, input, now) : null;
-    let effect;
-    try {
-      effect = rule.effect?.(jo, input, user.id, now) ?? { jobOrder: {} };
-    } catch (e) {
-      if (e instanceof TransitionError) throw new BadRequestException(e.message);
-      throw e;
-    }
-
     try {
       return await this.prisma.$transaction(async (tx) => {
-        // Field outcomes also depend on the dispatch timestamp checked by the transition rule.
+        let current = jo;
+        if (fieldOutcome) {
+          await tx.$queryRaw`SELECT id FROM job_orders WHERE id = ${id}::uuid AND tenant_id = ${jo.tenantId}::uuid FOR NO KEY UPDATE`;
+          current = await this.readOrder(user, id, tx);
+          const [open] = current.dispatches;
+          if (current.status !== 'DISPATCHED' || current.dispatches.length !== 1 || !open || !attempt ||
+              open.id !== attempt.id || open.dispatchedAt.getTime() !== attempt.dispatchedAt.getTime() ||
+              open.dispatchDate.getTime() !== attempt.dispatchDate.getTime() ||
+              current.dispatchedAt?.getTime() !== jo.dispatchedAt?.getTime() ||
+              current.dispatchedAt?.getTime() !== open.dispatchedAt.getTime()) {
+            throw staleAttempt();
+          }
+          await this.activePlan(current.tenantId, input.planId, tx);
+        }
+        const effect = rule.effect?.(current, input, user.id, now) ?? { jobOrder: {} };
         const { count } = await tx.jobOrder.updateMany({
-          where: { id, status: jo.status, dispatchedAt: jo.status === 'DISPATCHED' ? jo.dispatchedAt : undefined },
+          where: { id, status: current.status },
           data: { ...(effect.jobOrder as Prisma.JobOrderUncheckedUpdateManyInput), status: to, holdReason: null, updatedById: user.id },
         });
         if (count === 0) throw new ConflictException('The job order changed meanwhile; reload and retry');
         if (effect.customer) {
-          await tx.customer.update({ where: { id: jo.customerId }, data: { ...effect.customer, updatedById: user.id } });
+          await tx.customer.update({ where: { id: current.customerId }, data: { ...effect.customer, updatedById: user.id } });
         }
         if (dispatch) await recordDispatch(tx, jo, dispatch.at, dispatch.day, dispatch.crew, user.id);
-        if (jo.status === 'DISPATCHED') await closeDispatch(tx, id, to, effect.jobOrder.completedAt ?? now, user.id);
+        if (fieldOutcome && attempt) {
+          const closed = await closeDispatch(tx, id, attempt.id, to, effect.jobOrder.completedAt ?? now, user.id);
+          if (closed.count !== 1) throw staleAttempt();
+        }
         await tx.jobOrderStatusHistory.create({
           data: {
             tenantId: jo.tenantId,
             jobOrderId: id,
-            fromStatus: jo.status,
+            fromStatus: current.status,
             toStatus: to,
-            fromHoldReason: jo.holdReason,
+            fromHoldReason: current.holdReason,
             note: input.note,
             origin: 'NEXUS',
             createdById: user.id,
             createdAt: now,
           },
         });
-        return tx.jobOrder.findUniqueOrThrow({ where: { id }, include: { customer: CUSTOMER_SUMMARY } });
-      });
+        return withOpenDispatchId(await tx.jobOrder.findUniqueOrThrow({ where: { id }, include: JOB_ORDER_READ }));
+      }, { isolationLevel: 'ReadCommitted' });
     } catch (e) {
+      if (e instanceof TransitionError) throw new BadRequestException(e.message);
       rethrowUniqueViolation(e, 'Account number already belongs to another customer');
     }
   }

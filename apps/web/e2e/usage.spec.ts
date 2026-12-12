@@ -168,8 +168,8 @@ test("inventory can undo a swap and then undo the original installation", async 
   const crew = crews.find((crew: { name: string }) => crew.name === "Crew Alpha");
   const installation = await call("GET", `/job-orders/${original.jobOrderId}`);
   const swap = await call("POST", "/job-orders", { type: "REPAIR", customerId: original.customerId });
-  await call("POST", `/job-orders/${swap.id}/transitions`, { to: "DISPATCHED", crewId: crew.id });
-  await call("POST", `/job-orders/${swap.id}/transitions`, { to: "RESOLVED", accountNumber: "ACC-DEMO-1001" });
+  const dispatched = await call("POST", `/job-orders/${swap.id}/transitions`, { to: "DISPATCHED", crewId: crew.id });
+  await call("POST", `/job-orders/${swap.id}/transitions`, { to: "RESOLVED", accountNumber: "ACC-DEMO-1001", expectedDispatchId: dispatched.openDispatchId });
   await call("POST", `/job-orders/${swap.id}/usage`, {
     items: [{ materialId: replacement.materialId, serialId: replacement.id, oldSerialId: original.id }],
   });

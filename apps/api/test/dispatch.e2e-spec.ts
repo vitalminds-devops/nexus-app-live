@@ -180,7 +180,7 @@ describe('dispatch and field (Phase 3)', () => {
       const result = await overlap(put(dispatcher, `${path}/dispatch`, {
         expectedDispatchId: attempt.id, dispatchedAt: future, remarks: 'Stale edit',
       }), async () => {
-        await move(jo, { to: 'PENDING', completedAt: soon() }).expect(200);
+        await move(jo, { to: 'PENDING', completedAt: soon(), expectedDispatchId: attempt.id }).expect(200);
         await move(jo, { to: 'FOR_DISPATCH', installationSchedule: future }).expect(200);
         await move(jo, { to: 'DISPATCHED', crewId }).expect(200);
         replacement = await snapshot();
@@ -193,6 +193,86 @@ describe('dispatch and field (Phase 3)', () => {
       expect(current.attempts[1].id).not.toBe(attempt.id);
     });
 
+    it.each([true, false])('rejects a paused outcome after attempt replacement (same timestamp: %s)', async (sameTimestamp) => {
+      // Keep both nearby timestamps on the same tenant day throughout the visibility assertions.
+      vi.setSystemTime(Math.floor(Date.now() / 1000) * 1000);
+      onTestFinished(() => { vi.useRealTimers(); });
+      const jo = await newJo();
+      const path = `/job-orders/${jo}`;
+      const crewId = await crew();
+      const dispatchedAt = new Date().toISOString();
+      const { tenantId } = await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo } });
+      const replacer = await createUser(prisma, { tenantId, role: 'DISPATCH' });
+      const replacerAuth = await bearer(app, replacer);
+      const nextLeader = await createUser(prisma, { tenantId, role: 'TECHNICIAN' });
+      const nextMember = await createUser(prisma, { tenantId, role: 'TECHNICIAN' });
+      const nextCrewId = (await post(dispatcher, '/crews', {
+        name: 'Replacement crew', leaderId: nextLeader.id, memberIds: [nextMember.id],
+      }).expect(201)).body.id;
+      await move(jo, { to: 'DISPATCHED', crewId, dispatchedAt }).expect(200);
+      const snapshot = async () => ({
+        order: (await get(path)).body, history: (await get(`${path}/history`)).body, attempts: (await get(`${path}/dispatches`)).body,
+      });
+      const [attempt] = (await snapshot()).attempts;
+      const outcome = { to: 'PENDING', completedAt: soon(), expectedDispatchId: attempt.id };
+      const replaceAt = sameTimestamp ? dispatchedAt : new Date(Date.parse(dispatchedAt) + 1).toISOString();
+      let replacement: Awaited<ReturnType<typeof snapshot>> | undefined;
+      const moveReplacement = (body: object) => post(replacerAuth, `${path}/transitions`, body);
+      const result = await overlap(move(jo, outcome), async () => {
+        await moveReplacement({ to: 'RESCHEDULED', note: 'Replace the attempt', expectedDispatchId: attempt.id }).expect(200);
+        await moveReplacement({ to: 'FOR_DISPATCH', installationSchedule: soon() }).expect(200);
+        await moveReplacement({ to: 'DISPATCHED', crewId: nextCrewId, dispatchedAt: replaceAt }).expect(200);
+        replacement = await snapshot();
+      });
+      expect(result.status).toBe(409);
+      await move(jo, outcome).expect(409);
+      await move(jo, { to: 'PENDING', completedAt: soon() }).expect(400);
+      const current = await snapshot();
+      expect(current).toEqual(replacement);
+      expect(current.order).toMatchObject({ status: 'DISPATCHED', dispatchedAt: replaceAt, completedAt: null });
+      expect(current.attempts).toMatchObject([
+        { id: attempt.id, statusAtEnd: 'RESCHEDULED', updatedById: replacer.id },
+        { dispatchedAt: replaceAt, dispatchDate: `${manilaDay(new Date(replaceAt))}T00:00:00.000Z`, crewId: nextCrewId, leaderId: nextLeader.id,
+          members: [{ userId: nextMember.id }], statusAtEnd: null, endedAt: null, createdById: replacer.id },
+      ]);
+      expect(current.attempts[1].id).not.toBe(attempt.id);
+      for (const [auth, id, statusAtEnd] of [
+        [leader.auth, attempt.id, 'RESCHEDULED'], [await bearer(app, nextLeader), current.attempts[1].id, null],
+      ] as const) {
+        expect((await get('/technician/today', auth)).body).toEqual([expect.objectContaining({ id, statusAtEnd })]);
+      }
+      expect(current.history.map(({ toStatus, createdById }: { toStatus: string; createdById: string }) =>
+        [toStatus, createdById])).toEqual([
+        ['FOR_DISPATCH', attempt.createdById], ['DISPATCHED', attempt.createdById],
+        ['RESCHEDULED', replacer.id], ['FOR_DISPATCH', replacer.id], ['DISPATCHED', replacer.id],
+      ]);
+    });
+
+    it('rejects a queued reschedule after the intended outcome closes the attempt', async () => {
+      const jo = await newJo();
+      const path = `/job-orders/${jo}`;
+      const crewId = await crew();
+      const dispatched = (await move(jo, { to: 'DISPATCHED', crewId }).expect(200)).body;
+      const expectedDispatchId = dispatched.openDispatchId;
+      const completedAt = soon();
+      let history: unknown;
+      const result = await overlap(put(dispatcher, `${path}/dispatch`, {
+        expectedDispatchId, crewId, dispatchedAt: new Date(Date.now() + DAY * 2).toISOString(),
+      }), async () => {
+        await move(jo, { to: 'PENDING', completedAt, expectedDispatchId, note: 'First outcome' }).expect(200);
+        history = (await get(`${path}/history`)).body;
+      });
+      expect(result.status).toBe(409);
+      expect((await get(path)).body).toMatchObject({ status: 'PENDING', completedAt, openDispatchId: null });
+      expect((await get(`${path}/dispatches`)).body).toEqual([expect.objectContaining({
+        id: expectedDispatchId, crewId, leaderId: leader.id, dispatchedAt: dispatched.dispatchedAt, statusAtEnd: 'PENDING', endedAt: completedAt,
+      })]);
+      const saved = (await get(`${path}/history`)).body;
+      expect(saved).toEqual(history);
+      expect(saved).toHaveLength(3);
+      expect(saved[2]).toMatchObject({ fromStatus: 'DISPATCHED', toStatus: 'PENDING', note: 'First outcome', createdById: dispatched.updatedById });
+    });
+
     it('rejects a field outcome validated before the attempt was rescheduled', async () => {
       const jo = await newJo();
       const path = `/job-orders/${jo}`;
@@ -202,7 +282,7 @@ describe('dispatch and field (Phase 3)', () => {
       const [attempt] = (await get(`${path}/dispatches`)).body;
       const future = new Date(Date.now() + 2 * DAY).toISOString();
       let rescheduled: unknown;
-      const result = await overlap(move(jo, { to: 'PENDING', completedAt: soon() }), async () => {
+      const result = await overlap(move(jo, { to: 'PENDING', completedAt: soon(), expectedDispatchId: attempt.id }), async () => {
         await put(dispatcher, `${path}/dispatch`, { expectedDispatchId: attempt.id, dispatchedAt: future, crewId }).expect(200);
         rescheduled = (await get(`${path}/dispatches`)).body;
       });
@@ -261,7 +341,7 @@ describe('dispatch and field (Phase 3)', () => {
 
       await put(dispatcher, `/job-orders/${jo}/dispatch`, { crewId: nextCrew, remarks: null, remarkClassificationIds: [] }).expect(200);
       expect((await attempts())[0]).toMatchObject({ remarks: null, remarkClassifications: [] });
-      await move(jo, { to: 'RESOLVED', accountNumber: 'ACC-HANDOFF' }).expect(200);
+      await move(jo, { to: 'RESOLVED', accountNumber: 'ACC-HANDOFF', expectedDispatchId: initial.id }).expect(200);
       const closed = await attempts();
       expect(closed).toEqual([expect.objectContaining({ id: initial.id, statusAtEnd: 'RESOLVED' })]);
       await change().expect(409);
@@ -285,7 +365,7 @@ describe('dispatch and field (Phase 3)', () => {
 
       // Field result closes the attempt; a new dispatch opens a second row, the first is kept.
       const completedAt = new Date(Date.now() + 3 * DAY).toISOString();
-      await move(jo, { to: 'PENDING', completedAt }).expect(200);
+      await move(jo, { to: 'PENDING', completedAt, expectedDispatchId: firstAttemptId }).expect(200);
       await move(jo, { to: 'FOR_DISPATCH', installationSchedule: future }).expect(200);
       await move(jo, { to: 'DISPATCHED', crewId }).expect(200);
       rows = (await http().get(`/job-orders/${jo}/dispatches`).set('Authorization', dispatcher).expect(200)).body;
@@ -418,8 +498,8 @@ describe('dispatch and field (Phase 3)', () => {
       const salesSourceId = (await post(admin, '/sales-sources', { name: 'Walk-in' }).expect(201)).body.id;
       const instant = { type: 'ACTIVATION', customerId: customer, instantInstall: true, planId: plan, installationType: 'New', salesSourceId };
       const jo = (await post(dispatcher, '/job-orders', instant).expect(201)).body.id;
-      await move(jo, { to: 'DISPATCHED', crewId: await crew() }).expect(200);
-      const body = { to: 'FOC_INSTALLED', completedAt: soon(), planId: plan, qualityEvaluation: 'SUBSTANDARD' };
+      const dispatched = await move(jo, { to: 'DISPATCHED', crewId: await crew() }).expect(200);
+      const body = { to: 'FOC_INSTALLED', completedAt: soon(), planId: plan, qualityEvaluation: 'SUBSTANDARD', expectedDispatchId: dispatched.body.openDispatchId };
       await move(jo, body).expect(400);
       const res = await move(jo, { ...body, qualityItems: ['Loose drop wire'] }).expect(200);
       expect(res.body.qualityItems).toEqual(['Loose drop wire']);

@@ -49,8 +49,8 @@ await post(inventory, "/transfers", {
 });
 const installation = await post(dispatch, "/job-orders", { type: "REPAIR", customerId: subscriber.id });
 const transitions = `/job-orders/${installation.id}/transitions`;
-await request("POST", transitions, 200, { token: dispatch, body: { to: "DISPATCHED", crewId: crew.id } });
-await request("POST", transitions, 200, { token: dispatch, body: { to: "RESOLVED", accountNumber: "ACC-PHASE5" } });
+const dispatched = await json("POST", transitions, 200, { token: dispatch, body: { to: "DISPATCHED", crewId: crew.id } });
+await request("POST", transitions, 200, { token: dispatch, body: { to: "RESOLVED", accountNumber: "ACC-PHASE5", expectedDispatchId: dispatched.openDispatchId } });
 await post(dispatch, `/job-orders/${installation.id}/usage`, { items: [{ materialId: material.id, serialId: serial.id }] });
 const [installed] = await get(inventory, serialPath);
 assert.equal(installed.id, serial.id);

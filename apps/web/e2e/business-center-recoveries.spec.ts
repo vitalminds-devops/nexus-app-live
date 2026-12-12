@@ -152,8 +152,8 @@ test("a refused serial selection never switches to a different material", async 
     items: [{ materialId: alternative.id, serialIds: [second.id] }],
   });
   const job = await dispatch("POST", "/job-orders", { type: "REPAIR", customerId: original.customerId });
-  await dispatch("POST", `/job-orders/${job.id}/transitions`, { to: "DISPATCHED", crewId: crew.id });
-  await dispatch("POST", `/job-orders/${job.id}/transitions`, { to: "RESOLVED", accountNumber: "ACC-DEMO-1002" });
+  const dispatched = await dispatch("POST", `/job-orders/${job.id}/transitions`, { to: "DISPATCHED", crewId: crew.id });
+  await dispatch("POST", `/job-orders/${job.id}/transitions`, { to: "RESOLVED", accountNumber: "ACC-DEMO-1002", expectedDispatchId: dispatched.openDispatchId });
   await dispatch("POST", `/job-orders/${job.id}/usage`, { items: [{ materialId: alternative.id, serialId: second.id }] });
 
   const officer = await signIn(browser, "care");

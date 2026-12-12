@@ -243,6 +243,85 @@ describe('sales pipeline (Phase 2: 0002, 0006, 0011)', () => {
       lead: { status: 'OPPORTUNITY' },
     });
 
+    it('rejects changed intent under a committed submission ID', async () => {
+      const body = prospect();
+      const saved = await post(agent, '/leads/prospect', body).expect(201);
+      const changed = await post(agent, '/leads/prospect', { ...body, customer: { ...body.customer, firstName: 'Changed' } }).expect(409);
+      expect(changed.body.code).toBe('PROSPECT_SUBMISSION_COMMITTED');
+      expect(await prisma.customer.findMany()).toEqual([
+        expect.objectContaining({ id: saved.body.customerId, firstName: 'Rae', tenantId: tenantA, createdById: agentId }),
+      ]);
+      expect(await prisma.lead.findMany()).toEqual([
+        expect.objectContaining({ id: saved.body.id, customerId: saved.body.customerId, prospectSubmissionId: body.submissionId, createdById: agentId, agentId }),
+      ]);
+    });
+
+    it('normalizes equivalent intent, permits distinct identical submissions, and recovers legacy IDs explicitly', async () => {
+      const body = prospect();
+      const saved = await post(agent, '/leads/prospect', {
+        ...body, customer: { ...body.customer, birthday: '2000-01-01', creditLimit: '002.0', email: 'RAE@example.test' },
+      }).expect(201);
+      const equivalent = {
+        lead: { remarks: null, agentId: agentId.toUpperCase(), ...body.lead },
+        customer: { creditLimit: '2.00', birthday: '2000-01-01T00:00:00', middleName: null, email: 'RAE@example.test', ...body.customer },
+        submissionId: body.submissionId,
+      };
+      const replay = await post(agent, '/leads/prospect', equivalent).expect(201);
+      expect(replay.body).toEqual(saved.body);
+      expect(replay.body).not.toHaveProperty('prospectIntentHash');
+      const distinct = await post(agent, '/leads/prospect', { ...equivalent, submissionId: randomUUID() }).expect(201);
+      expect(distinct.body.id).not.toBe(saved.body.id);
+      expect(distinct.body.customerId).not.toBe(saved.body.customerId);
+      expect(await prisma.customer.count()).toBe(2);
+      expect(await prisma.lead.count()).toBe(2);
+
+      await prisma.customer.update({ where: { id: saved.body.customerId }, data: { firstName: 'Edited' } });
+      await prisma.lead.update({ where: { id: saved.body.id }, data: { remarks: 'Edited lead' } });
+      const afterEdit = await post(agent, '/leads/prospect', equivalent).expect(201);
+      expect(afterEdit.body).toMatchObject({ id: saved.body.id, customer: { firstName: 'Edited' }, remarks: 'Edited lead' });
+      await post(agent, '/leads/prospect', {
+        ...equivalent, customer: { ...equivalent.customer, firstName: 'Edited' }, lead: { ...equivalent.lead, remarks: 'Edited lead' },
+      }).expect(409);
+
+      await prisma.lead.update({ where: { id: saved.body.id }, data: { prospectIntentHash: null } });
+      await post(agent, '/leads/prospect', equivalent).expect(409);
+      const recovery = `/leads/prospect/${body.submissionId}`;
+      await http().get(recovery).set('Authorization', otherAgent).expect(404);
+      await http().get(recovery).set('Authorization', adminB).expect(404);
+      const recovered = await http().get(recovery).set('Authorization', agent).expect(200);
+      expect(recovered.body).toMatchObject({ id: saved.body.id, customerId: saved.body.customerId, prospectSubmissionId: body.submissionId });
+      expect(await prisma.customer.count()).toBe(2);
+      expect(await prisma.lead.count()).toBe(2);
+    });
+
+    it('preserves distinct Unicode email spellings in the submission intent', async () => {
+      const body = prospect();
+      await post(agent, '/leads/prospect', { ...body, customer: { ...body.customer, email: 'ΟΣ@example.test' } }).expect(201);
+      await post(agent, '/leads/prospect', { ...body, customer: { ...body.customer, email: 'ος@example.test' } }).expect(409);
+      expect(await prisma.customer.findMany()).toEqual([expect.objectContaining({ email: 'ΟΣ@example.test' })]);
+      expect(await prisma.lead.count()).toBe(1);
+    });
+
+    it.each([false, true])('rejects a different intent from the uniqueness-race fallback (account collision: %s)', async (sharedAccount) => {
+      const body = prospect();
+      const save = (firstName: string) => post(agent, '/leads/prospect', {
+        ...body, customer: { ...body.customer, firstName, accountNumber: sharedAccount ? 'RACE-01' : undefined },
+      });
+      const [first, second] = await queueWrites(
+        (tx) => tx.$executeRaw`LOCK TABLE customers IN SHARE MODE`, 'INSERT INTO %customers%',
+        () => save('Rae'), () => save('Changed'),
+      );
+      expect([first.status, second.status].sort((a, b) => a - b)).toEqual([201, 409]);
+      expect((first.status === 409 ? first : second).body.code).toBe('PROSPECT_SUBMISSION_COMMITTED');
+      const winning = first.status === 201 ? first : second;
+      expect(await prisma.customer.findMany()).toEqual([
+        expect.objectContaining({ id: winning.body.customerId, firstName: first.status === 201 ? 'Rae' : 'Changed', tenantId: tenantA, createdById: agentId }),
+      ]);
+      expect(await prisma.lead.findMany()).toEqual([
+        expect.objectContaining({ id: winning.body.id, customerId: winning.body.customerId, prospectSubmissionId: body.submissionId, createdById: agentId }),
+      ]);
+    });
+
     it('rolls back the customer when the lead fails and saves one pair on retry', async () => {
       const body = prospect();
       await post(agent, '/leads/prospect', { ...body, lead: { ...body.lead, externalAgentId: randomUUID() } }).expect(400);
@@ -258,6 +337,28 @@ describe('sales pipeline (Phase 2: 0002, 0006, 0011)', () => {
       expect(await prisma.lead.findMany()).toEqual([
         expect.objectContaining({ id: saved.body.id, customerId: saved.body.customerId, agentId }),
       ]);
+    });
+
+    it('recovers a prospect after losing the transaction acknowledgement', async () => {
+      const body = prospect();
+      const transact = prisma.$transaction.bind(prisma);
+      const loseAcknowledgement = vi.spyOn(prisma, '$transaction').mockImplementationOnce(async (operation, options) => {
+        await transact(operation, options);
+        throw new Error('Test disconnect after prospect commit');
+      });
+      try {
+        await post(agent, '/leads/prospect', body).expect(500);
+      } finally {
+        loseAcknowledgement.mockRestore();
+      }
+      const committed = await prisma.lead.findUniqueOrThrow({
+        where: { tenantId_createdById_prospectSubmissionId: { tenantId: tenantA, createdById: agentId, prospectSubmissionId: body.submissionId } },
+      });
+      expect(committed).toMatchObject({ tenantId: tenantA, createdById: agentId, agentId, prospectIntentHash: expect.stringMatching(/^[0-9a-f]{64}$/) });
+      const replay = await post(agent, '/leads/prospect', body).expect(201);
+      expect(replay.body).toMatchObject({ id: committed.id, customerId: committed.customerId, prospectSubmissionId: body.submissionId });
+      expect(await prisma.customer.findMany()).toEqual([expect.objectContaining({ id: committed.customerId, tenantId: tenantA, createdById: agentId })]);
+      expect(await prisma.lead.count()).toBe(1);
     });
 
     it('replays concurrent submissions within the creator and tenant scope', async () => {

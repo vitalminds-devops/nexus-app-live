@@ -131,6 +131,39 @@ test("Dispatch hands off a visit to a replacement crew and records the outcome",
   await expectToday(nextMember, joNumber, "Done");
 });
 
+test("an open outcome form cannot close a replacement with the same dispatch time", async ({ browser }) => {
+  await resetAndSeedDispatch();
+  const staff = await signIn(browser, "dispatch");
+  const api = await dispatchApi(staff);
+  const [{ id, joNumber }] = await api("/job-orders?status=FOR_DISPATCH");
+  const [{ id: crewId }] = await api("/crews");
+  const path = `/job-orders/${id}`;
+  const transition = (data: object) => api(`${path}/transitions`, data);
+  const original = await transition({ to: "DISPATCHED", crewId });
+  await staff.goto("/job-orders?status=DISPATCHED");
+  await staff.getByRole("button", { name: `Actions for ${joNumber}`, exact: true }).click();
+  await staff.getByRole("menuitem", { name: "Resolved", exact: true }).click();
+  const form = staff.getByRole("dialog", { name: `${joNumber} → Resolved` });
+  await form.getByLabel("Customer account number").fill("ACC-STALE");
+
+  await transition({ to: "RESCHEDULED", note: "Reassign visit", expectedDispatchId: original.openDispatchId });
+  await transition({ to: "FOR_DISPATCH", installationSchedule: new Date(Date.now() + 60_000).toISOString() });
+  const replacement = await transition({ to: "DISPATCHED", crewId, dispatchedAt: original.dispatchedAt });
+  expect(replacement.openDispatchId).not.toBe(original.openDispatchId);
+  const history = await api(`${path}/history`);
+  const attempts = await api(`${path}/dispatches`);
+  const submitted = staff.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === `${path}/transitions`);
+  await form.getByRole("button", { name: "Move to Resolved" }).click();
+  const rejected = await submitted;
+  expect(rejected.status()).toBe(409);
+  expect(rejected.request().postDataJSON()).toMatchObject({ expectedDispatchId: original.openDispatchId });
+  await expect(form.getByText(/dispatch attempt or schedule changed/)).toBeVisible();
+  await expect(form.getByLabel("Customer account number")).toHaveValue("ACC-STALE");
+  expect(await api(path)).toMatchObject({ openDispatchId: replacement.openDispatchId, status: "DISPATCHED" });
+  expect(await api(`${path}/dispatches`)).toEqual(attempts);
+  expect(await api(`${path}/history`)).toEqual(history);
+});
+
 test("Dispatch restores keyboard order and groups and retries the selected day", async ({ browser }) => {
   test.setTimeout(90_000);
   await resetAndSeed();

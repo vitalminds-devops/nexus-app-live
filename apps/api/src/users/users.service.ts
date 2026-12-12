@@ -117,24 +117,24 @@ export class UsersService {
   }
 
   async update(actor: AuthUser, id: string, dto: UpdateUserDto) {
-    const target = await this.writable(actor, id);
-    if (id === actor.id && (dto.role !== undefined || dto.isActive === false)) {
+    if (id.toLowerCase() === actor.id && (dto.role !== undefined || dto.isActive === false)) {
       throw new BadRequestException('You cannot change your own role or deactivate yourself');
     }
-    // Tenant users and platform users can't be converted into each other (users_tenant_matches_role).
-    if (dto.role !== undefined && (dto.role === 'SUPER_ADMIN') !== (target.role === 'SUPER_ADMIN')) {
-      throw new BadRequestException('Cannot move a user between tenant and platform roles');
-    }
-    const email = dto.email === undefined ? target.email : dto.email;
-    const username = dto.username === undefined ? target.username : dto.username;
-    if (!email && !username) throw new BadRequestException('email or username is required');
-    if (target.tenantId) await this.referenceData.checkRef(target.tenantId, 'salesTeam', dto.salesTeamId);
-    else if (dto.salesTeamId) throw new BadRequestException('Platform users have no sales team');
-
-    const roleChanged = dto.role !== undefined && dto.role !== target.role;
-    const deactivated = dto.isActive === false && target.isActive;
     try {
       return await this.prisma.$transaction(async (tx) => {
+        const target = await this.lockWritable(tx, actor, id);
+        // Tenant users and platform users can't be converted into each other.
+        if (dto.role !== undefined && (dto.role === 'SUPER_ADMIN') !== (target.role === 'SUPER_ADMIN')) {
+          throw new BadRequestException('Cannot move a user between tenant and platform roles');
+        }
+        const email = dto.email === undefined ? target.email : dto.email;
+        const username = dto.username === undefined ? target.username : dto.username;
+        if (!email && !username) throw new BadRequestException('email or username is required');
+        if (target.tenantId) await this.referenceData.checkRef(target.tenantId, 'salesTeam', dto.salesTeamId, tx);
+        else if (dto.salesTeamId) throw new BadRequestException('Platform users have no sales team');
+
+        const roleChanged = dto.role !== undefined && dto.role !== target.role;
+        const deactivated = dto.isActive === false && target.isActive;
         const u = await tx.user.update({
           where: { id },
           data: { ...dto, updatedById: actor.id, ...(roleChanged || deactivated ? { tokenVersion: { increment: 1 } } : {}) },
@@ -148,39 +148,39 @@ export class UsersService {
           await audit(tx, { tenantId: target.tenantId, action: dto.isActive ? 'user.activate' : 'user.deactivate', entity: 'users', entityId: id, actorId: actor.id });
         }
         return u;
-      });
+      }, { isolationLevel: 'ReadCommitted' });
     } catch (e) {
       rethrowUniqueViolation(e, 'Email or username already in use');
     }
   }
 
   async resetPassword(actor: AuthUser, id: string) {
-    const target = await this.writable(actor, id);
     const password = temporaryPassword();
     const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
     await this.prisma.$transaction(async (tx) => {
+      const target = await this.lockWritable(tx, actor, id);
       await tx.user.update({
         where: { id },
         data: { passwordHash, mustChangePassword: true, failedLoginCount: 0, lockedUntil: null, tokenVersion: { increment: 1 }, updatedById: actor.id },
       });
       await this.endSessions(tx, id);
       await audit(tx, { tenantId: target.tenantId, action: 'user.reset_password', entity: 'users', entityId: id, actorId: actor.id });
-    });
+    }, { isolationLevel: 'ReadCommitted' });
     return { temporaryPassword: password };
   }
 
   /** Soft delete (CLAUDE.md: no hard deletes of users). */
   async remove(actor: AuthUser, id: string) {
-    const target = await this.writable(actor, id);
-    if (id === actor.id) throw new BadRequestException('You cannot delete yourself');
+    if (id.toLowerCase() === actor.id) throw new BadRequestException('You cannot delete yourself');
     await this.prisma.$transaction(async (tx) => {
+      const target = await this.lockWritable(tx, actor, id);
       await tx.user.update({
         where: { id },
         data: { deletedAt: new Date(), isActive: false, tokenVersion: { increment: 1 }, updatedById: actor.id },
       });
       await this.endSessions(tx, id);
       await audit(tx, { tenantId: target.tenantId, action: 'user.delete', entity: 'users', entityId: id, actorId: actor.id });
-    });
+    }, { isolationLevel: 'ReadCommitted' });
   }
 
   /** USERS read scope: `own` roles see only themselves. */
@@ -188,8 +188,15 @@ export class UsersService {
     return permissionScope(user.role, 'USERS', 'R') === 'own' ? { id: user.id } : tenantWhere(user);
   }
 
-  private async writable(actor: AuthUser, id: string) {
-    const target = await this.prisma.user.findFirst({
+  private async lockWritable(tx: Prisma.TransactionClient, actor: AuthUser, id: string) {
+    const scope = tenantWhere(actor);
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM users WHERE id = ${id}::uuid
+        AND (${actor.role === 'SUPER_ADMIN'} OR tenant_id = ${scope.tenantId ?? null}::uuid)
+        AND deleted_at IS NULL AND NOT is_system
+      FOR NO KEY UPDATE`;
+    if (!rows.length) throw new NotFoundException();
+    const target = await tx.user.findFirst({
       where: { AND: [{ id }, tenantWhere(actor)], deletedAt: null, isSystem: false },
     });
     if (!target) throw new NotFoundException();

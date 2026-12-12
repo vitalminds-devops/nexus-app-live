@@ -136,7 +136,14 @@ await request("GET", `${sarPath}/pdf`, 401);
 await request("GET", `${sarPath}/pdf`, 404, { token: member.token });
 console.log("Private field evidence, signed SAR and authorized PDF retrieval passed.");
 
-await move({ to: "RESOLVED", accountNumber: "ACC-DISPATCH-REHEARSAL", note: "Service restored" });
+const outcome = { to: "RESOLVED", accountNumber: "ACC-DISPATCH-REHEARSAL", note: "Service restored" };
+const beforeOutcome = await get(`${orderPath}/history`);
+await request("POST", `${orderPath}/transitions`, 409, {
+  token: dispatch, body: { ...outcome, expectedDispatchId: "00000000-0000-4000-8000-000000000001" },
+});
+assert.deepEqual(await get(`${orderPath}/history`), beforeOutcome);
+assert.equal((await get(`${orderPath}/dispatches`))[0].statusAtEnd, null);
+await move({ ...outcome, expectedDispatchId: attempt.id });
 assert.equal((await get(orderPath)).status, "RESOLVED");
 assert.equal((await get(`${orderPath}/history`)).filter((entry) => entry.fromStatus === "DISPATCHED" &&
   entry.toStatus === "RESOLVED" && entry.note === "Service restored").length, 1);

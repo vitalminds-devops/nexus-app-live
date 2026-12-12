@@ -299,7 +299,10 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [customer, setCustomer] = useState<Pick<Customer, "id" | "tenantId" | "firstName" | "lastName"> | null>(null);
   const [newProspect, setNewProspect] = useState(false);
-  const submissionId = useRef<string>(null);
+  const submission = useRef<{ id: string; tenantId: string | null }>(null);
+  const [submissionConflict, setSubmissionConflict] = useState(false);
+  const [submissionUncertain, setSubmissionUncertain] = useState(false);
+  const [recovered, setRecovered] = useState<Lead | null>(null);
   const saving = useRef(false);
   const [search, setSearch] = useState("");
   const [existingIspId, setExistingIspId] = useState(lead?.existingIspId ?? "");
@@ -354,9 +357,9 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
       };
       if (lead) return api<Lead>("PATCH", `/leads/${lead.id}`, fields);
       if (customer) return api<Lead>("POST", "/leads", { ...fields, customerId: customer.id });
-      submissionId.current ??= crypto.randomUUID();
+      submission.current ??= { id: crypto.randomUUID(), tenantId };
       return api<Lead>("POST", "/leads/prospect", {
-        submissionId: submissionId.current,
+        submissionId: submission.current.id,
         lead: fields,
         customer: {
           firstName: String(form.get("firstName")).trim(),
@@ -364,7 +367,7 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
           ...Object.fromEntries(
             ["mobileNumber", "birthday", "provinceCode", "cityCode", "barangayCode", "street"].map((k) => [k, String(form.get(k) ?? "").trim() || undefined]),
           ),
-          tenantId: tenantId ?? undefined,
+          tenantId: submission.current.tenantId ?? undefined,
         },
       });
     },
@@ -374,8 +377,15 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
       onClose();
     },
     onError: (e) => {
+      if (newProspect && e instanceof ApiError && e.code === "PROSPECT_SUBMISSION_COMMITTED") {
+        refreshSavedRecords();
+        setSubmissionConflict(true);
+        setError(e.message);
+        return;
+      }
       if (newProspect && (!(e instanceof ApiError) || e.status >= 500)) {
         refreshSavedRecords();
+        setSubmissionUncertain(true);
         setError("Could not save the lead. Retry to recover an earlier save.");
         return;
       }
@@ -384,9 +394,39 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
     onSettled: () => { saving.current = false; },
   });
 
+  const recover = useMutation({
+    mutationFn: ({ id, tenantId }: NonNullable<typeof submission.current>) =>
+      api<Lead>("GET", `/leads/prospect/${id}${qs({ tenantId })}`),
+    onSuccess: (original) => {
+      refreshSavedRecords();
+      setRecovered(original);
+      setSubmissionConflict(true);
+      setError(null);
+    },
+    onError: (e) => setError(e instanceof ApiError && e.status === 404
+      ? "The original submission could not be found yet. Retry the save to check again."
+      : "Could not recover the original submission. Try again."),
+    onSettled: () => { saving.current = false; },
+  });
+
+  function recoverOriginal() {
+    if (saving.current || !submission.current) return;
+    saving.current = true;
+    recover.mutate(submission.current);
+  }
+
+  function startDistinctSubmission() {
+    if (saving.current) return;
+    submission.current = { id: crypto.randomUUID(), tenantId };
+    setSubmissionConflict(false);
+    setSubmissionUncertain(false);
+    setRecovered(null);
+    setError(null);
+  }
+
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (saving.current) return;
+    if (saving.current || submissionConflict) return;
     setError(null);
     if (!lead && !customer && !newProspect) return setError("Pick a customer or add a new prospect.");
     saving.current = true;
@@ -402,6 +442,21 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
         </DialogHeader>
         <form id="lead-form" onSubmit={submit} className="space-y-4">
           <ErrorAlert error={error} />
+          {(submissionUncertain || submissionConflict) && (
+            <div className="space-y-2">
+              {recovered && <p role="status">Original saved prospect: {fullName(recovered.customer)}</p>}
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" disabled={save.isPending || recover.isPending} onClick={recoverOriginal}>
+                  Recover original submission
+                </Button>
+                {submissionConflict && (
+                  <Button type="button" variant="outline" disabled={recover.isPending} onClick={startDistinctSubmission}>
+                    Start distinct submission
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
           {!lead && !customer && !newProspect && (
             <div className="space-y-2">
               <Label htmlFor="customer-search">Customer</Label>
@@ -499,10 +554,10 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
           </Field>
         </form>
         <DialogFooter>
-          <Button variant="outline" disabled={save.isPending} onClick={onClose}>
+          <Button variant="outline" disabled={save.isPending || recover.isPending} onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form="lead-form" disabled={save.isPending}>
+          <Button type="submit" form="lead-form" disabled={save.isPending || recover.isPending || submissionConflict}>
             {save.isPending ? "Saving…" : "Save"}
           </Button>
         </DialogFooter>

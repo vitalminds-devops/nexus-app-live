@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser, Permission } from '../auth/decorators.js';
-import { CloseDealDto, CreateLeadDto, CreateProspectLeadDto, ListLeadsQuery, UpdateLeadDto } from './leads.dto.js';
+import { CloseDealDto, CreateLeadDto, CreateProspectLeadDto, ListLeadsQuery, ProspectRecoveryQuery, UpdateLeadDto } from './leads.dto.js';
 import { LeadsService } from './leads.service.js';
 
 @Controller('leads')
@@ -18,6 +18,12 @@ export class LeadsController {
   @Post('prospect')
   createProspect(@CurrentUser() user: AuthUser, @Body() dto: CreateProspectLeadDto) {
     return this.leads.createProspect(user, dto);
+  }
+
+  @Permission('SALES', 'C', { module: 'JOB_ORDERS', action: 'C' })
+  @Get('prospect/:submissionId')
+  recoverProspect(@CurrentUser() user: AuthUser, @Param('submissionId', new ParseUUIDPipe({ version: '4' })) submissionId: string, @Query() query: ProspectRecoveryQuery) {
+    return this.leads.recoverProspect(user, submissionId, query.tenantId);
   }
 
   @Permission('SALES', 'R')

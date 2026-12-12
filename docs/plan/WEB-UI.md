@@ -76,6 +76,7 @@ Build order follows go-live order: the shell, then everything Cutover A needs, t
 |---|---|
 | Customers list + detail panel (customers mockup) | `GET/POST/PATCH /customers`, `GET /job-orders?customerId=`, KYC files under `/customers/:id/kyc-files` |
 | Leads list, lead form | `GET/POST/PATCH /leads` |
+| Quick-add prospect and lead | `POST /leads/prospect` saves both together. Reuse the submission ID after an uncertain response. A different intent returns 409 with `PROSPECT_SUBMISSION_COMMITTED`. Recover the committed lead through `GET /leads/prospect/:submissionId` or explicitly start a distinct submission while keeping the current form values. Platform administrators supply the effective tenant to both requests. |
 | Close deal (form + KYC checklist from the plan's `required_kyc_kinds`) | `POST /leads/:id/close-deal` |
 | Verification, validation, confirmation queues | `GET /job-orders?status=…&holdReason=…`, `POST /job-orders/:id/transitions`, `POST /job-orders/:id/hold` |
 | Queue counts on the pipeline tabs | `GET /job-orders/counts` |
@@ -99,6 +100,8 @@ Build order follows go-live order: the shell, then everything Cutover A needs, t
 | Technician tool declarations, field layout (moved from UI-4). **Built 2026-12-01** (technician side); staff view in Warehouse → Tool declarations **built 2026-12-02** | `/tool-declarations`, `/tool-declarations/technicians` |
 
 **Changing a dispatch crew or date.** A crew-only edit keeps the open attempt's saved board day. Dispatch validates the roster against the date that will be saved. Today and earlier require a crew, a leader and at least one member. If another dispatcher moves the attempt to today first, an incomplete roster is rejected. The dialog targets the attempt it opened on and shows the API error if that attempt has been replaced. A field result needs a fresh submission if the attempt is rescheduled while the result is being saved. Board reordering rejects the entire save if a requested row has moved to a different day.
+
+**Recording a field outcome.** The dialog captures the displayed job order's `openDispatchId` when it opens and submits it as `expectedDispatchId`. If the attempt was replaced, keep the entered form visible with the conflict message so staff can review the new attempt before entering an outcome.
 
 ### UI-4 Warehouse (Phase 4)
 

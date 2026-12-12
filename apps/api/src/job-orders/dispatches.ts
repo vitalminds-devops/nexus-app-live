@@ -89,10 +89,10 @@ export async function recordDispatch(
   return dispatch;
 }
 
-/** Closes the current attempt with its field result. */
-export function closeDispatch(tx: Prisma.TransactionClient, jobOrderId: string, status: JobOrderStatus, endedAt: Date, actorId: string) {
+/** Closes the validated open attempt with its field result. */
+export function closeDispatch(tx: Prisma.TransactionClient, jobOrderId: string, id: string, status: JobOrderStatus, endedAt: Date, actorId: string) {
   return tx.jobOrderDispatch.updateMany({
-    where: { jobOrderId, statusAtEnd: null },
+    where: { id, jobOrderId, statusAtEnd: null },
     data: { statusAtEnd: status, endedAt, updatedById: actorId },
   });
 }

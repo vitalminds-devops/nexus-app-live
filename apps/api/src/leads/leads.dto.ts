@@ -31,6 +31,10 @@ export class CreateProspectLeadDto {
   @IsDefined() @IsObject() @ValidateNested() @Type(() => NewLeadFieldsDto) lead!: NewLeadFieldsDto;
 }
 
+export class ProspectRecoveryQuery {
+  @IsOptional() @IsUUID() tenantId?: string;
+}
+
 /** The job order fields a close deal adds to the lead (0002: (new) → FOR_VERIFICATION). */
 export class CloseDealDto {
   @IsUUID() planId!: string;

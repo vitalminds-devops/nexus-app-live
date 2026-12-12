@@ -35,6 +35,8 @@ Local verification passed build, lint, typecheck, 77 unit tests, 199 API end-to-
 
 The Foundation Compose script now checks cookie attributes, refresh rotation, logout and Business Center role access. The workflow retains all seven Compose rehearsals. Docker was unavailable for this local run. The hosted Compose run and clean-tenant staging sign-off remain pending. [CI workflow](../../.github/workflows/ci.yml)
 
+**F-01 correction, 13 December 2026.** Competing administrative writes now classify role changes and deactivation from the locked account state. Token version, refresh revocation and attributed audit entries commit with the account edit. PostgreSQL tests cover overlapping role and activity edits, rotation, reactivation and profile edits that preserve sessions. Foundation rehearsal checks that both an old access token and a rotated refresh token stay unusable after reactivation. [Implementation plan and evidence](../superpowers/plans/2026-12-13-final-implementation-corrections.md)
+
 ### Phase 2 follow-up
 
 Sales staff can assign an external agent on the lead and choose an alternate service address at close. The browser regression follows one job order through KYC, Verification, OMD validation, CX confirmation, and activation, then reloads the customer to verify the account number and saved terms. Pull requests run a Phase 2 Sales Compose rehearsal with a clean synthetic tenant and private MinIO storage. The implementation plan also tracks staff acceptance with the launch configuration. [Phase 2 Sales plan](../superpowers/plans/2026-12-12-phase-2-sales.md)
@@ -42,6 +44,8 @@ Sales staff can assign an external agent on the lead and choose an alternate ser
 Lead edits and closes share a PostgreSQL row lock. An edit that commits first supplies the internal and external agent attribution for the activation order. A close that commits first links one order and rejects a waiting edit with HTTP 409. The Sales rehearsal checks the saved lead link, both agent IDs and the customer's order count before continuing to activation.
 
 Sales quick-add saves the prospect and lead in one transaction. A failed lead save rolls back the prospect. The open form reuses a submission ID scoped to the creator and tenant, so a retry after a lost response returns the saved lead. After leaving the form, staff can look up the committed lead in Pipeline or its prospect in Customers. The standalone customer and existing-customer lead paths retain their own endpoints. [Phase 2 integrity plan](../superpowers/plans/2026-12-12-phase-2-sales-integrity.md)
+
+**S-01 correction, 13 December 2026.** A submission ID binds the creator and tenant to a fingerprint of the original prospect and lead intent. A changed replay returns 409. The form offers recovery of the committed lead and an explicit distinct submission using the current inputs. Older keyed records stay recoverable through the scoped GET. The additive migration must run before the API rollout. [Rollout checklist](MIGRATION-PLAN.md#foundation-sales-and-dispatch-remediation-rollout)
 
 ### Phase 3 follow-up
 
@@ -52,6 +56,10 @@ Dispatch can change the crew on an open attempt, and the board offers a retry wh
 Local verification reproduced the audited handoff and the related reorder and field-outcome races before their fixes. The production build, lint, type checking, 77 unit tests, 206 API end-to-end tests, and 121 Chromium tests passed. The Dispatch smoke script passed against disposable PostgreSQL and a private S3-compatible emulator. Docker was unavailable locally, so the containerized rehearsal remains pending.
 
 **Launch acceptance is pending.** On staging, use the launch timezone, service area, role restrictions, crew configuration, and private storage. Dispatch and technician staff should rehearse assignment and handoff, board order and grouping after reload, evidence upload, signed SAR and authorized PDF download, and resolution with persisted history. Record the date, revision, tenant configuration, test job number, staff sign-off, and any blockers.
+
+**D-01 correction, 13 December 2026.** A field outcome from Dispatched carries the immutable attempt ID captured by the open form. The API rereads the job and attempt under the job-order lock. Replaced attempts conflict even when dispatch timestamps match. Closure, job status and attributed history commit together. Local regression coverage exercises both operation orderings, stale browser forms and replacement roster visibility. [Job order lifecycle](../decisions/0002-job-order-lifecycle.md)
+
+**Final corrections verification.** The dedicated branch passed the production build, lint, type checking, 69 distinct unit tests, 237 PostgreSQL API tests and 126 Chromium tests. All 20 migrations deployed on a clean disposable database without schema drift. All eight smoke scripts passed syntax checks. Docker was unavailable locally. Hosted CI, the seven Compose rehearsals and focused independent acceptance of the candidate remain pending. [Verification record](../superpowers/plans/2026-12-13-final-implementation-corrections.md#verification-record)
 
 ### Phase 4 follow-up
 
