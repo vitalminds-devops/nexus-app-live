@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { AccessDenied } from "@/components/business-center/common";
+import { AccessDenied } from "@/components/app-recovery";
 import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
 

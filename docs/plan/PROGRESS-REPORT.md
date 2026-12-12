@@ -29,6 +29,12 @@ Nexus is launching as a new system. The first tenant starts with a clean databas
 
 Phase 1 adds browser regressions for sign-in, staff account management, tenant configuration, and recovery from access and page errors. It also tests job-order transitions independently against ADR 0002. Phase 1 sign-off still requires the clean-tenant staging rehearsal with Compose and private S3-compatible storage. [Phase 1 Foundation plan](../superpowers/plans/2026-12-12-phase-1-foundation.md)
 
+**Session integrity and recovery update, 12 December 2026.** PostgreSQL now serializes refresh rotation and revocation on the user row, including account lifecycle changes. The web shell offers a retry when logout cannot be confirmed and completes confirmed logout while a refresh response is pending. Known denied routes link to the user's start page. Users with no available modules can reach the no-access page and sign out there. [Remediation plan](../superpowers/plans/2026-12-12-phase-1-session-integrity.md) · [Authentication ADR](../decisions/0005-auth.md)
+
+Local verification passed build, lint, typecheck, 77 unit tests, 199 API end-to-end tests against PostgreSQL, and 121 Chromium tests. Lint reported existing warnings. The regressions reproduced the concurrency, logout and denied-screen failures before the corresponding fixes.
+
+The Foundation Compose script now checks cookie attributes, refresh rotation, logout and Business Center role access. The workflow retains all seven Compose rehearsals. Docker was unavailable for this local run. The hosted Compose run and clean-tenant staging sign-off remain pending. [CI workflow](../../.github/workflows/ci.yml)
+
 ### Phase 2 follow-up
 
 Sales staff can assign an external agent on the lead and choose an alternate service address at close. The browser regression follows one job order through KYC, Verification, OMD validation, CX confirmation, and activation, then reloads the customer to verify the account number and saved terms. Pull requests run a Phase 2 Sales Compose rehearsal with a clean synthetic tenant and private MinIO storage. The implementation plan also tracks staff acceptance with the launch configuration. [Phase 2 Sales plan](../superpowers/plans/2026-12-12-phase-2-sales.md)

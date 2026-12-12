@@ -199,10 +199,10 @@ test("recovery navigation follows role access", async ({ browser, request }) => 
   });
   try {
     await officer.goto("/warehouse/recoveries");
-    await expect(officer.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await expect(officer.getByRole("heading", { name: "Access denied" })).toBeVisible();
     await expect(officer.getByRole("link", { name: "Warehouse", exact: true })).toHaveCount(0);
     await dispatcher.goto(route);
-    await expect(dispatcher.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await expect(dispatcher.getByRole("heading", { name: "Access denied" })).toBeVisible();
     await expect(recoveryTab(dispatcher)).toHaveCount(0);
     await viewer.goto(route);
     await expect(viewer.getByRole("table")).toBeVisible();
@@ -211,7 +211,7 @@ test("recovery navigation follows role access", async ({ browser, request }) => 
     await restrict(true);
     restrictedOfficer = await signIn(browser, "care");
     await restrictedOfficer.goto(route);
-    await expect(restrictedOfficer.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await expect(restrictedOfficer.getByRole("heading", { name: "Access denied" })).toBeVisible();
     await expect(recoveryTab(restrictedOfficer)).toHaveCount(0);
   } finally {
     await restrict(false);

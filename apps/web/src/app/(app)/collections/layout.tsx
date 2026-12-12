@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { AccessDenied } from "@/components/business-center/common";
+import { AccessDenied } from "@/components/app-recovery";
 import { CollectionsScope } from "@/components/collections/scope";
 import { PageHeader } from "@/components/page-header";
 import { LoadError } from "@/components/warehouse/list-parts";

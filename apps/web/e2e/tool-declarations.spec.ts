@@ -70,10 +70,10 @@ test("inventory staff see it under Warehouse → Tool declarations, filter by te
   await expect(panel.getByRole("button", { name: "Withdraw" })).toHaveCount(0);
 });
 
-test("viewer: no Tool declarations tab, and the URL is not found", async () => {
+test("viewer: no Tool declarations tab and direct access is denied", async () => {
   await viewer.goto("/warehouse");
   await expect(warehouseTab(viewer, "Stock")).toBeVisible();
   await expect(warehouseTab(viewer, "Tool declarations")).toHaveCount(0);
   await viewer.goto("/warehouse/tool-declarations");
-  await expect(viewer.getByRole("heading", { level: 1 })).toHaveText("Page not found");
+  await expect(viewer.getByRole("heading", { level: 1 })).toHaveText("Access denied");
 });

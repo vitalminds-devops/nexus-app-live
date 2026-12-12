@@ -6,9 +6,10 @@ const api = process.env.SMOKE_API ?? "http://localhost:3000";
 const web = process.env.SMOKE_WEB ?? "http://localhost:3001";
 export const storage = process.env.SMOKE_STORAGE ?? "http://localhost:9000";
 
-export async function request(method, path, status, { token, body } = {}) {
+export async function request(method, path, status, { token, body, cookie } = {}) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (cookie) headers.Cookie = cookie;
   if (body && !(body instanceof FormData)) {
     headers["Content-Type"] = "application/json";
     body = JSON.stringify(body);
@@ -26,12 +27,13 @@ async function signIn(login, password) {
   const session = await json("POST", "/auth/login", 200, { body: { login, password } });
   assert.equal(session.mustChangePassword, true, `${login} must complete first sign-in`);
   const newPassword = `Smoke-${randomBytes(24).toString("hex")}`;
-  const changed = await json("POST", "/auth/change-password", 200, {
+  const response = await request("POST", "/auth/change-password", 200, {
     token: session.accessToken,
     body: { currentPassword: password, newPassword },
   });
+  const changed = await response.json();
   assert.equal(changed.mustChangePassword, false);
-  return changed.accessToken;
+  return { token: changed.accessToken, refreshCookie: response.headers.get("set-cookie") };
 }
 
 async function checkWeb() {
@@ -47,7 +49,7 @@ export async function bootstrap() {
   const { SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD } = process.env;
   assert(SUPER_ADMIN_EMAIL && SUPER_ADMIN_PASSWORD, "Bootstrap the rehearsal administrator first");
   await checkWeb();
-  return signIn(SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD);
+  return (await signIn(SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD)).token;
 }
 
 export async function createStaff(root, role, tenantId, username) {
@@ -55,9 +57,9 @@ export async function createStaff(root, role, tenantId, username) {
     token: root,
     body: { role, tenantId, username, firstName: "Rehearsal", lastName: "Staff" },
   });
-  const token = await signIn(username, temporaryPassword);
+  const { token, refreshCookie } = await signIn(username, temporaryPassword);
   const user = await json("GET", "/auth/me", 200, { token });
   assert.equal(user.role, role);
   assert.equal(user.tenantId, tenantId);
-  return { token, user };
+  return { token, user, refreshCookie };
 }

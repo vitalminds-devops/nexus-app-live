@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/
 import { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
+import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { passwordPolicyError } from './password-policy.js';
 import {
@@ -46,55 +47,73 @@ export class AuthService {
       include: { tenant: { select: { isActive: true } } },
     });
 
-    const now = new Date();
-    const usable = user && user.isActive && !(user.lockedUntil && user.lockedUntil > now) && (!user.tenant || user.tenant.isActive);
+    const usable = user && canLogIn(user);
     const ok = await bcrypt.compare(password, usable ? user.passwordHash : DUMMY_HASH);
     if (!usable || !ok) {
       if (usable) await this.recordFailure(user.id);
       throw new UnauthorizedException('Invalid login or password');
     }
 
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: now },
-    });
-    return this.issue(user.id, user.tokenVersion, user.mustChangePassword, randomUUID(), client);
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockSessions(tx, user.id);
+      const current = await tx.user.findUniqueOrThrow({
+        where: { id: user.id },
+        include: { tenant: { select: { isActive: true } } },
+      });
+      if (current.tokenVersion !== user.tokenVersion || !canLogIn(current)) {
+        throw new UnauthorizedException('Invalid login or password');
+      }
+      await tx.user.update({
+        where: { id: user.id },
+        data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date() },
+      });
+      return this.issue(tx, current.id, current.tokenVersion, current.mustChangePassword, randomUUID(), client);
+    }, { isolationLevel: 'ReadCommitted' });
   }
 
   async refresh(token: string | undefined, client: ClientInfo): Promise<IssuedTokens> {
     if (!token) throw new UnauthorizedException();
-    const row = await this.prisma.refreshToken.findUnique({
+    const identity = await this.prisma.refreshToken.findUnique({
       where: { tokenHash: hashRefreshToken(token) },
-      include: { user: { include: { tenant: { select: { isActive: true } } } } },
+      select: { id: true, userId: true },
     });
-    if (!row) throw new UnauthorizedException();
+    if (!identity) throw new UnauthorizedException();
 
-    if (row.revokedAt) {
-      // A revoked token came back: it was stolen or replayed. Kill the whole login.
-      await this.revokeFamily(row.familyId);
-      throw new UnauthorizedException();
-    }
-    const u = row.user;
-    if (row.expiresAt <= new Date() || !u.isActive || u.deletedAt || u.isSystem || (u.tenant && !u.tenant.isActive)) {
-      throw new UnauthorizedException();
-    }
-
-    // Conditional revoke: if a concurrent refresh already used this token, treat it as reuse.
-    const { count } = await this.prisma.refreshToken.updateMany({
-      where: { id: row.id, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
-    if (count === 0) {
-      await this.revokeFamily(row.familyId);
-      throw new UnauthorizedException();
-    }
-    return this.issue(u.id, u.tokenVersion, u.mustChangePassword, row.familyId, client, row.id);
+    const tokens = await this.prisma.$transaction(async (tx) => {
+      await this.lockSessions(tx, identity.userId);
+      const row = await tx.refreshToken.findUnique({
+        where: { id: identity.id },
+        include: { user: { include: { tenant: { select: { isActive: true } } } } },
+      });
+      if (!row) return null;
+      if (row.revokedAt) {
+        // A revoked token came back. Commit family revocation before rejecting the request.
+        await this.revokeFamily(tx, row.familyId);
+        return null;
+      }
+      const u = row.user;
+      const now = new Date();
+      if (row.expiresAt <= now || !u.isActive || u.deletedAt || u.isSystem || u.tenant?.isActive === false) {
+        return null;
+      }
+      await tx.refreshToken.update({ where: { id: row.id }, data: { revokedAt: now } });
+      return this.issue(tx, u.id, u.tokenVersion, u.mustChangePassword, row.familyId, client, row.id);
+    }, { isolationLevel: 'ReadCommitted' });
+    if (!tokens) throw new UnauthorizedException();
+    return tokens;
   }
 
   async logout(token: string | undefined): Promise<void> {
     if (!token) return;
-    const row = await this.prisma.refreshToken.findUnique({ where: { tokenHash: hashRefreshToken(token) } });
-    if (row) await this.revokeFamily(row.familyId);
+    const row = await this.prisma.refreshToken.findUnique({
+      where: { tokenHash: hashRefreshToken(token) },
+      select: { userId: true, familyId: true },
+    });
+    if (!row) return;
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockSessions(tx, row.userId);
+      await this.revokeFamily(tx, row.familyId);
+    }, { isolationLevel: 'ReadCommitted' });
   }
 
   async changePassword(userId: string, current: string, next: string, client: ClientInfo): Promise<IssuedTokens> {
@@ -108,20 +127,29 @@ export class AuthService {
       throw new BadRequestException('New password must differ from the current one');
     }
 
-    // New password ends every other session: bump token_version and revoke all refresh tokens.
-    const updated = await this.prisma.$transaction(async (tx) => {
-      await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
-      return tx.user.update({
+    const passwordHash = await bcrypt.hash(next, BCRYPT_COST);
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockSessions(tx, userId);
+      // The password check above must still describe the account we are updating.
+      const current = await tx.user.findUniqueOrThrow({
+        where: { id: userId },
+        include: { tenant: { select: { isActive: true } } },
+      });
+      if (current.tokenVersion !== user.tokenVersion || !current.isActive || current.deletedAt || current.tenant?.isActive === false) {
+        throw new UnauthorizedException();
+      }
+      const updated = await tx.user.update({
         where: { id: userId },
         data: {
-          passwordHash: await bcrypt.hash(next, BCRYPT_COST),
+          passwordHash,
           mustChangePassword: false,
           tokenVersion: { increment: 1 },
           updatedById: userId,
         },
       });
-    });
-    return this.issue(updated.id, updated.tokenVersion, false, randomUUID(), client);
+      await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      return this.issue(tx, updated.id, updated.tokenVersion, false, randomUUID(), client);
+    }, { isolationLevel: 'ReadCommitted' });
   }
 
   private async recordFailure(userId: string) {
@@ -137,11 +165,18 @@ export class AuthService {
     }
   }
 
-  private async revokeFamily(familyId: string) {
-    await this.prisma.refreshToken.updateMany({ where: { familyId, revokedAt: null }, data: { revokedAt: new Date() } });
+  // Account lifecycle operations already update the user before ending sessions.
+  // Take the same lock before touching token state, including across API instances.
+  private async lockSessions(tx: Prisma.TransactionClient, userId: string) {
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR NO KEY UPDATE`;
+  }
+
+  private async revokeFamily(tx: Prisma.TransactionClient, familyId: string) {
+    await tx.refreshToken.updateMany({ where: { familyId, revokedAt: null }, data: { revokedAt: new Date() } });
   }
 
   private async issue(
+    tx: Prisma.TransactionClient,
     userId: string,
     tokenVersion: number,
     mustChangePassword: boolean,
@@ -158,7 +193,7 @@ export class AuthService {
     });
 
     const refreshToken = newRefreshToken();
-    const created = await this.prisma.refreshToken.create({
+    const created = await tx.refreshToken.create({
       data: {
         userId,
         familyId,
@@ -169,8 +204,18 @@ export class AuthService {
       },
     });
     if (replacesId) {
-      await this.prisma.refreshToken.update({ where: { id: replacesId }, data: { replacedById: created.id } });
+      await tx.refreshToken.update({ where: { id: replacesId }, data: { replacedById: created.id } });
     }
     return { accessToken, expiresIn: ACCESS_TOKEN_TTL_SECONDS, refreshToken, mustChangePassword };
   }
+}
+
+function canLogIn(user: {
+  isActive: boolean;
+  deletedAt: Date | null;
+  isSystem: boolean;
+  lockedUntil: Date | null;
+  tenant: { isActive: boolean } | null;
+}) {
+  return user.isActive && !user.deletedAt && !user.isSystem && (!user.lockedUntil || user.lockedUntil <= new Date()) && user.tenant?.isActive !== false;
 }

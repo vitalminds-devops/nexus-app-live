@@ -28,7 +28,7 @@ async function expectNoActions(page: Page, routes: string[]) {
   for (const route of routes) {
     await page.goto(route);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Page not found");
+    await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(/^(Page not found|Access denied)$/);
     await expect(page.getByRole("main").getByRole("button", { name: ACTION })).toHaveCount(0);
     await expect(page.getByRole("main").getByRole("link", { name: ACTION })).toHaveCount(0);
   }
@@ -51,7 +51,9 @@ test("dispatch: no Recoveries tab, Tool declarations to read, no warehouse actio
   // Undo usage is the one action dispatch has; usage.spec.ts covers it.
   await expectNoActions(dispatch, [...ROUTES.filter((r) => r !== "/warehouse/recoveries"), "/warehouse/tool-declarations"]);
   await dispatch.goto("/warehouse/recoveries");
-  await expect(dispatch.getByRole("heading", { level: 1 })).toHaveText("Page not found");
+  await expect(dispatch.getByRole("heading", { level: 1 })).toHaveText("Access denied");
+  await dispatch.getByRole("link", { name: "Go to your start page" }).click();
+  await expect(dispatch).toHaveURL(/\/dispatch$/);
 });
 
 test("root: pick a tenant, then Demo MSP's stock", async () => {
@@ -64,5 +66,5 @@ test("root: pick a tenant, then Demo MSP's stock", async () => {
 
 test("sales: /warehouse is not available", async () => {
   await sales.goto("/warehouse");
-  await expect(sales.getByText("This page does not exist, or your role cannot open it.")).toBeVisible();
+  await expect(sales.getByRole("heading", { name: "Access denied" })).toBeVisible();
 });

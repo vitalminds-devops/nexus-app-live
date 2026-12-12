@@ -19,8 +19,11 @@ const saved = await json("GET", `/tenants/${tenant.id}`, 200, { token: root });
 for (const [key, value] of Object.entries(settings)) assert.deepEqual(saved[key], value);
 
 const staff = {};
+let viewerCookie;
 for (const role of ["ADMIN", "DISPATCH", "VIEWER", "SALES_SUPPORT", "SALES_AGENT", "BC_OFFICER", "TECHNICIAN", "INVENTORY_STAFF"]) {
-  staff[role] = (await createStaff(root, role, tenant.id, `staff-${role.toLowerCase()}`)).token;
+  const { token, refreshCookie } = await createStaff(root, role, tenant.id, `staff-${role.toLowerCase()}`);
+  staff[role] = token;
+  if (role === "VIEWER") viewerCookie = refreshCookie;
 }
 const { token: outsider } = await createStaff(root, "ADMIN", otherTenant.id, "other-admin");
 console.log("First sign-in and password change passed for every role. Tenant settings persisted.");
@@ -36,6 +39,27 @@ const [entry] = await json("GET", `/job-orders/${order.id}/history`, 200, { toke
 assert.equal(entry.toStatus, "FOR_DISPATCH");
 await request("GET", `/job-orders/${order.id}`, 404, { token: outsider });
 console.log("Customer and job-order history passed. Read-only and cross-tenant access were denied.");
+
+await request("GET", "/surveys", 403, { token: staff.SALES_AGENT });
+await request("GET", "/surveys", 200, { token: staff.BC_OFFICER });
+
+assert.match(viewerCookie, /^nx_rt=.+;.*HttpOnly/i);
+assert.match(viewerCookie, /;\s*Secure(?:;|$)/i);
+assert.match(viewerCookie, /;\s*SameSite=Strict(?:;|$)/i);
+assert.match(viewerCookie, /;\s*Path=\/auth(?:;|$)/i);
+const original = viewerCookie.split(";")[0];
+const refreshed = await request("POST", "/auth/refresh", 200, { cookie: original });
+const successor = refreshed.headers.get("set-cookie")?.split(";")[0];
+assert(successor?.startsWith("nx_rt="));
+assert.notEqual(successor, original);
+const { accessToken } = await refreshed.json();
+const refreshedViewer = await json("GET", "/auth/me", 200, { token: accessToken });
+assert.equal(refreshedViewer.role, "VIEWER");
+assert.equal(refreshedViewer.tenantId, tenant.id);
+const signedOut = await request("POST", "/auth/logout", 204, { cookie: successor });
+assert.match(signedOut.headers.get("set-cookie"), /^nx_rt=;/);
+await request("POST", "/auth/refresh", 401, { cookie: successor });
+console.log("Business Center role access and refresh rotation followed by logout passed.");
 
 const png = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489", "hex");
 const logo = new FormData();

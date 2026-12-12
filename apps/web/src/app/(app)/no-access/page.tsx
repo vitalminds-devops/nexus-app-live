@@ -9,5 +9,5 @@ export default function NoAccessPage() {
   const startPage = landing(useMe());
   if (startPage !== "/no-access") redirect(startPage);
 
-  return <AppRecovery title="No pages available" description="Ask your tenant administrator to review your role access." />;
+  return <AppRecovery title="No pages available" description="Ask your tenant administrator to review your role access." signOut />;
 }

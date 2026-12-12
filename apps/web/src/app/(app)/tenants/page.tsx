@@ -5,7 +5,7 @@ import { MoreHorizontal, Plus, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { AppRecovery } from "@/components/app-recovery";
+import { AccessDenied } from "@/components/app-recovery";
 import { Field } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
@@ -48,7 +48,7 @@ export default function TenantsPage() {
   });
 
   if (!allowed) {
-    return <AppRecovery title="Access denied" description="Your role does not have access to tenant administration." />;
+    return <AccessDenied description="Your role does not have access to tenant administration." />;
   }
 
   const rows = (tenants.data ?? []).filter((t) => !term || [t.name, t.slug, t.legalName].some((v) => v?.toLowerCase().includes(term)));

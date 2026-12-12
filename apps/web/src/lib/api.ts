@@ -18,6 +18,7 @@ export class ApiError extends Error {
 // 0005: the access token lives in memory only; the refresh token is an HttpOnly cookie the browser sends to /auth.
 let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
+let signingOut: Promise<void> | null = null;
 
 export function setAccessToken(token: string | null) {
   accessToken = token;
@@ -30,16 +31,21 @@ interface Tokens {
 
 /** One refresh at a time: parallel 401s wait for the same call instead of each rotating the token. */
 export function refreshSession(): Promise<boolean> {
-  refreshing ??= fetch(`${BASE}/auth/refresh`, { method: "POST", credentials: "include" })
+  if (signingOut) return Promise.resolve(false);
+  if (refreshing) return refreshing;
+  const request: Promise<boolean> = fetch(`${BASE}/auth/refresh`, { method: "POST", credentials: "include" })
     .then(async (res) => {
-      setAccessToken(res.ok ? ((await res.json()) as Tokens).accessToken : null);
+      const nextToken = res.ok ? ((await res.json()) as Tokens).accessToken : null;
+      if (refreshing !== request) return false;
+      setAccessToken(nextToken);
       return res.ok;
     })
     .catch(() => false)
     .finally(() => {
-      refreshing = null;
+      if (refreshing === request) refreshing = null;
     });
-  return refreshing;
+  refreshing = request;
+  return request;
 }
 
 type Body = object | FormData | undefined;
@@ -99,7 +105,13 @@ export async function changePassword(currentPassword: string, newPassword: strin
   return tokens;
 }
 
-export async function logout() {
-  await api("POST", "/auth/logout").catch(() => undefined);
-  setAccessToken(null);
+export function logout(): Promise<void> {
+  signingOut ??= api("POST", "/auth/logout")
+    .then(() => {
+      // Ignore any refresh still in flight for the family the server just revoked.
+      refreshing = null;
+      setAccessToken(null);
+    })
+    .finally(() => { signingOut = null; });
+  return signingOut;
 }
