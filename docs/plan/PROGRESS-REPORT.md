@@ -31,7 +31,7 @@ Phase 1 adds browser regressions for sign-in, staff account management, tenant c
 
 ### Phase 2 follow-up
 
-Sales staff can assign an external agent on the lead and choose an alternate service address at close. The browser regression follows one job order through KYC, Verification, OMD validation, CX confirmation, and activation, then reloads the customer to verify the account number and saved terms. The implementation plan includes clean-tenant acceptance for the launch plans, sources, teams, and document requirements. Staging sign-off is pending. [Phase 2 Sales plan](../superpowers/plans/2026-12-12-phase-2-sales.md)
+Sales staff can assign an external agent on the lead and choose an alternate service address at close. The browser regression follows one job order through KYC, Verification, OMD validation, CX confirmation, and activation, then reloads the customer to verify the account number and saved terms. Pull requests run a Phase 2 Sales Compose rehearsal with a clean synthetic tenant and private MinIO storage. The implementation plan also tracks staff acceptance with the launch configuration. [Phase 2 Sales plan](../superpowers/plans/2026-12-12-phase-2-sales.md)
 
 ## What happens next
 

@@ -54,14 +54,23 @@ jobs:
           path: apps/web/playwright-report/
 
   foundation-compose:
-    name: Phase 1 Compose rehearsal
+    name: ${{ matrix.name }}
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Phase 1 Compose rehearsal
+            phase: foundation
+          - name: Phase 2 Sales Compose rehearsal
+            phase: sales
     env:
-      COMPOSE_PROJECT_NAME: nexus-foundation-ci
+      COMPOSE_PROJECT_NAME: nexus-${{ matrix.phase }}-ci
+      REHEARSAL_PHASE: ${{ matrix.phase }}
       SUPER_ADMIN_EMAIL: platform@example.test
     steps:
       - uses: actions/checkout@v4
@@ -77,10 +86,10 @@ jobs:
           done
       - name: Build and start PostgreSQL, MinIO, API and web
         run: docker compose up --build --wait --wait-timeout 180
-      - name: Bootstrap and rehearse Foundation
+      - name: Bootstrap and run the rehearsal
         run: |
           docker compose exec -T -e SUPER_ADMIN_EMAIL -e SUPER_ADMIN_PASSWORD api node dist/scripts/create-super-admin.js
-          node .github/scripts/foundation-smoke.mjs
+          node ".github/scripts/$REHEARSAL_PHASE-smoke.mjs"
       - name: Show container status and logs on failure
         if: failure()
         run: |
