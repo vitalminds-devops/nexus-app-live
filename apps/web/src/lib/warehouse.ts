@@ -110,6 +110,8 @@ export interface DeliveryDetail extends Omit<Delivery, "createdBy"> {
   files: (Omit<FileMeta, "kind"> & { kind: "DELIVERY_DOCUMENT" })[];
 }
 
+export const RECOVERIES_PATH = "/terminated-subscriber-recoveries";
+
 export interface Recovery {
   id: string;
   tenantId: string;
@@ -124,6 +126,7 @@ export interface Recovery {
   createdBy: Name;
   customer: { id: string; firstName: string; lastName: string; accountNumber: string | null };
   serial: { serialNo: string };
+  location: { name: string };
 }
 
 /** `GET /stock/summary`: per active material, usable stock by location type and non-usable serials by status. */
@@ -195,12 +198,12 @@ export function useDebounced<T>(value: T, ms = 300) {
   return v;
 }
 
-export function useRefs() {
+export function useRefs(enabled = true) {
   const all = { includeInactive: true };
-  const materials = useWarehouseQuery<Material[]>("/materials", all);
-  const locations = useWarehouseQuery<StockLocation[]>("/stock-locations", all);
-  const units = useWarehouseQuery<Unit[]>("/units", all);
-  const categories = useWarehouseQuery<Category[]>("/categories", all);
+  const materials = useWarehouseQuery<Material[]>("/materials", all, enabled);
+  const locations = useWarehouseQuery<StockLocation[]>("/stock-locations", all, enabled);
+  const units = useWarehouseQuery<Unit[]>("/units", all, enabled);
+  const categories = useWarehouseQuery<Category[]>("/categories", all, enabled);
   return useMemo(
     () => ({
       materials: byId(materials.data),
