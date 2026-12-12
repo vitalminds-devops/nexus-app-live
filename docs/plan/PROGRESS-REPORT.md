@@ -39,6 +39,12 @@ Dispatch can change the crew on an open attempt, and the board offers a retry wh
 
 **Launch acceptance is pending.** On staging, use the launch timezone, service area, role restrictions, crew configuration, and private storage. Dispatch and technician staff should rehearse assignment and handoff, board order and grouping after reload, evidence upload, signed SAR and authorized PDF download, and resolution with persisted history. Record the date, revision, tenant configuration, test job number, staff sign-off, and any blockers.
 
+### Phase 4 follow-up
+
+The pull-request CI matrix includes a Warehouse Compose rehearsal. It receives serial, reel and bulk stock, verifies private delivery document access, checks crew transfers and rejects an overdraft, then records and reverses job-order usage. The rehearsal reads back restored stock and the reversal movements. [CI workflow](../../.github/workflows/ci.yml)
+
+The smoke script passed locally with PostgreSQL and an S3 emulator, and all 40 Warehouse and tool declaration API tests passed. The Compose run and Warehouse launch acceptance are pending. [Warehouse cutover checks](WAREHOUSE-CUTOVER.md)
+
 ### Phase 5 follow-up
 
 BC officers can record an installed unit in **Business center → Recoveries**. Inventory Staff can see the same serial as **Terminated** at its receiving location. The browser regression also checks that a refused recovery leaves records and stock unchanged. Pull requests run a clean-tenant Phase 5 Compose rehearsal for recovery, linked Dispatch creation, and outage recording and resolution. [Phase 5 plan](../superpowers/plans/2026-12-12-phase-5-business-center-and-outages.md)

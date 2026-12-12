@@ -70,6 +70,8 @@ jobs:
             phase: sales
           - name: Phase 3 Dispatch and Field Compose rehearsal
             phase: dispatch
+          - name: Phase 4 Warehouse Compose rehearsal
+            phase: warehouse
           - name: Phase 5 Business Center and Outages Compose rehearsal
             phase: business-center
           - name: Phase 6 Collections Compose rehearsal
