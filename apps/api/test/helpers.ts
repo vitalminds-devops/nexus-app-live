@@ -55,6 +55,13 @@ export async function bearer(app: INestApplication, user: { username: string | n
 
 export const DEFAULT_PASSWORD = 'Correct-horse-9';
 
+/** A gate for tests that pause and release work across concurrent requests. */
+export function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
 let seq = 0;
 
 export async function createSuperAdmin(prisma: PrismaService, password = DEFAULT_PASSWORD) {

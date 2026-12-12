@@ -1,6 +1,7 @@
 /// <reference types="multer" />
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { permissionScope } from '@nexus/shared';
+import { randomUUIDv7 } from 'node:crypto';
 import type { AuthUser } from '../auth/auth-user.js';
 import { tenantWhere } from '../common/tenant-scope.js';
 import { FilesService } from '../files/files.service.js';
@@ -13,10 +14,13 @@ const INCLUDE = {
   technician: { select: { id: true, firstName: true, lastName: true } },
   items: { include: { tool: { select: { id: true, name: true } } } },
 } as const;
+const UPLOAD_TIMEOUT_MS = 15_000;
 
 /** Technician tool declarations (Inventory W11, I-F15): a technician declares the tools they hold, with evidence. */
 @Injectable()
 export class ToolDeclarationsService {
+  private readonly logger = new Logger(ToolDeclarationsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly files: FilesService,
@@ -33,24 +37,55 @@ export class ToolDeclarationsService {
       throw new BadRequestException('Unknown or inactive tool');
     }
 
-    const declaration = await this.prisma.toolDeclaration.create({
-      data: {
-        tenantId,
-        technicianId: user.id,
-        category: dto.category,
-        remarks: dto.remarks,
-        issueDate: dto.issueDate ? new Date(dto.issueDate) : undefined,
-        createdById: user.id,
-        updatedById: user.id,
-        items: { create: dto.items },
-      },
-    });
-    // shortcut: files are stored after the row commits; an object-store outage leaves a declaration with fewer files.
-    // Move to a two-step draft/submit if that is ever seen.
-    for (const upload of uploads) {
-      await this.files.store(user, { type: 'TOOL_DECLARATION', id: declaration.id, tenantId }, 'DECLARATION_EVIDENCE', upload);
+    const declarationId = randomUUIDv7();
+    const owner = { type: 'TOOL_DECLARATION', id: declarationId, tenantId } as const;
+    const attemptedIds: string[] = [];
+    let pendingFile: ReturnType<FilesService['storeBytes']> | undefined;
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        await this.lockPublication(tx, declarationId);
+        const declaration = await tx.toolDeclaration.create({
+          data: {
+            id: declarationId,
+            tenantId,
+            technicianId: user.id,
+            category: dto.category,
+            remarks: dto.remarks,
+            issueDate: dto.issueDate ? new Date(dto.issueDate) : undefined,
+            createdById: user.id,
+            updatedById: user.id,
+            items: { create: dto.items },
+          },
+          include: INCLUDE,
+        });
+        const files = [];
+        for (const upload of uploads) {
+          const id = randomUUIDv7();
+          attemptedIds.push(id);
+          pendingFile = this.files.storeBytes(
+            tx, user, owner, 'DECLARATION_EVIDENCE', id, upload.originalname, upload.buffer, AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+          );
+          files.push(await pendingFile);
+        }
+        return { ...declaration, files };
+      }, { timeout: uploads.length * UPLOAD_TIMEOUT_MS + 10_000 });
+    } catch (error) {
+      if (pendingFile) {
+        await Promise.allSettled([pendingFile]);
+        try {
+          // The publisher may still be committing after a lost acknowledgement.
+          await this.lockPublication(this.prisma, declarationId);
+          await this.files.discardUnpublished(tenantId, attemptedIds, AbortSignal.timeout(5_000));
+        } catch {
+          this.logger.warn(`Unable to discard unpublished declaration evidence for ${tenantId}/${declarationId}`);
+        }
+      }
+      throw error;
     }
-    return this.get(user, declaration.id);
+  }
+
+  private async lockPublication(db: Pick<Prisma.TransactionClient, '$queryRaw'>, declarationId: string) {
+    await db.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${`tool-declaration:${declarationId}`}, 0))`;
   }
 
   list(user: AuthUser, q: ListDeclarationsQuery) {

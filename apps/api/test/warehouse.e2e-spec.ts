@@ -1,7 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { vi } from 'vitest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { bearer, createApp, createSuperAdmin, createTenant, createUser, resetDb } from './helpers.js';
+import { bearer, createApp, createSuperAdmin, createTenant, createUser, deferred, resetDb } from './helpers.js';
 
 describe('warehouse (Phase 4, 0008)', () => {
   let app: INestApplication;
@@ -268,18 +269,209 @@ describe('warehouse (Phase 4, 0008)', () => {
       await post(dispatcher, `/job-orders/${jo1}/usage`, { items: [{ materialId: connector, quantity: 41 }] }).expect(409);
       await post(dispatcher, `/job-orders/${jo1}/usage`, { items: [{ materialId: modem, serialId: await serialId('SN-C') }] }).expect(409);
       expect(await prisma.usage.count()).toBe(0);
-      await post(dispatcher, `/job-orders/${jo1}/usage`, { items: [{ materialId: modem, serialId: await serialId('SN-A') }] }).expect(201);
+      const original = await serialId('SN-A');
+      const installation = await id(post(dispatcher, `/job-orders/${jo1}/usage`, { items: [{ materialId: modem, serialId: original }] }));
 
       const jo2 = await resolvedJo();
       await resolve(jo2);
-      const swap = { materialId: modem, serialId: await serialId('SN-B'), oldSerialId: await serialId('SN-A') };
-      await post(dispatcher, `/job-orders/${jo2}/usage`, { items: [swap] }).expect(201);
-      expect(await prisma.serial.findFirstOrThrow({ where: { serialNo: 'SN-A' } })).toMatchObject({ status: 'DEFECTIVE', locationId: crewLoc, customerId: null });
+      const replacement = await serialId('SN-B');
+      const swap = { materialId: modem, serialId: replacement, oldSerialId: original };
+      const swapUsage = await id(post(dispatcher, `/job-orders/${jo2}/usage`, { items: [swap] }));
+      const readSerial = (id: string) => prisma.serial.findUniqueOrThrow({ where: { id } });
+      expect(await readSerial(original)).toMatchObject({ status: 'DEFECTIVE', locationId: crewLoc, customerId: null, jobOrderId: null });
       expect(await balance(modem, crewLoc)).toBe(0);
+      const ledger = await get(viewer, `/stock/movements?sourceId=${swapUsage}`);
+      const pullOut = ledger.find((movement: { type: string }) => movement.type === 'PULL_OUT');
+      expect(pullOut).toMatchObject({ serialId: original, quantity: 0 });
+      expect(pullOut).not.toHaveProperty('previousCustomerId');
+      expect(pullOut).not.toHaveProperty('previousJobOrderId');
 
-      await post(dispatcher, `/job-orders/${jo2}/usage/reverse`, { reason: 'Wrong materials' }).expect(200);
-      expect(await prisma.serial.findFirstOrThrow({ where: { serialNo: 'SN-A' } })).toMatchObject({ status: 'INSTALLED', customerId: customer });
+      const swapReverse = `/job-orders/${jo2}/usage/reverse`;
+      await post(viewer, swapReverse, { reason: 'Wrong materials' }).expect(403);
+      await post(adminB, swapReverse, { reason: 'Wrong materials' }).expect(404);
+      await post(dispatcher, swapReverse, { reason: 'Wrong materials' }).expect(200);
+      const reinstalled = await readSerial(original);
+      expect(reinstalled).toMatchObject({ status: 'INSTALLED', locationId: null, customerId: customer });
       expect(await balance(modem, crewLoc)).toBe(1);
+      await post(dispatcher, `/job-orders/${jo1}/usage/reverse`, { reason: 'Undo installation' }).expect(200);
+      expect(reinstalled.jobOrderId).toBe(jo1);
+      const inStock = { status: 'GOOD', locationId: crewLoc, customerId: null, jobOrderId: null };
+      expect(await readSerial(original)).toMatchObject(inStock);
+      expect(await readSerial(replacement)).toMatchObject(inStock);
+      expect(await balance(modem, crewLoc)).toBe(2);
+      expect(await balance(modem, main)).toBe(1);
+      const movements = await prisma.stockMovement.findMany({
+        where: { tenantId: tenantA, sourceType: 'USAGE' },
+        orderBy: { id: 'asc' },
+        select: { sourceId: true, type: true, serialId: true, quantity: true, locationId: true, materialId: true },
+      });
+      expect(movements).toEqual([
+        { sourceId: installation, type: 'USAGE', serialId: original, quantity: -1, locationId: crewLoc, materialId: modem },
+        { sourceId: swapUsage, type: 'USAGE', serialId: replacement, quantity: -1, locationId: crewLoc, materialId: modem },
+        { sourceId: swapUsage, type: 'PULL_OUT', serialId: original, quantity: 0, locationId: crewLoc, materialId: modem },
+        { sourceId: swapUsage, type: 'USAGE_REVERSAL', serialId: replacement, quantity: 1, locationId: crewLoc, materialId: modem },
+        { sourceId: swapUsage, type: 'USAGE_REVERSAL', serialId: original, quantity: 0, locationId: crewLoc, materialId: modem },
+        { sourceId: installation, type: 'USAGE_REVERSAL', serialId: original, quantity: 1, locationId: crewLoc, materialId: modem },
+      ]);
+    });
+
+    it.each([
+      { first: 'replacement', second: 'replacement', sharedLocation: false },
+      { first: 'recovery', second: 'replacement', sharedLocation: false },
+      { first: 'replacement', second: 'recovery', sharedLocation: false },
+      { first: 'replacement', second: 'replacement', sharedLocation: true },
+    ] as const)('allows only the $first to commit before the $second (shared location: $sharedLocation)', async ({ first, second, sharedLocation }) => {
+      await stockCrew();
+      const original = await serialId('SN-A');
+      const vanUnit = await serialId('SN-B');
+      const mainUnit = await serialId('SN-C');
+      if (sharedLocation) {
+        await post(stock, '/transfers', {
+          fromLocationId: main, toLocationId: crewLoc, remarks: 'Issue another replacement', items: [{ materialId: modem, serialIds: [mainUnit] }],
+        }).expect(201);
+      }
+      const winningLocation = sharedLocation ? crewLoc : main;
+      const installJo = await resolvedJo();
+      const losingJo = second === 'replacement' ? await resolvedJo() : undefined;
+      const winningJo = first === 'replacement' ? await resolvedJo() : undefined;
+      for (const jo of [installJo, losingJo, winningJo]) {
+        if (jo) await resolve(jo);
+      }
+      const usagePath = (jo: string) => `/job-orders/${jo}/usage`;
+      await post(dispatcher, usagePath(installJo), { items: [{ materialId: modem, serialId: original }] }).expect(201);
+      const swap = (jo: string, serialId: string, locationId: string) =>
+        post(dispatcher, usagePath(jo), { locationId, items: [{ materialId: modem, serialId, oldSerialId: original }] });
+      const recoveryPath = '/terminated-subscriber-recoveries';
+      const recovery = { customerId: customer, serialId: original, locationId: main, pulledOutAt: '2026-11-21T00:00:00.000Z' };
+      const recover = () => post(stock, recoveryPath, recovery);
+      const ready = deferred<void>();
+      const release = deferred<void>();
+      const blocker = prisma.$transaction(async (tx) => {
+        if (sharedLocation) {
+          await tx.$queryRaw`SELECT material_id FROM stock_balances WHERE material_id = ${modem}::uuid AND location_id = ${crewLoc}::uuid FOR UPDATE`;
+        } else {
+          await tx.$queryRaw`SELECT id FROM serials WHERE id = ${original}::uuid FOR UPDATE`;
+        }
+        ready.resolve();
+        await release.promise;
+      }, { timeout: 12_000 });
+      const blockedStatement = sharedLocation ? '%UPDATE stock_balances%' : 'UPDATE %serials%';
+      const waitForWriters = (count: number) => vi.waitFor(async () => {
+        const [result] = await prisma.$queryRaw<{ waiting: number }[]>`
+          SELECT count(*)::int AS waiting FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE ${blockedStatement}
+        `;
+        expect(result.waiting).toBe(count);
+      }, { timeout: 3_000 });
+      const responses: Promise<request.Response>[] = [];
+      try {
+        await Promise.race([ready.promise, blocker]);
+        responses.push((winningJo ? swap(winningJo, mainUnit, winningLocation) : recover()).then((res) => res));
+        await waitForWriters(1);
+        responses.push((losingJo ? swap(losingJo, vanUnit, crewLoc) : recover()).then((res) => res));
+        await waitForWriters(2);
+      } finally {
+        release.resolve();
+        await blocker;
+        await Promise.all(responses);
+      }
+      const [winner, loser] = await Promise.all(responses);
+      expect([winner.status, loser.status]).toEqual([201, 409]);
+      expect((await prisma.usage.findMany({ select: { jobOrderId: true }, orderBy: { id: 'asc' } })).map((usage) => usage.jobOrderId))
+        .toEqual(winningJo ? [installJo, winningJo] : [installJo]);
+      if (losingJo) expect(await prisma.jobOrder.findUniqueOrThrow({ where: { id: losingJo } })).toMatchObject({ materialsEncodedAt: null });
+      expect(await prisma.serial.findUniqueOrThrow({ where: { id: vanUnit } })).toMatchObject({ status: 'GOOD', locationId: crewLoc, customerId: null, jobOrderId: null });
+      expect(await prisma.serial.findUniqueOrThrow({ where: { id: original } })).toMatchObject({
+        status: winningJo ? 'DEFECTIVE' : 'TERMINATED', locationId: winningLocation, customerId: null, jobOrderId: null,
+      });
+      expect(await prisma.serial.findUniqueOrThrow({ where: { id: mainUnit } })).toMatchObject(winningJo
+        ? { status: 'INSTALLED', locationId: null, customerId: customer, jobOrderId: winningJo }
+        : { status: 'GOOD', locationId: main, customerId: null, jobOrderId: null });
+      expect(await balance(modem, crewLoc)).toBe(1);
+      expect(await balance(modem, main)).toBe(winningJo ? 0 : 1);
+      expect(await prisma.terminatedSubscriberRecovery.count()).toBe(winningJo ? 0 : 1);
+      const movements = await prisma.stockMovement.findMany({
+        where: { tenantId: tenantA, sourceType: { in: ['USAGE', 'TERMINATION'] } },
+        orderBy: { id: 'asc' },
+        select: { type: true, serialId: true, quantity: true, locationId: true },
+      });
+      expect(movements).toEqual([
+        { type: 'USAGE', serialId: original, quantity: -1, locationId: crewLoc },
+        ...(winningJo ? [
+          { type: 'USAGE', serialId: mainUnit, quantity: -1, locationId: winningLocation },
+          { type: 'PULL_OUT', serialId: original, quantity: 0, locationId: winningLocation },
+        ] : [{ type: 'TERMINATION', serialId: original, quantity: 0, locationId: main }]),
+      ]);
+    }, 15_000);
+
+    it.each([true, false])('refuses to undo a historical swap without recorded installation provenance (serial retained: %s)', async (retained) => {
+      await stockCrew();
+      const original = await serialId('SN-A');
+      const replacement = await serialId('SN-B');
+      const priorJo = await resolvedJo();
+      await resolve(priorJo);
+      await post(dispatcher, `/job-orders/${priorJo}/usage`, { items: [{ materialId: modem, serialId: original }] }).expect(201);
+      const jo = await resolvedJo();
+      await resolve(jo);
+      const path = `/job-orders/${jo}/usage`;
+      const usage = await id(post(dispatcher, path, { items: [{ materialId: modem, serialId: replacement }] }));
+      // Historical data has a defective unit and a zero movement but no prior assignment.
+      const old = await prisma.serial.findUniqueOrThrow({ where: { id: original } });
+      await prisma.serial.update({
+        where: { id: original }, data: { status: 'DEFECTIVE', locationId: crewLoc, customerId: null, jobOrderId: null },
+      });
+      await prisma.stockMovement.create({
+        data: {
+          tenantId: tenantA, type: 'PULL_OUT', materialId: modem, locationId: crewLoc, quantity: 0,
+          serialId: retained ? original : null, sourceType: 'USAGE', sourceId: usage, createdById: old.createdById,
+        },
+      });
+      const before = await prisma.stockMovement.findMany({ where: { sourceId: usage }, orderBy: { id: 'asc' } });
+      const response = await post(dispatcher, `${path}/reverse`, { reason: 'Historical correction' }).expect(409);
+      expect(response.body.message).toMatch(/previous installation/);
+      expect(await prisma.usage.findUniqueOrThrow({ where: { id: usage } })).toMatchObject({ reversedAt: null });
+      expect(await prisma.serial.findUniqueOrThrow({ where: { id: original } })).toMatchObject({ status: 'DEFECTIVE', jobOrderId: null, locationId: crewLoc });
+      expect(await prisma.serial.findUniqueOrThrow({ where: { id: replacement } })).toMatchObject({ status: 'INSTALLED', jobOrderId: jo, customerId: customer });
+      expect(await balance(modem, crewLoc)).toBe(0);
+      expect(await prisma.stockMovement.findMany({ where: { sourceId: usage }, orderBy: { id: 'asc' } })).toEqual(before);
+    });
+
+    it('undoes a swap when the previous installation had a customer and no job order', async () => {
+      await stockCrew();
+      const original = await serialId('SN-A');
+      const replacement = await serialId('SN-B');
+      const priorJo = await resolvedJo();
+      await resolve(priorJo);
+      await post(dispatcher, `/job-orders/${priorJo}/usage`, { items: [{ materialId: modem, serialId: original }] }).expect(201);
+      // The assignment, as imported, can have a customer without a linked job order.
+      await prisma.serial.update({ where: { id: original }, data: { jobOrderId: null } });
+      const jo = await resolvedJo();
+      await resolve(jo);
+      const path = `/job-orders/${jo}/usage`;
+      await post(dispatcher, path, { items: [{ materialId: modem, serialId: replacement, oldSerialId: original }] }).expect(201);
+      await post(dispatcher, `${path}/reverse`, { reason: 'Wrong materials' }).expect(200);
+      expect(await prisma.serial.findUniqueOrThrow({ where: { id: original } })).toMatchObject({
+        status: 'INSTALLED', customerId: customer, jobOrderId: null, locationId: null,
+      });
+      expect(await balance(modem, crewLoc)).toBe(1);
+    });
+
+    it.each(['same line', 'earlier line'] as const)('rejects a swap of a serial installed on the %s of its own usage', async (line) => {
+      await stockCrew();
+      const original = await serialId('SN-A');
+      const replacement = await serialId('SN-B');
+      const jo = await resolvedJo();
+      await resolve(jo);
+      const items = line === 'same line'
+        ? [{ materialId: modem, serialId: original, oldSerialId: original.toUpperCase() }]
+        : [{ materialId: modem, serialId: original }, { materialId: modem, serialId: replacement, oldSerialId: original }];
+      await post(dispatcher, `/job-orders/${jo}/usage`, { items }).expect(400);
+      expect(await prisma.usage.count()).toBe(0);
+      expect(await prisma.stockMovement.count({ where: { sourceType: 'USAGE' } })).toBe(0);
+      expect(await balance(modem, crewLoc)).toBe(2);
+      expect(await prisma.serial.findUniqueOrThrow({ where: { id: original } })).toMatchObject({
+        status: 'GOOD', locationId: crewLoc, customerId: null, jobOrderId: null,
+      });
     });
   });
 
