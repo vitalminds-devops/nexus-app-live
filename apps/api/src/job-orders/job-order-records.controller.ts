@@ -5,7 +5,7 @@ import { CurrentUser, Permission } from '../auth/decorators.js';
 import { uploadInterceptor } from '../files/files.controller.js';
 import { CreateContactAttemptDto, UpsertModemPullOutDto } from './job-order-records.dto.js';
 import { JobOrderRecordsService } from './job-order-records.service.js';
-import { CrewDto } from './job-orders.dto.js';
+import { UpdateJobOrderDispatchDto } from './job-orders.dto.js';
 import { JobOrdersService } from './job-orders.service.js';
 
 @Controller('job-orders/:id')
@@ -23,7 +23,7 @@ export class JobOrderRecordsController {
 
   @Permission('DISPATCH', 'U')
   @Put('dispatch')
-  updateDispatch(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CrewDto) {
+  updateDispatch(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateJobOrderDispatchDto) {
     return this.jobOrders.updateDispatch(user, id, dto);
   }
 

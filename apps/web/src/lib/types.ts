@@ -88,6 +88,7 @@ export interface UserAccount {
 
 export interface Crew {
   id: string;
+  tenantId: string;
   name: string;
   area: string | null;
   leaderId: string | null;
@@ -194,6 +195,7 @@ export interface AllowedTransition {
 }
 
 export interface JobOrderDetail extends JobOrderSummary {
+  tenantId: string;
   planId: string | null;
   salesSourceId: string | null;
   agentId: string | null;

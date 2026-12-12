@@ -88,7 +88,7 @@ Build order follows go-live order: the shell, then everything Cutover A needs, t
 | Job orders list (filters: status, type, hold) and detail | `GET /job-orders`, `/:id`, `/:id/history`, `/:id/transitions` (buttons come from the allowed targets) |
 | Transition dialogs (dispatch with crew, field result, activation with account no., NAP, serials) | `POST /job-orders/:id/transitions`, `PUT /job-orders/:id/dispatch` |
 | For-dispatch queue | `GET /job-orders?status=FOR_DISPATCH` |
-| Dispatch board by day: sequence (drag to reorder), municipality group | `GET /dispatches?date=`, `PUT /dispatches/sequence`, `PATCH /dispatches/:id` |
+| Dispatch board by day: sequence with keyboard-friendly up/down buttons, municipality group, retry after a failed read | `GET /dispatches?date=`, `PUT /dispatches/sequence`, `PATCH /dispatches/:id` |
 | Crews | `GET/POST/PATCH /crews` |
 | JO tabs: dispatch attempts, contact attempts, attachments, modem pull-out. **Built 2026-12-01** | `/job-orders/:id/dispatches`, `/contact-attempts`, `/attachments`, `/modem-pull-out` |
 | New job order (not a close deal): customer, type, service address, schedule, remarks. **Built 2026-12-01**; instant-install activations, source and Converge JO number **built 2026-12-02** | `POST /job-orders` |

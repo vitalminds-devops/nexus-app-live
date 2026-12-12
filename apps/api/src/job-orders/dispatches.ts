@@ -10,7 +10,7 @@ export interface CrewInput {
   driverId?: string | null;
   memberIds?: string[];
   remarkClassificationIds?: string[];
-  remarks?: string;
+  remarks?: string | null;
 }
 
 export interface ResolvedCrew {
