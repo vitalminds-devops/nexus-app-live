@@ -34,7 +34,9 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm test:e2e
+      - name: API E2E (including Collections PostgreSQL concurrency)
+        run: pnpm test:e2e
+      - run: node --check .github/scripts/collections-smoke.mjs
       - name: Read Playwright version
         id: playwright
         run: echo "version=$(node -p "require('./apps/web/node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
