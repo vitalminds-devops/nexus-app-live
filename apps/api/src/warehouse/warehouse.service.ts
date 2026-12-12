@@ -25,6 +25,8 @@ import type {
   CreateUsageDto,
   MovementsQuery,
   ReceivePullOutDto,
+  RecoveryLookupQuery,
+  RecoverySerialLookupDto,
   SerialLookupDto,
   SerialsQuery,
   StockQuery,
@@ -404,10 +406,39 @@ export class WarehouseService {
   recoveries(user: AuthUser, q: MovementsQuery) {
     return this.prisma.terminatedSubscriberRecovery.findMany({
       where: { AND: [tenantRead(user, q.tenantId), q.after ? { id: { lt: q.after } } : {}], locationId: q.locationId },
-      include: { createdBy: NAME, customer: { select: { id: true, firstName: true, lastName: true, accountNumber: true } }, serial: { select: { serialNo: true } } },
+      include: {
+        createdBy: NAME,
+        customer: { select: { id: true, firstName: true, lastName: true, accountNumber: true } },
+        serial: { select: { serialNo: true } },
+        location: { select: { name: true } },
+      },
       orderBy: { id: 'desc' },
       take: Math.min(q.limit ?? 100, 500),
     });
+  }
+
+  recoveryLocations(user: AuthUser, q: RecoveryLookupQuery) {
+    return this.prisma.stockLocation.findMany({
+      where: { ...tenantRead(user, q.tenantId), isActive: true },
+      select: { id: true, name: true },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  async lookupRecoverySerial(user: AuthUser, dto: RecoverySerialLookupDto) {
+    const scope = tenantRead(user, dto.tenantId);
+    const rows = await this.prisma.serial.findMany({
+      where: {
+        ...scope,
+        customerId: dto.customerId,
+        customer: { ...scope, deletedAt: null },
+        status: 'INSTALLED',
+        serialNo: dto.serialNo,
+      },
+      select: { id: true, serialNo: true, material: { select: { code: true } } },
+      orderBy: [{ material: { code: 'asc' } }, { id: 'asc' }],
+    });
+    return rows.map(({ id, serialNo, material }) => ({ id, serialNo, materialCode: material.code }));
   }
 
   /** INSTALLED at this customer → `status` at the location, conditionally (a concurrent change is a 409). */

@@ -149,6 +149,15 @@ export class CreateRecoveryDto {
   @IsOptional() @IsString() @MaxLength(2000) remarks?: string;
 }
 
+export class RecoveryLookupQuery {
+  @IsOptional() @IsUUID() tenantId?: string;
+}
+
+export class RecoverySerialLookupDto extends RecoveryLookupQuery {
+  @IsUUID() customerId!: string;
+  @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value)
+  @IsString() @MinLength(1) @MaxLength(100) serialNo!: string;
+}
 
 export class SerialLookupDto {
   @IsOptional() @Transform(trimmed) @IsString({ each: true }) @MinLength(1, { each: true }) @MaxLength(100, { each: true }) @ArrayUnique() @ArrayMaxSize(2000) serialNos?: string[];

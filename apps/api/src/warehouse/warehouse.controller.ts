@@ -13,6 +13,8 @@ import {
   ReverseUsageDto,
   MovementsQuery,
   ReceivePullOutDto,
+  RecoveryLookupQuery,
+  RecoverySerialLookupDto,
   SerialLookupDto,
   SerialsQuery,
   StockQuery,
@@ -120,6 +122,19 @@ export class WarehouseController {
   @Get('terminated-subscriber-recoveries')
   recoveries(@CurrentUser() user: AuthUser, @Query() q: MovementsQuery) {
     return this.warehouse.recoveries(user, q);
+  }
+
+  @Permission('TERMINATED_SUBSCRIBERS', 'C')
+  @Get('terminated-subscriber-recoveries/locations')
+  recoveryLocations(@CurrentUser() user: AuthUser, @Query() q: RecoveryLookupQuery) {
+    return this.warehouse.recoveryLocations(user, q);
+  }
+
+  @Permission('TERMINATED_SUBSCRIBERS', 'C')
+  @Post('terminated-subscriber-recoveries/serial-lookup')
+  @HttpCode(200)
+  lookupRecoverySerial(@CurrentUser() user: AuthUser, @Body() dto: RecoverySerialLookupDto) {
+    return this.warehouse.lookupRecoverySerial(user, dto);
   }
 
   @Permission('WAREHOUSE', 'R')

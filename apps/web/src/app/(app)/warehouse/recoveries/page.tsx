@@ -1,28 +1,20 @@
 "use client";
 
-import { SERIAL_STATUS_LABEL, type SerialStatus } from "@nexus/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { toast } from "sonner";
+import { useState } from "react";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
-import { CustomerPicker } from "@/components/customer-picker";
-import { Field, pillSelectClass, selectClass } from "@/components/customer-form";
+import { pillSelectClass } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
+import { RecordRecoveryDialog } from "@/components/recoveries/record-recovery-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
 import { LoadError } from "@/components/warehouse/list-parts";
-import { api, ApiError } from "@/lib/api";
-import { date, fromLocalInput, fullName, nowLocalInput } from "@/lib/format";
+import { date, fullName } from "@/lib/format";
 import { can } from "@/lib/nav";
-import { useMe, useSession } from "@/lib/session";
-import type { Customer } from "@/lib/types";
-import { useDebounced, useRefs, useWarehouseQuery, type Recovery } from "@/lib/warehouse";
+import { useMe } from "@/lib/session";
+import { RECOVERIES_PATH, useRefs, useWarehouseQuery, type Recovery } from "@/lib/warehouse";
 
 export default function RecoveriesPage() {
   const me = useMe();
@@ -30,7 +22,7 @@ export default function RecoveriesPage() {
   const [locationId, setLocationId] = useState("");
   const [recording, setRecording] = useState(false);
   const cursor = useCursor();
-  const list = useWarehouseQuery<Recovery[]>("/terminated-subscriber-recoveries", { locationId: locationId || undefined, after: cursor.after, limit: PAGE_SIZE });
+  const list = useWarehouseQuery<Recovery[]>(RECOVERIES_PATH, { locationId: locationId || undefined, after: cursor.after, limit: PAGE_SIZE });
   const tz = me.tenant?.timezone;
 
   return (
@@ -117,138 +109,7 @@ export default function RecoveriesPage() {
           <CursorPager cursor={cursor} rows={list.data} />
         </>
       )}
-      <Dialog open={recording} onOpenChange={setRecording}>
-        <DialogContent className="sm:max-w-lg">
-          <RecordForm onDone={() => setRecording(false)} />
-        </DialogContent>
-      </Dialog>
+      <RecordRecoveryDialog open={recording} onOpenChange={setRecording} source="warehouse" />
     </div>
-  );
-}
-
-interface Hit {
-  id: string;
-  serialNo: string;
-  materialId: string;
-  status: SerialStatus;
-}
-
-function RecordForm({ onDone }: { onDone: () => void }) {
-  const refs = useRefs();
-  const qc = useQueryClient();
-  const { tenantId } = useSession();
-  const [customer, setCustomer] = useState<Customer | null>(null);
-  const [serialNo, setSerialNo] = useState("");
-  const [pickedId, setPickedId] = useState("");
-  const [locationId, setLocationId] = useState("");
-  const [pulledOutAt, setPulledOutAt] = useState(nowLocalInput);
-  const [crewName, setCrewName] = useState("");
-  const [napCode, setNapCode] = useState("");
-  const [remarks, setRemarks] = useState("");
-
-  const no = useDebounced(serialNo.trim());
-  const lookup = useQuery({
-    queryKey: ["/serials/lookup", no, tenantId],
-    queryFn: () => api<{ found: Hit[]; missing: string[] }>("POST", "/serials/lookup", { serialNos: [no], tenantId: tenantId ?? undefined }),
-    enabled: !!no,
-  });
-
-  const settled = no === serialNo.trim() && !!lookup.data;
-  const found = settled ? lookup.data.found : [];
-  const installed = found.filter((s) => s.status === "INSTALLED");
-  const serial = installed.length === 1 ? installed[0] : installed.find((s) => s.id === pickedId);
-  const serialProblem = !settled
-    ? null
-    : found.length === 0
-      ? "Not found"
-      : installed.length === 0
-        ? `Not installed (${[...new Set(found.map((s) => SERIAL_STATUS_LABEL[s.status]))].join(", ")})`
-        : null;
-
-  const save = useMutation({
-    mutationFn: () =>
-      api("POST", "/terminated-subscriber-recoveries", {
-        customerId: customer?.id,
-        serialId: serial?.id,
-        locationId,
-        pulledOutAt: fromLocalInput(pulledOutAt),
-        crewName: crewName.trim() || undefined,
-        napCode: napCode.trim() || undefined,
-        remarks: remarks.trim() || undefined,
-      }),
-    onSuccess: () => {
-      toast.success("Recovery recorded");
-      for (const path of ["/terminated-subscriber-recoveries", "/serials", "/stock/summary", "/stock/balances", "/stock/movements"]) void qc.invalidateQueries({ queryKey: [path] });
-      onDone();
-    },
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Could not record the recovery"),
-  });
-
-  const valid = !!customer && !!serial && !!locationId && !!fromLocalInput(pulledOutAt);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (valid) save.mutate();
-  };
-
-  return (
-    <form onSubmit={submit} className="space-y-4">
-      <DialogHeader>
-        <DialogTitle>Record recovery</DialogTitle>
-        <DialogDescription>Record equipment pulled out of a terminated subscriber. The serial must be installed; it returns to stock as Terminated.</DialogDescription>
-      </DialogHeader>
-      <Field label="Customer" htmlFor="rec-customer">
-        <CustomerPicker id="rec-customer" value={customer} onChange={setCustomer} />
-      </Field>
-      <Field label="Serial number" htmlFor="rec-serial">
-        <Input id="rec-serial" value={serialNo} onChange={(e) => setSerialNo(e.target.value)} maxLength={100} autoComplete="off" />
-        {lookup.isError && <p className="text-xs text-destructive">{lookup.error.message}</p>}
-        {serialProblem && <p className="text-xs text-destructive">{serialProblem}</p>}
-        {installed.length > 1 && (
-          <select aria-label="Material" value={pickedId} onChange={(e) => setPickedId(e.target.value)} className={selectClass}>
-            <option value="">This number exists on several materials. Pick one</option>
-            {installed.map((s) => (
-              <option key={s.id} value={s.id}>
-                {refs.materials.get(s.materialId)?.code ?? s.materialId}
-              </option>
-            ))}
-          </select>
-        )}
-        {serial && <p className="text-xs text-muted-foreground">Installed · {refs.materials.get(serial.materialId)?.code}</p>}
-      </Field>
-      <Field label="Receiving location" htmlFor="rec-location">
-        <select id="rec-location" value={locationId} onChange={(e) => setLocationId(e.target.value)} className={selectClass}>
-          <option value="">Select a location</option>
-          {refs.locationList
-            .filter((l) => l.isActive)
-            .map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-        </select>
-      </Field>
-      <Field label="Pulled out" htmlFor="rec-when">
-        <Input id="rec-when" type="datetime-local" value={pulledOutAt} onChange={(e) => setPulledOutAt(e.target.value)} />
-      </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Crew name" htmlFor="rec-crew">
-          <Input id="rec-crew" value={crewName} maxLength={100} onChange={(e) => setCrewName(e.target.value)} />
-        </Field>
-        <Field label="NAP code" htmlFor="rec-nap">
-          <Input id="rec-nap" value={napCode} maxLength={50} onChange={(e) => setNapCode(e.target.value)} />
-        </Field>
-      </div>
-      <Field label="Remarks" htmlFor="rec-remarks">
-        <Textarea id="rec-remarks" rows={2} maxLength={2000} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
-      </Field>
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!valid || save.isPending}>
-          Record recovery
-        </Button>
-      </DialogFooter>
-    </form>
   );
 }

@@ -112,7 +112,7 @@ Build order follows go-live order: the shell, then everything Cutover A needs, t
 | Terminated-subscriber recoveries | `/terminated-subscriber-recoveries` |
 | Tools (Setup) | `/tools` |
 
-**Decided:** 2026-11-23: BC officers keep no Warehouse access (user decision). They hold TERMINATED_SUBSCRIBERS RC, so their way to record recoveries is a Business center entry in UI-5; until then admins and inventory staff record them in Warehouse → Recoveries. **Open:** Rate limits: `POST /serials/lookup` has its own 600/min limit (global default 120/min). Signed-in callers are tracked per user, so a proxy does not merge them; login is tracked per `req.ip` + login name, and `trust proxy` is not set, so behind a reverse proxy every login shares the proxy's IP part. Decide the proxy setting at deployment.
+**Decided 2026-11-23.** BC officers have no Warehouse access. They hold TERMINATED_SUBSCRIBERS RC and record recoveries in **Business center → Recoveries**. Admins and Inventory Staff can record them in **Warehouse → Recoveries**. **Open:** Rate limits: `POST /serials/lookup` has its own 600/min limit (global default 120/min). Signed-in callers are tracked per user, so a proxy does not merge them; login is tracked per `req.ip` + login name, and `trust proxy` is not set, so behind a reverse proxy every login shares the proxy's IP part. Decide the proxy setting at deployment.
 
 ### UI-5 Business center (Phase 5)
 
@@ -123,6 +123,7 @@ Build order follows go-live order: the shell, then everything Cutover A needs, t
 | Surveys: eligible JOs queue, survey form (nine ratings, shown only when Contacted) | `/surveys/eligible-job-orders`, `/surveys` |
 | CX logs, inquiries | `/cx-logs`, `/inquiries` |
 | Outages | `/outages` |
+| Recoveries with an installed serial and an active receiving location | `/terminated-subscriber-recoveries` and its `/serial-lookup` and `/locations` routes |
 
 The Business center pages and Outages are implemented. See the [cutover checks and legacy values](BUSINESS-CENTER-CUTOVER.md) for tenant configuration and import decisions.
 

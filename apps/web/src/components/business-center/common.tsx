@@ -99,7 +99,7 @@ export function LogTable<T extends { id: string }>({ list, cursor, headings, emp
   );
 }
 
-export function CustomerCell({ customer }: { customer: CustomerSummary }) {
+export function CustomerCell({ customer }: { customer: Pick<CustomerSummary, "firstName" | "lastName" | "accountNumber"> }) {
   return (
     <>
       <div className="font-medium">{fullName(customer)}</div>

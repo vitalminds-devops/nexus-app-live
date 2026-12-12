@@ -328,6 +328,136 @@ describe('warehouse (Phase 4, 0008)', () => {
   });
 
   describe('recovered units', () => {
+    const recoveries = '/terminated-subscriber-recoveries';
+    const locations = `${recoveries}/locations`;
+    const lookup = `${recoveries}/serial-lookup`;
+
+    async function installedRecovery() {
+      await stockCrew();
+      const jo = await resolvedJo();
+      await resolve(jo);
+      const installed = await serialId('SN-B');
+      await post(dispatcher, `/job-orders/${jo}/usage`, { items: [{ materialId: modem, serialId: installed }] }).expect(201);
+      return { customerId: customer, serialId: installed, locationId: main, pulledOutAt: new Date().toISOString() };
+    }
+
+    const snapshot = async () => ({
+      recoveries: await prisma.terminatedSubscriberRecovery.findMany({ orderBy: { id: 'asc' } }),
+      movements: await prisma.stockMovement.findMany({ orderBy: { id: 'asc' } }),
+      serials: await prisma.serial.findMany({ orderBy: { id: 'asc' } }),
+      balances: await prisma.stockBalance.findMany({ orderBy: [{ materialId: 'asc' }, { locationId: 'asc' }] }),
+    });
+
+    it('recovery lookups return only eligible tenant choices', async () => {
+      const body = await installedRecovery();
+      const bc = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'BC_OFFICER' }));
+      const query = { customerId: customer, serialNo: ' sn-b ' };
+      const find = async (overrides: Partial<typeof query> = {}) => (await post(bc, lookup, { ...query, ...overrides }).expect(200)).body;
+      expect(await find()).toEqual([{ id: body.serialId, serialNo: 'SN-B', materialCode: 'ONU-1' }]);
+      expect(await find({ serialNo: 'SN-' })).toEqual([]);
+      expect(await find({ serialNo: 'SN-C' })).toEqual([]);
+      const other = await id(post(admin, '/customers', { firstName: 'Other', lastName: 'Customer' }));
+      expect(await find({ customerId: other })).toEqual([]);
+
+      const { unitId } = await prisma.material.findUniqueOrThrow({ where: { id: modem } });
+      const box = await id(post(stock, '/materials', { code: 'BOX-1', description: 'Box', unitId, kind: 'SERIALIZED' }));
+      await post(stock, '/deliveries', { locationId: main, deliveryDate: '2026-11-21', items: [{ materialId: box, serials: [{ serialNo: 'SN-B' }] }] }).expect(201);
+      const duplicate = await prisma.serial.findFirstOrThrow({ where: { materialId: box } });
+      await prisma.serial.update({ where: { id: duplicate.id }, data: { status: 'INSTALLED', customerId: customer, locationId: null } });
+      expect(await find()).toEqual([
+        { id: duplicate.id, serialNo: 'SN-B', materialCode: 'BOX-1' },
+        { id: body.serialId, serialNo: 'SN-B', materialCode: 'ONU-1' },
+      ]);
+      await post(bc, lookup, { ...query, customerId: 'not-a-uuid' }).expect(400);
+      await post(bc, lookup, { ...query, serialNo: '   ' }).expect(400);
+      await post(bc, lookup, { ...query, serialNo: 'S'.repeat(101) }).expect(400);
+
+      await post(stock, '/stock-locations', { name: 'Closed', type: 'OTHER', isActive: false }).expect(201);
+      expect(await get(bc, locations)).toEqual([{ id: crewLoc, name: 'Crew 1 van' }, { id: main, name: 'Main' }]);
+      const recoveryId = await id(post(bc, recoveries, body));
+      await http().patch(`/stock-locations/${main}`).set('Authorization', stock).send({ isActive: false }).expect(200);
+      expect(await get(bc, locations)).toEqual([{ id: crewLoc, name: 'Crew 1 van' }]);
+      expect(await get(bc, recoveries)).toEqual([expect.objectContaining({ id: recoveryId, location: { name: 'Main' } })]);
+
+      await prisma.customer.update({ where: { id: customer }, data: { deletedAt: new Date() } });
+      expect(await find()).toEqual([]);
+    });
+
+    it('BC can recover in its tenant without stock access', async () => {
+      const body = await installedRecovery();
+      const officer = await createUser(prisma, { tenantId: tenantA, role: 'BC_OFFICER' });
+      const bc = await bearer(app, officer);
+      const before = await snapshot();
+      const created = (await post(bc, recoveries, body).expect(201)).body;
+      expect(created).toMatchObject({ ...body, tenantId: tenantA, createdById: officer.id });
+      expect(await get(bc, recoveries)).toEqual([expect.objectContaining({
+        id: created.id, createdBy: { firstName: officer.firstName, lastName: officer.lastName },
+      })]);
+      const after = await snapshot();
+      expect(after.serials.find((serial) => serial.id === body.serialId)).toMatchObject({
+        status: 'TERMINATED', locationId: main, customerId: null, jobOrderId: null,
+      });
+      expect(after.movements.filter((movement) => movement.sourceId === created.id)).toEqual([
+        expect.objectContaining({ type: 'TERMINATION', quantity: 0, serialId: body.serialId, locationId: main, createdById: officer.id }),
+      ]);
+      expect(after.balances).toEqual(before.balances);
+      for (const url of ['/serials', '/stock-locations', '/materials', '/stock/summary', '/stock/balances', '/stock/movements']) {
+        await http().get(url).set('Authorization', bc).expect(403);
+      }
+      await post(bc, '/serials/lookup', { serialNos: ['SN-B'] }).expect(403);
+      await post(bc, '/deliveries', { locationId: main, deliveryDate: '2026-11-21', items: [{ materialId: modem, serials: [{ serialNo: 'NEW' }] }] }).expect(403);
+    });
+
+    it('recovery permissions and tenant scope reject forged requests', async () => {
+      const body = await installedRecovery();
+      const bc = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'BC_OFFICER' }));
+      const foreignCustomer = await id(post(adminB, '/customers', { firstName: 'Foreign', lastName: 'Customer' }));
+      const foreignLocation = await id(post(adminB, '/stock-locations', { name: 'Foreign warehouse', type: 'WAREHOUSE' }));
+      const foreignUnit = await id(post(adminB, '/units', { name: 'pc' }));
+      const foreignMaterial = await id(post(adminB, '/materials', { code: 'FOREIGN', description: 'Foreign ONU', unitId: foreignUnit, kind: 'SERIALIZED' }));
+      await post(adminB, '/deliveries', { locationId: foreignLocation, deliveryDate: '2026-11-21', items: [{ materialId: foreignMaterial, serials: [{ serialNo: 'SN-B' }, { serialNo: 'SN-FOREIGN' }] }] }).expect(201);
+      await prisma.serial.updateMany({ where: { materialId: foreignMaterial }, data: { status: 'INSTALLED', customerId: foreignCustomer, locationId: null } });
+      const foreignSerial = await serialId('SN-FOREIGN');
+      const foreignRecovery = await id(post(adminB, recoveries, { ...body, customerId: foreignCustomer, serialId: foreignSerial, locationId: foreignLocation }));
+      const foreignInstalled = await prisma.serial.findFirstOrThrow({ where: { materialId: foreignMaterial, serialNo: 'SN-B' } });
+      const inactive = await id(post(stock, '/stock-locations', { name: 'Closed', type: 'OTHER', isActive: false }));
+      const query = { customerId: customer, serialNo: 'SN-B' };
+      expect((await post(bc, lookup, { ...query, customerId: foreignCustomer, tenantId: tenantB }).expect(200)).body).toEqual([]);
+      expect((await post(bc, lookup, { ...query, tenantId: tenantB }).expect(200)).body).toEqual([
+        { id: body.serialId, serialNo: 'SN-B', materialCode: 'ONU-1' },
+      ]);
+      expect(await get(bc, `${recoveries}?tenantId=${tenantB}&locationId=${foreignLocation}`)).toEqual([]);
+      expect(await get(bc, `${recoveries}?tenantId=${tenantB}`)).toEqual([]);
+      expect(await get(bc, `${locations}?tenantId=${tenantB}`)).toEqual([{ id: crewLoc, name: 'Crew 1 van' }, { id: main, name: 'Main' }]);
+      expect(await get(root, `${locations}?tenantId=${tenantB}`)).toEqual([{ id: foreignLocation, name: 'Foreign warehouse' }]);
+      expect(await get(root, `${recoveries}?tenantId=${tenantB}`)).toEqual([expect.objectContaining({ id: foreignRecovery })]);
+      expect((await post(root, lookup, { ...query, tenantId: tenantA }).expect(200)).body).toHaveLength(1);
+      await http().get(locations).set('Authorization', root).expect(400);
+      await post(root, lookup, query).expect(400);
+
+      const before = await snapshot();
+      await post(bc, recoveries, { ...body, locationId: foreignLocation }).expect(404);
+      await post(bc, recoveries, { ...body, customerId: foreignCustomer }).expect(400);
+      await post(bc, recoveries, { ...body, serialId: foreignInstalled.id }).expect(409);
+      await post(bc, recoveries, { ...body, locationId: inactive }).expect(404);
+      await http().get(recoveries).set('Authorization', dispatcher).expect(403);
+      await http().get(locations).expect(401);
+      await http().get(recoveries).expect(401);
+      await http().post(lookup).send(query).expect(401);
+      await http().post(recoveries).send(body).expect(401);
+      expect(await get(viewer, recoveries)).toEqual([]);
+
+      await http().put('/role-restrictions').set('Authorization', admin)
+        .send({ role: 'BC_OFFICER', module: 'TERMINATED_SUBSCRIBERS', restricted: true }).expect(200);
+      await http().get(recoveries).set('Authorization', bc).expect(403);
+      for (const auth of [dispatcher, viewer, bc]) {
+        await http().get(locations).set('Authorization', auth).expect(403);
+        await post(auth, lookup, query).expect(403);
+        await post(auth, recoveries, body).expect(403);
+      }
+      expect(await snapshot()).toEqual(before);
+    });
+
     it('receives a pulled-out unit once, as PULLED_OUT, and locks its serial text', async () => {
       await stockCrew();
       const install = await resolvedJo();
