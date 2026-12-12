@@ -45,7 +45,7 @@ async function closeDeal(token, customerId, minute) {
 }
 const own = await closeDeal(agent, customer.id, "00");
 const peer = await closeDeal(support, peerCustomer.id, "01");
-assert.equal(peer.agentId, salesSupport.id);
+assert.equal((await get(support, `/job-orders/${peer.id}`)).agentId, salesSupport.id);
 const orderPath = `/job-orders/${own.id}`;
 const move = (token, to, body = {}) => json("POST", `${orderPath}/transitions`, 200, { token, body: { to, ...body } });
 await move(support, "FOR_VALIDATION");
