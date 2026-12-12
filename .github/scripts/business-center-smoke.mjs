@@ -108,6 +108,39 @@ assert.equal(linked.type, "REPAIR");
 assert.equal(linked.status, "FOR_DISPATCH");
 console.log(`Inbound log ${log.id} linked to Dispatch job order ${linked.joNumber}.`);
 
+const callbackCustomer = await makeCustomer("Callback");
+const reset = await post(admin, "/log-options", { kind: "ACTION", name: "Hard Reset" });
+await patch(admin, `/log-options/${concern.id}`, { technicalActionIds: [reset.id, ticket.id] });
+const callback = await post(bc, "/communication-logs", {
+  customerId: callbackCustomer.id, channelId: channel.id, concernId: concern.id, actionId: reset.id,
+  serviceType: "TECHNICAL", status: "CALLBACK", startedAt: now, remarks: "Awaiting callback",
+});
+assert.equal(callback.jobOrderId, null);
+const callbackPath = `/communication-logs/${callback.id}`;
+const conversion = { status: "FOR_JO", jobOrder: { type: "VISIT" } };
+const converted = await patch(bc, callbackPath, conversion);
+assert(converted.jobOrderId);
+const callbackList = `/communication-logs?customerId=${callbackCustomer.id}`;
+const linkedCallback = await get(bc, callbackList);
+await request("PATCH", callbackPath, 409, { token: admin, body: { status: "RESOLVED", remarks: "Stale resolution" } });
+await request("PATCH", callbackPath, 409, { token: admin, body: conversion });
+assert.deepEqual(await get(bc, callbackList), linkedCallback);
+
+await patch(bc, callbackPath, { remarks: "Visit confirmed with customer" });
+const [savedCallback] = await get(bc, callbackList);
+assert.equal(savedCallback.id, callback.id);
+assert.equal(savedCallback.status, "FOR_JO");
+assert.equal(savedCallback.remarks, "Visit confirmed with customer");
+assert.equal(savedCallback.jobOrder.id, converted.jobOrderId);
+const callbackOrders = await get(dispatch, `/job-orders?customerId=${callbackCustomer.id}`);
+assert.equal(callbackOrders.length, 1);
+const [callbackOrder] = callbackOrders;
+assert.equal(callbackOrder.id, converted.jobOrderId);
+assert.equal(callbackOrder.customerId, callbackCustomer.id);
+assert.equal(callbackOrder.type, "VISIT");
+assert.equal(callbackOrder.status, "FOR_DISPATCH");
+console.log(`Callback ${callback.id} retained one Dispatch job ${callbackOrder.joNumber} after stale and repeat edits.`);
+
 const area = "Phase 5 rehearsal area";
 const outage = await post(bc, "/outages", { type: "REPORTED", area, startedAt: now });
 const [open] = await get(bc, "/outages?open=true");

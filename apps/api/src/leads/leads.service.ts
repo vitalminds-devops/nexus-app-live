@@ -101,8 +101,7 @@ export class LeadsService {
       const jo = await this.jobOrders.create(
         user,
         { ...dto, type: 'ACTIVATION', customerId: lead.customerId, externalAgentId: lead.externalAgentId ?? undefined },
-        undefined,
-        { tx, agentId: lead.agentId },
+        { tx, leadClose: { agentId: lead.agentId } },
       );
       return tx.lead.update({ where: { id }, data: { jobOrderId: jo.id, updatedById: user.id }, include: INCLUDE });
     });

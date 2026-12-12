@@ -29,10 +29,14 @@ export class JobOrdersService {
   async create(
     user: AuthUser,
     dto: CreateJobOrderDto,
-    onCreated?: (tx: Prisma.TransactionClient, jo: JobOrder) => Promise<unknown>,
-    leadClose?: { tx: Prisma.TransactionClient; agentId: string | null },
+    options: {
+      tx?: Prisma.TransactionClient;
+      onCreated?: (tx: Prisma.TransactionClient, jo: JobOrder) => Promise<unknown>;
+      leadClose?: { agentId: string | null };
+    } = {},
   ) {
-    const db = leadClose?.tx ?? this.prisma;
+    const { tx: transaction, onCreated, leadClose } = options;
+    const db = transaction ?? this.prisma;
     const customer = await db.customer.findFirst({
       where: { AND: [{ id: dto.customerId }, tenantWhere(user)], deletedAt: null },
       include: { tenant: true },
@@ -100,7 +104,7 @@ export class JobOrdersService {
       return jo;
     };
     try {
-      return await (leadClose ? write(leadClose.tx) : this.prisma.$transaction(write));
+      return await (transaction ? write(transaction) : this.prisma.$transaction(write));
     } catch (e) {
       rethrowUniqueViolation(e, 'Job order number collision, retry');
     }
