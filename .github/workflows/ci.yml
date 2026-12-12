@@ -70,6 +70,8 @@ jobs:
             phase: sales
           - name: Phase 3 Dispatch and Field Compose rehearsal
             phase: dispatch
+          - name: Phase 5 Business Center and Outages Compose rehearsal
+            phase: business-center
     env:
       COMPOSE_PROJECT_NAME: nexus-${{ matrix.phase }}-ci
       REHEARSAL_PHASE: ${{ matrix.phase }}
