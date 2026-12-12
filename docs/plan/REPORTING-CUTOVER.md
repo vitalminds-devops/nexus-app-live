@@ -49,3 +49,33 @@ Status is **pending business confirmation and staging comparison**. The automate
 | Deferred report requirements | Confirm which deferred outputs are essential for launch and record the owner, impact and disposition of each. Treat any required additional report as a separate scope decision. | Pending business review |
 
 For each item, record the staging tenant and date, decision owner, agreed result and evidence link. Keep the record open when confirmation or comparable evidence is missing.
+
+## Post-remediation regression verification
+
+On 13 December 2026, the Reporting audit used `origin/main` at `ef08893110a3eb00b3d2d1891c121f6694baae79`, after the six remediation merges. The branch `chore/phase-7-regression-verification` adds a database-backed stale-claim test and standard CI checks for the production build and Reporting smoke script syntax. The Reporting implementation verdict remains **Complete** for the documented clean-tenant scope. [Independent re-audit](../../PHASE-RE-AUDIT.md#phase-7--reporting) · [Phase 7 implementation plan](../superpowers/plans/2026-12-12-phase-7-reporting.md)
+
+- The API suite downloads and opens all 15 Excel types against independently specified two-tenant fixtures. It compares worksheet names, ordered headers, row counts, typed values, money formatting and totals, including Manila day boundaries, Dispatch business dates, and the range-independent stock snapshot. It checks own-agent content for the three applicable exports, and requester and tenant isolation on downloads. [Workbook fixtures](../../apps/api/test/report-workbook-fixture.ts) · [Reporting API tests](../../apps/api/test/reports.e2e-spec.ts)
+- Sales, Dispatch and Business Center dashboard totals are read from persisted activity, including saved plan points, target counts and net collections. API and browser checks cover Sales Support creation, administrator edits and agent restrictions. [Reporting API tests](../../apps/api/test/reports.e2e-spec.ts) · [Reporting browser tests](../../apps/web/e2e/reporting.spec.ts)
+- Worker checks exercise the actual PostgreSQL recovery of an abandoned claim while a fresh claim stays active, and protect against publication by a superseded claim. Injected write and transaction failures leave a persisted `FAILED` state with HTTP 409 on download, remove unpublished objects and metadata, and preserve previously committed bytes. The lost-acknowledgement case waits for the publication transaction and reads the committed workbook. [Reporting API tests](../../apps/api/test/reports.e2e-spec.ts) · [Reporting worker](../../apps/api/src/reports/reports.worker.ts)
+
+The source review traced the remediation changes through the guarded report routes, payment and stock data, and private file publication and downloads. The shared `FilesService` change gives KYC lookups a transaction client. Reporting still uses the shared transactional file write, unpublished-object cleanup and owner-scoped download functions. The API suite uses in-memory private storage and Chromium uses local private storage. [Reports service](../../apps/api/src/reports/reports.service.ts) · [Shared file service](../../apps/api/src/files/files.service.ts)
+
+Local checks ran on Windows with Node 26.13.1, pnpm 12.15.0 and a disposable loopback PostgreSQL 19 instance. Unit totals come from a clean checkout with the verification changes applied. The workspace run also discovered eight pre-existing compiled copies of shared tests under `dist`.
+
+| Command | Local result |
+| --- | --- |
+| `pnpm.cmd install --frozen-lockfile` | Passed. |
+| `pnpm.cmd --filter @nexus/shared build` and `pnpm.cmd --filter @nexus/api db:generate` | Both passed. |
+| `pnpm.cmd lint` and `pnpm.cmd typecheck` | Both passed. Lint reported 31 existing warnings. |
+| `pnpm.cmd test` | 69 tests passed in the clean checkout, 8 shared and 61 API. |
+| `pnpm.cmd test:e2e` | 222 tests passed across 12 files. All 19 migrations applied to the disposable database. |
+| `pnpm.cmd --filter @nexus/api test:e2e test/reports.e2e-spec.ts` | All 14 Reporting cases passed on a separate disposable database. Increasing the stale threshold to 60 minutes in a temporary copy made the new test fail because the abandoned job stayed `RUNNING`. Restoring the audited worker let the same case publish the workbook. |
+| `pnpm.cmd build` | Passed for shared, API and web with `NEXT_PUBLIC_API_URL=http://localhost:3000`. |
+| `pnpm.cmd --filter @nexus/web exec playwright install chromium` | Passed. |
+| `pnpm.cmd test:browser` | 124 Chromium tests passed, including all four Reporting cases. |
+| `node --check` for `.github/scripts/*smoke.mjs` | All eight scripts passed syntax checking. The workflow parsed with all seven rehearsal entries and all standard suites. |
+| `git diff --check origin/main...HEAD` | Passed. |
+
+Docker was unavailable on the local Windows host. The hosted main run passed its standard check job. PR #20 ran all seven Compose rehearsals successfully on merge checkout `80f8baec1772699396d88875b3eabebccf9b4c3f`, whose tree matches the audited main revision. The Reporting job used PostgreSQL and private MinIO to verify persisted dashboard totals, three generated XLSX downloads, typed cell readback and anonymous object access refusal. That run covers the audited source and existing smoke assertions. The added verification checks were run locally. [Main CI run](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/48997867843) · [Seven Compose rehearsals](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/48997167982) · [Reporting rehearsal log](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/48997167982/job/150705017532)
+
+Operational acceptance remains open under the launch record above. Use the launch tenant's timezone, roles and private storage to confirm dashboard totals and compare representative exports with business-approved expectations. Confirm plan points and target values, and record the disposition of deferred reports. Legacy workbook parity and historical target import still require samples and the agreed source and crosswalk. The fault-injection checks cover rollback and uncertain commit outcomes. Process death before cleanup or a storage deletion failure can still leave unpublished private objects. [File storage ADR](../decisions/0006-file-storage.md)

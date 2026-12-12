@@ -1,6 +1,6 @@
 # Nexus progress report
 
-**Status as of 5 April 2027**
+**Status as of 13 December 2026**
 
 ## Executive summary
 
@@ -86,6 +86,8 @@ The Phase 6 Compose rehearsal now also checks approved-day payment creation, edi
 ### Phase 7 reporting follow-up
 
 The API tests read all 15 generated XLSX workbooks and check file cleanup after a worker failure. Chromium checks the persisted failed state and target editing roles. The Phase 7 Compose rehearsal exercises representative private exports and dashboard totals from a clean synthetic tenant. Launch acceptance remains open for the selected reports and dashboards, role restrictions, target values, and staging workbook comparisons. [Phase 7 plan](../superpowers/plans/2026-12-12-phase-7-reporting.md) · [Reporting launch acceptance](REPORTING-CUTOVER.md#launch-acceptance-record)
+
+**Post-remediation verification, 13 December 2026.** Reporting remains **Complete** for the documented clean-tenant scope at `ef08893110a3eb00b3d2d1891c121f6694baae79`. The PostgreSQL suite now exercises recovery of an abandoned report claim while leaving a fresh claim active. Standard CI includes the full production build and Reporting smoke syntax check. All seven hosted Compose rehearsals passed on a checkout with the same Git tree as audited main. Docker was unavailable locally. [Verification commands and results](REPORTING-CUTOVER.md#post-remediation-regression-verification) · [Hosted Compose run](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/48997167982)
 
 ## What happens next
 
