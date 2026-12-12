@@ -1,6 +1,6 @@
-/// <reference types="multer" />
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import ExcelJS from 'exceljs';
+import { randomUUIDv7 } from 'node:crypto';
 import type { AuthUser } from '../auth/auth-user.js';
 import { FilesService } from '../files/files.service.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -63,6 +63,9 @@ export class ReportsWorker implements OnApplicationBootstrap, OnModuleDestroy {
 
   private async run(id: string) {
     const job = await this.prisma.reportJob.findUniqueOrThrow({ where: { id }, include: { tenant: true } });
+    const claim = { id, status: 'RUNNING', startedAt: job.startedAt } as const;
+    const fileId = randomUUIDv7();
+    let pendingFile: ReturnType<FilesService['storeBytes']> | undefined;
     try {
       const def = REPORTS[job.type as ReportType];
       const params = job.params as { from?: string; to?: string; agentId?: string };
@@ -73,14 +76,27 @@ export class ReportsWorker implements OnApplicationBootstrap, OnModuleDestroy {
 
       const buffer = await workbook(def.title, def.columns, rows);
       const name = `${job.type}${params.from ? `-${params.from}-${params.to}` : `-${today}`}.xlsx`;
-      const upload = { buffer, originalname: name, size: buffer.length } as Express.Multer.File;
-      const file = await this.files.store({ id: job.createdById } as AuthUser, { type: 'REPORT', id, tenantId: job.tenantId }, 'REPORT_EXPORT', upload);
-      await this.prisma.reportJob.update({ where: { id }, data: { status: 'DONE', fileId: file.id, rowCount: rows.length, finishedAt: new Date() } });
+      const actor = { id: job.createdById } as AuthUser;
+      const owner = { type: 'REPORT', id, tenantId: job.tenantId } as const;
+      await this.prisma.$transaction(async (tx) => {
+        pendingFile = this.files.storeBytes(tx, actor, owner, 'REPORT_EXPORT', fileId, name, buffer, AbortSignal.timeout(15_000));
+        await pendingFile;
+        await tx.reportJob.update({
+          where: claim,
+          data: { status: 'DONE', fileId, rowCount: rows.length, finishedAt: new Date() },
+        });
+      }, { timeout: 25_000 });
     } catch (e) {
+      if (pendingFile) {
+        await Promise.allSettled([pendingFile]);
+        await this.files.discardUnpublished(job.tenantId, [fileId], AbortSignal.timeout(5_000)).catch(() => {
+          this.logger.warn(`Unable to discard unpublished report file ${job.tenantId}/${fileId}`);
+        });
+      }
       // Internals stay in the log; the requester sees a generic reason (CRM D34).
       if (!(e instanceof ReportError)) this.logger.error(e);
       const error = e instanceof ReportError ? e.message : 'The report failed; try again or contact an administrator';
-      await this.prisma.reportJob.update({ where: { id }, data: { status: 'FAILED', error, finishedAt: new Date() } });
+      await this.prisma.reportJob.updateMany({ where: claim, data: { status: 'FAILED', error, finishedAt: new Date() } });
     }
   }
 }

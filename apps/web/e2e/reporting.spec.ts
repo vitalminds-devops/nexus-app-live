@@ -1,5 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { API, PASSWORD, captureFailures, resetAndSeed, signIn } from "./support";
+import { unlink, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { API, PASSWORD, REPO, captureFailures, resetAndSeed, signIn } from "./support";
 
 captureFailures();
 
@@ -92,25 +94,49 @@ test("queues an Excel report, downloads it, and filters platform history by tena
   }
 });
 
-test("shows a worker failure and offers no download for the failed request", async ({ browser }) => {
-  const admin = await signIn(browser, "admin");
+test("shows a persisted worker failure and offers no download", async ({ browser, request }) => {
+  const root = await signIn(browser, "root");
+  let blocker: string | undefined;
   try {
-    await admin.route(`${API}/reports`, (route) => route.fulfill({ json: [{
-      id: "failed-report",
-      type: "sales",
-      status: "FAILED",
-      createdAt: "2026-12-01T00:00:00Z",
-      params: { from: "2026-11-01", to: "2026-11-30" },
-      error: "More than 200000 rows; choose a shorter range",
-      rowCount: null,
-    }] }));
-    await admin.goto("/reports");
-    const row = admin.getByRole("row", { name: /Close deals/ });
+    const headers = await authorize(request, "root");
+    const tenant = await request.post(`${API}/tenants`, {
+      headers, data: { slug: "report-write-failure", name: "Report Write Failure", timezone: "Asia/Manila" },
+    });
+    expect(tenant.status()).toBe(201);
+    const { id: tenantId } = await tenant.json();
+    expect(tenantId).toMatch(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i);
+    // The fresh tenant has no objects. A regular file where its directory would be makes LocalDisk reject the put.
+    const candidate = path.join(REPO, "apps/api/.e2e-uploads", tenantId);
+    await writeFile(candidate, "Blocks this test tenant's private object directory", { flag: "wx" });
+    blocker = candidate;
+
+    await root.goto("/reports");
+    await chooseTenant(root, "Choose a tenant", "Report Write Failure");
+    await root.getByLabel("Report type").selectOption("stock_balances");
+    const queued = root.waitForResponse((res) => res.url() === `${API}/reports` && res.request().method() === "POST");
+    await root.getByRole("button", { name: "Generate Excel" }).click();
+    const response = await queued;
+    expect(response.status()).toBe(202);
+    const { id } = await response.json();
+    const row = root.getByRole("row", { name: /Stock balances/ });
+    const message = "The report failed; try again or contact an administrator";
+    await expect(row.getByText("Failed", { exact: true })).toBeVisible({ timeout: 20_000 });
+    const persisted = await request.get(`${API}/reports/${id}`, { headers });
+    expect(persisted.status()).toBe(200);
+    expect(await persisted.json()).toMatchObject({ status: "FAILED", error: message, fileId: null, finishedAt: expect.any(String) });
+    expect((await request.get(`${API}/reports/${id}/file`, { headers })).status()).toBe(409);
+
+    await root.reload();
+    await chooseTenant(root, "Choose a tenant", "Report Write Failure");
     await expect(row.getByText("Failed", { exact: true })).toBeVisible();
-    await expect(row.getByText(/choose a shorter range/)).toBeVisible();
-    await expect(row.getByRole("button")).toHaveCount(0);
+    await expect(row.getByText(message, { exact: true })).toBeVisible();
+    await expect(row.getByRole("button", { name: /download/i })).toHaveCount(0);
   } finally {
-    await admin.context().close();
+    try {
+      if (blocker) await unlink(blocker);
+    } finally {
+      await root.context().close();
+    }
   }
 });
 

@@ -1,17 +1,23 @@
 import type { INestApplication } from '@nestjs/common';
+import { StorageDisk } from '@nestjs/storage';
 import ExcelJS from 'exceljs';
+import { createHash } from 'node:crypto';
+import { buffer } from 'node:stream/consumers';
 import request from 'supertest';
+import { vi } from 'vitest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { bearer, createApp, createSuperAdmin, createTenant, createUser, resetDb } from './helpers.js';
 import { seedReportWorkbooks, workbookExpectations } from './report-workbook-fixture.js';
 
 const RANGE = { from: '2026-11-01', to: '2026-11-30' };
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const FAILED_MESSAGE = 'The report failed; try again or contact an administrator';
 type WorkbookType = keyof typeof workbookExpectations;
 
 describe('dashboards, reports, targets (Phase 7)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  let disk: StorageDisk;
   let admin: string;
   let adminId: string;
   let support: string;
@@ -28,6 +34,7 @@ describe('dashboards, reports, targets (Phase 7)', () => {
   beforeAll(async () => {
     app = await createApp();
     prisma = app.get(PrismaService);
+    disk = app.get(StorageDisk);
   });
   afterAll(() => app.close());
 
@@ -82,10 +89,33 @@ describe('dashboards, reports, targets (Phase 7)', () => {
     const values = (row: number) => headers.map((_, i) => sheet.getCell(row, i + 1).value);
     expect(values(1)).toEqual(headers);
     expect(sheet.rowCount).toBe(expectedCount + 1);
-    if ('money' in definition) {
+    if (expectedCount && 'money' in definition) {
       for (const header of definition.money) expect(sheet.getCell(2, headers.indexOf(header) + 1).numFmt).toBe('#,##0.00');
     }
     return { job, rows: Array.from({ length: expectedCount }, (_, i) => values(i + 2)) };
+  }
+
+  async function reportFiles() {
+    const metadata = await prisma.file.findMany({ where: { tenantId: tenantA, ownerType: 'REPORT' }, orderBy: { id: 'asc' } });
+    const { entries, cursor } = await disk.list({ prefix: `${tenantA}/` });
+    expect(cursor).toBeUndefined();
+    const objects = await Promise.all(entries.map(async ({ key }) => {
+      const bytes = await buffer((await disk.get(key)).body);
+      return [key, createHash('sha256').update(bytes).digest('hex')];
+    }));
+    return { metadata, objects };
+  }
+
+  async function expectFailedReport(id: string) {
+    const job = await finished(admin, id);
+    expect(job).toMatchObject({
+      status: 'FAILED', error: FAILED_MESSAGE, fileId: null, rowCount: null, startedAt: expect.any(String), finishedAt: expect.any(String),
+    });
+    expect((await get(admin, `/reports/${id}`).expect(200)).body).toEqual(job);
+    expect(await prisma.reportJob.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      status: 'FAILED', error: FAILED_MESSAGE, fileId: null, rowCount: null, finishedAt: new Date(job.finishedAt),
+    });
+    expect((await get(admin, `/reports/${id}/file`).expect(409)).body.message).toBe('The report is failed');
   }
 
   beforeEach(async () => {
@@ -276,11 +306,66 @@ describe('dashboards, reports, targets (Phase 7)', () => {
       expect((await readWorkbook(admin, job, 'surveys', 0)).rows).toEqual([]);
     });
 
+    it('persists a failed report and removes bytes from a rejected storage write', async () => {
+      const controlId = await queue(admin, 'sales');
+      await readWorkbook(admin, controlId, 'sales', 2);
+      const control = await download(admin, controlId);
+      const before = await reportFiles();
+      const put = disk.put.bind(disk);
+      let rejectedKey: string | undefined;
+      const write = vi.spyOn(disk, 'put').mockImplementation(async (key, bytes, options) => {
+        const saved = await put(key, bytes, options);
+        if (!rejectedKey && key.startsWith(`${tenantA}/`)) {
+          rejectedKey = key;
+          throw new Error('Test failure after private write');
+        }
+        return saved;
+      });
+      try {
+        const id = await queue(admin, 'sales');
+        await expectFailedReport(id);
+        expect(rejectedKey).toEqual(expect.stringMatching(new RegExp(`^${tenantA}/`)));
+        expect(await reportFiles()).toEqual(before);
+        expect(control.body.equals((await download(admin, controlId)).body)).toBe(true);
+      } finally {
+        write.mockRestore();
+      }
+    }, 20_000);
+
+    it('rolls back report file metadata when publication fails', async () => {
+      const controlId = await queue(admin, 'sales');
+      await readWorkbook(admin, controlId, 'sales', 2);
+      const control = await download(admin, controlId);
+      const before = await reportFiles();
+      const transact = prisma.$transaction.bind(prisma);
+      let publishedInTransaction = false;
+      const transaction = vi.spyOn(prisma, '$transaction').mockImplementationOnce((operation, options) =>
+        transact(async (tx) => {
+          await operation(tx);
+          const published = await tx.reportJob.findFirstOrThrow({
+            where: { tenantId: tenantA, id: { not: controlId }, status: 'DONE', fileId: { not: null } },
+          });
+          publishedInTransaction = (await tx.file.count({ where: { id: published.fileId!, ownerId: published.id } })) === 1;
+          throw new Error('Test failure before report commit');
+        }, options),
+      );
+      try {
+        await expectFailedReport(await queue(admin, 'sales'));
+        expect(publishedInTransaction).toBe(true);
+        expect(await reportFiles()).toEqual(before);
+        expect(control.body.equals((await download(admin, controlId)).body)).toBe(true);
+      } finally {
+        transaction.mockRestore();
+      }
+    }, 20_000);
+
     it('limits a completed download to the requester with current scope', async () => {
       const all = await readWorkbook(admin, await queue(admin, 'sales'), 'sales', 2);
       await get(support, `/reports/${all.job.id}`).expect(404);
       await get(support, `/reports/${all.job.id}/file`).expect(404);
+      await get(adminB, `/reports/${all.job.id}`).expect(404);
       await get(adminB, `/reports/${all.job.id}/file`).expect(404);
+      await http().get(`/reports/${all.job.id}`).expect(401);
       await http().get(`/reports/${all.job.id}/file`).expect(401);
 
       const userId = all.job.createdById as string;
@@ -316,6 +401,8 @@ describe('dashboards, reports, targets (Phase 7)', () => {
       expect((await finished(admin, snapshot)).status).toBe('DONE');
 
       expect((await get(bc, '/reports/types').expect(200)).body.map((t: { type: string }) => t.type)).toContain('payments');
+      const payments = await queue(bc, 'payments');
+      await readWorkbook(bc, payments, 'payments', 0);
       await http().put('/role-restrictions').set('Authorization', admin).send({ role: 'BC_OFFICER', module: 'COLLECTIONS', restricted: true }).expect(200);
       expect((await get(bc, '/reports/types').expect(200)).body.map((t: { type: string }) => t.type)).not.toContain('payments');
       // The web shell reads the same restriction (and the tenant's branding) from /auth/me.
@@ -324,6 +411,9 @@ describe('dashboards, reports, targets (Phase 7)', () => {
         tenant: { id: tenantA, timezone: 'Asia/Manila' },
       });
       await post(bc, '/reports', { type: 'payments', ...RANGE }).expect(403);
-    });
+      await get(bc, `/reports/${payments}/file`).expect(403);
+      await http().put('/role-restrictions').set('Authorization', admin).send({ role: 'BC_OFFICER', module: 'COLLECTIONS', restricted: false }).expect(200);
+      await download(bc, payments);
+    }, 20_000);
   });
 });
