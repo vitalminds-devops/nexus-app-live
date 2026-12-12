@@ -1,9 +1,15 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { API, PASSWORD, captureFailures, resetAndSeed, signIn } from "./support";
 
 captureFailures();
 
 const day = "2026-11-20";
+const evidence = {
+  name: "receipt.png",
+  mimeType: "image/png",
+  buffer: Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489", "hex"),
+};
 const csv = {
   name: "collection.csv",
   mimeType: "text/csv",
@@ -80,11 +86,7 @@ test("Collections supports payment, import and reconciliation with separate sign
     await care.getByRole("button", { name: "Verify", exact: true }).click();
     await expect(care.getByText("A different user must approve this day.")).toBeVisible();
     await expect(care.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
-    await care.getByLabel("Evidence file").setInputFiles({
-      name: "receipt.png",
-      mimeType: "image/png",
-      buffer: Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489", "hex"),
-    });
+    await care.getByLabel("Evidence file").setInputFiles(evidence);
     await care.getByRole("button", { name: "Attach evidence" }).click();
     await expect(care.getByRole("button", { name: "receipt.png" })).toBeVisible();
     await expect(care.getByRole("button", { name: "Verify", exact: true })).toBeEnabled();
@@ -94,12 +96,23 @@ test("Collections supports payment, import and reconciliation with separate sign
     await selectDay(admin, "reconciliation");
     await admin.getByRole("button", { name: "Approve", exact: true }).click();
     await expect(admin.getByText("Approved · locked")).toBeVisible();
-    await expect(admin.getByRole("button", { name: "Save reconciliation" })).toHaveCount(0);
+    await admin.reload();
+    await admin.getByLabel("Collection day").fill(day);
+    await expect(admin.getByText("Approved · locked")).toBeVisible();
+    await expect(admin.getByText("Matched against the receipt.")).toBeVisible();
+    await expect(admin.getByText(/^Verified by Bea Reyes/)).toBeVisible();
+    await expect(admin.getByText(/^Approved by Ana Lopez/)).toBeVisible();
+    for (const label of ["System total (net)", "IBAS total", "Manual total"]) {
+      await expect(admin.getByRole("heading", { name: label, exact: true }).locator("..")).toContainText("₱1,100.00");
+    }
+    await expect(admin.getByText("Matches manual total", { exact: true })).toHaveCount(2);
+    await expect(admin.getByRole("button", { name: /Save reconciliation|Attach evidence|^Remove$/ })).toHaveCount(0);
     const [download] = await Promise.all([
       admin.waitForEvent("download"),
       admin.getByRole("button", { name: "receipt.png" }).click(),
     ]);
     expect(download.suggestedFilename()).toBe("receipt.png");
+    expect(await readFile(await download.path())).toEqual(evidence.buffer);
     await selectDay(viewer, "reconciliation");
     await expect(viewer.getByText("Matched against the receipt.")).toBeVisible();
     await expect(viewer.getByRole("button", { name: /Verify|Approve|Reopen|Attach evidence|Save reconciliation/ })).toHaveCount(0);
@@ -109,6 +122,16 @@ test("Collections supports payment, import and reconciliation with separate sign
     await admin.getByRole("button", { name: "Reopen", exact: true }).click();
     await expect(admin.getByRole("button", { name: "Verify", exact: true })).toBeEnabled();
     await expect(admin.getByRole("button", { name: "Save reconciliation" })).toBeVisible();
+    await selectDay(viewer, "reconciliation");
+    await expect(viewer.getByText("Open", { exact: true })).toBeVisible();
+    await expect(viewer.getByRole("button", { name: evidence.name })).toBeVisible();
+    await expect(viewer.getByRole("button", { name: /Verify|Approve|Reopen|Attach evidence|Save reconciliation|^Remove$/ })).toHaveCount(0);
+    await selectDay(viewer, "ibas");
+    await expect(viewer.getByRole("row").filter({ hasText: "OR-UI6" })).toHaveCount(1);
+    await expect(viewer.getByRole("button", { name: "Import CSV" })).toHaveCount(0);
+    await viewer.goto("/collections");
+    await expect(viewer.getByRole("row").filter({ hasText: "OR-UI6" })).toHaveCount(1);
+    await expect(viewer.getByRole("button", { name: "New payment" })).toHaveCount(0);
   } finally {
     for (const page of [care, admin, viewer, dispatch]) await page.context().close();
   }

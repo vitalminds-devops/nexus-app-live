@@ -45,6 +45,12 @@ BC officers can record an installed unit in **Business center → Recoveries**. 
 
 **Launch acceptance is pending.** In staging, use the launch timezone, service area, log options, concern and action matrix, role restrictions, and receiving locations. Have Business Center staff confirm all nine survey prompts and the meaning and direction of the 1–5 scale. With synthetic records, have BC officers and Inventory Staff rehearse recovery and verify the saved serial and location. Have Business Center and Dispatch staff verify the linked job order and confirm that an outage can be recorded and resolved. Record the date, revision, tenant configuration, synthetic record IDs, staff sign-off, and any blockers. [Business Center cutover](BUSINESS-CENTER-CUTOVER.md#go-live-gates)
 
+### Phase 6 follow-up
+
+Collections commits IBAS source metadata and evidence edits under the day lock. The Phase 6 Compose rehearsal uses a clean synthetic tenant and private MinIO storage to check payment, CSV deduplication, separate sign-off, authorized downloads, and stable state after refused changes to an approved day. [Phase 6 plan](../superpowers/plans/2026-12-12-phase-6-collections.md)
+
+**Finance launch acceptance is pending.** Confirm the launch configuration and whether IBAS CSV import is in scope. Have the intended staff rehearse a payment and daily sign-off in staging. Record Finance acceptance and the evidence-retention decision in the cutover checklist. [Collections cutover](COLLECTIONS-CUTOVER.md#finance-launch-acceptance)
+
 ## What happens next
 
 | Order | Work | What to verify before moving on |

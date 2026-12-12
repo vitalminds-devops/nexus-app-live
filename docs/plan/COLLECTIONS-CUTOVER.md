@@ -12,6 +12,18 @@ UI-6 uses the existing Collections API for payments, IBAS CSV uploads and daily 
 | IBAS export headers | The schema comment explicitly names `SUBSCRIBERNAME`. Legacy table columns support the current aliases for amount, account, receipt, collector, and payment method. The workspace references had no representative IBAS export. | Check a representative redacted CSV against the parser. Confirm which finance amount to reconcile, including non-cash rows, and verify the totals against IBAS. |
 | Evidence retention | [ADR 0006](../decisions/0006-file-storage.md) keeps files privately and leaves retention open under Q0006-1. | Agree on evidence retention. Preserve existing files until the business decides. |
 
+## Finance launch acceptance
+
+Status is pending. Use the intended tenant configuration in staging. Record the Finance owner, date, release revision, synthetic record IDs, outcomes, staff sign-off and any blockers.
+
+- [ ] Confirm the enabled payment types, which types require a bank, and active bank values. Configure them in Settings and verify the rules with sample payments.
+- [ ] Confirm labels and business uses for the actual IBAS codes, including whether 191, 189 and 162 apply to the launch tenant.
+- [ ] Verify tenant role restrictions with the staff assigned to record payments, upload and read evidence, verify, approve and reopen. Have two distinct authorized staff verify and approve a saved day with sample records. Check notes, totals and evidence after reloading. Have an administrator demonstrate reopen.
+- [ ] Record whether IBAS CSV imports are included at launch. If included, validate a representative redacted CSV, header mappings, the amount basis and non-cash treatment. Compare row counts, duplicate handling and daily totals with IBAS.
+- [ ] Resolve evidence retention with Finance under ADR 0006 Q0006-1. Until then, keep committed evidence bytes in private storage after soft deletion. [ADR 0006](../decisions/0006-file-storage.md#questions-for-you)
+
+A successful all-duplicate IBAS retry keeps its import receipt and private source. It adds zero audit rows and follows the existing verification-invalidation rule. The synthetic Compose rehearsal exercises the software workflow. Finance acceptance uses the launch settings and the staff who will operate them.
+
 ## Historical data rehearsal
 
 Use a staging copy of legacy data. Match payments to Phase 2 customers and resolve duplicate live OR numbers before applying Nexus uniqueness. Parse legacy dates and amounts in the tenant's timezone, report invalid values and deduplicated IBAS rows, and reconcile counts and daily totals against the source. Map available collectors and daily-summary actors, list any unresolved records and missing evidence files, and have Finance approve the reconciliation before [the separate Collections cutover](../decisions/0012-cutover-strategy.md).

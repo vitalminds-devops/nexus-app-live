@@ -1,12 +1,12 @@
 /// <reference types="multer" />
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Role } from '@nexus/shared';
 import { randomUUIDv7 } from 'node:crypto';
 import type { AuthUser } from '../auth/auth-user.js';
 import { audit } from '../common/audit.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
 import { tenantForCreate, tenantList, tenantWhere } from '../common/tenant-scope.js';
-import { FilesService } from '../files/files.service.js';
+import { FilesService, type FileOwner } from '../files/files.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { businessDay } from '../job-orders/numbers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -31,6 +31,8 @@ function positive(amount: string) {
  */
 @Injectable()
 export class CollectionsService {
+  private readonly logger = new Logger(CollectionsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly files: FilesService,
@@ -162,11 +164,10 @@ export class CollectionsService {
     if (!rows.length) throw new BadRequestException('The file has no rows');
 
     const id = randomUUIDv7();
-    const file = await this.files.store(user, { type: 'IBAS_IMPORT', id, tenantId }, 'IBAS_EXPORT', upload);
     const day = asDate(collectedOn);
-    return this.prisma.$transaction(
-      async (tx) => {
-        await this.touchDay(tx, tenantId, collectedOn);
+    return this.writeDayUpload(user, tenantId, collectedOn, 'IBAS_EXPORT', upload!,
+      async (tx, store) => {
+        const file = await store({ type: 'IBAS_IMPORT', id, tenantId });
         await tx.ibasImport.create({ data: { id, tenantId, fileId: file.id, collectedOn: day, rowCount: 0, skippedCount: 0, createdById: user.id } });
         const { count } = await tx.ibasAuditRow.createMany({
           data: rows.map((r) => ({ ...r, tenantId, importId: id, collectedOn: day })),
@@ -175,7 +176,7 @@ export class CollectionsService {
         return tx.ibasImport.update({ where: { id }, data: { rowCount: count, skippedCount: rows.length - count } });
       },
       // shortcut: 50k rows run inside the request; move to a background job if imports get slow (Phase 7 job runner).
-      { timeout: 120_000 },
+      120_000,
     );
   }
 
@@ -236,6 +237,7 @@ export class CollectionsService {
   async saveDay(user: AuthUser, tenantIdParam: string | undefined, date: string, dto: SaveDailyDto) {
     const tenant = await this.tenant(user, tenantIdParam);
     await this.prisma.$transaction(async (tx) => {
+      await this.lockDayCreation(tx, tenant.id, date);
       await this.touchDay(tx, tenant.id, date);
       await this.upsertDay(tx, tenant.id, date, user, dto);
     });
@@ -291,11 +293,41 @@ export class CollectionsService {
   async attachToDay(user: AuthUser, tenantIdParam: string | undefined, date: string, upload: Express.Multer.File | undefined) {
     const tenant = await this.tenant(user, tenantIdParam);
     this.files.check(upload, 'COLLECTION_EVIDENCE');
-    const summary = await this.prisma.$transaction(async (tx) => {
-      await this.touchDay(tx, tenant.id, date);
-      return this.upsertDay(tx, tenant.id, date, user, {});
+    return this.writeDayUpload(user, tenant.id, date, 'COLLECTION_EVIDENCE', upload!, async (tx, store) => {
+      const summary = await this.upsertDay(tx, tenant.id, date, user, {});
+      return store({ type: 'DAILY_COLLECTION', id: summary.id, tenantId: tenant.id });
     });
-    return this.files.store(user, { type: 'DAILY_COLLECTION', id: summary.id, tenantId: tenant.id }, 'COLLECTION_EVIDENCE', upload);
+  }
+
+  private async writeDayUpload<T>(
+    user: AuthUser,
+    tenantId: string,
+    date: string,
+    kind: 'IBAS_EXPORT' | 'COLLECTION_EVIDENCE',
+    upload: Express.Multer.File,
+    write: (tx: Prisma.TransactionClient, store: (owner: FileOwner) => ReturnType<FilesService['storeBytes']>) => Promise<T>,
+    timeout = 25_000,
+  ): Promise<T> {
+    const id = randomUUIDv7();
+    let pendingFile: ReturnType<FilesService['storeBytes']> | undefined;
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        await this.lockDayCreation(tx, tenantId, date);
+        await this.touchDay(tx, tenantId, date);
+        return write(tx, (owner) => {
+          pendingFile = this.files.storeBytes(tx, user, owner, kind, id, upload.originalname, upload.buffer, AbortSignal.timeout(15_000));
+          return pendingFile;
+        });
+      }, { timeout });
+    } catch (error) {
+      if (pendingFile) {
+        await Promise.allSettled([pendingFile]);
+        await this.files.discardUnpublished(tenantId, [id], AbortSignal.timeout(5_000)).catch(() => {
+          this.logger.warn(`Unable to discard unpublished Collections file ${tenantId}/${id}`);
+        });
+      }
+      throw error;
+    }
   }
 
   async dayFile(user: AuthUser, tenantIdParam: string | undefined, date: string, fileId: string) {
@@ -305,8 +337,10 @@ export class CollectionsService {
 
   async removeDayFile(user: AuthUser, tenantIdParam: string | undefined, date: string, fileId: string) {
     const summary = await this.summary(user, tenantIdParam, date);
-    await this.prisma.$transaction((tx) => this.touchDay(tx, summary.tenantId, date));
-    await this.files.remove(user, 'DAILY_COLLECTION', summary.id, fileId);
+    await this.prisma.$transaction(async (tx) => {
+      await this.touchDay(tx, summary.tenantId, date);
+      await this.files.remove(user, 'DAILY_COLLECTION', summary.id, fileId, tx);
+    });
   }
 
   private async summary(user: AuthUser, tenantIdParam: string | undefined, date: string) {
@@ -322,6 +356,11 @@ export class CollectionsService {
       create: { ...dto, tenantId, summaryDate: asDate(date), createdById: user.id, updatedById: user.id },
       update: { ...dto, updatedById: user.id },
     });
+  }
+
+  /** Serializes uploads with summary creation before there is a summary row to lock. */
+  private async lockDayCreation(tx: Prisma.TransactionClient, tenantId: string, day: string): Promise<void> {
+    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${`collections:${tenantId}:${day}`}, 0))`;
   }
 
   /**
