@@ -1195,6 +1195,10 @@ model StockMovement {
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   createdById String       @map("created_by") @db.Uuid
 
+  // Usage PULL_OUT snapshots. A missing previous customer means the assignment was not captured.
+  previousCustomerId String? @map("previous_customer_id") @db.Uuid
+  previousJobOrderId String? @map("previous_job_order_id") @db.Uuid
+
   tenant    Tenant        @relation(fields: [tenantId], references: [id])
   material  Material      @relation(fields: [materialId], references: [id])
   location  StockLocation @relation(fields: [locationId], references: [id])

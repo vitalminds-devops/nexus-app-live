@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { buffer } from "node:stream/consumers";
 import { captureFailures, resetAndSeed, signIn, warehouseTab } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -18,6 +19,7 @@ test.afterAll(async () => {
 });
 
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489", "hex");
+const SECOND_PNG = Buffer.concat([PNG, Buffer.from("second evidence")]);
 
 test("a technician declares a cleaver with one missing", async () => {
   await tech.goto("/tools");
@@ -28,8 +30,14 @@ test("a technician declares a cleaver with one missing", async () => {
   const cleaver = dialog.getByRole("group", { name: "Fiber cleaver" });
   await cleaver.getByLabel("Good").fill("2");
   await cleaver.getByLabel("Missing").fill("1");
-  await dialog.getByLabel("Evidence files").setInputFiles({ name: "cleaver.png", mimeType: "image/png", buffer: PNG });
-  await dialog.getByRole("button", { name: "Declare", exact: true }).click();
+  const submit = dialog.getByRole("button", { name: "Declare", exact: true });
+  await expect(submit).toBeDisabled();
+  await expect(dialog.getByText("Add at least one photo or PDF.")).toBeVisible();
+  await dialog.getByLabel("Evidence files").setInputFiles([
+    { name: "cleaver.png", mimeType: "image/png", buffer: PNG },
+    { name: "cleaver-second.png", mimeType: "image/png", buffer: SECOND_PNG },
+  ]);
+  await submit.click();
   await expect(dialog).toBeHidden();
 });
 
@@ -51,7 +59,13 @@ test("inventory staff see it under Warehouse → Tool declarations, filter by te
   const panel = inventory.getByRole("complementary").filter({ has: inventory.getByRole("heading", { name: "Tools", exact: true }) });
   await expect(panel).toContainText("Fiber cleaver");
   await expect(panel).toContainText("Good 2 · Defective 0 · Missing 1 · Returned 0");
-  await expect(panel.getByRole("button", { name: "Download cleaver.png" })).toBeVisible();
+  for (const [name, bytes] of [["cleaver.png", PNG], ["cleaver-second.png", SECOND_PNG]] as const) {
+    const downloading = inventory.waitForEvent("download");
+    await panel.getByRole("button", { name: `Download ${name}` }).click();
+    const download = await downloading;
+    expect(download.suggestedFilename()).toBe(name);
+    expect(await buffer(await download.createReadStream())).toEqual(bytes);
+  }
   // Staff only read declarations: withdrawing stays with the technician.
   await expect(panel.getByRole("button", { name: "Withdraw" })).toHaveCount(0);
 });

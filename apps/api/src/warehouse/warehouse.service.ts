@@ -38,6 +38,7 @@ const DEFAULT_REEL_METERS = 2000;
 // Documents can carry thousands of serials; each is a few statements.
 type Row = { id: string; serialNo?: string; reelNo?: string; status?: string; locationId: string | null };
 const LONG_TX = { timeout: 60_000 };
+const INTERNAL_MOVEMENT_FIELDS = { previousCustomerId: true, previousJobOrderId: true } as const;
 
 @Injectable()
 export class WarehouseService {
@@ -183,6 +184,10 @@ export class WarehouseService {
     if (!locationId) throw new BadRequestException('locationId is required: the dispatched crew has no stock location');
     const location = await this.location(jo.tenantId, locationId);
     const materials = await this.materials(jo.tenantId, dto.items.map((i) => i.materialId));
+    const oldSerialIds = new Set(dto.items.flatMap(({ oldSerialId }) => oldSerialId ? [oldSerialId.toLowerCase()] : []));
+    if (dto.items.some(({ materialId, serialId }) =>
+      serialId && materials.get(materialId)?.kind === 'SERIALIZED' && oldSerialIds.has(serialId.toLowerCase()),
+    )) throw new BadRequestException('A serial cannot be installed and replaced in the same usage');
 
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -195,6 +200,12 @@ export class WarehouseService {
         const same = (a: string | null, b: string) => !!a && a.trim().toLowerCase() === b.toLowerCase();
         for (const item of dto.items) {
           const material = materials.get(item.materialId)!;
+          // Read the installation before drawing stock, which can wait on another swap's balance lock.
+          const installation = item.oldSerialId
+            ? { id: item.oldSerialId, tenantId: jo.tenantId, status: 'INSTALLED', customerId: jo.customerId } as const
+            : undefined;
+          const old = installation && await tx.serial.findUnique({ where: installation });
+          if (installation && !old) throw new BadRequestException('The old serial is not installed at this customer');
           if (material.kind === 'SERIALIZED') {
             const serialId = this.need(item.serialId, material, 'serialId');
             const { count } = await tx.serial.updateMany({
@@ -219,15 +230,17 @@ export class WarehouseService {
             await move(tx, { ...base, type: 'USAGE', materialId: material.id, quantity: -this.need(item.quantity, material, 'quantity') });
           }
 
-          if (item.oldSerialId) {
-            const old = await tx.serial.findFirst({ where: { id: item.oldSerialId, tenantId: jo.tenantId, status: 'INSTALLED', customerId: jo.customerId } });
-            if (!old) throw new BadRequestException('The old serial is not installed at this customer');
-            await tx.serial.update({
-              where: { id: old.id },
+          if (installation && old) {
+            const replaced = await tx.serial.updateMany({
+              where: { ...installation, jobOrderId: old.jobOrderId, updatedAt: old.updatedAt },
               data: { status: 'DEFECTIVE', locationId: location.id, customerId: null, jobOrderId: null, updatedById: user.id },
             });
-            // Not usable stock, so no balance change; the zero row keeps the trace for a reversal.
-            await move(tx, { ...base, type: 'PULL_OUT', materialId: old.materialId, quantity: 0, serialId: old.id });
+            if (replaced.count !== 1) throw new ConflictException('The old serial installation changed meanwhile; reload and retry');
+            // The zero movement records the prior assignment without changing usable stock.
+            await move(tx, {
+              ...base, type: 'PULL_OUT', materialId: old.materialId, quantity: 0, serialId: old.id,
+              previousCustomerId: installation.customerId, previousJobOrderId: old.jobOrderId,
+            });
           }
         }
         await tx.jobOrder.update({ where: { id: jobOrderId }, data: { ...links, materialsEncodedAt: new Date(), updatedById: user.id } });
@@ -341,10 +354,13 @@ export class WarehouseService {
             if (restored.count !== 1) throw new ConflictException('A reel has moved since usage was encoded. Transfer it back to the usage location before reversing.');
           }
           await move(tx, { ...base, type: 'USAGE_REVERSAL', materialId: m.materialId, locationId: m.locationId, quantity: -m.quantity, serialId: m.serialId ?? undefined, reelId: m.reelId ?? undefined });
-        } else if (m.type === 'PULL_OUT' && m.serialId) {
+        } else if (m.type === 'PULL_OUT') {
+          if (!m.serialId || !m.previousCustomerId) {
+            throw new ConflictException('This swap is missing the previous installation or serial; reconcile the assignment before reversing');
+          }
           const back = await tx.serial.updateMany({
-            where: { id: m.serialId, status: 'DEFECTIVE', locationId: m.locationId },
-            data: { status: 'INSTALLED', locationId: null, customerId: jo.customerId, updatedById: user.id },
+            where: { id: m.serialId, tenantId: jo.tenantId, status: 'DEFECTIVE', locationId: m.locationId },
+            data: { status: 'INSTALLED', locationId: null, customerId: m.previousCustomerId, jobOrderId: m.previousJobOrderId, updatedById: user.id },
           });
           if (back.count !== 1) throw new ConflictException('A returned serial has moved since; reverse by hand');
           await move(tx, { ...base, type: 'USAGE_REVERSAL', materialId: m.materialId, locationId: m.locationId, quantity: 0, serialId: m.serialId });
@@ -480,6 +496,7 @@ export class WarehouseService {
       this.prisma.stockMovement.findMany({
         where: { sourceType: 'DELIVERY', sourceId: id },
         include: { material: { select: { code: true, description: true } }, serial: { select: { serialNo: true } }, reel: { select: { reelNo: true } } },
+        omit: INTERNAL_MOVEMENT_FIELDS,
         orderBy: { id: 'asc' },
       }),
       this.files.list('DELIVERY', id),
@@ -568,6 +585,7 @@ export class WarehouseService {
     return this.prisma.stockMovement.findMany({
       where: { AND: [tenantRead(user, q.tenantId), q.after ? { id: { lt: q.after } } : {}], materialId: q.materialId, locationId: q.locationId, sourceId: q.sourceId },
       include: { serial: { select: { serialNo: true } }, reel: { select: { reelNo: true } }, createdBy: NAME },
+      omit: INTERNAL_MOVEMENT_FIELDS,
       orderBy: { id: 'desc' },
       take: Math.min(q.limit ?? 100, 500),
     });
