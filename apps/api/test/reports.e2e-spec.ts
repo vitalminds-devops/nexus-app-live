@@ -171,8 +171,9 @@ describe('dashboards, reports, targets (Phase 7)', () => {
 
   describe('dashboards', () => {
     it('sales: tenant timezone days, points, targets; agents see only their own deals', async () => {
-      await post(admin, '/activation-targets', { month: '2026-11', planFamily: 'Fiber', source: 'INTERNAL', target: 10 }).expect(201);
-      const d = (await get(admin, `/dashboards/sales?${qs(RANGE)}`).expect(200)).body;
+      const salesDashboard = `/dashboards/sales?${qs(RANGE)}`;
+      const target = (await post(admin, '/activation-targets', { month: '2026-11', planFamily: 'Fiber', source: 'INTERNAL', target: 10 }).expect(201)).body;
+      const d = (await get(admin, salesDashboard).expect(200)).body;
       expect(d.totals).toEqual({ closeDeals: 2, activations: 1, points: 5 });
       expect(d.targets).toEqual([expect.objectContaining({ month: '2026-11', plan_family: 'Fiber', target: 10, activations: 1, variance: -9 })]);
       expect(d.daily).toEqual([
@@ -181,10 +182,24 @@ describe('dashboards, reports, targets (Phase 7)', () => {
         { day: '2026-11-20', closeDeals: 0, activations: 1 },
       ]);
 
-      const own = (await get(agent.auth, `/dashboards/sales?${qs(RANGE)}`).expect(200)).body;
+      const own = (await get(agent.auth, salesDashboard).expect(200)).body;
       expect(own.totals).toEqual({ closeDeals: 1, activations: 1, points: 5 });
       expect(own.targets).toEqual([]);
       expect(own.byAgent.map((a: { agentId: string }) => a.agentId)).toEqual([agent.id]);
+
+      const plan = await prisma.plan.findFirstOrThrow({ where: { tenantId: tenantA, name: 'Fiber 100' } });
+      await http().patch(`/plans/${plan.id}`).set('Authorization', admin).send({ points: 7 }).expect(200);
+      await http().patch(`/activation-targets/${target.id}`).set('Authorization', admin).send({ target: 12 }).expect(200);
+      expect((await get(admin, '/plans').expect(200)).body).toEqual([expect.objectContaining({ id: plan.id, points: 7 })]);
+      expect((await get(admin, '/activation-targets?year=2026').expect(200)).body).toEqual([expect.objectContaining({ id: target.id, target: 12 })]);
+      const updated = (await get(admin, salesDashboard).expect(200)).body;
+      expect(updated.totals).toEqual({ closeDeals: 2, activations: 1, points: 7 });
+      expect(updated.byPlanFamily).toEqual([{ planFamily: 'Fiber', closeDeals: 2, activations: 1, points: 7 }]);
+      expect(updated.byAgent).toContainEqual(expect.objectContaining({ agentId: agent.id, closeDeals: 1, activations: 1, points: 7 }));
+      expect(updated.targets).toEqual([expect.objectContaining({ month: '2026-11', plan_family: 'Fiber', source: 'INTERNAL', target: 12, activations: 1, variance: -11 })]);
+      expect((await get(agent.auth, salesDashboard).expect(200)).body).toMatchObject({
+        totals: { closeDeals: 1, activations: 1, points: 7 }, targets: [],
+      });
 
       await get(inventory, `/dashboards/sales?${qs(RANGE)}`).expect(403);
       expect((await get(adminB, `/dashboards/sales?${qs(RANGE)}`).expect(200)).body.totals.closeDeals).toBe(0);
@@ -200,19 +215,27 @@ describe('dashboards, reports, targets (Phase 7)', () => {
 
     it('counts Dispatch attempts by business date and keeps the current backlog independent of the range', async () => {
       const job = await prisma.jobOrder.findFirstOrThrow({ where: { tenantId: tenantA, joNumber: 'ACT-2' } });
+      const activated = await prisma.jobOrder.findFirstOrThrow({ where: { tenantId: tenantA, joNumber: 'ACT-1' } });
       await prisma.jobOrder.update({ where: { id: job.id }, data: { status: 'FOR_DISPATCH' } });
-      await prisma.jobOrderDispatch.create({
-        data: {
-          tenantId: tenantA, jobOrderId: job.id, createdById: job.createdById, updatedById: job.updatedById,
-          dispatchDate: new Date('2026-12-01'), dispatchedAt: new Date('2026-11-30T17:00:00Z'),
-        },
-      });
+      const stamp = { tenantId: tenantA, createdById: job.createdById, updatedById: job.updatedById };
+      const crew = await prisma.crew.create({ data: { ...stamp, name: 'Boundary Crew' } });
+      const attempt = {
+        ...stamp, crewId: crew.id, dispatchDate: new Date('2026-12-01'), dispatchedAt: new Date('2026-11-30T17:00:00Z'),
+      };
+      await prisma.jobOrderDispatch.createMany({ data: [
+        { ...attempt, jobOrderId: job.id },
+        { ...attempt, jobOrderId: activated.id, statusAtEnd: 'ACTIVATED', endedAt: new Date('2026-11-30T18:00:00Z') },
+      ] });
       const nov = (await get(dispatcher, `/dashboards/dispatch?${qs(RANGE)}`).expect(200)).body;
       expect(nov).toMatchObject({ backlog: [{ status: 'FOR_DISPATCH', count: 1 }], perDay: [], results: [], byCrew: [] });
       const dec = '/dashboards/dispatch?from=2026-12-01&to=2026-12-01';
-      expect((await get(dispatcher, dec).expect(200)).body).toMatchObject({
-        perDay: [{ day: '2026-12-01', dispatched: 1 }], results: [{ result: 'OPEN', count: 1 }],
+      const december = (await get(dispatcher, dec).expect(200)).body;
+      expect(december).toMatchObject({
+        perDay: [{ day: '2026-12-01', dispatched: 2 }],
+        byCrew: [{ crew: 'Boundary Crew', dispatched: 2, completed: 1 }],
       });
+      expect(december.results).toHaveLength(2);
+      expect(december.results).toEqual(expect.arrayContaining([{ result: 'OPEN', count: 1 }, { result: 'ACTIVATED', count: 1 }]));
       expect((await get(adminB, dec).expect(200)).body).toMatchObject({ backlog: [], perDay: [], results: [], byCrew: [] });
       await get(agent.auth, dec).expect(403);
     });
@@ -221,16 +244,22 @@ describe('dashboards, reports, targets (Phase 7)', () => {
       const job = await prisma.jobOrder.findFirstOrThrow({ where: { tenantId: tenantA } });
       const channelId = (await post(admin, '/log-options', { kind: 'CHANNEL', name: 'Call' }).expect(201)).body.id;
       const concernId = (await post(admin, '/log-options', { kind: 'CONCERN', name: 'Billing' }).expect(201)).body.id;
+      const paymentTypeId = (await post(admin, '/log-options', { kind: 'PAYMENT_TYPE', name: 'Cash' }).expect(201)).body.id;
       await post(bc, '/communication-logs', {
         customerId: job.customerId, channelId, concernId, serviceType: 'AFTER_SALES', status: 'FOR_REQUEST', startedAt: '2026-11-30T17:00:00Z',
       }).expect(201);
       await post(bc, '/outages', { area: 'Test area', type: 'REPORTED', startedAt: '2026-11-29T12:00:00Z' }).expect(201);
+      await post(bc, '/payments', {
+        customerId: job.customerId, collectedAt: '2026-11-30T17:00:00Z', orNumber: 'REPORT-BOUNDARY', paymentTypeId, amount: '1120.00', ewtRate: 2,
+      }).expect(201);
 
       const november = (await get(bc, `/dashboards/business-center?${qs(RANGE)}`).expect(200)).body;
       expect(november).toMatchObject({ communication: { byChannel: [] }, collections: [], openOutages: 1 });
       const december = '/dashboards/business-center?from=2026-12-01&to=2026-12-01';
-      expect((await get(bc, december).expect(200)).body.communication.byChannel).toEqual([{ channel: 'Call', count: 1 }]);
-      expect((await get(adminB, december).expect(200)).body).toMatchObject({ communication: { byChannel: [] }, openOutages: 0 });
+      expect((await get(bc, december).expect(200)).body).toMatchObject({
+        communication: { byChannel: [{ channel: 'Call', count: 1 }] }, collections: [{ day: '2026-12-01', net: '1100.00' }], openOutages: 1,
+      });
+      expect((await get(adminB, december).expect(200)).body).toMatchObject({ communication: { byChannel: [] }, collections: [], openOutages: 0 });
       expect((await get(dispatcher, december).expect(200)).body.collections).toBeNull();
       await get(inventory, december).expect(403);
       await http().put('/role-restrictions').set('Authorization', admin).send({ role: 'BC_OFFICER', module: 'NETWORK', restricted: true }).expect(200);

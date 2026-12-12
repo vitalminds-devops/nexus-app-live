@@ -140,20 +140,31 @@ test("shows a persisted worker failure and offers no download", async ({ browser
   }
 });
 
-test("admin can create and edit a target while a sales agent has no management controls", async ({ browser }) => {
+test("support creates a target, only admin edits it, and the agent has no management controls", async ({ browser }) => {
   const admin = await signIn(browser, "admin");
+  const support = await signIn(browser, "sales-support");
   const sales = await signIn(browser, "sales");
   try {
-    await admin.goto("/settings");
-    await admin.getByRole("tab", { name: "Activation targets" }).click();
-    await admin.getByRole("button", { name: "New target" }).click();
-    const dialog = admin.getByRole("dialog", { name: "New activation target" });
+    const fixed = new Date("2026-11-20T02:00:00Z");
+    await support.clock.setFixedTime(fixed);
+    await admin.clock.setFixedTime(fixed);
+    await support.goto("/settings");
+    await support.getByRole("tab", { name: "Activation targets" }).click();
+    await expect(support.getByText("No activation targets for this year.")).toBeVisible();
+    await support.getByRole("button", { name: "New target" }).click();
+    const dialog = support.getByRole("dialog", { name: "New activation target" });
     await dialog.getByLabel("Plan family").selectOption("Fiber");
     await dialog.getByLabel("Source").selectOption("INTERNAL");
     await dialog.getByLabel("Target activations").fill("10");
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog).toBeHidden();
+    const supportRow = support.getByRole("row", { name: /2026-11 Fiber Internal 10/ });
+    await expect(supportRow).toBeVisible();
+    await expect(supportRow.getByRole("button", { name: "Edit target" })).toHaveCount(0);
 
+    await admin.goto("/settings");
+    await admin.getByRole("tab", { name: "Activation targets" }).click();
+    await expect(admin.getByRole("button", { name: "New target" })).toBeVisible();
     const row = admin.getByRole("row", { name: /Fiber Internal 10/ });
     await row.getByRole("button", { name: "Edit target" }).click();
     const edit = admin.getByRole("dialog", { name: "Edit activation target" });
@@ -161,11 +172,18 @@ test("admin can create and edit a target while a sales agent has no management c
     await edit.getByRole("button", { name: "Save", exact: true }).click();
     await expect(admin.getByRole("row", { name: /Fiber Internal 12/ })).toBeVisible();
 
+    await support.reload();
+    await support.getByRole("tab", { name: "Activation targets" }).click();
+    const updated = support.getByRole("row", { name: /2026-11 Fiber Internal 12/ });
+    await expect(updated).toBeVisible();
+    await expect(updated.getByRole("button", { name: "Edit target" })).toHaveCount(0);
+
     await sales.goto("/settings");
     await expect(sales.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
     await expect(sales.getByRole("tab", { name: "Activation targets" })).toHaveCount(0);
   } finally {
     await sales.context().close();
+    await support.context().close();
     await admin.context().close();
   }
 });
