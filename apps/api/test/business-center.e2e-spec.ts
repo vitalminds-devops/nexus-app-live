@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { bearer, createApp, createSuperAdmin, createTenant, createUser, resetDb } from './helpers.js';
+import { bearer, createApp, createSuperAdmin, createTenant, createUser, deferred, resetDb } from './helpers.js';
 
 describe('business center and network (Phase 5)', () => {
   let app: INestApplication;
@@ -27,6 +27,34 @@ describe('business center and network (Phase 5)', () => {
   const get = (auth: string, url: string) => http().get(url).set('Authorization', auth);
   const option = async (body: object) => (await post(admin, '/log-options', body).expect(201)).body.id as string;
   const now = () => new Date().toISOString();
+
+  async function queueLogEdits(id: string, ...requests: (() => PromiseLike<request.Response>)[]) {
+    const locked = deferred<void>();
+    const release = deferred<void>();
+    const lock = prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM communication_logs WHERE id = ${id}::uuid FOR UPDATE`;
+      locked.resolve();
+      await release.promise;
+    }, { timeout: 10_000 });
+    const pending: Promise<request.Response>[] = [];
+    try {
+      await Promise.race([locked.promise, lock]);
+      for (const send of requests) {
+        pending.push(Promise.resolve(send()));
+        await vi.waitFor(async () => {
+          const [row] = await prisma.$queryRaw<{ waiting: number }[]>`
+            SELECT count(*)::int AS waiting FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE '%communication_logs%'
+          `;
+          expect(row.waiting).toBe(pending.length);
+        }, { timeout: 3_000 });
+      }
+    } finally {
+      release.resolve();
+      await Promise.all([lock, ...pending]);
+    }
+    return Promise.all(pending);
+  }
 
   beforeEach(async () => {
     await resetDb(prisma);
@@ -105,6 +133,77 @@ describe('business center and network (Phase 5)', () => {
       const updated = await patch(bc, `/communication-logs/${res.body.id}`, { status: 'FOR_JO', jobOrder: { type: 'VISIT' } }).expect(200);
       expect(updated.body.jobOrderId).toBeTruthy();
       expect(updated.body.actionId).toBe(opt.reset);
+    });
+
+    it.each(['conversion first', 'edit first'] as const)('preserves the linked callback with %s', async (ordering) => {
+      const { body: callback } = await log(bc, { serviceType: 'TECHNICAL', actionId: opt.reset, status: 'CALLBACK', remarks: 'Original' }).expect(201);
+      const path = `/communication-logs/${callback.id}`;
+      const convert = () => patch(bc, path, { status: 'FOR_JO', jobOrder: { type: 'VISIT' } });
+      const edit = () => patch(admin, path, { status: 'RESOLVED', remarks: 'Ordinary edit' });
+      const conversionFirst = ordering === 'conversion first';
+      const [first, second] = await queueLogEdits(callback.id, ...(conversionFirst ? [convert, edit] : [edit, convert]));
+      const [converted, edited] = conversionFirst ? [first, second] : [second, first];
+
+      expect(converted.status).toBe(200);
+      const saved = await prisma.communicationLog.findUniqueOrThrow({ where: { id: callback.id } });
+      expect(saved).toMatchObject({
+        status: 'FOR_JO', jobOrderId: converted.body.jobOrderId,
+        remarks: conversionFirst ? 'Original' : 'Ordinary edit',
+      });
+      expect(edited.status).toBe(conversionFirst ? 409 : 200);
+      expect(saved.updatedAt.toISOString()).toBe(converted.body.updatedAt);
+      expect(saved.updatedById).toBe(converted.body.updatedById);
+      expect(await prisma.jobOrder.findMany({ where: { customerId: customer } })).toMatchObject([
+        { id: saved.jobOrderId, type: 'VISIT', status: 'FOR_DISPATCH' },
+      ]);
+
+      await patch(adminB, path, { remarks: 'Foreign edit' }).expect(404);
+      await patch(dispatcher, path, { remarks: 'Unauthorized edit' }).expect(403);
+      expect(await prisma.communicationLog.findUnique({ where: { id: callback.id } })).toEqual(saved);
+
+      // The linked status also stays in place for an edit that omits it.
+      await patch(admin, path, { remarks: 'Customer notified' }).expect(200);
+      const readback = await get(bc, `/communication-logs?customerId=${customer}`).expect(200);
+      expect(readback.body).toMatchObject([
+        { id: saved.id, status: 'FOR_JO', remarks: 'Customer notified', jobOrder: { id: saved.jobOrderId } },
+      ]);
+    });
+
+    it('rejects a waiting conversion if the first edit changes which actions are allowed', async () => {
+      const { body: callback } = await log(bc, {
+        serviceType: 'TECHNICAL', concernId: opt.billing, actionId: opt.refer, status: 'CALLBACK',
+      }).expect(201);
+      const path = `/communication-logs/${callback.id}`;
+      const [edited, converted] = await queueLogEdits(callback.id,
+        () => patch(admin, path, { concernId: opt.noConnection, actionId: opt.reset, remarks: 'Signal issue' }),
+        () => patch(bc, path, { actionId: opt.refer, status: 'FOR_JO', jobOrder: { type: 'VISIT' } }),
+      );
+      expect(edited.status).toBe(200);
+      const saved = await prisma.communicationLog.findUniqueOrThrow({ where: { id: callback.id } });
+      expect(saved).toMatchObject({
+        concernId: opt.noConnection, actionId: opt.reset, status: 'CALLBACK', jobOrderId: null, remarks: 'Signal issue',
+      });
+      expect(saved.updatedAt.toISOString()).toBe(edited.body.updatedAt);
+      expect(saved.updatedById).toBe(edited.body.updatedById);
+      expect(converted.status).toBe(400);
+      expect(converted.body.message).toBe('Action not allowed for this concern');
+      expect(await prisma.jobOrder.count({ where: { customerId: customer } })).toBe(0);
+    });
+
+    it('commits only one order and one history entry when two employees convert a callback', async () => {
+      const { body: callback } = await log(bc, { serviceType: 'TECHNICAL', actionId: opt.reset, status: 'CALLBACK' }).expect(201);
+      const path = `/communication-logs/${callback.id}`;
+      const [first, second] = await queueLogEdits(callback.id,
+        () => patch(bc, path, { status: 'FOR_JO', remarks: 'First', jobOrder: { type: 'VISIT' } }),
+        () => patch(admin, path, { status: 'FOR_JO', remarks: 'Second', jobOrder: { type: 'REPAIR' } }),
+      );
+      expect(first.status).toBe(200);
+      expect(second.status).toBe(409);
+      expect(await prisma.communicationLog.findUnique({ where: { id: callback.id } })).toMatchObject({
+        status: 'FOR_JO', jobOrderId: first.body.jobOrderId, remarks: 'First', updatedById: first.body.updatedById,
+      });
+      const jobs = await prisma.jobOrder.findMany({ where: { customerId: customer }, include: { history: true } });
+      expect(jobs).toMatchObject([{ id: first.body.jobOrderId, type: 'VISIT', history: [{ toStatus: 'FOR_DISPATCH' }] }]);
     });
 
     it('are tenant-scoped', async () => {

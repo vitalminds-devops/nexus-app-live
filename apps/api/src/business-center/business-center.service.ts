@@ -3,7 +3,7 @@ import type { LogOptionKind, SurveyType } from '@nexus/shared';
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
 import { tenantWhere } from '../common/tenant-scope.js';
-import type { CommunicationLog, JobOrderStatus, JobOrderType, Prisma } from '../generated/prisma/client.js';
+import { Prisma, type CommunicationLog, type JobOrderStatus, type JobOrderType } from '../generated/prisma/client.js';
 import { JobOrdersService } from '../job-orders/job-orders.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
@@ -66,45 +66,51 @@ export class BusinessCenterService {
     if (!jobOrder) throw new BadRequestException('A FOR_JO log needs the job order to open');
     // One transaction for the JO and the log (CRM D5: legacy inserted them on separate pool connections).
     let log!: CommunicationLog;
-    await this.jobOrders.create(user, { ...jobOrder, customerId: customer.id }, async (tx, jo) => {
-      log = await tx.communicationLog.create({ data: { ...data, jobOrderId: jo.id } });
+    await this.jobOrders.create(user, { ...jobOrder, customerId: customer.id }, {
+      onCreated: async (tx, jo) => {
+        log = await tx.communicationLog.create({ data: { ...data, jobOrderId: jo.id } });
+      },
     });
     return log;
   }
 
-  async updateCommunicationLog(user: AuthUser, id: string, dto: UpdateCommunicationLogDto) {
-    const log = await this.prisma.communicationLog.findFirst({ where: { AND: [{ id }, tenantWhere(user)] } });
-    if (!log) throw new NotFoundException();
-    const { jobOrder, ...fields } = dto;
-    // DTO instances carry absent fields as undefined keys; they must not overwrite the stored values.
-    const merged = { ...log, ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) };
-    // The JO carries the resolution from here; leaving FOR_JO would orphan it (legacy defect, WORKFLOWS § 3.2).
-    if (log.jobOrderId && merged.status !== 'FOR_JO') throw new ConflictException('The log opened a job order; resolve it there');
-    await this.checkCommunication(log.tenantId, merged);
-    const data = { ...fields, updatedById: user.id };
+  updateCommunicationLog(user: AuthUser, id: string, dto: UpdateCommunicationLogDto) {
+    return this.prisma.$transaction(async (tx) => {
+      const scope = tenantWhere(user);
+      const tenantFilter = scope.tenantId === undefined ? Prisma.empty : Prisma.sql`AND tenant_id = ${scope.tenantId}::uuid`;
+      // Edits and conversions both lock the row before reading it.
+      const [locked] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM communication_logs WHERE id = ${id}::uuid ${tenantFilter} FOR UPDATE`;
+      if (!locked) throw new NotFoundException();
+      const where = { id, AND: [scope] };
+      const log = await tx.communicationLog.findUniqueOrThrow({ where });
+      const { jobOrder, ...fields } = dto;
+      // Absent DTO fields must preserve stored values, while explicit nulls remain edits.
+      const merged = { ...log, ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) };
+      if (log.jobOrderId && jobOrder) throw new ConflictException('The log already opened a job order');
+      if (log.jobOrderId && merged.status !== 'FOR_JO') throw new ConflictException('The log opened a job order; resolve it there');
+      await this.checkCommunication(log.tenantId, merged, tx);
+      const data = { ...fields, updatedById: user.id };
 
-    if (merged.status !== 'FOR_JO' || log.jobOrderId) {
-      if (jobOrder) throw new BadRequestException('Only a log becoming FOR_JO opens a job order');
-      return this.prisma.communicationLog.update({ where: { id }, data });
-    }
-    if (!jobOrder) throw new BadRequestException('A FOR_JO log needs the job order to open');
-    let updated!: CommunicationLog;
-    await this.jobOrders.create(user, { ...jobOrder, customerId: log.customerId }, async (tx, jo) => {
-      const { count } = await tx.communicationLog.updateMany({ where: { id, jobOrderId: null }, data: { ...data, jobOrderId: jo.id } });
-      if (count === 0) throw new ConflictException('The log already opened a job order');
-      updated = await tx.communicationLog.findUniqueOrThrow({ where: { id } });
+      if (merged.status !== 'FOR_JO' || log.jobOrderId) {
+        if (jobOrder) throw new BadRequestException('Only a log becoming FOR_JO opens a job order');
+        return tx.communicationLog.update({ where, data });
+      }
+      if (!jobOrder) throw new BadRequestException('A FOR_JO log needs the job order to open');
+      const jo = await this.jobOrders.create(user, { ...jobOrder, customerId: log.customerId }, { tx });
+      return tx.communicationLog.update({ where, data: { ...data, jobOrderId: jo.id } });
     });
-    return updated;
   }
 
   private async checkCommunication(
     tenantId: string,
     f: { channelId: string; concernId: string; actionId?: string | null; serviceType: CreateCommunicationLogDto['serviceType']; status: CreateCommunicationLogDto['status']; startedAt: Date; endedAt?: Date | null },
+    db: Prisma.TransactionClient = this.prisma,
   ) {
     if (f.endedAt && f.endedAt < f.startedAt) throw new BadRequestException('endedAt cannot be earlier than startedAt');
-    await this.option(tenantId, 'CHANNEL', f.channelId);
-    const concern = await this.option(tenantId, 'CONCERN', f.concernId);
-    const action = f.actionId ? await this.option(tenantId, 'ACTION', f.actionId) : null;
+    await this.option(tenantId, 'CHANNEL', f.channelId, db);
+    const concern = await this.option(tenantId, 'CONCERN', f.concernId, db);
+    const action = f.actionId ? await this.option(tenantId, 'ACTION', f.actionId, db) : null;
     const error = communicationError(f.serviceType, f.status, concern, action);
     if (error) throw new BadRequestException(error);
   }
@@ -214,8 +220,8 @@ export class BusinessCenterService {
   }
 
   /** An active vocabulary row of the given kind in the tenant. */
-  private async option(tenantId: string, kind: LogOptionKind, id: string) {
-    const option = await this.prisma.logOption.findFirst({ where: { id, tenantId, kind, isActive: true } });
+  private async option(tenantId: string, kind: LogOptionKind, id: string, db: Prisma.TransactionClient = this.prisma) {
+    const option = await db.logOption.findFirst({ where: { id, tenantId, kind, isActive: true } });
     if (!option) throw new BadRequestException(`Unknown ${kind.toLowerCase().replace('_', ' ')}`);
     return option;
   }

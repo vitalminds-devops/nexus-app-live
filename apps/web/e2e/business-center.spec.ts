@@ -85,6 +85,55 @@ test("Dispatch creates an inbound log and opens a repair from its concern and ac
   await expect(care.getByRole("row").filter({ hasText: "Customer will be home" })).toContainText("For dispatch");
 });
 
+test("BC gets a conflict when another employee converts the callback on an open form", async ({ request }) => {
+  await care.goto("/business-center");
+  await care.getByRole("button", { name: "New communication log" }).click();
+  const create = care.getByRole("dialog", { name: "New communication log" });
+  await pickMaria(create);
+  await create.getByLabel("Channel", { exact: true }).selectOption({ label: "Inbound Call" });
+  await create.getByLabel("Concern", { exact: true }).selectOption({ label: "No Connection" });
+  await create.getByLabel("Action", { exact: true }).selectOption({ label: "Hard Reset" });
+  await create.getByLabel("Status", { exact: true }).selectOption("CALLBACK");
+  await create.getByLabel("Remarks", { exact: true }).fill("Waiting for signal check");
+  const created = care.waitForResponse((response) => response.url() === `${API}/communication-logs` && response.request().method() === "POST");
+  await create.getByRole("button", { name: "Save", exact: true }).click();
+  const createdResponse = await created;
+  expect(createdResponse.status()).toBe(201);
+  const { id } = await createdResponse.json();
+  const path = `${API}/communication-logs/${id}`;
+
+  const callback = care.getByRole("row").filter({ hasText: "Waiting for signal check" });
+  await callback.getByRole("button", { name: "Edit log" }).click();
+  const edit = care.getByRole("dialog", { name: "Edit communication log" });
+  await edit.getByLabel("Status", { exact: true }).selectOption("RESOLVED");
+  await edit.getByLabel("Remarks", { exact: true }).fill("Stale resolution");
+
+  const login = await request.post(`${API}/auth/login`, { data: { login: "admin", password: PASSWORD } });
+  expect(login.ok()).toBeTruthy();
+  const { accessToken } = await login.json();
+  const converted = await request.patch(path, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    data: { status: "FOR_JO", jobOrder: { type: "VISIT", dispatchRemarks: "Check signal at the premises" } },
+  });
+  expect(converted.status()).toBe(200);
+
+  const stale = care.waitForResponse((response) => response.url() === path && response.request().method() === "PATCH");
+  await edit.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await stale).status()).toBe(409);
+  await expect(edit.getByText("The log opened a job order; resolve it there")).toBeVisible();
+  await care.reload();
+  await expect(callback.getByText("For JO", { exact: true })).toBeVisible();
+  await expect(callback.getByText("For dispatch", { exact: true })).toBeVisible();
+  await callback.getByRole("button", { name: "Edit log" }).click();
+  await expect(edit.getByLabel("Status", { exact: true })).toBeDisabled();
+  await edit.getByLabel("Remarks", { exact: true }).fill("Visit confirmed with customer");
+  await edit.getByRole("button", { name: "Save", exact: true }).click();
+  const linked = care.getByRole("row").filter({ hasText: "Visit confirmed with customer" });
+  await expect(linked.getByText("For JO", { exact: true })).toBeVisible();
+  await linked.getByRole("button").filter({ hasText: /^VIS-/ }).click();
+  await expect(care.getByRole("dialog").getByText("Check signal at the premises")).toBeVisible();
+});
+
 test("BC records call-outs for ADS and PDS subscribers", async () => {
   await care.goto("/business-center/outbound");
   await care.getByRole("row").filter({ hasText: "Maria Dela Cruz" }).getByRole("button", { name: "Log call" }).click();

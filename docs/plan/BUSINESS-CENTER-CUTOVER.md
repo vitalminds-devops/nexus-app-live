@@ -38,10 +38,21 @@ The local schema documents `ACT` (Active), `ADS`, `PDS`, `APL` (Applied), `CNL` 
 
 The CRM foreign key from `subscribers.client_id` to `clients.id` permits multiple subscribers per client. Profile a staging snapshot to determine whether that occurs and resolve account identity under [ADR 0007](../decisions/0007-customer-identity.md) before importing. Confirm the account number overlap and reconcile tenant ownership and duplicate keys.
 
+## Callback and recovery integrity
+
+A callback that opens a job order stays in `FOR_JO`. Business Center can continue editing remarks and other fields allowed by the concern and action rules. Callback edits and conversion share a PostgreSQL row lock. The API reads the current log once it acquires the lock. An attempted status change away from `FOR_JO` or a second conversion returns HTTP 409. A successful conversion saves the link, job order and initial job history together. The Phase 5 rehearsal checks that both refusals preserve the saved log and that Dispatch sees exactly one linked order after a remarks edit. [Callback integrity plan](../superpowers/plans/2026-12-13-phase-5-callback-integrity.md)
+
+If an existing log was linked with a different status before the fix, an authorized edit must explicitly save `FOR_JO` to restore it. This keeps the original job-order association.
+
+New equipment recoveries validate an active receiving location of any type and a non-deleted customer in the same tenant. The serial must be installed at that customer. Historical recovery records still show the recorded location after deactivation. The Phase 4 Warehouse remediation protects a serial from competing installation changes, including swaps and recovery. [Phase 5 recovery plan](../superpowers/plans/2026-12-12-phase-5-business-center-and-outages.md) · [Phase 4 Warehouse plan](../superpowers/plans/2026-12-12-phase-4-warehouse-integrity.md)
+
+**Open business decision.** Business Center and Warehouse owners need to confirm whether a recovery already in progress may finish if the receiving location is deactivated or the customer is soft-deleted after validation. The audit identified this as conditional on commit-time eligibility. [Independent re-audit](../../PHASE-RE-AUDIT.md#phases-4-and-5)
+
 ## Go-live gates
 
 - Review the vocabulary and mappings with the tenant. Populate the tenant's active log options and confirm its survey prompts and scale.
 - Implement the Phase 5 import and rehearse it against a staging snapshot under [ADR 0012](../decisions/0012-cutover-strategy.md). Reconcile source and target counts, inbound-to-job-order links, subscriber and actor links, duplicate or incomplete surveys, and outage timestamps. Use the legacy timezone when combining dates and times.
 - Confirm the import mapping for legacy `Rewiring` and `IPTV Installation` transactions and reconcile them with Nexus `REWIRING` and `IPTV` job orders.
+- In a staging rehearsal, have one employee open a callback for editing and another convert it. Verify that a stale status change is refused, that a fresh remarks edit succeeds, and that the log stays `FOR_JO` with the same order visible to Dispatch.
 - Schedule the module switch after the job-order core and customer identity are ready. Agree on disabling the corresponding legacy screens and on rollback with the business.
 - Confirm which receiving locations staff should use and check the launch role restrictions under [ADR 0003](../decisions/0003-roles-and-permissions.md). Verify that the intended BC role has access to Business Center, customer search, and recovery creation. Have a BC officer record an installed test unit in **Business center → Recoveries**, then have Inventory Staff verify that the same serial is **Terminated** at the selected location. Confirm that the BC officer can read the recovery after reload and that their role has no Warehouse access. Record staff acceptance separately from the synthetic CI rehearsal.
