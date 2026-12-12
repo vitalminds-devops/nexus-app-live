@@ -13,6 +13,8 @@ export interface Movement {
   sourceType: 'DELIVERY' | 'TRANSFER' | 'USAGE' | 'ADJUSTMENT' | 'PULL_OUT' | 'TERMINATION';
   sourceId: string;
   actorId: string;
+  previousCustomerId?: string;
+  previousJobOrderId?: string | null;
 }
 
 /**
@@ -35,6 +37,8 @@ export async function move(tx: Prisma.TransactionClient, m: Movement) {
       sourceType: m.sourceType,
       sourceId: m.sourceId,
       createdById: m.actorId,
+      previousCustomerId: m.previousCustomerId,
+      previousJobOrderId: m.previousJobOrderId,
     },
   });
   if (m.quantity === 0) return;

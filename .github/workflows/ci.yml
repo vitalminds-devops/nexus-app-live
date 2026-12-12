@@ -34,9 +34,10 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
-      - name: API E2E (including Collections PostgreSQL concurrency)
+      - name: API E2E (including Warehouse and Collections PostgreSQL concurrency)
         run: pnpm test:e2e
       - run: node --check .github/scripts/collections-smoke.mjs
+      - run: node --check .github/scripts/warehouse-smoke.mjs
       - name: Read Playwright version
         id: playwright
         run: echo "version=$(node -p "require('./apps/web/node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
@@ -45,7 +46,8 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - run: pnpm --filter @nexus/web exec playwright install --with-deps chromium
-      - run: pnpm test:browser
+      - name: Browser E2E (including Warehouse reversals and declaration evidence)
+        run: pnpm test:browser
         env:
           JWT_SECRET: e2e-browser-secret-that-is-at-least-32-bytes
           CI: true

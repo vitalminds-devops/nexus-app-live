@@ -22,8 +22,19 @@ The audited `serials.status` literals are `Good` → `GOOD`, `Defective` → `DE
 
 The audit identifies `modem_pull_out.sn_status` and `terminated_subscribers.sn_status` as separate fields and does not enumerate their stored values or meanings. The documented effects of those workflows on `serials.status` establish the stock state transitions, while the historical fields still need field-specific confirmation. If historical usage is imported, also profile `used_materials.oldSN_status` and `used_materials.newSN_status`. Preserve the raw value and row count for each field, including nulls, blanks, case and whitespace variants, and obtain an approved mapping or disposition from the legacy Inventory owner. The workspace has the audit and Nexus fixtures. A legacy snapshot with the actual values is still required.
 
+## Warehouse integrity remediation
+
+Deploy `20261212105532_warehouse_swap_provenance` before the new API, and finish replacing older API instances before reopening Warehouse writes. The additive migration introduces nullable `previous_customer_id` and `previous_job_order_id` columns on `stock_movements`. A new swap stores the previous assignment on its zero-quantity pull-out movement. A populated previous customer with a null previous job order records a customer installation without a linked job order.
+
+The migration leaves existing assignment history as recorded. Inventory should identify live usages with a swap pull-out movement missing the replaced serial or previous customer and reconcile them with authoritative source records. Automatic reversal returns 409 for those swaps and leaves the usage and stock intact. Include already reversed swaps with suspected missing installation links in the reconciliation and record the disposition for each serial.
+
+In staging, install a serial, swap it, reverse the swap, then reverse the original installation. Check the intermediate customer and job-order links, the exact movement rows, and the final usable stock. Rehearse a technician declaration with no evidence, then submit one with evidence and verify the downloaded bytes as authorized staff. The API integration tests exercise both upload failure positions, a successful retry, and a commit that succeeds after its acknowledgement is lost. [Implementation plan](../superpowers/plans/2026-12-12-phase-4-warehouse-integrity.md)
+
+Review historical declarations for missing evidence before launch. The previous upload flow did not record how many files were intended. An ambiguous response after a successful commit can leave a complete declaration, so check the declaration list before resubmitting in that case. A storage or database outage during cleanup can leave private orphan objects for operational reconciliation. The legacy replay-token work remains deferred. [Migration plan](MIGRATION-PLAN.md)
+
 ## Before opening Warehouse writes
 
 1. Obtain the Inventory snapshot and profile the actual schema, value lists, and counts. Resolve material types, location and crew mapping, serial exceptions, and all balance discrepancies with the Warehouse owner.
 2. Implement and rehearse the stock import against a disposable or staging copy. Verify opening movements, current records, job-order links, repeat-run behavior, and the treatment of historical documents and tool declarations.
 3. Complete the Phase 1–3 import rehearsal, freeze the legacy writers, take final snapshots, repeat reconciliation, and get sign-off before opening Warehouse writes. Confirm the reverse proxy configuration against login and scanning limits in the cutover environment.
+4. Apply the swap provenance migration and run the integrity rehearsal on the release revision with disposable data and private object storage. Record the revision, job orders, declaration and evidence results, reconciliation exceptions, and Warehouse owner sign-off.

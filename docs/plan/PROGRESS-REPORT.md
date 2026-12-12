@@ -41,9 +41,13 @@ Dispatch can change the crew on an open attempt, and the board offers a retry wh
 
 ### Phase 4 follow-up
 
-The pull-request CI matrix includes a Warehouse Compose rehearsal. It receives serial, reel and bulk stock, verifies private delivery document access, checks crew transfers and rejects an overdraft, then records and reverses job-order usage. The rehearsal reads back restored stock and the reversal movements. [CI workflow](../../.github/workflows/ci.yml)
+**Warehouse integrity update · 12 December 2026.** New modem swaps capture the previous customer and job order, so staff can undo the swap and then undo the original installation. A conflicting swap or recovery cannot commit a second transition on the same installation. Technician declarations publish with all required evidence, and rollback cleanup checks for committed file metadata before deleting bytes. [Implementation plan](../superpowers/plans/2026-12-12-phase-4-warehouse-integrity.md)
 
-The smoke script passed locally with PostgreSQL and an S3 emulator, and all 40 Warehouse and tool declaration API tests passed. The Compose run and Warehouse launch acceptance are pending. [Warehouse cutover checks](WAREHOUSE-CUTOVER.md)
+The pull-request Warehouse Compose rehearsal covers serial, reel and bulk receipts, private delivery documents, crew transfers, overdraft refusal, both reversals in sequence, and authenticated retrieval of mandatory declaration evidence. [CI workflow](../../.github/workflows/ci.yml)
+
+Local verification passed the production build, lint, type checking, 77 unit tests, 197 API integration tests, and 117 Chromium tests. The Warehouse smoke script passed against disposable PostgreSQL and an S3 emulator configured to require signed requests. Docker was unavailable locally, so the containerized Warehouse rehearsal on the release revision remains pending.
+
+Warehouse launch acceptance and reconciliation of older swaps and incomplete declarations are pending. Apply the additive migration before enabling writes on the release revision and capture sign-off in staging. [Warehouse cutover checks](WAREHOUSE-CUTOVER.md)
 
 ### Phase 5 follow-up
 

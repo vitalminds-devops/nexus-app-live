@@ -1,13 +1,18 @@
 import type { INestApplication } from '@nestjs/common';
+import { StorageDisk } from '@nestjs/storage';
+import { buffer } from 'node:stream/consumers';
 import request from 'supertest';
+import { vi } from 'vitest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { bearer, createApp, createSuperAdmin, createTenant, createUser, resetDb } from './helpers.js';
+import { bearer, createApp, createSuperAdmin, createTenant, createUser, deferred, resetDb } from './helpers.js';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489', 'hex');
+const SECOND_PNG = Buffer.concat([PNG, Buffer.from('second evidence')]);
 
 describe('tools and technician declarations (Phase 4, I-F15)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  let disk: StorageDisk;
   let stock: string;
   let tech: string;
   let otherTech: string;
@@ -23,6 +28,7 @@ describe('tools and technician declarations (Phase 4, I-F15)', () => {
   beforeAll(async () => {
     app = await createApp();
     prisma = app.get(PrismaService);
+    disk = app.get(StorageDisk);
   });
   afterAll(() => app.close());
 
@@ -49,6 +55,103 @@ describe('tools and technician declarations (Phase 4, I-F15)', () => {
     const req = http().post('/tool-declarations').set('Authorization', auth).field('category', 'SLI_SLR').field('items', JSON.stringify(items));
     return file ? req.attach('files', file, 'tools.png') : req;
   };
+  const submitEvidence = () => declare(tech, [{ toolId: tool, good: 1 }]).attach('files', SECOND_PNG, 'second.png');
+
+  async function evidenceBytes(declarationId: string, files: { id: string; originalName: string }[]) {
+    expect(files.map((file) => file.originalName).sort((a, b) => a.localeCompare(b))).toEqual(['second.png', 'tools.png']);
+    for (const file of files) {
+      const path = `/tool-declarations/${declarationId}/files/${file.id}`;
+      const download = await http().get(path).set('Authorization', stock).buffer(true).expect(200);
+      expect(download.body).toEqual(file.originalName === 'tools.png' ? PNG : SECOND_PNG);
+      await http().get(path).set('Authorization', techB).expect(404);
+      await http().get(path).set('Authorization', otherTech).expect(404);
+    }
+  }
+
+  it.each([1, 2])('publishes no declaration when evidence upload %i fails and permits an ordinary retry', async (failedUpload) => {
+    const entered = deferred<void>();
+    const release = deferred<void>();
+    const put = disk.put.bind(disk);
+    let writes = 0;
+    const fault = vi.spyOn(disk, 'put').mockImplementation(async (...args) => {
+      const saved = await put(...args);
+      if (++writes === failedUpload) {
+        entered.resolve();
+        await release.promise;
+        throw new Error('Evidence storage acknowledgement failed');
+      }
+      return saved;
+    });
+    const submission = submitEvidence().then((res) => res);
+    let visibleWhileUploading: unknown;
+    try {
+      await Promise.race([entered.promise, submission.then(() => { throw new Error('Upload completed before storage fault'); })]);
+      visibleWhileUploading = (await http().get('/tool-declarations').set('Authorization', stock).expect(200)).body;
+    } finally {
+      release.resolve();
+      await submission;
+      fault.mockRestore();
+    }
+    expect((await submission).status).toBe(500);
+    expect(visibleWhileUploading).toEqual([]);
+    expect(await prisma.toolDeclaration.count()).toBe(0);
+    expect(await prisma.toolDeclarationItem.count()).toBe(0);
+    expect(await prisma.file.count({ where: { ownerType: 'TOOL_DECLARATION' } })).toBe(0);
+    expect((await disk.list({ prefix: `${tenantA}/` })).entries).toEqual([]);
+
+    const { body } = await submitEvidence().expect(201);
+    expect(await prisma.toolDeclaration.count()).toBe(1);
+    expect(await prisma.toolDeclarationItem.count()).toBe(1);
+    const metadata = await prisma.file.findMany({ where: { tenantId: tenantA, ownerId: body.id }, orderBy: { originalName: 'asc' } });
+    expect(metadata.map(({ originalName, sizeBytes }) => [originalName, sizeBytes])).toEqual([
+      ['second.png', SECOND_PNG.length], ['tools.png', PNG.length],
+    ]);
+    await evidenceBytes(body.id, body.files);
+  });
+
+  it('preserves declaration evidence when the commit succeeds after the acknowledgement is lost', async () => {
+    const ready = deferred<number>();
+    const release = deferred<void>();
+    const transact = prisma.$transaction.bind(prisma);
+    let publishing: Promise<unknown> | undefined;
+    const fault = vi.spyOn(prisma, '$transaction').mockImplementationOnce((operation, options) => {
+      publishing = transact(async (tx) => {
+        const result = await operation(tx);
+        const [{ pid }] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+        ready.resolve(pid);
+        await release.promise;
+        return result;
+      }, options);
+      return Promise.race([publishing, ready.promise.then(() => { throw new Error('Declaration commit acknowledgement lost'); })]);
+    });
+    const submission = submitEvidence().then((res) => res);
+    try {
+      const pid = await Promise.race([ready.promise, submission.then(() => { throw new Error('Declaration published outside an explicit transaction'); })]);
+      await vi.waitFor(async () => {
+        const [{ blocked }] = await prisma.$queryRaw<{ blocked: boolean }[]>`
+          SELECT EXISTS (
+            SELECT 1 FROM pg_stat_activity
+            WHERE datname = current_database() AND pid <> pg_backend_pid()
+              AND query LIKE '%pg_advisory_xact_lock%' AND ${pid}::int = ANY(pg_blocking_pids(pid))
+          ) AS blocked`;
+        expect(blocked).toBe(true);
+      }, { timeout: 3_000 });
+      release.resolve();
+      expect((await submission).status).toBe(500);
+      await publishing;
+      const saved = await prisma.toolDeclaration.findFirstOrThrow({ where: { tenantId: tenantA } });
+      const { body } = await http().get(`/tool-declarations/${saved.id}`).set('Authorization', stock).expect(200);
+      await evidenceBytes(saved.id, body.files);
+      const objects = (await disk.list({ prefix: `${tenantA}/` })).entries;
+      const bytes = await Promise.all(objects.map(async ({ key }) => buffer((await disk.get(key)).body)));
+      expect(bytes).toHaveLength(2);
+      expect(bytes).toEqual(expect.arrayContaining([PNG, SECOND_PNG]));
+    } finally {
+      release.resolve();
+      await Promise.allSettled([publishing, submission]);
+      fault.mockRestore();
+    }
+  });
 
   it('keeps tool counts with warehouse staff; technicians read the list', async () => {
     await http().post('/tools').set('Authorization', tech).send({ name: 'X' }).expect(403);

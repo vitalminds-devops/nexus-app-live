@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { captureFailures, resetAndSeed, signIn, warehouseTab } from "./support";
+import { API, PASSWORD, captureFailures, resetAndSeed, signIn, warehouseTab } from "./support";
 
 test.describe.configure({ mode: "serial" });
 captureFailures();
@@ -149,4 +149,45 @@ test("375 px: core columns only, full-width panel with its own Close", async () 
   const sheet = phone.getByRole("dialog", { name: "Usage" });
   await expect(sheet.getByRole("button", { name: "Close" })).toBeVisible();
   expect((await sheet.boundingBox())?.width).toBeCloseTo(375, 0);
+});
+
+test("inventory can undo a swap and then undo the original installation", async ({ request }) => {
+  const login = await request.post(`${API}/auth/login`, { data: { login: "dispatch", password: PASSWORD } });
+  expect(login.ok()).toBeTruthy();
+  const { accessToken } = await login.json();
+  const call = async (method: "GET" | "POST", path: string, data?: object) => {
+    const response = await request.fetch(`${API}${path}`, { method, data, headers: { Authorization: `Bearer ${accessToken}` } });
+    expect(response.ok(), `${method} ${path}`).toBeTruthy();
+    return response.json();
+  };
+  const originalNo = "HWTC5A3C1000";
+  const replacementNo = "HWTC5A3C1002";
+  const [original] = await call("GET", `/serials?serialNo=${originalNo}`);
+  const [replacement] = await call("GET", `/serials?serialNo=${replacementNo}`);
+  const crews = await call("GET", "/crews");
+  const crew = crews.find((crew: { name: string }) => crew.name === "Crew Alpha");
+  const installation = await call("GET", `/job-orders/${original.jobOrderId}`);
+  const swap = await call("POST", "/job-orders", { type: "REPAIR", customerId: original.customerId });
+  await call("POST", `/job-orders/${swap.id}/transitions`, { to: "DISPATCHED", crewId: crew.id });
+  await call("POST", `/job-orders/${swap.id}/transitions`, { to: "RESOLVED", accountNumber: "ACC-DEMO-1001" });
+  await call("POST", `/job-orders/${swap.id}/usage`, {
+    items: [{ materialId: replacement.materialId, serialId: replacement.id, oldSerialId: original.id }],
+  });
+
+  await page.goto("/warehouse/usage?reversed=1");
+  for (const order of [swap, installation]) {
+    const usage = rows(page).filter({ has: page.getByRole("button", { name: order.joNumber, exact: true }) });
+    await usage.getByRole("cell").first().getByRole("button").click();
+    await panel(page).getByRole("button", { name: "Undo usage" }).click();
+    const dialog = page.getByRole("dialog", { name: "Undo usage" });
+    await dialog.getByLabel("Reason").fill(`Correct ${order.joNumber}`);
+    await dialog.getByRole("button", { name: "Undo usage" }).click();
+    await expect(usage.getByRole("cell").last()).toHaveText("Reversed");
+    await page.reload();
+    await expect(usage.getByRole("cell").last()).toHaveText("Reversed");
+  }
+  for (const serialNo of [originalNo, replacementNo]) {
+    const [serial] = await call("GET", `/serials?serialNo=${serialNo}`);
+    expect(serial).toMatchObject({ status: "GOOD", locationId: replacement.locationId, customerId: null, jobOrderId: null });
+  }
 });
