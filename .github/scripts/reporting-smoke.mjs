@@ -20,6 +20,7 @@ const { token: agent, user: salesAgent } = await staff("SALES_AGENT", "agent");
 const { token: dispatch } = await staff("DISPATCH", "dispatch");
 const { token: bc } = await staff("BC_OFFICER", "care");
 const { user: technician } = await staff("TECHNICIAN", "tech");
+const { user: member } = await staff("TECHNICIAN", "member");
 const { token: outsider } = await createStaff(root, "ADMIN", other.id, "phase7-outsider");
 
 const plan = await post(admin, "/plans", { family: "Fiber", name: "Rehearsal Fiber", points: 5 });
@@ -51,7 +52,7 @@ const move = (token, to, body = {}) => json("POST", `${orderPath}/transitions`, 
 await move(support, "FOR_VALIDATION");
 await move(support, "FOR_CONFIRMATION");
 await move(bc, "FOR_DISPATCH", { installationSchedule: new Date(Date.now() + 3_600_000).toISOString() });
-const crew = await post(dispatch, "/crews", { name: "Rehearsal crew", leaderId: technician.id });
+const crew = await post(dispatch, "/crews", { name: "Rehearsal crew", leaderId: technician.id, memberIds: [member.id] });
 const dispatched = await move(dispatch, "DISPATCHED", { crewId: crew.id });
 const [attempt] = await get(dispatch, `${orderPath}/dispatches`);
 const completion = new Date(Math.max(Date.now(), Date.parse(dispatched.dispatchedAt))).toISOString();
