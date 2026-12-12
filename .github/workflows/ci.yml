@@ -34,10 +34,11 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
-      - name: API E2E (including Dispatch and other PostgreSQL concurrency regressions)
+      - name: API E2E (including Sales and Dispatch PostgreSQL concurrency regressions)
         run: pnpm test:e2e
       - run: node --check .github/scripts/compose-smoke.mjs
       - run: node --check .github/scripts/foundation-smoke.mjs
+      - run: node --check .github/scripts/sales-smoke.mjs
       - run: node --check .github/scripts/dispatch-smoke.mjs
       - run: node --check .github/scripts/collections-smoke.mjs
       - run: node --check .github/scripts/warehouse-smoke.mjs
@@ -49,7 +50,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - run: pnpm --filter @nexus/web exec playwright install --with-deps chromium
-      - name: Browser E2E (including Foundation session and access recovery)
+      - name: Browser E2E (including Foundation recovery and Sales prospect retries)
         run: pnpm test:browser
         env:
           JWT_SECRET: e2e-browser-secret-that-is-at-least-32-bytes

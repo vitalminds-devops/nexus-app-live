@@ -22,11 +22,13 @@ export const Roles = (...roles: Role[]) => SetMetadata(ROLES, roles);
  * @Roles() derived from the 0003 matrix for (module, action), plus the tenant's role restrictions.
  * Whether the caller sees all rows or only their own is the service's job (permissionScope).
  */
-export const Permission = (module: Module, action: Action) =>
-  applyDecorators(
-    Roles(...ALL_ROLES.filter((r) => permissionScope(r, module, action))),
-    SetMetadata(PERMISSION, { module, action } satisfies RequiredPermission),
+export const Permission = (module: Module, action: Action, ...also: RequiredPermission[]) => {
+  const required = [{ module, action }, ...also];
+  return applyDecorators(
+    Roles(...ALL_ROLES.filter((role) => required.every((p) => permissionScope(role, p.module, p.action)))),
+    SetMetadata(PERMISSION, required),
   );
+};
 
 /** Reachable while the user still has to change their password (0005 first login). */
 export const AllowPasswordChangePending = () => SetMetadata(ALLOW_PASSWORD_CHANGE_PENDING, true);

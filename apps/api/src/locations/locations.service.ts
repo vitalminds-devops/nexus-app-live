@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 export interface AddressCodes {
@@ -44,9 +45,9 @@ export class LocationsService {
    * Checks that the codes form one chain (barangay in city in province) inside the tenant's service area.
    * A lower level needs the one above it; leaving the lower levels empty is allowed.
    */
-  async resolve(tenantId: string, codes: AddressCodes): Promise<ResolvedAddress> {
+  async resolve(tenantId: string, codes: AddressCodes, db: Prisma.TransactionClient = this.prisma): Promise<ResolvedAddress> {
     const given = LEVELS.filter(([k]) => codes[k]);
-    const rows = await this.prisma.psgcLocation.findMany({ where: { code: { in: given.map(([k]) => codes[k]!) } } });
+    const rows = await db.psgcLocation.findMany({ where: { code: { in: given.map(([k]) => codes[k]!) } } });
     const out: ResolvedAddress = { provinceCode: null, cityCode: null, barangayCode: null, province: null, city: null, barangay: null };
     let parent: string | null = null;
     for (const [i, [key, level]] of LEVELS.entries()) {
@@ -62,7 +63,7 @@ export class LocationsService {
       parent = code;
     }
     if (out.provinceCode) {
-      const { serviceArea } = await this.prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+      const { serviceArea } = await db.tenant.findUniqueOrThrow({ where: { id: tenantId } });
       if (serviceArea.length && !serviceArea.includes(out.provinceCode)) throw new BadRequestException('Province is outside the service area');
     }
     return out;

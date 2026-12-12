@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import type { Prisma } from '../src/generated/prisma/client.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { bearer, createApp, createSuperAdmin, createTenant, createUser, resetDb } from './helpers.js';
+import { bearer, createApp, createSuperAdmin, createTenant, createUser, deferred, resetDb } from './helpers.js';
 
 // Enough of a PNG for magic-byte detection (signature + IHDR chunk header).
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489', 'hex');
@@ -117,7 +119,82 @@ describe('sales pipeline (Phase 2: 0002, 0006, 0011)', () => {
     });
   });
 
+  async function queueWrites(
+    acquire: (tx: Prisma.TransactionClient) => PromiseLike<unknown>,
+    statement: string,
+    ...requests: (() => PromiseLike<request.Response>)[]
+  ) {
+    const locked = deferred<void>();
+    const release = deferred<void>();
+    const lock = prisma.$transaction(async (tx) => {
+      await acquire(tx);
+      locked.resolve();
+      await release.promise;
+    }, { timeout: 10_000 });
+    const pending: Promise<request.Response>[] = [];
+    try {
+      await Promise.race([locked.promise, lock]);
+      for (const send of requests) {
+        pending.push(Promise.resolve(send()));
+        await vi.waitFor(async () => {
+          const [row] = await prisma.$queryRaw<{ waiting: number }[]>`
+            SELECT count(*)::int AS waiting FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE ${statement}
+          `;
+          expect(row.waiting).toBe(pending.length);
+        }, { timeout: 3_000 });
+      }
+    } finally {
+      release.resolve();
+      await Promise.all([lock, ...pending]);
+    }
+    return Promise.all(pending);
+  }
+
   describe('leads and close deal', () => {
+    const queueLeadWrites = (id: string, ...requests: (() => PromiseLike<request.Response>)[]) =>
+      queueWrites((tx) => tx.$queryRaw`SELECT id FROM leads WHERE id = ${id}::uuid FOR UPDATE`, '%leads%', ...requests);
+
+    it.each(['edit first', 'close first'] as const)('keeps persisted attribution consistent with %s', async (order) => {
+      const { plan, source, lead, customer } = await setup();
+      const anotherAgent = await createUser(prisma, { tenantId: tenantA, role: 'SALES_AGENT' });
+      const { id: externalAgentId } = (await post(admin, '/external-agents', { firstName: 'Ari', lastName: 'External' }).expect(201)).body;
+      const edit = () => http().patch(`/leads/${lead.id}`).set('Authorization', support).send({ agentId: anotherAgent.id, externalAgentId });
+      const close = () => post(support, `/leads/${lead.id}/close-deal`, deal(plan.id, source.id));
+      const editFirst = order === 'edit first';
+      const [first, second] = await queueLeadWrites(lead.id, editFirst ? edit : close, editFirst ? close : edit);
+      const [edited, closed] = editFirst ? [first, second] : [second, first];
+      expect(closed.status).toBe(200);
+      const attribution = { agentId: editFirst ? anotherAgent.id : agentId, externalAgentId: editFirst ? externalAgentId : null };
+      expect(await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } })).toMatchObject({
+        ...attribution, jobOrderId: closed.body.jobOrder.id,
+      });
+      expect(await prisma.jobOrder.findMany({
+        where: { customerId: customer.id }, select: { id: true, agentId: true, externalAgentId: true },
+      })).toEqual([{ ...attribution, id: closed.body.jobOrder.id }]);
+      expect(edited.status).toBe(editFirst ? 200 : 409);
+      if (!editFirst) expect(edited.body.message).toMatch(/already a close deal/);
+    });
+
+    it('creates one order and one initial history entry when close is requested twice', async () => {
+      const { plan, source, lead, customer } = await setup();
+      const close = () => post(agent, `/leads/${lead.id}/close-deal`, deal(plan.id, source.id));
+      const [winner, duplicate] = await queueLeadWrites(lead.id, close, close);
+      expect(winner.status).toBe(200);
+      expect(duplicate.status).toBe(409);
+      const id = winner.body.jobOrder.id;
+      expect(await prisma.jobOrder.findMany({ where: { customerId: customer.id }, select: { id: true } })).toEqual([{ id }]);
+      expect(await prisma.jobOrderStatusHistory.count({ where: { jobOrderId: id } })).toBe(1);
+    });
+
+    it('does not give an unassigned lead to the support user who closes it', async () => {
+      const { plan, source, customer } = await setup();
+      const lead = (await post(admin, '/leads', { customerId: customer.id, status: 'OPPORTUNITY' }).expect(201)).body;
+      expect(lead.agentId).toBeNull();
+      const closed = await post(support, `/leads/${lead.id}/close-deal`, deal(plan.id, source.id)).expect(200);
+      expect(await prisma.jobOrder.findUniqueOrThrow({ where: { id: closed.body.jobOrder.id } })).toMatchObject({ agentId: null });
+    });
+
     it('an agent sees only their own leads', async () => {
       const { lead } = await setup();
       expect((await http().get('/leads').set('Authorization', agent).expect(200)).body.map((l: { id: string }) => l.id)).toEqual([lead.id]);
@@ -156,6 +233,80 @@ describe('sales pipeline (Phase 2: 0002, 0006, 0011)', () => {
       await post(agent, `/leads/${lead.id}/close-deal`, deal(planB.id, sourceA.id)).expect(400);
       const planA = (await http().get('/plans').set('Authorization', agent)).body[0];
       await post(agent, `/leads/${lead.id}/close-deal`, deal(planA.id, sourceB.id)).expect(400);
+    });
+  });
+
+  describe('quick-add prospect and lead', () => {
+    const prospect = () => ({
+      submissionId: randomUUID(),
+      customer: { firstName: 'Rae', lastName: 'Retry' },
+      lead: { status: 'OPPORTUNITY' },
+    });
+
+    it('rolls back the customer when the lead fails and saves one pair on retry', async () => {
+      const body = prospect();
+      await post(agent, '/leads/prospect', { ...body, lead: { ...body.lead, externalAgentId: randomUUID() } }).expect(400);
+      expect(await prisma.customer.count()).toBe(0);
+      expect(await prisma.lead.count()).toBe(0);
+
+      const saved = await post(agent, '/leads/prospect', body).expect(201);
+      const replay = await post(agent, '/leads/prospect', body).expect(201);
+      expect(replay.body.id).toBe(saved.body.id);
+      expect(await prisma.customer.findMany()).toEqual([
+        expect.objectContaining({ id: saved.body.customerId, tenantId: tenantA, status: 'PROSPECT' }),
+      ]);
+      expect(await prisma.lead.findMany()).toEqual([
+        expect.objectContaining({ id: saved.body.id, customerId: saved.body.customerId, agentId }),
+      ]);
+    });
+
+    it('replays concurrent submissions within the creator and tenant scope', async () => {
+      const body = prospect();
+      const save = () => post(agent, '/leads/prospect', body);
+      const [first, second] = await queueWrites((tx) => tx.$executeRaw`LOCK TABLE customers IN SHARE MODE`, 'INSERT INTO %customers%', save, save);
+      expect(first.status).toBe(201);
+      expect(second.status).toBe(201);
+      expect(second.body.id).toBe(first.body.id);
+      expect(await prisma.customer.count({ where: { tenantId: tenantA } })).toBe(1);
+      expect(await prisma.lead.count({ where: { tenantId: tenantA } })).toBe(1);
+      const another = await post(otherAgent, '/leads/prospect', body).expect(201);
+      expect(another.body.id).not.toBe(first.body.id);
+      const otherTenant = await post(adminB, '/leads/prospect', { ...body, customer: { ...body.customer, tenantId: tenantA } }).expect(201);
+      expect(otherTenant.body).toMatchObject({ tenantId: tenantBId });
+      expect(otherTenant.body.customerId).not.toBe(first.body.customerId);
+      const rootSave = (tenantId: string) => post(root, '/leads/prospect', { ...body, customer: { ...body.customer, tenantId } }).expect(201);
+      const rootA = await rootSave(tenantA);
+      const rootB = await rootSave(tenantBId);
+      expect(rootB.body).toMatchObject({ tenantId: tenantBId });
+      expect(rootB.body.id).not.toBe(rootA.body.id);
+    });
+
+    it('replays a concurrent save even when the customer also has a unique account number', async () => {
+      const body = prospect();
+      const save = () => post(agent, '/leads/prospect', { ...body, customer: { ...body.customer, accountNumber: 'RETRY-01' } });
+      const [first, second] = await queueWrites((tx) => tx.$executeRaw`LOCK TABLE customers IN SHARE MODE`, 'INSERT INTO %customers%', save, save);
+      expect(first.status).toBe(201);
+      expect(second.status).toBe(201);
+      expect(second.body.id).toBe(first.body.id);
+      expect(await prisma.customer.count()).toBe(1);
+      expect(await prisma.lead.count()).toBe(1);
+      await post(agent, '/leads/prospect', { ...prospect(), customer: { ...body.customer, accountNumber: 'RETRY-01' } }).expect(409);
+      expect(await prisma.customer.count()).toBe(1);
+    });
+
+    it.each(['lead status', 'customer first name'] as const)('rejects a missing %s', async (field) => {
+      const body = prospect();
+      const incomplete = field === 'lead status'
+        ? { ...body, lead: {} }
+        : { ...body, customer: { lastName: body.customer.lastName } };
+      await post(agent, '/leads/prospect', incomplete).expect(400);
+      expect(await prisma.customer.count()).toBe(0);
+    });
+
+    it.each(['SALES', 'JOB_ORDERS'] as const)('honors tenant restrictions on %s', async (module) => {
+      await http().put('/role-restrictions').set('Authorization', admin).send({ role: 'SALES_AGENT', module, restricted: true }).expect(200);
+      await post(agent, '/leads/prospect', prospect()).expect(403);
+      expect(await prisma.customer.count()).toBe(0);
     });
   });
 

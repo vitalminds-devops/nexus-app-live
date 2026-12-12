@@ -4,11 +4,9 @@ import { IsDateString, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Match
 import { OmitOnly } from '../common/validation.js';
 import { PSGC_CODE } from '../locations/locations.dto.js';
 
-export class UpdateCustomerDto {
+class CustomerFieldsDto {
   @OmitOnly() @IsIn(CUSTOMER_STATUSES) status?: CustomerStatus;
-  @OmitOnly() @IsString() @MinLength(1) @MaxLength(100) firstName?: string;
   @IsOptional() @IsString() @MaxLength(100) middleName?: string | null;
-  @OmitOnly() @IsString() @MinLength(1) @MaxLength(100) lastName?: string;
   @IsOptional() @IsDateString({ strict: true }) birthday?: string | null;
   @IsOptional() @IsEmail() @MaxLength(254) email?: string | null;
   @IsOptional() @IsString() @MaxLength(30) mobileNumber?: string | null;
@@ -28,9 +26,14 @@ export class UpdateCustomerDto {
   @IsOptional() @IsUUID() assignedToId?: string | null;
 }
 
-export class CreateCustomerDto extends UpdateCustomerDto {
-  @IsString() @MinLength(1) @MaxLength(100) declare firstName: string;
-  @IsString() @MinLength(1) @MaxLength(100) declare lastName: string;
+export class UpdateCustomerDto extends CustomerFieldsDto {
+  @OmitOnly() @IsString() @MinLength(1) @MaxLength(100) firstName?: string;
+  @OmitOnly() @IsString() @MinLength(1) @MaxLength(100) lastName?: string;
+}
+
+export class CreateCustomerDto extends CustomerFieldsDto {
+  @IsString() @MinLength(1) @MaxLength(100) firstName!: string;
+  @IsString() @MinLength(1) @MaxLength(100) lastName!: string;
   // SUPER_ADMIN only (0004).
   @IsOptional() @IsUUID() tenantId?: string;
 }

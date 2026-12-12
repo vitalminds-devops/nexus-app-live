@@ -18,13 +18,13 @@ export class CustomersService {
     private readonly locations: LocationsService,
   ) {}
 
-  async create(user: AuthUser, dto: CreateCustomerDto) {
+  async create(user: AuthUser, dto: CreateCustomerDto, db: Prisma.TransactionClient = this.prisma) {
     const { tenantId: requested, ...fields } = dto;
     const tenantId = tenantForCreate(user, requested);
-    await this.checkAssignee(tenantId, fields.assignedToId);
-    const address = await this.address(tenantId, fields);
+    await this.checkAssignee(tenantId, fields.assignedToId, db);
+    const address = await this.address(tenantId, fields, db);
     try {
-      return await this.prisma.customer.create({
+      return await db.customer.create({
         data: {
           ...fields,
           ...address,
@@ -93,13 +93,13 @@ export class CustomersService {
   }
 
   /** Any PSGC code sent replaces the whole province/city/barangay; none sent leaves it as stored. */
-  private async address(tenantId: string, { provinceCode, cityCode, barangayCode }: AddressCodes) {
+  private async address(tenantId: string, { provinceCode, cityCode, barangayCode }: AddressCodes, db: Prisma.TransactionClient = this.prisma) {
     if (provinceCode === undefined && cityCode === undefined && barangayCode === undefined) return {};
-    return this.locations.resolve(tenantId, { provinceCode, cityCode, barangayCode });
+    return this.locations.resolve(tenantId, { provinceCode, cityCode, barangayCode }, db);
   }
 
-  private async checkAssignee(tenantId: string, id: string | null | undefined) {
-    if (id && !(await this.prisma.user.findFirst({ where: { id, tenantId, isActive: true, deletedAt: null } }))) {
+  private async checkAssignee(tenantId: string, id: string | null | undefined, db: Prisma.TransactionClient = this.prisma) {
+    if (id && !(await db.user.findFirst({ where: { id, tenantId, isActive: true, deletedAt: null } }))) {
       throw new BadRequestException('Unknown user for assignedToId');
     }
   }

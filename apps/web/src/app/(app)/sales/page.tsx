@@ -4,7 +4,7 @@ import { JOB_ORDER_STATUS_LABEL, JOB_ORDER_STATUS_TONE, LEAD_STATUS_LABEL, LEAD_
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ChevronRight, FileText, Handshake, MoreHorizontal, Pencil, Plus, Search, Users } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Fragment, Suspense, useDeferredValue, useState, type FormEvent } from "react";
+import { Fragment, Suspense, useDeferredValue, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AddressFields } from "@/components/address-fields";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
@@ -299,6 +299,8 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [customer, setCustomer] = useState<Pick<Customer, "id" | "tenantId" | "firstName" | "lastName"> | null>(null);
   const [newProspect, setNewProspect] = useState(false);
+  const submissionId = useRef<string>(null);
+  const saving = useRef(false);
   const [search, setSearch] = useState("");
   const [existingIspId, setExistingIspId] = useState(lead?.existingIspId ?? "");
   const [externalAgentId, setExternalAgentId] = useState(lead?.externalAgentId ?? "");
@@ -335,6 +337,11 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
     setCustomer(next);
   }
 
+  function refreshSavedRecords() {
+    void qc.invalidateQueries({ queryKey: ["leads"] });
+    void qc.invalidateQueries({ queryKey: ["customers"] });
+  }
+
   const save = useMutation({
     mutationFn: async (form: FormData) => {
       const opt = (k: string) => String(form.get(k) ?? "").trim() || (lead ? null : undefined);
@@ -346,38 +353,48 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
         agentId: pickAgent ? String(form.get("agentId") ?? "") || undefined : undefined,
       };
       if (lead) return api<Lead>("PATCH", `/leads/${lead.id}`, fields);
-      let customerId = customer?.id;
-      if (!customerId) {
-        const created = await api<Customer>("POST", "/customers", {
+      if (customer) return api<Lead>("POST", "/leads", { ...fields, customerId: customer.id });
+      submissionId.current ??= crypto.randomUUID();
+      return api<Lead>("POST", "/leads/prospect", {
+        submissionId: submissionId.current,
+        lead: fields,
+        customer: {
           firstName: String(form.get("firstName")).trim(),
           lastName: String(form.get("lastName")).trim(),
           ...Object.fromEntries(
             ["mobileNumber", "birthday", "provinceCode", "cityCode", "barangayCode", "street"].map((k) => [k, String(form.get(k) ?? "").trim() || undefined]),
           ),
           tenantId: tenantId ?? undefined,
-        });
-        customerId = created.id;
-      }
-      return api<Lead>("POST", "/leads", { ...fields, customerId });
+        },
+      });
     },
     onSuccess: () => {
       toast.success(lead ? "Lead updated" : "Lead created");
-      void qc.invalidateQueries({ queryKey: ["leads"] });
-      void qc.invalidateQueries({ queryKey: ["customers"] });
+      refreshSavedRecords();
       onClose();
     },
-    onError: (e) => setError(e instanceof ApiError ? e.message : "Could not save the lead"),
+    onError: (e) => {
+      if (newProspect && (!(e instanceof ApiError) || e.status >= 500)) {
+        refreshSavedRecords();
+        setError("Could not save the lead. Retry to recover an earlier save.");
+        return;
+      }
+      setError(e instanceof ApiError ? e.message : "Could not save the lead");
+    },
+    onSettled: () => { saving.current = false; },
   });
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (saving.current) return;
     setError(null);
     if (!lead && !customer && !newProspect) return setError("Pick a customer or add a new prospect.");
+    saving.current = true;
     save.mutate(new FormData(e.currentTarget));
   }
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && !saving.current && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{lead ? "Edit lead" : "New lead"}</DialogTitle>
@@ -482,7 +499,7 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
           </Field>
         </form>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" disabled={save.isPending} onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" form="lead-form" disabled={save.isPending}>

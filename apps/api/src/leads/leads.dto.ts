@@ -1,11 +1,11 @@
 import { LEAD_STATUSES, type LeadStatus } from '@nexus/shared';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsDate, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsDate, IsDefined, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Matches, MaxLength, Min, ValidateNested } from 'class-validator';
 import { OmitOnly } from '../common/validation.js';
+import { CreateCustomerDto } from '../customers/customers.dto.js';
 import { PSGC_CODE } from '../locations/locations.dto.js';
 
-export class UpdateLeadDto {
-  @OmitOnly() @IsIn(LEAD_STATUSES) status?: LeadStatus;
+class LeadFieldsDto {
   // Sales owner. Forced to the caller for SALES_AGENT.
   @IsOptional() @IsUUID() agentId?: string;
   @IsOptional() @IsUUID() externalAgentId?: string | null;
@@ -13,9 +13,22 @@ export class UpdateLeadDto {
   @IsOptional() @IsString() @MaxLength(2000) remarks?: string | null;
 }
 
-export class CreateLeadDto extends UpdateLeadDto {
+export class UpdateLeadDto extends LeadFieldsDto {
+  @OmitOnly() @IsIn(LEAD_STATUSES) status?: LeadStatus;
+}
+
+export class NewLeadFieldsDto extends LeadFieldsDto {
+  @IsIn(LEAD_STATUSES) status!: LeadStatus;
+}
+
+export class CreateLeadDto extends NewLeadFieldsDto {
   @IsUUID() customerId!: string;
-  @IsIn(LEAD_STATUSES) declare status: LeadStatus;
+}
+
+export class CreateProspectLeadDto {
+  @IsUUID('4') submissionId!: string;
+  @IsDefined() @IsObject() @ValidateNested() @Type(() => CreateCustomerDto) customer!: CreateCustomerDto;
+  @IsDefined() @IsObject() @ValidateNested() @Type(() => NewLeadFieldsDto) lead!: NewLeadFieldsDto;
 }
 
 /** The job order fields a close deal adds to the lead (0002: (new) → FOR_VERIFICATION). */
