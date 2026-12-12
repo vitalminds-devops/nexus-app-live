@@ -23,7 +23,15 @@ interface PgClient {
 }
 
 /** Empties the test database (same tables as apps/api/test/helpers.ts resetDb) and loads the warehouse demo seed. */
-export async function resetAndSeed(): Promise<void> {
+export function resetAndSeed(): Promise<void> {
+  return seed(false);
+}
+
+export function resetAndSeedDispatch(): Promise<void> {
+  return seed(true);
+}
+
+async function seed(dispatch: boolean): Promise<void> {
   const url = testDatabaseUrl();
   // pg lives in the API's dependencies, resolved the way the seed script does.
   const apiRequire = createRequire(path.join(API_DIR, "package.json"));
@@ -41,12 +49,12 @@ export async function resetAndSeed(): Promise<void> {
   // Throws on a non-zero exit; the seed's output goes to the test log.
   execFileSync(process.execPath, [path.join(API_DIR, "scripts/seed-warehouse-demo.mjs")], {
     cwd: REPO,
-    env: { ...process.env, API_URL: API, TEST_DATABASE_URL: url },
+    env: { ...process.env, API_URL: API, TEST_DATABASE_URL: url, SEED_DISPATCH_FIXTURE: dispatch ? "1" : "0" },
     stdio: "inherit",
   });
 }
 
-export type Username = "inventory" | "viewer" | "dispatch" | "admin" | "root" | "sales" | "sales-support" | "tech" | "care";
+export type Username = "inventory" | "viewer" | "dispatch" | "admin" | "root" | "sales" | "sales-support" | "tech" | "tech-member" | "tech-next" | "tech-next-member" | "tech-driver" | "care";
 
 function fillPassword(field: Locator, password: string) {
   // These form fields are uncontrolled. Avoid Playwright's fill action log for temporary credentials.

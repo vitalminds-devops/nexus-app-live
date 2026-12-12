@@ -33,6 +33,12 @@ Phase 1 adds browser regressions for sign-in, staff account management, tenant c
 
 Sales staff can assign an external agent on the lead and choose an alternate service address at close. The browser regression follows one job order through KYC, Verification, OMD validation, CX confirmation, and activation, then reloads the customer to verify the account number and saved terms. Pull requests run a Phase 2 Sales Compose rehearsal with a clean synthetic tenant and private MinIO storage. The implementation plan also tracks staff acceptance with the launch configuration. [Phase 2 Sales plan](../superpowers/plans/2026-12-12-phase-2-sales.md)
 
+### Phase 3 follow-up
+
+Dispatch can change the crew on an open attempt, and the board offers a retry when its read fails. Browser coverage follows the crew handoff through Today, checks the saved board grouping and order, and records a field outcome through the job-order dialog. Pull requests run a Phase 3 Dispatch and Field Compose rehearsal with a clean synthetic tenant and private MinIO storage. [Phase 3 Dispatch and Field plan](../superpowers/plans/2026-12-12-phase-3-dispatch-and-field.md)
+
+**Launch acceptance is pending.** On staging, use the launch timezone, service area, role restrictions, crew configuration, and private storage. Dispatch and technician staff should rehearse assignment and handoff, board order and grouping after reload, evidence upload, signed SAR and authorized PDF download, and resolution with persisted history. Record the date, revision, tenant configuration, test job number, staff sign-off, and any blockers.
+
 ## What happens next
 
 | Order | Work | What to verify before moving on |

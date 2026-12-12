@@ -8,7 +8,7 @@ import type { JobOrder, JobOrderStatus, Prisma } from '../generated/prisma/clien
 import { LocationsService } from '../locations/locations.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { closeDispatch, recordDispatch, resolveCrew, type CrewInput } from './dispatches.js';
-import type { CreateJobOrderDto, CrewDto, HoldDto, ListJobOrdersQuery, TransitionDto } from './job-orders.dto.js';
+import type { CreateJobOrderDto, HoldDto, ListJobOrdersQuery, TransitionDto, UpdateJobOrderDispatchDto } from './job-orders.dto.js';
 import { businessDay, nextNumber } from './numbers.js';
 import { allowedTargets, findTransition, TransitionError, type TransitionInput } from './transitions.js';
 
@@ -197,14 +197,36 @@ export class JobOrdersService {
   }
 
   /** Changes the crew or the day of a JO that is already DISPATCHED (e.g. dispatched for a future day). */
-  async updateDispatch(user: AuthUser, id: string, input: CrewDto) {
+  async updateDispatch(user: AuthUser, id: string, input: UpdateJobOrderDispatchDto) {
     const jo = await this.get(user, id);
     if (jo.status !== 'DISPATCHED') throw new ConflictException('Only a dispatched job order has a crew to change');
     const dispatch = await this.planDispatch(jo.tenantId, { ...input, dispatchedAt: input.dispatchedAt ?? jo.dispatchedAt ?? undefined }, new Date());
     if (dispatch.at < jo.joAt) throw new BadRequestException('dispatchedAt cannot be earlier than the job order');
     return this.prisma.$transaction(async (tx) => {
-      const { count } = await tx.jobOrder.updateMany({ where: { id, status: 'DISPATCHED' }, data: { dispatchedAt: dispatch.at, updatedById: user.id } });
+      const { count } = await tx.jobOrder.updateMany({
+        where: { id, status: 'DISPATCHED' },
+        data: { dispatchedAt: input.dispatchedAt ? dispatch.at : undefined, updatedById: user.id },
+      });
       if (count === 0) throw new ConflictException('The job order changed meanwhile; reload and retry');
+      const open = await tx.jobOrderDispatch.findFirst({
+        where: { jobOrderId: id, statusAtEnd: null },
+        select: { id: true, dispatchedAt: true, dispatchDate: true, remarks: true, remarkClassifications: { select: { classificationId: true } } },
+      });
+      if (input.expectedDispatchId && input.expectedDispatchId !== open?.id) {
+        throw new ConflictException('The dispatch attempt changed meanwhile; reload and retry');
+      }
+      if (open) {
+        if (!input.dispatchedAt) {
+          dispatch.at = open.dispatchedAt;
+          dispatch.day = open.dispatchDate.toISOString().slice(0, 10);
+        }
+        if (input.remarks === undefined) dispatch.crew.remarks = open.remarks;
+        if (input.remarkClassificationIds === undefined) {
+          dispatch.crew.remarkClassificationIds = open.remarkClassifications.map(({ classificationId }) => classificationId);
+        }
+      } else if (!input.dispatchedAt) {
+        await tx.jobOrder.update({ where: { id }, data: { dispatchedAt: dispatch.at } });
+      }
       return recordDispatch(tx, jo, dispatch.at, dispatch.day, dispatch.crew, user.id);
     });
   }

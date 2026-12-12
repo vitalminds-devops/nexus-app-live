@@ -70,6 +70,62 @@ describe('dispatch and field (Phase 3)', () => {
   });
 
   describe('dispatching', () => {
+    it('keeps the recorded board day after the tenant timezone changes', async () => {
+      const jo = await newJo();
+      const crewId = await crew();
+      const dispatchedAt = new Date(Date.now() + 2 * DAY);
+      dispatchedAt.setUTCHours(20, 0, 0, 0);
+      await move(jo, { to: 'DISPATCHED', crewId, dispatchedAt }).expect(200);
+      const { tenantId } = await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo } });
+      await prisma.tenant.update({ where: { id: tenantId }, data: { timezone: 'UTC' } });
+      const updated = (await put(dispatcher, `/job-orders/${jo}/dispatch`, { crewId }).expect(200)).body;
+      expect(updated.dispatchedAt).toBe(dispatchedAt.toISOString());
+      expect(updated.dispatchDate.slice(0, 10)).toBe(manilaDay(dispatchedAt));
+    });
+
+    it('hands off the open attempt without losing its board or remark data', async () => {
+      const jo = await newJo('VISIT');
+      const { tenantId } = await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo } });
+      const [nextLeader, nextMember, driver] = await Promise.all(
+        Array.from({ length: 3 }, () => createUser(prisma, { tenantId, role: 'TECHNICIAN' })),
+      );
+      const nextCrew = (await post(dispatcher, '/crews', {
+        name: 'Replacement crew', leaderId: nextLeader.id, memberIds: [nextMember.id], driverId: driver.id,
+      }).expect(201)).body.id;
+      const classification = (await post(admin, '/remark-classifications', { name: 'Keep this classification' }).expect(201)).body.id;
+      await move(jo, { to: 'DISPATCHED', crewId: await crew(), remarks: 'Use side gate', remarkClassificationIds: [classification] }).expect(200);
+      const attempts = async () => (await http().get(`/job-orders/${jo}/dispatches`).set('Authorization', dispatcher).expect(200)).body;
+      const [initial] = await attempts();
+      await http().patch(`/dispatches/${initial.id}`).set('Authorization', dispatcher).send({ municipalityGroup: 'Calapan' }).expect(200);
+      const date = initial.dispatchDate.slice(0, 10);
+      await put(dispatcher, '/dispatches/sequence', { date, dispatchIds: [initial.id] }).expect(200);
+      await http().patch(`/remark-classifications/${classification}`).set('Authorization', admin).send({ isActive: false }).expect(200);
+
+      const change = () => put(dispatcher, `/job-orders/${jo}/dispatch`, { crewId: nextCrew });
+      await change().expect(200);
+      expect(await attempts()).toEqual([expect.objectContaining({
+        id: initial.id, dispatchedAt: initial.dispatchedAt, dispatchDate: initial.dispatchDate,
+        municipalityGroup: 'Calapan', sequence: 1, remarks: 'Use side gate', statusAtEnd: null,
+        crewId: nextCrew, leaderId: nextLeader.id, driverId: driver.id, members: [expect.objectContaining({ userId: nextMember.id })],
+        remarkClassifications: [expect.objectContaining({ classification: expect.objectContaining({ id: classification }) })],
+      })]);
+      for (const [auth, visible] of [
+        [leader.auth, false], [member.auth, false], [await bearer(app, driver), false],
+        [await bearer(app, nextLeader), true], [await bearer(app, nextMember), true],
+      ] as const) {
+        const today = (await http().get('/technician/today').set('Authorization', auth).expect(200)).body;
+        expect(today.map((row: { jobOrderId: string }) => row.jobOrderId)).toEqual(visible ? [jo] : []);
+      }
+
+      await put(dispatcher, `/job-orders/${jo}/dispatch`, { crewId: nextCrew, remarks: null, remarkClassificationIds: [] }).expect(200);
+      expect((await attempts())[0]).toMatchObject({ remarks: null, remarkClassifications: [] });
+      await move(jo, { to: 'RESOLVED', accountNumber: 'ACC-HANDOFF' }).expect(200);
+      const closed = await attempts();
+      expect(closed).toEqual([expect.objectContaining({ id: initial.id, statusAtEnd: 'RESOLVED' })]);
+      await change().expect(409);
+      expect(await attempts()).toEqual(closed);
+    });
+
     it('needs a crew for today, not for a future day, and keeps one row per attempt', async () => {
       const jo = await newJo();
       const res = await move(jo, { to: 'DISPATCHED' }).expect(400);
@@ -83,6 +139,7 @@ describe('dispatch and field (Phase 3)', () => {
       let rows = (await http().get(`/job-orders/${jo}/dispatches`).set('Authorization', dispatcher).expect(200)).body;
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({ crewId, leaderId: leader.id, statusAtEnd: null, members: [{ userId: member.id }] });
+      const firstAttemptId = rows[0].id;
 
       // Field result closes the attempt; a new dispatch opens a second row, the first is kept.
       const completedAt = new Date(Date.now() + 3 * DAY).toISOString();
@@ -91,6 +148,8 @@ describe('dispatch and field (Phase 3)', () => {
       await move(jo, { to: 'DISPATCHED', crewId }).expect(200);
       rows = (await http().get(`/job-orders/${jo}/dispatches`).set('Authorization', dispatcher).expect(200)).body;
       expect(rows.map((r: { statusAtEnd: string | null }) => r.statusAtEnd)).toEqual(['PENDING', null]);
+      await put(dispatcher, `/job-orders/${jo}/dispatch`, { crewId, expectedDispatchId: firstAttemptId, remarks: 'Stale edit' }).expect(409);
+      expect((await http().get(`/job-orders/${jo}/dispatches`).set('Authorization', dispatcher).expect(200)).body).toEqual(rows);
     });
 
     it('rejects crews of another tenant and unknown classifications', async () => {

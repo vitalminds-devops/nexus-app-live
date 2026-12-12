@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError } from "@/components/warehouse/list-parts";
 import { api, ApiError } from "@/lib/api";
 import { dateTime, fullName } from "@/lib/format";
 import { can } from "@/lib/nav";
@@ -53,7 +54,7 @@ export function DispatchBoard() {
   });
 
   // The API returns board order (group, then sequence); groups keep that order.
-  const rows = board.data ?? [];
+  const rows = board.isError ? [] : board.data ?? [];
   const groups = [...new Set(rows.map((r) => r.municipalityGroup ?? UNGROUPED))];
   const move = (row: DispatchRow, by: -1 | 1) => {
     const ids = rows.map((r) => r.id);
@@ -82,12 +83,15 @@ export function DispatchBoard() {
           </Button>
         )}
         <span className="ml-auto text-sm text-muted-foreground tabular-nums">
-          {board.data ? `${rows.length} ${rows.length === 1 ? "dispatch" : "dispatches"}` : ""}
+          {board.data && !board.isError ? `${rows.length} ${rows.length === 1 ? "dispatch" : "dispatches"}` : ""}
         </span>
       </div>
 
       {board.isPending && <Skeleton className="h-48 w-full" />}
-      {board.data && rows.length === 0 && (
+      {board.isError && (
+        <LoadError error={board.error?.message ? board.error : new Error("Could not load the dispatch board.")} onRetry={() => void board.refetch()} />
+      )}
+      {board.data && !board.isError && rows.length === 0 && (
         <Card className="py-16 text-center text-muted-foreground">
           <p>No dispatches on this day.</p>
           <p className="mt-1 text-sm">Job orders appear here once they are dispatched to a crew for the day.</p>

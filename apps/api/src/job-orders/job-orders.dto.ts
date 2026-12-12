@@ -40,8 +40,12 @@ export class CrewDto {
   @IsOptional() @IsUUID() driverId?: string | null;
   @IsOptional() @IsUUID(undefined, { each: true }) @ArrayMaxSize(50) memberIds?: string[];
   @IsOptional() @IsUUID(undefined, { each: true }) @ArrayMaxSize(50) remarkClassificationIds?: string[];
-  @IsOptional() @IsString() @MaxLength(2000) remarks?: string;
+  @IsOptional() @IsString() @MaxLength(2000) remarks?: string | null;
   @IsOptional() @Type(() => Date) @IsDate() dispatchedAt?: Date;
+}
+
+export class UpdateJobOrderDispatchDto extends CrewDto {
+  @IsOptional() @IsUUID() expectedDispatchId?: string;
 }
 
 export class TransitionDto extends CrewDto {

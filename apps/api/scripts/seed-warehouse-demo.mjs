@@ -14,6 +14,7 @@ const pg = createRequire(require.resolve('@prisma/adapter-pg'))('pg');
 
 const DB = process.env.TEST_DATABASE_URL;
 const API = process.env.API_URL ?? 'http://localhost:3100';
+const dispatchFixture = process.env.SEED_DISPATCH_FIXTURE === '1';
 const PASSWORD = 'Correct-horse-9';
 if (!DB) throw new Error('TEST_DATABASE_URL is required (source apps/api/.env)');
 if (!/nexus_test/.test(DB)) throw new Error(`Refusing to seed ${DB}: expected the nexus_test database`);
@@ -55,6 +56,13 @@ const people = [
   ['SALES_SUPPORT', 'sales-support', 'Sofia', 'Reyes'],
 ];
 const ids = {};
+if (dispatchFixture) {
+  people.push(
+    ['TECHNICIAN', 'tech-next', 'Nico', 'Reyes'],
+    ['TECHNICIAN', 'tech-next-member', 'Mia', 'Lopez'],
+    ['TECHNICIAN', 'tech-driver', 'Rene', 'Santos'],
+  );
+}
 for (const [role, username, firstName, lastName] of people) {
   ids[username] = await upsertUser({ tenantId, role, email: `${username}@demo.test`, username, firstName, lastName, createdBy: rootId });
 }
@@ -154,6 +162,18 @@ if ((await call('GET', '/usages?includeReversed=true', undefined, t)).length) {
   // For the technician's Today screen: still open, so it's on the to-do list with the Call button.
   const visit = await call('POST', '/job-orders', { type: 'VISIT', customerId: jos[1].jo.customerId, dispatchRemarks: 'Slow connection in the evenings' }, dispatch);
   await call('POST', `/job-orders/${visit.id}/transitions`, { to: 'DISPATCHED', crewId: crew.id }, dispatch);
+  if (dispatchFixture) {
+    await call('POST', '/crews', { name: 'Crew Bravo', leaderId: ids['tech-next'], memberIds: [ids['tech-next-member']], driverId: ids['tech-driver'] }, dispatch);
+    const order = await call('POST', '/job-orders', { type: 'VISIT', customerId: jos[1].jo.customerId, dispatchRemarks: 'Crew handoff fixture' }, dispatch);
+    // The dispatch form records whole minutes. Let the test use today even just after midnight.
+    const fixtureDb = new pg.Client({ connectionString: DB });
+    await fixtureDb.connect();
+    try {
+      await fixtureDb.query("UPDATE job_orders SET jo_at = date_trunc('minute', jo_at) WHERE id = $1", [order.id]);
+    } finally {
+      await fixtureDb.end();
+    }
+  }
   // For the technician's Tools screen.
   await call('POST', '/tools', { name: 'Fiber cleaver' }, t);
   // For instant installs on New job order: a plan without KYC and a sales source.

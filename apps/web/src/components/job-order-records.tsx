@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, PackageCheck, PhoneCall, Trash2, Upload } from "lucide-react";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
+import { ChangeDispatchCrewDialog } from "@/components/change-dispatch-crew-dialog";
 import { Field, selectClass } from "@/components/customer-form";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -43,7 +44,10 @@ function Loaded<T>({ query, empty, children }: { query: { data?: T[]; isError: b
 
 /** Every dispatch attempt, newest first: day, crew snapshot, how it ended and the remarks. */
 export function DispatchAttempts({ jo }: { jo: JobOrderDetail }) {
-  const tz = useMe().tenant?.timezone;
+  const me = useMe();
+  const tz = me.tenant?.timezone;
+  const [editing, setEditing] = useState<string | null>(null);
+  const canChangeCrew = jo.status === "DISPATCHED" && can(me, "DISPATCH", "U");
   const dispatches = useQuery({ queryKey: ["job-order", jo.id, "dispatches"], queryFn: () => api<DispatchAttempt[]>("GET", `/job-orders/${jo.id}/dispatches`) });
 
   return (
@@ -82,6 +86,10 @@ export function DispatchAttempts({ jo }: { jo: JobOrderDetail }) {
                   </ul>
                 )}
                 {d.remarks && <p className="mt-2 rounded-md bg-muted px-3 py-2">{d.remarks}</p>}
+                {canChangeCrew && !d.statusAtEnd && (
+                  <Button variant="outline" size="sm" className="mt-3" onClick={() => setEditing(d.id)}>Change crew</Button>
+                )}
+                {editing === d.id && <ChangeDispatchCrewDialog jobOrderId={jo.id} tenantId={jo.tenantId} attempt={d} onClose={() => setEditing(null)} />}
               </li>
             );
           })}

@@ -68,6 +68,8 @@ jobs:
             phase: foundation
           - name: Phase 2 Sales Compose rehearsal
             phase: sales
+          - name: Phase 3 Dispatch and Field Compose rehearsal
+            phase: dispatch
     env:
       COMPOSE_PROJECT_NAME: nexus-${{ matrix.phase }}-ci
       REHEARSAL_PHASE: ${{ matrix.phase }}
