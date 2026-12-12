@@ -396,6 +396,32 @@ describe('dashboards, reports, targets (Phase 7)', () => {
       }
     }, 20_000);
 
+    it('reclaims an abandoned report while leaving a fresh claim running', async () => {
+      const worker = app.get(ReportsWorker);
+      worker.onModuleDestroy();
+      try {
+        const abandoned = await queue(admin, 'sales');
+        const active = await queue(admin, 'sales');
+        const expiredAt = new Date(Date.now() - 20 * 60_000);
+        const activeAt = new Date();
+        await prisma.reportJob.update({ where: { id: abandoned }, data: { status: 'RUNNING', startedAt: expiredAt } });
+        await prisma.reportJob.update({ where: { id: active }, data: { status: 'RUNNING', startedAt: activeAt } });
+
+        await worker.tick();
+
+        const recovered = await prisma.reportJob.findUniqueOrThrow({ where: { id: abandoned } });
+        expect(recovered.status).toBe('DONE');
+        expect(recovered.startedAt!.getTime()).toBeGreaterThan(expiredAt.getTime());
+        expect((await readWorkbook(admin, abandoned, 'sales', 2)).rows.map((row) => row[1])).toEqual(['ACT-1', 'ACT-2']);
+        expect(await prisma.reportJob.findUniqueOrThrow({ where: { id: active } })).toMatchObject({
+          status: 'RUNNING', startedAt: activeAt, fileId: null, finishedAt: null,
+        });
+        expect(await prisma.file.count({ where: { tenantId: tenantA, ownerType: 'REPORT', ownerId: active } })).toBe(0);
+      } finally {
+        worker.onApplicationBootstrap();
+      }
+    });
+
     it('leaves a reclaimed report to its current worker when the first claim goes stale', async () => {
       const worker = app.get(ReportsWorker);
       worker.onModuleDestroy();
