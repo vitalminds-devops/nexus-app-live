@@ -35,3 +35,17 @@ Sales-agent attendance, NAP-port reports, the `all` workbook, the liquidation te
 - Confirm the authoritative target store with the business and inspect the legacy snapshot. The audit describes `activation_targets_settings` as unrouted and lacking DDL. Confirm month/year encoding, zero versus blank values, invalid figures, and catalogue aliases. The audit shows no separate External client target column.
 - Define how the one-to-many expansion is tracked in the legacy crosswalk. Its unique key permits one Nexus ID per legacy table/ID. Each expanded row needs a traceable source row and source column. Confirm actor mappings and reconcile counts and totals by tenant, month, product and source during staging rehearsal.
 - Obtain representative legacy workbooks and reconcile agreed output against a tenant staging snapshot from the completed Phase 3–6 data feeds. Sign off on date boundaries, layout differences, role access, and the list of deferred reports before opening Phase 7 for operational use.
+
+## Launch acceptance record
+
+Status is **pending business confirmation and staging comparison**. The automated suites and clean synthetic Compose rehearsal verify the software against known fixtures. Fill in the launch choices from the launch tenant's configuration and staging activity.
+
+| Decision to record | Staging evidence to attach | Status |
+| --- | --- | --- |
+| Day-one dashboards and individual report IDs, with a business owner for each | Named Sales, Dispatch, Business Center, Finance or Inventory representative confirms the pages and exports their team will use. | Pending selection |
+| Roles and tenant restrictions for each selected item | Sign in with representative staff accounts. Record permitted dashboard tabs, own-assignment figures, visibility of Collections and Network figures, enabled exports and requester-only downloads. Check an empty staging range as well as populated activity. | Pending role review |
+| Plan points and activation targets | Owner-approved catalogue and target list by month, plan family and job order source, with missing versus zero values explicit. Record fresh Settings and Sales dashboard readback. Confirm whether updated plan points should recalculate earlier activations and whether a partial period compares actuals with the full monthly target. | Pending values and rules |
+| Workbook layout and calculations | For each representative export, pair the staging XLSX and a redacted legacy or business-approved expected workbook from the same activity and dates. Record file references, sheet names and order, column names and order, formulas or grouping, event/date basis and timezone, rounding, totals and variance. Document any accepted layout or calculation difference. | Pending samples and sign-off |
+| Deferred report requirements | Confirm which deferred outputs are essential for launch and record the owner, impact and disposition of each. Treat any required additional report as a separate scope decision. | Pending business review |
+
+For each item, record the staging tenant and date, decision owner, agreed result and evidence link. Keep the record open when confirmation or comparable evidence is missing.

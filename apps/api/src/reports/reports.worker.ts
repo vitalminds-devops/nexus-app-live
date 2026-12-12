@@ -1,6 +1,6 @@
-/// <reference types="multer" />
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import ExcelJS from 'exceljs';
+import { randomUUIDv7 } from 'node:crypto';
 import type { AuthUser } from '../auth/auth-user.js';
 import { FilesService } from '../files/files.service.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -12,6 +12,7 @@ const POLL_MS = 2000;
 export const MAX_ROWS = 200_000;
 /** A RUNNING job older than this belonged to a process that died; it is queued again. */
 const STALE_MINUTES = 15;
+type ClaimedReport = { id: string; startedAt: Date };
 
 /**
  * Builds queued reports outside the request (Inventory P3-8: 2 GB synchronous exports). Jobs are claimed with
@@ -44,8 +45,8 @@ export class ReportsWorker implements OnApplicationBootstrap, OnModuleDestroy {
       await this.prisma.$executeRaw`
         UPDATE report_jobs SET status = 'QUEUED', started_at = NULL
         WHERE status = 'RUNNING' AND started_at < now() - make_interval(mins => ${STALE_MINUTES})`;
-      let id: string | undefined;
-      while ((id = await this.claim())) await this.run(id);
+      let claim: ClaimedReport | undefined;
+      while ((claim = await this.claim())) await this.run(claim);
     } catch (e) {
       this.logger.error(e);
     } finally {
@@ -53,16 +54,20 @@ export class ReportsWorker implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
-  private async claim() {
-    const [job] = await this.prisma.$queryRaw<{ id: string }[]>`
+  private async claim(): Promise<ClaimedReport | undefined> {
+    const [claim] = await this.prisma.$queryRaw<ClaimedReport[]>`
       UPDATE report_jobs SET status = 'RUNNING', started_at = now()
       WHERE id = (SELECT id FROM report_jobs WHERE status = 'QUEUED' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED)
-      RETURNING id`;
-    return job?.id;
+      RETURNING id, started_at AS "startedAt"`;
+    return claim;
   }
 
-  private async run(id: string) {
-    const job = await this.prisma.reportJob.findUniqueOrThrow({ where: { id }, include: { tenant: true } });
+  private async run({ id, startedAt }: ClaimedReport) {
+    const claim = { id, status: 'RUNNING', startedAt } as const;
+    const job = await this.prisma.reportJob.findUnique({ where: claim, include: { tenant: true } });
+    if (!job) return;
+    const fileId = randomUUIDv7();
+    let pendingFile: ReturnType<FilesService['storeBytes']> | undefined;
     try {
       const def = REPORTS[job.type as ReportType];
       const params = job.params as { from?: string; to?: string; agentId?: string };
@@ -73,14 +78,29 @@ export class ReportsWorker implements OnApplicationBootstrap, OnModuleDestroy {
 
       const buffer = await workbook(def.title, def.columns, rows);
       const name = `${job.type}${params.from ? `-${params.from}-${params.to}` : `-${today}`}.xlsx`;
-      const upload = { buffer, originalname: name, size: buffer.length } as Express.Multer.File;
-      const file = await this.files.store({ id: job.createdById } as AuthUser, { type: 'REPORT', id, tenantId: job.tenantId }, 'REPORT_EXPORT', upload);
-      await this.prisma.reportJob.update({ where: { id }, data: { status: 'DONE', fileId: file.id, rowCount: rows.length, finishedAt: new Date() } });
+      const actor = { id: job.createdById } as AuthUser;
+      const owner = { type: 'REPORT', id, tenantId: job.tenantId } as const;
+      await this.prisma.$transaction(async (tx) => {
+        pendingFile = this.files.storeBytes(tx, actor, owner, 'REPORT_EXPORT', fileId, name, buffer, AbortSignal.timeout(15_000));
+        await pendingFile;
+        await tx.reportJob.update({
+          where: claim,
+          data: { status: 'DONE', fileId, rowCount: rows.length, finishedAt: new Date() },
+        });
+      }, { timeout: 25_000 });
     } catch (e) {
+      if (pendingFile) {
+        await Promise.allSettled([pendingFile]);
+        // A failed commit acknowledgement can arrive while the report update still holds its row lock.
+        await this.prisma.$queryRaw`SELECT id FROM report_jobs WHERE id = ${id}::uuid FOR UPDATE`;
+        await this.files.discardUnpublished(job.tenantId, [fileId], AbortSignal.timeout(5_000)).catch(() => {
+          this.logger.warn(`Unable to discard unpublished report file ${job.tenantId}/${fileId}`);
+        });
+      }
       // Internals stay in the log; the requester sees a generic reason (CRM D34).
       if (!(e instanceof ReportError)) this.logger.error(e);
       const error = e instanceof ReportError ? e.message : 'The report failed; try again or contact an administrator';
-      await this.prisma.reportJob.update({ where: { id }, data: { status: 'FAILED', error, finishedAt: new Date() } });
+      await this.prisma.reportJob.updateMany({ where: claim, data: { status: 'FAILED', error, finishedAt: new Date() } });
     }
   }
 }
