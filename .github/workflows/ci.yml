@@ -74,6 +74,8 @@ jobs:
             phase: business-center
           - name: Phase 6 Collections Compose rehearsal
             phase: collections
+          - name: Phase 7 Reporting Compose rehearsal
+            phase: reporting
     env:
       COMPOSE_PROJECT_NAME: nexus-${{ matrix.phase }}-ci
       REHEARSAL_PHASE: ${{ matrix.phase }}
