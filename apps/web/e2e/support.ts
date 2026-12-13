@@ -101,8 +101,8 @@ export async function signIn(browser: Browser, username: Username, viewport = { 
   const page = await context.newPage();
   await page.goto("/login");
   await submitLogin(page, username, PASSWORD);
-  // Below 768 px the sidebar is a drawer opened from the phone header.
-  await page.getByRole("button", { name: viewport.width < 768 ? "Open menu" : "Collapse or expand the sidebar" }).waitFor();
+  // Below 1024 CSS px the sidebar is a drawer opened from the compact header.
+  await page.getByRole("button", { name: viewport.width < 1024 ? "Open menu" : "Collapse or expand the sidebar" }).waitFor();
   return page;
 }
 

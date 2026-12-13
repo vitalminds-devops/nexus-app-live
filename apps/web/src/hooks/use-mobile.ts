@@ -1,17 +1,17 @@
 import * as React from "react"
 
-const MOBILE_BREAKPOINT = 768
-const QUERY = `(max-width: ${MOBILE_BREAKPOINT - 1}px)`
+// The staff drawer and the detail sheets use the design system’s 1024 CSS px breakpoint.
+export const STAFF_DRAWER_QUERY = "(width < 1024px)"
 
 function subscribe(onChange: () => void) {
-  const mql = window.matchMedia(QUERY)
+  const mql = window.matchMedia(STAFF_DRAWER_QUERY)
   mql.addEventListener("change", onChange)
   return () => mql.removeEventListener("change", onChange)
 }
 
 // External store instead of setState in an effect (react-hooks/set-state-in-effect); false on the server.
 export function useIsMobile() {
-  return React.useSyncExternalStore(subscribe, () => window.matchMedia(QUERY).matches, () => false)
+  return React.useSyncExternalStore(subscribe, () => window.matchMedia(STAFF_DRAWER_QUERY).matches, () => false)
 }
 
 const LARGE = "(min-width: 1024px)"
