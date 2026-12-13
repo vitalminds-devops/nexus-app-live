@@ -42,9 +42,9 @@ export function TenantBrand({ dark, className }: { dark?: boolean; className: st
   if (loading) return <span aria-hidden className={`inline-block ${className}`} />;
   if (!url) return <PlatformBrand dark={dark} className={className} />;
   return (
-    <span className={`inline-flex rounded-md bg-logo-surface px-2 py-1 ${className}`}>
+    <span className={`[--tenant-logo-width:10rem] inline-flex min-w-0 rounded-md bg-logo-surface px-2 py-1 ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element -- blob URL of a private file */}
-      <img src={url} alt={me.tenant!.name} className="h-full max-w-40 object-contain" />
+      <img src={url} alt={me.tenant!.name} className="h-full min-w-0 max-w-(--tenant-logo-width) object-contain" />
     </span>
   );
 }

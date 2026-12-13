@@ -4,12 +4,16 @@ import { CalendarDays, ListTodo, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
+import { AccessDenied } from "@/components/app-recovery";
 import { CrewsPanel } from "@/components/crews-panel";
 import { DispatchBoard } from "@/components/dispatch-board";
 import { useJobOrderCounts } from "@/components/job-order-queue";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+import { can } from "@/lib/nav";
+import { useMe } from "@/lib/session";
 
 const TABS = ["board", "crews"] as const;
 type Tab = (typeof TABS)[number];
@@ -20,6 +24,9 @@ const tabClass =
 
 /** Dispatch (UI-3): the day's board and the crews that go out. */
 export default function DispatchPage() {
+  const me = useMe();
+  if (!can(me, "DISPATCH", "R")) return <AccessDenied />;
+
   return (
     // useSearchParams needs a boundary under Cache Components.
     <Suspense>

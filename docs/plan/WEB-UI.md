@@ -13,7 +13,7 @@ Status 2026-11-22: the API for Phases 1–7 is built and tested. **UI-1 built:**
 | First login | If `/auth/me` says the password must change, every route redirects to the change-password screen until it's done (`POST /auth/change-password`). |
 | Permissions | Navigation, buttons and routes read `permissionScope(role, module, action)` from `@nexus/shared`, the same matrix the API enforces (CRM D23). The tenant's role restrictions narrow it further; `/auth/me` must return them (§ 6). Hiding is convenience: the API still answers 403. |
 | Landing page | By role, not one page for all (Inventory P2-2): § 3. |
-| Rendering | App Router. Route groups `(auth)` for login and password change, `(app)` for the shell, `(field)` for the technician layout. Data is fetched on the client, because the token lives in the browser's memory and never reaches the Next.js server. |
+| Rendering | App Router. Route groups `(auth)` for login and password change and `(app)` for the signed-in shell. Technician Today and Tools use phone-first content within `(app)`. Data is fetched on the client, because the token lives in the browser's memory and never reaches the Next.js server. |
 | Server state | Proposed: TanStack Query (caching, retries, invalidation after mutations). Tables: TanStack Table under shadcn `table`. Forms: shadcn `form` (react-hook-form) with validation that mirrors the API DTOs. Decide when the shell is built; each is one dependency. |
 | Tenant | Regular users see their own tenant. `SUPER_ADMIN` has no tenant ([0004](../decisions/0004-tenancy.md)) and picks one from a switcher in the header; the choice is sent as `tenantId` where the API asks for it. |
 | Times | Shown in the tenant's timezone (`tenants.timezone`). "Today", "this day's board" and collection days are business days in that zone, as the API computes them. |
@@ -70,7 +70,9 @@ The UI/UX modernization foundation adds Light, Dark and System to the auth and s
 | Login | `POST /auth/login` | Login mockup. "Email or username". Shows the lockout message from the API. Nexus logo (the tenant is unknown before login). |
 | Change password (first login, and from the user menu) | `POST /auth/change-password` | Current password required. Shows the password policy errors from the API. |
 | App shell | `GET /auth/me` | Sidebar, header, user menu, tenant logo, role-filtered nav, SUPER_ADMIN tenant switcher. |
-| 403, 404, error pages | | Plain, with a way back to the landing page. |
+| 403, 404, error pages | | Include a way back to the effective role landing. Settings and Dispatch check effective read access before mounting their page content. |
+
+The signed-in shell offers a keyboard-operable navigation Sheet below 1024 CSS px and a collapsible Sidebar from 1024 CSS px. The tenant picker identifies the selected tenant for routes that use it. The compact header and collapsed platform rail keep that selection visible. See the [Phase 03 verification](nexus-uiux-package/phase-3/VERIFICATION-REPORT.md).
 
 ### UI-2 Sales (Phase 2)
 

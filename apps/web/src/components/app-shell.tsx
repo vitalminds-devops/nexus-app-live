@@ -1,15 +1,71 @@
 "use client";
 
+import { PanelLeftIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, type CSSProperties, type ReactNode } from "react";
-import { AppSidebar } from "@/components/app-sidebar";
+import { AppSidebar, PlatformTenantScope } from "@/components/app-sidebar";
 import { TenantBrand } from "@/components/tenant-logo";
 import { ThemeMenu } from "@/components/theme-menu";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useSession } from "@/lib/session";
+import { STAFF_DRAWER_QUERY } from "@/hooks/use-mobile";
+import { useMe, useSession } from "@/lib/session";
+
+function DesktopSidebar() {
+  return useSidebar().isMobile ? null : <AppSidebar />;
+}
+
+function ShellHeader() {
+  const { isMobile, openMobile, setOpenMobile, state } = useSidebar();
+  const me = useMe();
+
+  useEffect(() => {
+    if (!isMobile && openMobile) setOpenMobile(false);
+  }, [isMobile, openMobile, setOpenMobile]);
+
+  return (
+    <>
+      <Sheet open={isMobile && openMobile} onOpenChange={setOpenMobile}>
+        <header className="sticky top-0 z-20 flex h-14 min-w-0 items-center gap-2 border-b bg-background px-3 min-[1024px]:hidden">
+          <SheetTrigger asChild>
+            <Button id="staff-drawer-trigger" aria-label="Open menu" className="size-11 shrink-0" size="icon" variant="ghost">
+              <PanelLeftIcon aria-hidden />
+            </Button>
+          </SheetTrigger>
+          <TenantBrand className="h-6 w-auto max-w-24 shrink-0 [--tenant-logo-width:5rem]!" />
+          {me.role === "SUPER_ADMIN" && <PlatformTenantScope className="ml-auto min-w-0" />}
+          {me.tenant && <span className="ml-auto min-w-0 truncate text-xs text-muted-foreground">{me.tenant.name}</span>}
+          <ThemeMenu className={me.tenant || me.role === "SUPER_ADMIN" ? "shrink-0" : "ml-auto shrink-0"} />
+        </header>
+        <SheetContent
+          side="left"
+          showCloseButton={false}
+          className="w-72 max-w-[calc(100%_-_2rem)] gap-0 border-sidebar-border bg-sidebar p-0 text-sidebar-foreground"
+          onCloseAutoFocus={(event) => {
+            if (!window.matchMedia(STAFF_DRAWER_QUERY).matches) {
+              event.preventDefault();
+              document.getElementById("staff-sidebar-toggle")?.focus();
+            }
+          }}
+        >
+          <SheetHeader className="sr-only">
+            <SheetTitle>Navigation</SheetTitle>
+            <SheetDescription>Choose a page or manage your account.</SheetDescription>
+          </SheetHeader>
+          <AppSidebar mobile />
+        </SheetContent>
+      </Sheet>
+      {me.role === "SUPER_ADMIN" && state === "collapsed" && (
+        <header className="hidden border-b bg-background px-6 py-3 min-[1024px]:block">
+          <PlatformTenantScope />
+        </header>
+      )}
+    </>
+  );
+}
 
 /**
  * Signed-in area. The guard is for navigation only: the API rejects every call without a valid token anyway.
@@ -27,10 +83,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (session.status !== "authenticated" || session.me.mustChangePassword) {
     return (
       <div className="flex min-h-screen">
-        <div className="w-64 bg-sidebar" />
-        <div className="flex-1 space-y-4 p-8">
-          <Skeleton className="h-9 w-64" />
-          <Skeleton className="h-5 w-96" />
+        <div className="hidden w-64 shrink-0 bg-sidebar min-[1024px]:block" />
+        <div className="min-w-0 flex-1 space-y-4 p-4 sm:p-8">
+          <Skeleton className="h-9 w-full max-w-64" />
+          <Skeleton className="h-5 w-full max-w-96" />
           <Skeleton className="h-64 w-full" />
         </div>
       </div>
@@ -39,18 +95,15 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // Tenant colour replaces --primary (DESIGN-SYSTEM § 2.4); its contrast is checked when it is saved.
   const brand = session.me.tenant?.primaryColor;
-  const style = brand ? ({ "--primary": brand, "--primary-foreground": "var(--tenant-primary-foreground)" } as CSSProperties) : undefined;
+  const style = {
+    "--sidebar-width-icon": "4rem",
+    ...(brand && { "--primary": brand, "--primary-foreground": "var(--tenant-primary-foreground)" }),
+  } as CSSProperties;
   return (
-    <SidebarProvider style={style}>
-      <AppSidebar />
-      <SidebarInset className="bg-canvas">
-        {/* Phones: the sidebar is a drawer, opened from this sticky bar (same 768 px breakpoint as the sidebar). */}
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b bg-background px-4 md:hidden">
-          <SidebarTrigger aria-label="Open menu" className="size-10" />
-          <TenantBrand className="h-6 w-auto" />
-          {session.me.tenant && <span className="ml-auto truncate text-xs text-muted-foreground">{session.me.tenant.name}</span>}
-          <ThemeMenu className={session.me.tenant ? "shrink-0" : "ml-auto shrink-0"} />
-        </header>
+    <SidebarProvider style={style} className="[&>[data-slot=sidebar]]:block">
+      <DesktopSidebar />
+      <SidebarInset className="min-w-0 bg-canvas">
+        <ShellHeader />
         <div className="min-w-0 flex-1 px-4 py-6 sm:px-6 md:py-8 lg:px-8">
           {logoutStatus === "failed" && (
             <Alert variant="destructive" className="mb-4">

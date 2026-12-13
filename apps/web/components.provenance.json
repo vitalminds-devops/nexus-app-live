@@ -78,6 +78,23 @@
       ],
       "registryDependencies": []
     },
+    "sidebar": {
+      "source": "https://ui.shadcn.com/r/styles/radix-nova/sidebar.json",
+      "registrySha256": "dfb6a22c81dc4d34b974b368ceb5001c931ac9c077353f2da4ab2ba874e69bf8",
+      "generatedSha256": "fb3556c6f36f6bdc548714eebdfd0766758b5639d09cb5856ce6f18ccf4fd096",
+      "dependencies": [
+        "cn"
+      ],
+      "registryDependencies": [
+        "button",
+        "separator",
+        "sheet",
+        "tooltip",
+        "input",
+        "use-mobile",
+        "skeleton"
+      ]
+    },
     "switch": {
       "source": "https://ui.shadcn.com/r/styles/radix-nova/switch.json",
       "registrySha256": "fee13a8c9978c7af8a87e9a9d72d9e9c033fcd62818a121e8e0f124d72168f24",
