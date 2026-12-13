@@ -2,6 +2,7 @@
 
 import { UNRESTRICTABLE_ROLES } from "@nexus/shared";
 import { Building2, ListChecks, ShieldCheck, Target, UserCog } from "lucide-react";
+import { AccessDenied } from "@/components/app-recovery";
 import { PageHeader } from "@/components/page-header";
 import { ReferenceDataPanel } from "@/components/reference-data-panel";
 import { ActivationTargetsPanel } from "@/components/reporting/activation-targets";
@@ -22,13 +23,14 @@ const tabClass =
  */
 export default function SettingsPage() {
   const me = useMe();
+  if (!can(me, "SETTINGS", "R")) return <AccessDenied />;
+
   const users = can(me, "USERS", "C");
   const tenant = can(me, "TENANTS", "U");
   // The API lets only administrators manage access (role-restrictions.controller.ts), not every role with SETTINGS.
   const access = UNRESTRICTABLE_ROLES.includes(me.role);
   // Every role that reaches Settings reads it; which lists show depends on the module each list belongs to.
-  const reference = can(me, "SETTINGS", "R");
-  const targets = reference && can(me, "SALES", "R");
+  const targets = can(me, "SALES", "R");
 
   return (
     <>
@@ -51,11 +53,9 @@ export default function SettingsPage() {
                 <ShieldCheck aria-hidden /> Role access
               </TabsTrigger>
             )}
-            {reference && (
-              <TabsTrigger value="reference" className={tabClass}>
-                <ListChecks aria-hidden /> Reference data
-              </TabsTrigger>
-            )}
+            <TabsTrigger value="reference" className={tabClass}>
+              <ListChecks aria-hidden /> Reference data
+            </TabsTrigger>
             {targets && (
               <TabsTrigger value="targets" className={tabClass}>
                 <Target aria-hidden /> Activation targets
@@ -78,11 +78,9 @@ export default function SettingsPage() {
             <RoleRestrictionsPanel />
           </TabsContent>
         )}
-        {reference && (
-          <TabsContent value="reference">
-            <ReferenceDataPanel />
-          </TabsContent>
-        )}
+        <TabsContent value="reference">
+          <ReferenceDataPanel />
+        </TabsContent>
         {targets && (
           <TabsContent value="targets">
             <ActivationTargetsPanel />

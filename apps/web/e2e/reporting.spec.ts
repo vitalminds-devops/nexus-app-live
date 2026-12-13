@@ -179,7 +179,7 @@ test("support creates a target, only admin edits it, and the agent has no manage
     await expect(updated.getByRole("button", { name: "Edit target" })).toHaveCount(0);
 
     await sales.goto("/settings");
-    await expect(sales.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+    await expect(sales.getByRole("heading", { name: "Access denied", exact: true })).toBeVisible();
     await expect(sales.getByRole("tab", { name: "Activation targets" })).toHaveCount(0);
   } finally {
     await sales.context().close();
