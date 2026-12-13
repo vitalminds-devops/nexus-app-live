@@ -20,9 +20,9 @@ Reconstruct your context from the repository.
 
 ## Assigned task
 
-PHASE: 02
+PHASE: 03
 
-PROMPT: `docs\plan\nexus-uiux-package\prompts\02-component-compliance.md`
+PROMPT: `docs\plan\nexus-uiux-package\prompts\03-shell-navigation.md`
 
 Follow the assigned prompt and all applicable master specification, agent protocol and owner-approved requirements.
 
