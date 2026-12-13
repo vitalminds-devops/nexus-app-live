@@ -113,14 +113,15 @@ Font: **Geist** (already loaded in `apps/web/src/app/layout.tsx`), Geist Mono fo
 │ (avatar)   │                                              │              │
 │ Name, Role │                                              │              │
 └────────────┴──────────────────────────────────────────────┴──────────────┘
-   248 px                     fluid, canvas background
+   256 px                     fluid, canvas background
 ```
 
-- **Sidebar** (248 px, collapsible to a 64 px icon rail with the `⇤` button): logo, global search, primary modules, a divider, then Settings. At the bottom, the signed-in user's name, role and a menu (change password, sign out). Nav items are filtered by role (`docs/plan/WEB-UI.md § 3`).
+- **Sidebar** (256 px at the default root font size, collapsible to a 64 px icon rail with the sidebar button): logo, global search, primary modules, a divider, then Settings. At the bottom, the signed-in user's name, role and a menu (change password, sign out). Nav items are filtered by role (`docs/plan/WEB-UI.md § 3`).
 - **Search shortcut:** `⌘K` / `Ctrl+K`. The mockups show `⌘F`, which would replace the browser's find-in-page.
 - **Header row:** page title and description on the left. On the right, either the page's actions (Import, Export, New …) or the page's controls (date range).
 - **Side panel** (customers, inventory mockups): 360 px, separated by a border, for the selected row's details or for summary widgets. It scrolls on its own.
-- **Below 1024 px:** the sidebar becomes a slide-over drawer opened from a menu button, and the side panel becomes a full-screen sheet. Tables scroll horizontally inside their card; the page itself never scrolls sideways.
+- **Below 1024 CSS px:** staff navigation uses a slide-over Sheet with Open menu and Close navigation controls. Escape dismisses the drawer and focus returns to Open menu. At 1024 CSS px and above the collapsible Sidebar remains available. Detail regions can become sheets, and wide tables scroll inside their own region. The content canvas fits the viewport.
+- **Tenant context:** Super Administrators retain Nexus branding. The selector identifies the selected tenant, with its name visible in compact and collapsed shell chrome. Modules that support tenant selection use the existing scoped requests. Other routes retain their platform-wide views. Tenant staff display their authenticated organization logo and approved primary color.
 
 ### 5.2 Auth layout (login mockup)
 
@@ -128,7 +129,7 @@ Two columns: the form on the left (white, max-width 584 px, vertically centred),
 
 ### 5.3 Technician layout
 
-Technicians work on phones in the field. Their screens (today's job orders, job detail, tool declarations) use a single column, a bottom action bar, and 44 px minimum touch targets. They keep the same tokens and components; they have no sidebar.
+Technicians work on phones in the field. Their screens (today's job orders, job detail, tool declarations) use a single column, a bottom action bar, and 44 px minimum touch targets. They keep the same tokens and components. The compact navigation offers the technician’s Today and Tools destinations.
 
 ## 6. Components
 
