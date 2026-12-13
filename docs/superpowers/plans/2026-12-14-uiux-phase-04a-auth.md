@@ -98,4 +98,4 @@ UX-03 (contrast) and UX-08 (themes) on the auth screens were fixed in Phases 1 a
 - [x] Rerun `explore.mjs` into `after/`. Compare the before and after screenshots at 320, 390 and 1440 px in Light and Dark. Run axe on the error states.
 - [x] Get a fresh-context independent review of the diff and evidence, then resolve its findings.
 - [x] Write `docs/plan/nexus-uiux-package/phase-4a/{VERIFICATION-REPORT,ACCEPTANCE-CHECKLIST,COVERAGE}.md`. Update `PROGRESS-REPORT.md` and DESIGN-SYSTEM § Forms if needed.
-- [ ] Push the branch, open the PR, and verify the eight hosted jobs.
+- [x] Push the branch, open the PR, and verify the eight hosted jobs (PR #28, all eight passed; merged as `d304df7`).

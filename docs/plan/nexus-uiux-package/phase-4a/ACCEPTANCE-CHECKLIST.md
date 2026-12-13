@@ -4,7 +4,7 @@
 | --- | --- |
 | Phase / slice | 04A, authentication and account flows |
 | Findings | UX-09 and G16 on the auth screens. UX-03 and UX-08 re-verified. Baseline defects A1–A5 ([plan](../../../superpowers/plans/2026-12-14-uiux-phase-04a-auth.md)) |
-| Baseline / tested code / PR | `e27c0ec` / `ebf46d7` / pull request pending |
+| Baseline / tested code / PR | `e27c0ec` / `ebf46d7` / [PR #28](https://github.com/vitalminds-devops/nexus-app-live/pull/28), head `4bf45d0`, squash merge `d304df7` (same tree) |
 | Reviewer / date | Fresh general-purpose reviewer, first pass and follow-up, 14 December 2026 |
 | Report | [Verification report](VERIFICATION-REPORT.md) · [Coverage](COVERAGE.md) |
 
@@ -38,13 +38,13 @@
 - [x] Axe shows zero violations on the error states in both themes. Keyboard focus and tab order were checked.
 - [x] Console and network checked: only expected 401/400 and the deliberate abort. No page exceptions.
 - [ ] Not covered: screen readers, real devices, Firefox and Safari, and zoom beyond 320 CSS px reflow. These are assigned to Phase 5.
-- [ ] Hosted standard job and seven Compose rehearsals on the final PR head: pending.
+- [x] The hosted standard job and all seven Compose rehearsals passed on the final PR head `4bf45d0` ([run 49153129303](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49153129303)). The post-merge push check on `main` passed ([run 49155041720](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49155041720)).
 
 ## Review and delivery
 
 - [x] Independent review findings were resolved or recorded. The follow-up review ran the spec (9 of 9) and found no remaining Critical or Important issues.
 - [x] Docs and progress report updated in this PR.
 - [x] Focused commits. No merge, no push to `main`, and no 4B work.
-- [ ] Owner-authorized merge: pending.
+- [x] The owner-authorized merge by `nodexmon` records final approval.
 
-**Final status: PARTIALLY VERIFIED until the hosted gates pass on the final PR head.** Screen readers and real devices remain recorded gaps, not failed gates.
+**Final status: Merged with owner approval. All mandatory gates passed.** The one unchecked item is a recorded gap, not a failed gate: screen readers, real devices and other browsers are assigned to Phase 5.

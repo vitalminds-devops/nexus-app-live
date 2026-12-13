@@ -1,6 +1,11 @@
 # Nexus UI/UX Phase 04A authentication and account flows verification
 
-**Status** Submitted to the owner on 14 December 2026, Asia/Manila. Status is pending the hosted gates and an owner-authorized merge. See the [coverage ledger](COVERAGE.md) and [acceptance checklist](ACCEPTANCE-CHECKLIST.md).
+**Status** Merged on 14 December 2026, Asia/Manila.
+
+- **Merge.** `nodexmon` merged [PR #28](https://github.com/vitalminds-devops/nexus-app-live/pull/28), with final head `4bf45d0`, as squash merge `d304df7`. Both commits have tree `f13de2f`.
+- **PR gates.** All eight jobs passed on the final head ([run 49153129303](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49153129303)).
+- **Post-merge check.** The push check on `main` passed ([run 49155041720](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49155041720)).
+- **Cleanup.** The disposable PostgreSQL cluster and its secret were removed after the merge. See the [coverage ledger](COVERAGE.md) and [acceptance checklist](ACCEPTANCE-CHECKLIST.md).
 
 ## 1. Identity and scope
 
@@ -159,7 +164,7 @@ A fresh general-purpose agent received the requirements, file pointers and git r
 
 - **Docs.** [Progress report](../../PROGRESS-REPORT.md) · [Design system, accessibility](../../../design/DESIGN-SYSTEM.md) · [Web UI plan](../../WEB-UI.md) · [Plan](../../../superpowers/plans/2026-12-14-uiux-phase-04a-auth.md)
 - **Provenance.** No primitive changed. Field, Input Group and Alert are the pinned Radix Nova sources from Phases 1 and 2.
-- **Pull request and CI.** Pending. The hosted standard job and the seven Compose rehearsals are tracked on the pull request.
+- **Pull request and CI.** [PR #28](https://github.com/vitalminds-devops/nexus-app-live/pull/28). On head `4bf45d0`, the standard `check` job (8m50s) and all seven Compose rehearsals passed ([run 49153129303](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49153129303)). The results were [posted on the PR](https://github.com/vitalminds-devops/nexus-app-live/pull/28#issuecomment-7678972695). After the merge, the `main` push check on `d304df7` passed ([run 49155041720](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49155041720)).
 
 ## 9. Remaining gaps
 
@@ -172,4 +177,4 @@ A fresh general-purpose agent received the requirements, file pointers and git r
 
 ## 10. Recommendation
 
-Phase 04A is submitted for owner review once the hosted gates pass on the final PR head. The owner-authorized merge records final approval. Slice 4B and later slices wait for the owner's instruction.
+The owner-authorized merge of PR #28 records final approval, and every mandatory gate passed on the merged revision. The recorded gaps carry forward to Phase 5. Slice 4B and later slices wait for the owner's instruction.
