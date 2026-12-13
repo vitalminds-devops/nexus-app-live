@@ -13,5 +13,6 @@ export default function Home() {
     if (session.status === "anonymous") router.replace("/login");
     if (session.status === "authenticated") router.replace(session.me.mustChangePassword ? "/change-password" : landing(session.me));
   }, [session, router]);
-  return null;
+  // Shown until the redirect, so the restore is never a blank page.
+  return <p role="status" className="p-6 text-sm text-muted-foreground">Checking your session…</p>;
 }
