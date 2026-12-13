@@ -13,6 +13,12 @@ Nexus is launching as a new system. The first tenant starts with a clean databas
 | Staging launch rehearsal | 🔵 **Next** | Set up a clean tenant and use test records to exercise the workflows staff will use on day one. |
 | First production launch | 🟡 **Pending** | Configure the production tenant, verify access and agree which modules staff will use on day one. |
 
+## UI/UX modernization, Phase 0
+
+**13 December 2026 · Partially verified, owner review pending.** The audit exercised current main with disposable PostgreSQL, synthetic tenants and nine role types. Independent review reproduced the drawer, Warehouse reflow and sidebar contrast findings. Lint, typecheck, build, 69 unit, 237 PostgreSQL API and 126 Chromium tests passed.
+
+The proposed plan prioritizes keyboard access and focus, permission and error recovery, responsive reflow, contrast, SAR signing and Radix Nova consistency. Complete manual accessibility, broader state coverage and local Compose remain open. The audit and plan require explicit approval before Phase 1. [Audit and remediation plan](nexus-uiux-package/phase-0/AUDIT-AND-REMEDIATION.md) · [Verification and evidence](nexus-uiux-package/phase-0/VERIFICATION-REPORT.md)
+
 ## Progress by phase
 
 | Phase | Delivered | Remaining before operational use |
