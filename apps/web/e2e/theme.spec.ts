@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { API, PASSWORD, resetAndSeed, submitLogin } from "./support";
+import { API, PASSWORD, resetAndSeed, signIn, submitLogin } from "./support";
 
 async function chooseTheme(page: Page, theme: "Light" | "Dark" | "System") {
   await page.getByRole("button", { name: "Change theme" }).click();
@@ -63,26 +63,25 @@ test("theme survives sign-in, the platform tenant selector and sign-out", async 
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
 });
 
-test("a branded tenant keeps readable primary colors and can switch themes on mobile", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/login");
-  await submitLogin(page, "admin", PASSWORD);
-  const trigger = page.getByRole("button", { name: "Change theme" });
-  await expect(trigger).toBeVisible();
+test("a branded tenant keeps readable primary colors and can switch themes on mobile", async ({ browser }) => {
+  const page = await signIn(browser, "admin", { width: 390, height: 844 });
+  try {
+    await page.goto("/settings");
+    await page.getByRole("tab", { name: "Tenant", exact: true }).click();
+    const settings = page.getByRole("tabpanel", { name: "Tenant" });
+    const save = settings.getByRole("button", { name: "Save settings" });
+    await settings.getByLabel("Brand colour hex").fill("#163b54");
+    await save.click();
+    await expect(page.getByText("Tenant settings saved")).toBeVisible();
 
-  await page.goto("/settings");
-  await page.getByRole("tab", { name: "Tenant", exact: true }).click();
-  const settings = page.getByRole("tabpanel", { name: "Tenant" });
-  const save = settings.getByRole("button", { name: "Save settings" });
-  await settings.getByLabel("Brand colour hex").fill("#163b54");
-  await save.click();
-  await expect(page.getByText("Tenant settings saved")).toBeVisible();
-
-  for (const preference of ["Dark", "Light"] as const) {
-    await chooseTheme(page, preference);
-    await expect(page.locator("html")).toHaveClass(new RegExp(`\\b${preference.toLowerCase()}\\b`));
-    await expect(save).toHaveCSS("background-color", "rgb(22, 59, 84)");
-    await expect(save).toHaveCSS("color", "rgb(255, 255, 255)");
+    for (const preference of ["Dark", "Light"] as const) {
+      await chooseTheme(page, preference);
+      await expect(page.locator("html")).toHaveClass(new RegExp(`\\b${preference.toLowerCase()}\\b`));
+      await expect(save).toHaveCSS("background-color", "rgb(22, 59, 84)");
+      await expect(save).toHaveCSS("color", "rgb(255, 255, 255)");
+    }
+  } finally {
+    await page.context().close();
   }
 });
 
@@ -135,6 +134,9 @@ test("a pending or failed tenant read keeps platform branding and hides the prev
   }
   await expect(settings.getByText("Could not load the tenant.")).toBeVisible();
   await expect(tenantName).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Theme Scope MSP", exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Nexus" })).toBeVisible();
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
   await page.unroute(controlledRead);
 
   await page.getByRole("button", { name: "Theme Scope MSP", exact: true }).click();

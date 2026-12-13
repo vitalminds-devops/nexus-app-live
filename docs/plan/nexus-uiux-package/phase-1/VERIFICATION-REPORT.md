@@ -12,7 +12,7 @@ Scope covers contrast and branding UX-03, theme preferences UX-08, and compatibl
 
 Local verification used Windows, Node 24.23.0 for the implementation suites and pnpm 12.15.0. Chromium 159.0.8154.6 ran on Playwright 1.65.1. Browser explorations used en-PH, Asia/Manila and reduced motion. A fresh local PostgreSQL 19 cluster served each replay against checked disposable database names and paths, generated process secrets and isolated local uploads. The real Nexus web and API listeners were checked by PID and readiness response. Demo MSP and the other synthetic records came from the repository seed. The retained baseline build was checked against product commit `3536b89`, which has the same product, lockfile and workflow tree as the Phase 0 merge `d30a379`.
 
-The host-local artifacts are under `%TEMP%/nexus-uiux-phase01-evidence/`. Baseline images and structured observations are in its root. Matching follow-up and additional Dark and mobile images are under `after/`. Both contain `observations.json` plus the replay and launcher scripts. The approved Phase 0 retention procedure applies to any transfer of raw artifacts. [Original baseline and replay safeguards](../phase-0/EVIDENCE-MANIFEST.md)
+Reviewed synthetic screenshots, structured measurements and registry previews were retained at `%LOCALAPPDATA%/NexusAudit/phase-01-d30a379/` in `before/`, `after/` and `registry/`. The 21-file manifest has SHA-256 `015188401d79e4d0039147f908c5d4a2d8e03490d2b59e87376d12fc9694f033`. Raw logs and replay scripts remain host-local under `%TEMP%/nexus-uiux-phase01-evidence/`. The Phase 0 retention procedure applies to transfer of raw artifacts. [Original baseline and replay safeguards](../phase-0/EVIDENCE-MANIFEST.md)
 
 ## Findings and evidence
 
@@ -20,7 +20,7 @@ The host-local artifacts are under `%TEMP%/nexus-uiux-phase01-evidence/`. Baseli
 | --- | --- | --- |
 | UX-03 P1 | Centralized surface, focus, sidebar and semantic text pairs. Paired tenant fills with the validated white foreground. Applied neutral active module indicators. | A 4.30:1 login alert and seven 3.93:1 sidebar targets became zero violations in those sampled light states. Invalid Dark login also had zero contrast-rule findings. A synthetic branded logo decoded after authenticated read-back. Anonymous read returned 401. |
 | UX-08 P1 | Documented shadcn Next.js theme provider, official Dropdown Menu radio choices, logo asset selection and official Sonner theme. | Default OS Dark rendered a Dark canvas, palette and logo. The menu's earlier Light surface `rgb(255,255,255)` became `rgb(34,43,56)` in Dark with text `rgb(243,244,246)`. Live keyboard and mobile interaction exercised selection, Escape and focus return. |
-| UX-09 P1 | Evaluated and pinned shadcn 4.24.1, restored official Sonner and used existing Button and Dropdown Menu. | Both CLI previews emitted the same source for the sampled foundation and the same dependency set. No preset or unrelated library upgrade. |
+| UX-09 P1 | Evaluated and pinned shadcn 4.24.1, restored official Sonner and used existing Button and Dropdown Menu. | Both CLI versions emitted identical Sonner source and identical Button, Dropdown Menu and Sonner dry-run file and dependency plans. The Radix Nova preset is unchanged. |
 
 ## Registry provenance
 
@@ -39,8 +39,10 @@ Candidate transitive changes are limited to shadcn's registry and ts-morph graph
 | `pnpm.cmd build` | Exit 0, local isolated API URL | `build.log` |
 | `pnpm.cmd --filter @nexus/web exec playwright test theme.spec.ts --retries=0` | Baseline exited 1 with 2 expected failures. First implementation run exited 0 with 2 passed in 29.9 seconds. | `red-browser.log`, `green-browser.log` |
 | `pnpm.cmd test:e2e` initial local environment | Exit 1, 236 passed and 1 failed. PostgreSQL inherited WIN1252 from the Windows locale and refused the existing Unicode customer email with SQLSTATE 22P05. The test passed at the previous UTF-8 baseline. The rerun uses a fresh cluster initialized with UTF-8 and locale C. There is no API or test assertion change for this environment issue. | `all-init.log`, `all-api-e2e.log` |
-| `pnpm.cmd test:e2e`, `pnpm.cmd test:browser` on UTF-8 | Final local results pending. Each runs against its own disposable database. | `apiutf8-results.log`, `browserutf8-results.log` |
-| Hosted Node 24 check and seven Compose rehearsals | Required for the submitted Phase 01 revision. | Pull request checks |
+| `pnpm.cmd test:e2e` on UTF-8 | Exit 0, 237 passed in 12 files, 204.96 seconds. | `apiutf8-results.log` |
+| `pnpm.cmd test:browser` on UTF-8, first full run | Exit 1, 129 passed, 1 failed and 1 passed on retry. The branded mobile test treated the sign-in theme button as shell readiness. The existing logo test timed out in setup and passed on retry. | `browserutf8-results.log` |
+| `pnpm.cmd --filter @nexus/web exec playwright test theme.spec.ts tenant-logo.spec.ts --retries=0` after correcting readiness | Exit 0, 7 passed in 45.5 seconds, including the existing logo tests. The controlled tenant read asserts scope, branding and theme in both pending and failed states. | `focusedutf8-results.log` |
+| Hosted Node 24 check and seven Compose rehearsals on `7b95762` | All seven Compose jobs passed. The initial standard job passed through API E2E and production build, then reproduced the branded mobile test readiness failure. The test now uses the existing authenticated-shell helper. | [Initial run](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49119134814) · [PR #24 checks](https://github.com/vitalminds-devops/nexus-app-live/pull/24/checks) |
 
 ## Interactive and independent review
 
