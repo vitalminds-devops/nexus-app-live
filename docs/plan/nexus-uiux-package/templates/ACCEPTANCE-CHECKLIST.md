@@ -45,6 +45,7 @@ Report link:
 - [ ] Atomic commits and clean, focused diff; actual commit/PR and CI status recorded.
 - [ ] Blockers, limitations, untested states and N/A rationale disclosed.
 - [ ] No unauthorized main push, merge, release or next-phase implementation.
+- [ ] Post-merge closeout PR records the merge, the final PR checks and the `main` push check (AGENT-PROTOCOL.md section E).
 - [ ] Phase evidence submitted to owner. An owner-authorized merge into main records final approval. Verify prerequisite merges and mandatory gates before remediation or any later phase. Agents must never automatically merge their own PRs.
 
 Final status (choose one): VERIFIED / PARTIALLY VERIFIED / FAILED / BLOCKED  

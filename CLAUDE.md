@@ -81,7 +81,7 @@ Defined once in `packages/shared` and as a Prisma enum. Never redefine them else
 
 ## Progress reporting
 
-Update the [Nexus progress report](docs/plan/PROGRESS-REPORT.md) in the same commit or pull request as each meaningful milestone. This includes delivery of a phase or major workflow, completion of a staging rehearsal, a launch or release, and decisions that change launch scope, readiness or the next milestone. Update the status date, summarize what changed and what was verified, and record remaining launch work and next steps. Link the relevant evidence when available.
+Update the [Nexus progress report](docs/plan/PROGRESS-REPORT.md) in the same commit or pull request as each meaningful milestone. This includes delivery of a phase or major workflow, completion of a staging rehearsal, a launch or release, and decisions that change launch scope, readiness or the next milestone. Update the status date, summarize what changed and what was verified, and record remaining launch work and next steps. Link the relevant evidence when available. Results that arrive after a PR's last commit (hosted checks, the owner's merge, the post-merge `main` check) go into a docs-only follow-up PR. Record only results you have verified.
 
 ## Commands
 

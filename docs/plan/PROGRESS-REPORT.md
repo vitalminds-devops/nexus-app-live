@@ -33,7 +33,7 @@ The approved plan prioritizes keyboard access and focus, permission and error re
 
 ## UI/UX modernization, Phase 04A
 
-**14 December 2026 · Authentication and account flows, submitted for owner review.**
+**14 December 2026 · Authentication and account flows, merged.** The owner merged [PR #28](https://github.com/vitalminds-devops/nexus-app-live/pull/28) as `d304df7` after the standard check and all seven Compose rehearsals passed on the final head ([PR checks](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49153129303)). The post-merge check on `main` also passed ([main check](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49155041720)).
 - **Field errors.** Login and change password report empty fields and a mismatched confirmation next to the field. These checks no longer send a request or show raw validation text.
 - **Server refusals.** API messages are shown as is. Keyboard focus returns to the form after a refusal instead of being lost.
 - **Restore status.** Change password and the root entry show a status while the session restores.
@@ -44,7 +44,7 @@ Local verification on the disposable database:
 - 160 Chromium tests, 237 PostgreSQL API tests and 69 unit tests.
 - Axe found zero violations on the error states in both themes.
 
-An independent reviewer's findings were fixed, and its follow-up run passed. Screen-reader and real-device testing remain for Phase 5. Hosted checks are tracked on the pull request. [Verification report](nexus-uiux-package/phase-4a/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4a/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4a/ACCEPTANCE-CHECKLIST.md)
+An independent reviewer's findings were fixed, and its follow-up run passed. Screen-reader and real-device testing remain for Phase 5. Phase 4B awaits owner direction. [Verification report](nexus-uiux-package/phase-4a/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4a/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4a/ACCEPTANCE-CHECKLIST.md)
 
 ## Progress by phase
 

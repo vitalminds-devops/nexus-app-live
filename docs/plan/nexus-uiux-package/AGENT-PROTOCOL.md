@@ -54,3 +54,14 @@ Use `templates/VERIFICATION-REPORT.md` for actual commands, outcomes, counts, du
 Use `templates/ACCEPTANCE-CHECKLIST.md`. Status: VERIFIED (all applicable requirements evidenced including independent review), PARTIALLY VERIFIED (specified checks missing), FAILED (required check failed), BLOCKED (dependency/environment/approval prevents work). N/A needs rationale and approval for material exclusions. Do not use subjective confidence, a green build alone, or partial results as completion. If required checks fail, fix and repeat; if scope cannot be completed, preserve safe work as draft with explicit status, never mark verified or request merge as ready. Phase 0 can be verified as an audit deliverable while documenting product defects; it is not a claim the product passes. Do not proceed to implementation without owner approval of audit/remediation plan.
 
 Commit focused changes on short-lived branches after relevant checks. Review the exact diff and staged contents. Keep unrelated files, raw artifacts and credentials outside the commit. Create and push the PR through authorized access. If access is unavailable, provide the branch, commit, patch and PR summary. Record the exact baseline and tested head SHA, PR reference and actual CI outcomes. Verify all mandatory gates on the final PR revision and submit the evidence to the owner. The owner-authorized merge itself records final owner approval. Agents must never automatically merge their own PRs or push directly to main. Reverify affected checks if the base changes. Begin another phase only on the owner's instruction. Changes to required GitHub checks or branch protection that need administrator access are owner actions.
+
+**Post-merge closeout.** A phase PR is written before the hosted checks run and before the owner merges it. Its records therefore end at "pending". After the owner merges a phase PR, open a docs-only closeout PR from the new main. Change no code in it. It must update:
+
+- the phase verification report, acceptance checklist and plan, and the `docs/plan/PROGRESS-REPORT.md` entry;
+- the merger and merge commit, and the final head with tree equality;
+- the PR check run, the post-merge `main` push run and cleanup of the disposable environment;
+- the final status.
+
+Verify each fact with `gh` and git before writing it. Do not record a merge or a passing run you have not observed. Record a failed post-merge check as failed and report it to the owner. The owner merges the closeout PR like any other.
+
+If the previous phase lacks its closeout, the next phase's agent must open it as a separate PR before starting that phase's work.
