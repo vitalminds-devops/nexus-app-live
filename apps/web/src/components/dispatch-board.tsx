@@ -109,7 +109,7 @@ export function DispatchBoard() {
             <Card className="divide-y overflow-hidden p-0">
               {rows.map((r, i) =>
                 (r.municipalityGroup ?? UNGROUPED) !== g ? null : (
-                  <div key={r.id} className="flex items-start gap-3 px-4 py-3 hover:bg-gray-50">
+                  <div key={r.id} className="flex items-start gap-3 px-4 py-3 hover:bg-muted">
                     <span className="mt-0.5 w-6 shrink-0 text-right text-sm font-semibold text-muted-foreground tabular-nums">{r.sequence ?? "–"}</span>
                     <button type="button" onClick={() => setOpen(r.jobOrder.id)} className="min-w-0 flex-1 text-left">
                       <div className="flex flex-wrap items-center gap-2">

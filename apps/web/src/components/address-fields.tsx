@@ -2,7 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { qs } from "@/lib/format";
@@ -36,14 +37,14 @@ export function AddressFields({ value, className = "" }: { value?: Address; clas
   // `needs` = the parent level's label while it is still empty.
   const picker = (id: string, label: string, v: string, set: (v: string) => void, list: ReturnType<typeof useLocations>, needs?: string) => (
     <Field label={label} htmlFor={id} className={className}>
-      <select id={id} name={id} value={v} onChange={(e) => set(e.target.value)} disabled={!!needs} className={selectClass}>
-        <option value="">{needs ? `Pick a ${needs} first` : list.isPending ? "Loading…" : "Select…"}</option>
+      <NativeSelect id={id} name={id} value={v} onChange={(e) => set(e.target.value)} disabled={!!needs} className="w-full!">
+        <NativeSelectOption value="">{needs ? `Pick a ${needs} first` : list.isPending ? "Loading…" : "Select…"}</NativeSelectOption>
         {list.data?.map((l) => (
-          <option key={l.code} value={l.code}>
+          <NativeSelectOption key={l.code} value={l.code}>
             {l.name}
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
+      </NativeSelect>
     </Field>
   );
 

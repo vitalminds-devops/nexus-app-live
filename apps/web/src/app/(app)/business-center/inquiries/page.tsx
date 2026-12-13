@@ -6,9 +6,10 @@ import {
   CustomerCell, DateField, LogDialog, LogForm, LogTable, NotesField, Remarks, instant, text, useCanWriteLogs, useLogPage,
   type CustomerSummary, type LogRow,
 } from "@/components/business-center/common";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
 import { CustomerPicker } from "@/components/customer-picker";
 import { PageHeader } from "@/components/page-header";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { dateTime, fullName } from "@/lib/format";
@@ -57,10 +58,10 @@ function InquiryForm({ close }: { close: () => void }) {
           concern: text(form, "concern"), occurredAt: instant(form, "occurredAt"),
         })}>
         <Field label="Inquiry type" htmlFor="inquiry-type">
-          <select id="inquiry-type" value={type} className={selectClass} onChange={(e) => setType(e.target.value as InquiryType)}>
-            <option value="CLIENT">Client</option>
-            {me.tenantId && <option value="NON_CLIENT">Non-client</option>}
-          </select>
+          <NativeSelect id="inquiry-type" value={type} className="w-full!" onChange={(e) => setType(e.target.value as InquiryType)}>
+            <NativeSelectOption value="CLIENT">Client</NativeSelectOption>
+            {me.tenantId && <NativeSelectOption value="NON_CLIENT">Non-client</NativeSelectOption>}
+          </NativeSelect>
         </Field>
         {type === "CLIENT" ? (
           <Field label="Customer" htmlFor="inquiry-customer">

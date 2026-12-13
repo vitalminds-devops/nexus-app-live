@@ -49,7 +49,7 @@ test("create unit, category, location and material; Stock lists the material wit
 test("deactivated material leaves Stock and the transfer picker, and returns under Show inactive", async () => {
   await page.goto("/warehouse/setup");
   await page.getByRole("button", { name: "Edit TST-1" }).click();
-  await dialog().getByLabel("Active").uncheck();
+  await dialog().getByRole("checkbox", { name: "Active", exact: true }).uncheck();
   await dialog().getByRole("button", { name: "Save changes" }).click();
   await expect(dialog()).toBeHidden();
   await expect(page.getByRole("row", { name: /TST-1/ })).toHaveCount(0);
@@ -64,7 +64,7 @@ test("deactivated material leaves Stock and the transfer picker, and returns und
   await expect(options.filter({ hasText: "TST-1" })).toHaveCount(0);
 
   await page.goto("/warehouse/setup");
-  await page.getByLabel("Show inactive").check();
+  await page.getByRole("checkbox", { name: "Show inactive" }).check();
   await expect(page.getByRole("row", { name: /TST-1/ })).toContainText("Inactive");
 });
 

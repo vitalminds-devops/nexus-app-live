@@ -6,8 +6,9 @@ import {
   CallFields, CustomerCell, LogDialog, LogForm, LogTable, NotesField, Remarks, instant, text, useCanWriteLogs, useLogPage,
   type CustomerSummary, type LinkedJobOrder, type LogRow,
 } from "@/components/business-center/common";
-import { Field, pillSelectClass, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { dateTime, fullName } from "@/lib/format";
 import { useMe } from "@/lib/session";
@@ -42,9 +43,9 @@ export default function SurveysPage() {
       <section aria-label="Eligible job orders">
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <h2 className="text-lg font-semibold">Eligible job orders</h2>
-          <select aria-label="Survey type" className={`${pillSelectClass} max-w-56`} value={type} onChange={(e) => setType(e.target.value as SurveyType)}>
-            {SURVEY_TYPES.map((value) => <option value={value} key={value}>{surveyLabels[value]}</option>)}
-          </select>
+          <NativeSelect aria-label="Survey type" className="max-w-56" value={type} onChange={(e) => setType(e.target.value as SurveyType)}>
+            {SURVEY_TYPES.map((value) => <NativeSelectOption value={value} key={value}>{surveyLabels[value]}</NativeSelectOption>)}
+          </NativeSelect>
         </div>
         <EligibleJobs key={type} type={type} />
       </section>
@@ -112,10 +113,10 @@ function SurveyForm({ job, type, close }: { job: EligibleJob; type: SurveyType; 
             <legend className="px-1 text-sm font-semibold">Ratings (1–5)</legend>
             {SURVEY_RATING_FIELDS.map(({ key, label }) => (
               <Field label={label} htmlFor={key} key={key}>
-                <select id={key} name={key} required defaultValue="" className={selectClass}>
-                  <option value="">Select a rating</option>
-                  {scores.map((score) => <option key={score} value={score}>{score}</option>)}
-                </select>
+                <NativeSelect id={key} name={key} required defaultValue="" className="w-full!">
+                  <NativeSelectOption value="">Select a rating</NativeSelectOption>
+                  {scores.map((score) => <NativeSelectOption key={score} value={score}>{score}</NativeSelectOption>)}
+                </NativeSelect>
               </Field>
             ))}
           </fieldset>

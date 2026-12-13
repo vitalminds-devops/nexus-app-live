@@ -6,8 +6,8 @@ import {
   CallFields, CustomerCell, LogDialog, LogForm, LogTable, NotesField, Remarks, instant, text, useCanWriteLogs, useLogPage,
   type CustomerSummary, type LogRow,
 } from "@/components/business-center/common";
-import { pillSelectClass } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { dateTime, fullName } from "@/lib/format";
@@ -48,9 +48,9 @@ function SubscriberList() {
     <section aria-label="Subscribers">
       <h2 className="mb-3 text-lg font-semibold">Subscribers</h2>
       <div className="mb-4 flex flex-wrap gap-3">
-        <select aria-label="Subscriber status" className={`${pillSelectClass} max-w-32`} value={type} onChange={(e) => setType(e.target.value as OutboundCallType)}>
-          {OUTBOUND_CALL_TYPES.map((status) => <option key={status} value={status}>{status}</option>)}
-        </select>
+        <NativeSelect aria-label="Subscriber status" className="max-w-32" value={type} onChange={(e) => setType(e.target.value as OutboundCallType)}>
+          {OUTBOUND_CALL_TYPES.map((status) => <NativeSelectOption key={status} value={status}>{status}</NativeSelectOption>)}
+        </NativeSelect>
         <Input aria-label="Search subscribers" className="w-full sm:w-72" placeholder="Search by name or account number"
           value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>

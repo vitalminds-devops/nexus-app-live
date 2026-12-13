@@ -96,12 +96,13 @@ test("undo from the job order reopens encoding", async () => {
   const sheet = page.getByRole("dialog").first();
   const section = materials(sheet);
   await section.getByRole("button", { name: "Undo usage" }).click();
-  const dialog = page.getByRole("dialog", { name: "Undo usage" });
+  const dialog = page.getByRole("alertdialog", { name: "Undo usage" });
   await dialog.getByLabel("Reason").fill("Scanned the wrong ONU");
   await dialog.getByRole("button", { name: "Undo usage" }).click();
   await expect(page.locator("[data-sonner-toast]").getByText("Usage undone. Items returned to Crew Alpha.", { exact: true })).toBeVisible();
   await expect(section.getByText("No materials encoded yet.", { exact: true })).toBeVisible();
   await expect(section.getByText(/: Scanned the wrong ONU$/)).toBeVisible();
+  await expect(section.getByRole("heading", { name: "Materials", exact: true })).toBeFocused();
   await expect(section.getByRole("button", { name: "Encode materials" })).toBeVisible();
 });
 

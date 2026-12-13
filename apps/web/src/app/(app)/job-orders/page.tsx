@@ -14,11 +14,11 @@ import {
 import { Plus, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { pillSelectClass } from "@/components/customer-form";
 import { JobOrderTable, type JobOrderFilters } from "@/components/job-order-queue";
 import { JobOrderSheet } from "@/components/job-order-sheet";
 import { NewJobOrderDialog, useCanCreateJobOrder } from "@/components/new-job-order";
 import { PageHeader } from "@/components/page-header";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { qs } from "@/lib/format";
 
@@ -45,7 +45,6 @@ function JobOrders() {
   };
   const set = (next: JobOrderFilters) => router.replace(`/job-orders${qs({ ...next })}`, { scroll: false });
   const filtered = Object.values(filters).some(Boolean);
-  const pill = pillSelectClass;
   const canCreate = useCanCreateJobOrder();
   const [creating, setCreating] = useState(false);
   // The job order just created, opened in its sheet.
@@ -65,35 +64,34 @@ function JobOrders() {
         }
       />
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <select aria-label="Status" value={filters.status ?? ""} onChange={(e) => set({ ...filters, status: (e.target.value || undefined) as JobOrderStatus })} className={pill}>
-          <option value="">All statuses</option>
+        <NativeSelect aria-label="Status" value={filters.status ?? ""} onChange={(e) => set({ ...filters, status: (e.target.value || undefined) as JobOrderStatus })}>
+          <NativeSelectOption value="">All statuses</NativeSelectOption>
           {JOB_ORDER_STATUSES.map((s) => (
-            <option key={s} value={s}>
+            <NativeSelectOption key={s} value={s}>
               {JOB_ORDER_STATUS_LABEL[s]}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-        <select aria-label="Type" value={filters.type ?? ""} onChange={(e) => set({ ...filters, type: (e.target.value || undefined) as JobOrderType })} className={pill}>
-          <option value="">All types</option>
+        </NativeSelect>
+        <NativeSelect aria-label="Type" value={filters.type ?? ""} onChange={(e) => set({ ...filters, type: (e.target.value || undefined) as JobOrderType })}>
+          <NativeSelectOption value="">All types</NativeSelectOption>
           {JOB_ORDER_TYPES.map((t) => (
-            <option key={t} value={t}>
+            <NativeSelectOption key={t} value={t}>
               {JOB_ORDER_TYPE_LABEL[t]}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-        <select
+        </NativeSelect>
+        <NativeSelect
           aria-label="Hold"
           value={filters.holdReason ?? ""}
           onChange={(e) => set({ ...filters, holdReason: (e.target.value || undefined) as HoldReason })}
-          className={pill}
         >
-          <option value="">Any hold</option>
+          <NativeSelectOption value="">Any hold</NativeSelectOption>
           {HOLD_REASONS.map((r) => (
-            <option key={r} value={r}>
+            <NativeSelectOption key={r} value={r}>
               {HOLD_REASON_LABEL[r]}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
         {filtered && (
           <Button variant="ghost" onClick={() => set({})}>
             <X /> Clear filters

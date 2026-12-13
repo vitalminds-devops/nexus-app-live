@@ -168,7 +168,7 @@ See [Reporting cutover](REPORTING-CUTOVER.md) for workbook acceptance and target
 ## 5. Lists and paging
 
 Nexus lists page with a cursor (`after` = last id, `limit` ≤ 200) and return no total count. The mockups' "Showing 1–10 of 242" and numbered pages assume totals. The UI uses:
-- **Previous / Next** (keeping the cursors it has seen) for logs, job orders, payments and other growing lists.
+- **Previous / Next** in a labeled pagination region for logs, job orders, payments and other growing lists. Keep the cursors already visited, announce the current page and reset to the first page when filters change.
 - **Client-side paging** only for small reference lists (plans, crews, options) that the API returns whole.
 
 Filtering and search always go to the server (CRM D16, D17: legacy lists were capped and filtered in the browser).

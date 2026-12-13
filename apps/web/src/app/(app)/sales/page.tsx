@@ -2,22 +2,25 @@
 
 import { JOB_ORDER_STATUS_LABEL, JOB_ORDER_STATUS_TONE, LEAD_STATUS_LABEL, LEAD_STATUSES, type LeadStatus } from "@nexus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, ChevronRight, FileText, Handshake, MoreHorizontal, Pencil, Plus, Search, Users } from "lucide-react";
+import { CheckCircle2, ChevronRight, FileText, Handshake, MoreHorizontal, Pencil, Plus, Users } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Fragment, Suspense, useDeferredValue, useRef, useState, type FormEvent } from "react";
+import { Fragment, Suspense, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AddressFields } from "@/components/address-fields";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
-import { Field, pillSelectClass, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
+import { CustomerPicker } from "@/components/customer-picker";
 import { JobOrderQueue, useJobOrderCounts } from "@/components/job-order-queue";
 import { JobOrderSheet } from "@/components/job-order-sheet";
 import { KycFiles, useKycFiles } from "@/components/kyc-files";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -155,14 +158,14 @@ function LeadsTab() {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <select aria-label="Lead status" value={status} onChange={(e) => reset(setStatus)(e.target.value)} className={pillSelectClass}>
-          <option value="">All statuses</option>
+        <NativeSelect aria-label="Lead status" value={status} onChange={(e) => reset(setStatus)(e.target.value)}>
+          <NativeSelectOption value="">All statuses</NativeSelectOption>
           {LEAD_STATUSES.map((s) => (
-            <option key={s} value={s}>
+            <NativeSelectOption key={s} value={s}>
               {LEAD_STATUS_LABEL[s]}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
         {/* Open leads are the work list; closed deals are followed through their job order. */}
         <div role="group" aria-label="Show" className="inline-flex rounded-full border bg-background p-1">
           {[
@@ -297,24 +300,17 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
   const { tenantId } = useSession();
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  const [customer, setCustomer] = useState<Pick<Customer, "id" | "tenantId" | "firstName" | "lastName"> | null>(null);
+  const [customer, setCustomer] = useState<Customer | null>(null);
   const [newProspect, setNewProspect] = useState(false);
   const submission = useRef<{ id: string; tenantId: string | null }>(null);
   const [submissionConflict, setSubmissionConflict] = useState(false);
   const [submissionUncertain, setSubmissionUncertain] = useState(false);
   const [recovered, setRecovered] = useState<Lead | null>(null);
   const saving = useRef(false);
-  const [search, setSearch] = useState("");
   const [existingIspId, setExistingIspId] = useState(lead?.existingIspId ?? "");
   const [externalAgentId, setExternalAgentId] = useState(lead?.externalAgentId ?? "");
   const referenceTenantId = lead?.tenantId ?? customer?.tenantId ?? tenantId;
   const referenceQuery = qs({ tenantId: referenceTenantId });
-  const q = useDeferredValue(search.trim());
-  const matches = useQuery({
-    queryKey: ["customers", q, "", "pick"],
-    queryFn: () => api<Customer[]>("GET", `/customers${qs({ q, limit: 6 })}`),
-    enabled: !lead && !customer && !newProspect && q.length >= 2,
-  });
   const pickAgent = me.role !== "SALES_AGENT";
   const agents = useQuery({
     queryKey: ["people", referenceTenantId, "SALES_AGENT"],
@@ -457,32 +453,21 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
               </div>
             </div>
           )}
-          {!lead && !customer && !newProspect && (
+          {!lead && !newProspect && (
             <div className="space-y-2">
-              <Label htmlFor="customer-search">Customer</Label>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                <Input id="customer-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, mobile or account no." className="pl-9" />
-              </div>
-              <div className="rounded-lg border">
-                {matches.data?.map((c) => (
-                  <button type="button" key={c.id} className="flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => selectCustomer(c)}>
-                    <span className="font-medium">{fullName(c)}</span>
-                    <span className="text-muted-foreground">{c.mobileNumber ?? c.accountNumber ?? ""}</span>
-                  </button>
-                ))}
-                <button type="button" className="w-full px-3 py-2 text-left text-sm font-medium text-primary hover:bg-muted" onClick={() => setNewProspect(true)}>
-                  + Add a new prospect
-                </button>
-              </div>
-            </div>
-          )}
-          {customer && (
-            <div className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
-              <span className="font-medium">{fullName(customer)}</span>
-              <Button type="button" variant="ghost" size="sm" onClick={() => selectCustomer(null)}>
-                Change
-              </Button>
+              {!customer && <Label htmlFor="customer-search">Customer</Label>}
+              <CustomerPicker
+                id="customer-search"
+                value={customer}
+                onChange={selectCustomer}
+                placeholder="Search by name, mobile or account no."
+                resultDetail={(candidate) => candidate.mobileNumber ?? candidate.accountNumber}
+              />
+              {!customer && (
+                <Button type="button" variant="outline" size="sm" onClick={() => setNewProspect(true)}>
+                  Add a new prospect
+                </Button>
+              )}
             </div>
           )}
           {newProspect && (
@@ -504,48 +489,48 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
           )}
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Status" htmlFor="status">
-              <select id="status" name="status" defaultValue={lead?.status ?? "LEAD"} className={selectClass}>
+              <NativeSelect id="status" name="status" defaultValue={lead?.status ?? "LEAD"} className="w-full!">
                 {LEAD_STATUSES.map((s) => (
-                  <option key={s} value={s}>
+                  <NativeSelectOption key={s} value={s}>
                     {LEAD_STATUS_LABEL[s]}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </Field>
             <Field label="Current ISP" htmlFor="existingIspId">
-              <select id="existingIspId" value={existingIspId} onChange={(e) => setExistingIspId(e.target.value)} className={selectClass}>
-                <option value="">None / unknown</option>
+              <NativeSelect id="existingIspId" value={existingIspId} onChange={(e) => setExistingIspId(e.target.value)} className="w-full!">
+                <NativeSelectOption value="">None / unknown</NativeSelectOption>
                 {lead?.existingIspId && !isps.data?.some((i) => i.id === lead.existingIspId) && (
-                  <option value={lead.existingIspId}>Previously selected ISP</option>
+                  <NativeSelectOption value={lead.existingIspId}>Previously selected ISP</NativeSelectOption>
                 )}
                 {isps.data?.map((i) => (
-                  <option key={i.id} value={i.id}>
+                  <NativeSelectOption key={i.id} value={i.id}>
                     {i.name}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </Field>
             <Field label="External agent" htmlFor="externalAgentId">
-              <select id="externalAgentId" value={externalAgentId} onChange={(e) => setExternalAgentId(e.target.value)} className={selectClass}>
-                <option value="">None</option>
+              <NativeSelect id="externalAgentId" value={externalAgentId} onChange={(e) => setExternalAgentId(e.target.value)} className="w-full!">
+                <NativeSelectOption value="">None</NativeSelectOption>
                 {lead?.externalAgentId && !externalAgents.data?.some((a) => a.id === lead.externalAgentId) && (
-                  <option value={lead.externalAgentId}>Previously selected external agent</option>
+                  <NativeSelectOption value={lead.externalAgentId}>Previously selected external agent</NativeSelectOption>
                 )}
                 {externalAgents.data?.map((agent) => (
-                  <option key={agent.id} value={agent.id}>{fullName(agent)}</option>
+                  <NativeSelectOption key={agent.id} value={agent.id}>{fullName(agent)}</NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </Field>
             {pickAgent && (
               <Field label="Agent" htmlFor="agentId" className="sm:col-span-2">
-                <select id="agentId" name="agentId" defaultValue={lead?.agentId ?? ""} className={selectClass}>
-                  <option value="">No agent</option>
+                <NativeSelect id="agentId" name="agentId" defaultValue={lead?.agentId ?? ""} className="w-full!">
+                  <NativeSelectOption value="">No agent</NativeSelectOption>
                   {agents.data?.map((a) => (
-                    <option key={a.id} value={a.id}>
+                    <NativeSelectOption key={a.id} value={a.id}>
                       {a.firstName} {a.lastName}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
+                </NativeSelect>
               </Field>
             )}
           </div>
@@ -630,26 +615,26 @@ function CloseDealDialog({ lead, onClose, onClosed }: { lead: Lead; onClose: () 
             <ErrorAlert error={error} />
           </div>
           <Field label="Plan" htmlFor="planId">
-            <select id="planId" required value={planId} onChange={(e) => setPlanId(e.target.value)} className={selectClass}>
-              <option value="">Choose a plan</option>
+            <NativeSelect id="planId" required value={planId} onChange={(e) => setPlanId(e.target.value)} className="w-full!">
+              <NativeSelectOption value="">Choose a plan</NativeSelectOption>
               {plans.data?.map((p) => (
-                <option key={p.id} value={p.id}>
+                <NativeSelectOption key={p.id} value={p.id}>
                   {p.family} · {p.name}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           </Field>
           <Field label="Sales source" htmlFor="salesSourceId">
-            <select id="salesSourceId" name="salesSourceId" required defaultValue="" className={selectClass}>
-              <option value="" disabled>
+            <NativeSelect id="salesSourceId" name="salesSourceId" required defaultValue="" className="w-full!">
+              <NativeSelectOption value="" disabled>
                 Choose a source
-              </option>
+              </NativeSelectOption>
               {sources.data?.map((s) => (
-                <option key={s.id} value={s.id}>
+                <NativeSelectOption key={s.id} value={s.id}>
                   {s.name}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           </Field>
           <Field label="Installation type" htmlFor="installationType">
             <Input id="installationType" name="installationType" required maxLength={100} placeholder="e.g. New installation" />
@@ -664,15 +649,22 @@ function CloseDealDialog({ lead, onClose, onClosed }: { lead: Lead; onClose: () 
             <Checkbox checked={complementary} onCheckedChange={(v) => setComplementary(v === true)} /> Complementary
           </label>
           <fieldset className="space-y-2 sm:col-span-2">
-            <legend className="mb-1.5 text-sm font-medium">Service address</legend>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="radio" name="serviceAddress" checked={!alternateAddress} onChange={() => setAlternateAddress(false)} />
-              The customer&apos;s address
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="radio" name="serviceAddress" checked={alternateAddress} onChange={() => setAlternateAddress(true)} />
-              Another address
-            </label>
+            <legend id="close-service-address" className="mb-1.5 text-sm font-medium">Service address</legend>
+            <RadioGroup
+              aria-labelledby="close-service-address"
+              name="serviceAddress"
+              value={alternateAddress ? "alternate" : "customer"}
+              onValueChange={(value) => setAlternateAddress(value === "alternate")}
+            >
+              <div className="flex items-center gap-2">
+                <RadioGroupItem id="deal-address-customer" value="customer" />
+                <Label htmlFor="deal-address-customer">The customer&apos;s address</Label>
+              </div>
+              <div className="flex items-center gap-2">
+                <RadioGroupItem id="deal-address-alternate" value="alternate" />
+                <Label htmlFor="deal-address-alternate">Another address</Label>
+              </div>
+            </RadioGroup>
             {alternateAddress && (
               <div className="grid gap-4 pt-2 sm:grid-cols-2">
                 <AddressFields />

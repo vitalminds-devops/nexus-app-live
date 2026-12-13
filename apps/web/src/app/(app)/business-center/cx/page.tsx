@@ -6,9 +6,10 @@ import {
   CustomerCell, DateField, FormError, LogDialog, LogForm, LogTable, NotesField, Remarks, instant, text, useCanWriteLogs, useLogOptions, useLogPage,
   type CustomerSummary, type LogRow,
 } from "@/components/business-center/common";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
 import { CustomerPicker } from "@/components/customer-picker";
 import { PageHeader } from "@/components/page-header";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { dateTime, fullName } from "@/lib/format";
 import { useMe } from "@/lib/session";
@@ -61,16 +62,16 @@ function CxForm({ close }: { close: () => void }) {
         {customer && options.isPending && <p className="text-sm text-muted-foreground">Loading CX categories…</p>}
         {customer && options.isSuccess && !categories.length && <FormError>Ask a tenant administrator to configure CX categories in Settings.</FormError>}
         <Field label="CX category" htmlFor="cx-category">
-          <select key={customer?.id} id="cx-category" name="categoryId" required defaultValue="" className={selectClass}>
-            <option value="">Select a category</option>
-            {categories.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </select>
+          <NativeSelect key={customer?.id} id="cx-category" name="categoryId" required defaultValue="" className="w-full!">
+            <NativeSelectOption value="">Select a category</NativeSelectOption>
+            {categories.map((o) => <NativeSelectOption key={o.id} value={o.id}>{o.name}</NativeSelectOption>)}
+          </NativeSelect>
         </Field>
         <Field label="Survey type" htmlFor="cx-survey">
-          <select id="cx-survey" name="surveyType" defaultValue="" className={selectClass}>
-            <option value="">None</option>
-            {SURVEY_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
-          </select>
+          <NativeSelect id="cx-survey" name="surveyType" defaultValue="" className="w-full!">
+            <NativeSelectOption value="">None</NativeSelectOption>
+            {SURVEY_TYPES.map((type) => <NativeSelectOption key={type} value={type}>{type}</NativeSelectOption>)}
+          </NativeSelect>
         </Field>
         <DateField name="occurredAt" label="Occurred" required now />
         <NotesField />

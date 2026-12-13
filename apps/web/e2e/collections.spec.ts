@@ -45,7 +45,7 @@ test("Collections supports payment, import and reconciliation with separate sign
     await care.getByRole("button", { name: "New payment" }).click();
     const payment = care.getByRole("dialog", { name: "New payment" });
     await payment.getByLabel("Customer", { exact: true }).fill("Maria");
-    await payment.getByRole("button", { name: /^Maria Dela Cruz/ }).click();
+    await payment.getByRole("option", { name: /^Maria Dela Cruz/ }).click();
     await payment.getByLabel("OR number").fill("OR-UI6");
     await payment.getByLabel("Collected at (local time)").fill(`${day}T10:00`);
     await payment.getByLabel("Amount (PHP)", { exact: true }).fill("1120.00");

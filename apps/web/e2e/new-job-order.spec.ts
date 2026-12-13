@@ -30,14 +30,18 @@ test("dispatch opens a repair for Maria from the Job orders page", async () => {
   await expect(dialog.getByLabel("Type").locator("option", { hasText: "Activation" })).toHaveText(["Activation (instant install)"]);
 
   await dialog.getByLabel("Customer", { exact: true }).fill("Maria");
-  await dialog.getByRole("button", { name: /^Maria Dela Cruz/ }).click();
+  await dialog.getByRole("option", { name: /^Maria Dela Cruz/ }).click();
   await expect(dialog.getByRole("button", { name: "Change" })).toBeVisible();
   await dialog.getByLabel("Type").selectOption({ label: "Repair" });
   // Another address needs a barangay; going back to the customer's clears that need.
-  await dialog.getByLabel(/^Another address/).check();
+  const alternate = dialog.getByRole("radio", { name: /^Another address/ });
+  await alternate.click();
+  await expect(alternate).toBeChecked();
   await create.click();
   await expect(dialog.getByText("Pick the province, city and barangay of the service address.")).toBeVisible();
-  await dialog.getByLabel(/^The customer's address/).check();
+  const customerAddress = dialog.getByRole("radio", { name: /^The customer's address/ });
+  await customerAddress.click();
+  await expect(customerAddress).toBeChecked();
   await dialog.getByLabel("Remarks for dispatch").fill("No internet since Monday; call the daughter first");
   await create.click();
   await expect(dialog).toBeHidden();
@@ -57,7 +61,7 @@ test("dispatch opens an instant install from Converge for Jose", async () => {
   await dispatch.getByRole("button", { name: "New job order" }).click();
   const dialog = dispatch.getByRole("dialog", { name: "New job order" });
   await dialog.getByLabel("Customer", { exact: true }).fill("Jose");
-  await dialog.getByRole("button", { name: /^Jose Rizal/ }).click();
+  await dialog.getByRole("option", { name: /^Jose Rizal/ }).click();
   await dialog.getByLabel("Type").selectOption({ label: "Activation (instant install)" });
 
   // Plan, sales source and installation type are required, as on a close deal (0002).
@@ -103,7 +107,7 @@ test("dispatch opens an OSP job through the standard job-order flow", async () =
   await dispatch.getByRole("button", { name: "New job order" }).click();
   const dialog = dispatch.getByRole("dialog", { name: "New job order" });
   await dialog.getByLabel("Customer", { exact: true }).fill("Maria");
-  await dialog.getByRole("button", { name: /^Maria Dela Cruz/ }).click();
+  await dialog.getByRole("option", { name: /^Maria Dela Cruz/ }).click();
   await dialog.getByLabel("Type").selectOption({ label: "OSP" });
   await dialog.getByRole("button", { name: "Create job order" }).click();
   const sheet = dispatch.getByRole("dialog").filter({ hasText: "OSP · Maria Dela Cruz" });

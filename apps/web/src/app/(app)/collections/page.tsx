@@ -5,9 +5,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { CustomerCell, DateField, FormError, LogDialog, LogForm, LogTable, NotesField, Remarks, instant, text, useLogPage, type CustomerSummary } from "@/components/business-center/common";
 import { useCollectionsScope } from "@/components/collections/scope";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
 import { CustomerPicker } from "@/components/customer-picker";
 import { PageHeader } from "@/components/page-header";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
@@ -142,32 +143,32 @@ function PaymentFields({ row, customerId, options, close }: {
           <Input id="payment-amount" inputMode="decimal" pattern={moneyPattern} required value={amount} onChange={(event) => setAmount(event.target.value)} />
         </Field>
         <Field label="Withholding tax (EWT)" htmlFor="payment-ewt">
-          <select id="payment-ewt" className={selectClass} value={rate ?? ""} onChange={(event) => setRate((Number(event.target.value) || null) as EwtRate | null)}>
-            <option value="">None</option>
-            {EWT_RATES.map((item) => <option key={item} value={item}>{item}%</option>)}
-          </select>
+          <NativeSelect id="payment-ewt" className="w-full!" value={rate ?? ""} onChange={(event) => setRate((Number(event.target.value) || null) as EwtRate | null)}>
+            <NativeSelectOption value="">None</NativeSelectOption>
+            {EWT_RATES.map((item) => <NativeSelectOption key={item} value={item}>{item}%</NativeSelectOption>)}
+          </NativeSelect>
         </Field>
         <Field label="Payment type" htmlFor="payment-type">
-          <select id="payment-type" className={selectClass} required value={type?.id ?? ""}
+          <NativeSelect id="payment-type" className="w-full!" required value={type?.id ?? ""}
             onChange={(event) => { setTypeId(event.target.value); setBankId(""); }}>
-            <option value="">{row && !type ? `${row.paymentType.name} is inactive. Select a type.` : "Select a payment type"}</option>
-            {types.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
+            <NativeSelectOption value="">{row && !type ? `${row.paymentType.name} is inactive. Select a type.` : "Select a payment type"}</NativeSelectOption>
+            {types.map((item) => <NativeSelectOption key={item.id} value={item.id}>{item.name}</NativeSelectOption>)}
+          </NativeSelect>
         </Field>
         {showBank && (
           <Field label="Bank" htmlFor="payment-bank">
-            <select id="payment-bank" name="bankId" className={selectClass} required={bankNeeded}
+            <NativeSelect id="payment-bank" name="bankId" className="w-full!" required={bankNeeded}
               value={banks.some((item) => item.id === bankId) ? bankId : ""} onChange={(event) => setBankId(event.target.value)}>
-              <option value="">{bankNeeded ? "Select a bank" : "No bank"}</option>
-              {banks.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
+              <NativeSelectOption value="">{bankNeeded ? "Select a bank" : "No bank"}</NativeSelectOption>
+              {banks.map((item) => <NativeSelectOption key={item.id} value={item.id}>{item.name}</NativeSelectOption>)}
+            </NativeSelect>
           </Field>
         )}
         <Field label="IBAS code" htmlFor="payment-code">
-          <select id="payment-code" name="ibasCodeId" className={selectClass} defaultValue={codes.some((item) => item.id === row?.ibasCode?.id) ? row?.ibasCode?.id : ""}>
-            <option value="">No code</option>
-            {codes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
+          <NativeSelect id="payment-code" name="ibasCodeId" className="w-full!" defaultValue={codes.some((item) => item.id === row?.ibasCode?.id) ? row?.ibasCode?.id : ""}>
+            <NativeSelectOption value="">No code</NativeSelectOption>
+            {codes.map((item) => <NativeSelectOption key={item.id} value={item.id}>{item.name}</NativeSelectOption>)}
+          </NativeSelect>
         </Field>
       </div>
       <div className="flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-sm font-medium">

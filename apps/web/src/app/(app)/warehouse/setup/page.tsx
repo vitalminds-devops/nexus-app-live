@@ -5,10 +5,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Pencil, Plus } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -136,12 +138,12 @@ function SetupList({ spec }: { spec: Spec }) {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
+        <label className="flex items-center gap-2 text-sm" htmlFor="show-inactive-warehouse-setup">
+          <Checkbox
+            id="show-inactive-warehouse-setup"
             checked={inactive}
-            onChange={(e) => {
-              setInactive(e.target.checked);
+            onCheckedChange={(checked) => {
+              setInactive(checked === true);
               setPage(0);
             }}
           />
@@ -295,14 +297,14 @@ function SetupForm({ spec, row, onDone }: { spec: Spec; row: Row | null; onDone:
                   ? LOCATION_TYPES.map((t) => [t, LOCATION_TYPE_LABEL[t]])
                   : MATERIAL_KINDS.map((k) => [k, MATERIAL_KIND_LABEL[k]]);
           input = (
-            <select id={id} value={values[f.key]} onChange={set(f.key)} disabled={!!row && f.fixed} className={selectClass}>
-              <option value="">{f.optional ? "None" : "Select"}</option>
+            <NativeSelect id={id} value={values[f.key]} onChange={set(f.key)} disabled={!!row && f.fixed} className="w-full!">
+              <NativeSelectOption value="">{f.optional ? "None" : "Select"}</NativeSelectOption>
               {options.map(([v, l]) => (
-                <option key={v} value={v}>
+                <NativeSelectOption key={v} value={v}>
                   {l}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           );
         }
         return (
@@ -313,8 +315,8 @@ function SetupForm({ spec, row, onDone }: { spec: Spec; row: Row | null; onDone:
         );
       })}
       {row && (
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
+        <label className="flex items-center gap-2 text-sm" htmlFor="warehouse-setup-record-active">
+          <Checkbox id="warehouse-setup-record-active" checked={active} onCheckedChange={(checked) => setActive(checked === true)} />
           Active
         </label>
       )}

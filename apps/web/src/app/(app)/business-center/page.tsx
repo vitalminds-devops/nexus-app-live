@@ -10,10 +10,11 @@ import {
   type CustomerSummary, type LinkedJobOrder, type LogOption, type LogRow,
 } from "@/components/business-center/common";
 import { CustomerPicker } from "@/components/customer-picker";
-import { Field, pillSelectClass, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
 import { JobOrderSheet } from "@/components/job-order-sheet";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { dateTime, fullName, toLocalInput } from "@/lib/format";
@@ -51,11 +52,11 @@ export default function CommunicationLogsPage() {
     <>
       <PageHeader title="Communication logs" actions={can(me, "BUSINESS_CENTER", "C") &&
         <Button onClick={() => setEdit("new")}>New communication log</Button>} />
-      <select aria-label="Status" className={`${pillSelectClass} mb-4 max-w-52`} value={status}
+      <NativeSelect aria-label="Status" className="mb-4 max-w-52" value={status}
         onChange={(e) => { setStatus(e.target.value); cursor.reset(); }}>
-        <option value="">All statuses</option>
-        {COMMUNICATION_STATUSES.map((s) => <option key={s} value={s}>{statuses[s]}</option>)}
-      </select>
+        <NativeSelectOption value="">All statuses</NativeSelectOption>
+        {COMMUNICATION_STATUSES.map((s) => <NativeSelectOption key={s} value={s}>{statuses[s]}</NativeSelectOption>)}
+      </NativeSelect>
       <LogTable list={list} cursor={cursor} empty="No communication logs match."
         headings={["Customer", "Started", "Ended", "Channel", "Service / concern", "Action", "Status", "Job order", "Remarks", "Recorded by", ...(writable ? [""] : [])]}
         cells={(row) => [
@@ -149,37 +150,37 @@ function CommunicationFields({ row, customerId, options, close }: {
       {missingOptions && <FormError>Ask a tenant administrator to configure the required channels, concerns and actions in Settings.</FormError>}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Channel" htmlFor="communication-channel">
-          <select id="communication-channel" required value={channels.some((o) => o.id === channelId) ? channelId : ""} className={selectClass}
+          <NativeSelect id="communication-channel" required value={channels.some((o) => o.id === channelId) ? channelId : ""} className="w-full!"
             onChange={(e) => setChannel(e.target.value)}>
-            <option value="">{row && !channels.some((o) => o.id === row.channel.id) ? `${row.channel.name} is inactive. Select a channel.` : "Select a channel"}</option>
-            {channels.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </select>
+            <NativeSelectOption value="">{row && !channels.some((o) => o.id === row.channel.id) ? `${row.channel.name} is inactive. Select a channel.` : "Select a channel"}</NativeSelectOption>
+            {channels.map((o) => <NativeSelectOption key={o.id} value={o.id}>{o.name}</NativeSelectOption>)}
+          </NativeSelect>
         </Field>
         <Field label="Service type" htmlFor="communication-service">
-          <select id="communication-service" value={serviceType} className={selectClass}
+          <NativeSelect id="communication-service" value={serviceType} className="w-full!"
             onChange={(e) => { setService(e.target.value as ServiceType); setAction(""); }}>
-            {SERVICE_TYPES.map((s) => <option key={s} value={s}>{services[s]}</option>)}
-          </select>
+            {SERVICE_TYPES.map((s) => <NativeSelectOption key={s} value={s}>{services[s]}</NativeSelectOption>)}
+          </NativeSelect>
         </Field>
         <Field label="Concern" htmlFor="communication-concern">
-          <select id="communication-concern" value={concern?.id ?? ""} className={selectClass} required
+          <NativeSelect id="communication-concern" value={concern?.id ?? ""} className="w-full!" required
             onChange={(e) => { setConcern(e.target.value); setAction(""); }}>
-            <option value="">{row && !concerns.some((o) => o.id === row.concern.id) ? `${row.concern.name} is inactive. Select a concern.` : "Select a concern"}</option>
-            {concerns.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </select>
+            <NativeSelectOption value="">{row && !concerns.some((o) => o.id === row.concern.id) ? `${row.concern.name} is inactive. Select a concern.` : "Select a concern"}</NativeSelectOption>
+            {concerns.map((o) => <NativeSelectOption key={o.id} value={o.id}>{o.name}</NativeSelectOption>)}
+          </NativeSelect>
         </Field>
         <Field label="Action" htmlFor="communication-action">
-          <select id="communication-action" value={action?.id ?? ""} className={selectClass} required={actionRequired}
+          <NativeSelect id="communication-action" value={action?.id ?? ""} className="w-full!" required={actionRequired}
             onChange={(e) => setAction(e.target.value)}>
-            <option value="">{actionRequired ? "Select an action" : "No action"}</option>
-            {actions.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </select>
+            <NativeSelectOption value="">{actionRequired ? "Select an action" : "No action"}</NativeSelectOption>
+            {actions.map((o) => <NativeSelectOption key={o.id} value={o.id}>{o.name}</NativeSelectOption>)}
+          </NativeSelect>
         </Field>
         <Field label="Status" htmlFor="communication-status">
-          <select id="communication-status" value={effectiveStatus} className={selectClass} disabled={forced}
+          <NativeSelect id="communication-status" value={effectiveStatus} className="w-full!" disabled={forced}
             onChange={(e) => setStatus(e.target.value as CommunicationStatus)}>
-            {COMMUNICATION_STATUSES.map((s) => <option key={s} value={s}>{statuses[s]}</option>)}
-          </select>
+            {COMMUNICATION_STATUSES.map((s) => <NativeSelectOption key={s} value={s}>{statuses[s]}</NativeSelectOption>)}
+          </NativeSelect>
         </Field>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -191,15 +192,15 @@ function CommunicationFields({ row, customerId, options, close }: {
         <fieldset className="space-y-4 rounded-lg border p-4">
           <legend className="px-1 text-sm font-semibold">Job order for Dispatch</legend>
           <Field label="Job order type" htmlFor="communication-job-type">
-            <select id="communication-job-type" name="jobType" className={selectClass} required defaultValue="">
-              <option value="">Select a job order type</option>
-              {JOB_ORDER_TYPES.filter((type) => type !== "ACTIVATION").map((type) => <option key={type} value={type}>{JOB_ORDER_TYPE_LABEL[type]}</option>)}
-            </select>
+            <NativeSelect id="communication-job-type" name="jobType" className="w-full!" required defaultValue="">
+              <NativeSelectOption value="">Select a job order type</NativeSelectOption>
+              {JOB_ORDER_TYPES.filter((type) => type !== "ACTIVATION").map((type) => <NativeSelectOption key={type} value={type}>{JOB_ORDER_TYPE_LABEL[type]}</NativeSelectOption>)}
+            </NativeSelect>
           </Field>
           <Field label="Job order source" htmlFor="communication-job-source">
-            <select id="communication-job-source" name="source" className={selectClass} defaultValue="INTERNAL">
-              {JOB_ORDER_SOURCES.map((source) => <option key={source} value={source}>{JOB_ORDER_SOURCE_LABEL[source]}</option>)}
-            </select>
+            <NativeSelect id="communication-job-source" name="source" className="w-full!" defaultValue="INTERNAL">
+              {JOB_ORDER_SOURCES.map((source) => <NativeSelectOption key={source} value={source}>{JOB_ORDER_SOURCE_LABEL[source]}</NativeSelectOption>)}
+            </NativeSelect>
           </Field>
           <Field label="Converge job order number" htmlFor="communication-converge">
             <Input id="communication-converge" name="convergeJoNumber" maxLength={50} />

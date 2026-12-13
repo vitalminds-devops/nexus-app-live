@@ -2,7 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -48,10 +49,10 @@ export function ChangeDispatchCrewDialog({ jobOrderId, tenantId, attempt, onClos
             <LoadError error={crews.error} onRetry={() => void crews.refetch()} />
           ) : (
             <Field label="Crew" htmlFor="change-dispatch-crew">
-              <select id="change-dispatch-crew" value={selected?.id ?? ""} required disabled={crews.isPending || save.isPending} className={selectClass} onChange={(event) => setCrewId(event.target.value)}>
-                <option value="" disabled>{crews.isPending ? "Loading crews…" : "Choose a crew"}</option>
-                {eligible?.map((crew) => <option key={crew.id} value={crew.id}>{crew.name}</option>)}
-              </select>
+              <NativeSelect id="change-dispatch-crew" value={selected?.id ?? ""} required disabled={crews.isPending || save.isPending} className="w-full!" onChange={(event) => setCrewId(event.target.value)}>
+                <NativeSelectOption value="" disabled>{crews.isPending ? "Loading crews…" : "Choose a crew"}</NativeSelectOption>
+                {eligible?.map((crew) => <NativeSelectOption key={crew.id} value={crew.id}>{crew.name}</NativeSelectOption>)}
+              </NativeSelect>
             </Field>
           )}
           {selected && (

@@ -2,23 +2,27 @@
 
 import { Eye, EyeOff, Lock } from "lucide-react";
 import { useState, type ComponentProps } from "react";
-import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 
-/** Password field with a leading lock and a show/hide toggle (login mockup). */
-export function PasswordInput({ className, ...props }: Omit<ComponentProps<"input">, "type">) {
+export function PasswordInput({ className, disabled, ...props }: Omit<ComponentProps<"input">, "type">) {
   const [visible, setVisible] = useState(false);
   return (
-    <div className="relative">
-      <Lock className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-      <Input type={visible ? "text" : "password"} className={`h-12 pl-10 pr-11 ${className ?? ""}`} {...props} />
-      <button
-        type="button"
-        onClick={() => setVisible((v) => !v)}
-        aria-label={visible ? "Hide password" : "Show password"}
-        className="absolute right-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
-      >
-        {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-      </button>
-    </div>
+    <InputGroup className="h-12">
+      <InputGroupInput type={visible ? "text" : "password"} className={className} disabled={disabled} {...props} />
+      <InputGroupAddon align="inline-start">
+        <Lock aria-hidden />
+      </InputGroupAddon>
+      <InputGroupAddon align="inline-end">
+        <InputGroupButton
+          type="button"
+          size="icon-sm"
+          disabled={disabled}
+          onClick={() => setVisible((current) => !current)}
+          aria-label={visible ? "Hide password" : "Show password"}
+        >
+          {visible ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+        </InputGroupButton>
+      </InputGroupAddon>
+    </InputGroup>
   );
 }

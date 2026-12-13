@@ -6,8 +6,9 @@ import { Download, PackageCheck, PhoneCall, Trash2, Upload } from "lucide-react"
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ChangeDispatchCrewDialog } from "@/components/change-dispatch-crew-dialog";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
 import { StatusBadge } from "@/components/status-badge";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -174,14 +175,14 @@ function LogCallForm({ jo, onDone }: { jo: JobOrderDetail; onDone: () => void })
         </DialogDescription>
       </DialogHeader>
       <Field label="Result" htmlFor="call-status">
-        <select id="call-status" required className={selectClass} value={callStatus} onChange={(e) => setCallStatus(e.target.value as CallStatus)}>
-          <option value="">Choose…</option>
+        <NativeSelect id="call-status" required className="w-full!" value={callStatus} onChange={(e) => setCallStatus(e.target.value as CallStatus)}>
+          <NativeSelectOption value="">Choose…</NativeSelectOption>
           {CALL_STATUSES.map((s) => (
-            <option key={s} value={s}>
+            <NativeSelectOption key={s} value={s}>
               {CALL_STATUS_LABEL[s]}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Started" htmlFor="call-started">
@@ -505,28 +506,28 @@ function ReceiveUnitForm({ jo, serialNumber, onDone }: { jo: JobOrderDetail; ser
         {lookup.isError && <p className="text-xs text-destructive">{lookup.error.message}</p>}
         {serialProblem && <p className="text-xs text-destructive">{serialProblem}</p>}
         {installed.length > 1 && (
-          <select aria-label="Material" value={pickedId} onChange={(e) => setPickedId(e.target.value)} className={selectClass}>
-            <option value="">This number exists on several materials. Pick one</option>
+          <NativeSelect aria-label="Material" value={pickedId} onChange={(e) => setPickedId(e.target.value)} className="w-full!">
+            <NativeSelectOption value="">This number exists on several materials. Pick one</NativeSelectOption>
             {installed.map((s) => (
-              <option key={s.id} value={s.id}>
+              <NativeSelectOption key={s.id} value={s.id}>
                 {refs.materials.get(s.materialId)?.code ?? s.materialId}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         )}
         {serial && <p className="text-xs text-muted-foreground">Installed · {refs.materials.get(serial.materialId)?.code}</p>}
       </Field>
       <Field label="Receiving location" htmlFor="receive-location">
-        <select id="receive-location" required value={locationId} onChange={(e) => setLocationId(e.target.value)} className={selectClass}>
-          <option value="">Select a location</option>
+        <NativeSelect id="receive-location" required value={locationId} onChange={(e) => setLocationId(e.target.value)} className="w-full!">
+          <NativeSelectOption value="">Select a location</NativeSelectOption>
           {refs.locationList
             .filter((l) => l.isActive)
             .map((l) => (
-              <option key={l.id} value={l.id}>
+              <NativeSelectOption key={l.id} value={l.id}>
                 {l.name}
-              </option>
+              </NativeSelectOption>
             ))}
-        </select>
+        </NativeSelect>
       </Field>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
