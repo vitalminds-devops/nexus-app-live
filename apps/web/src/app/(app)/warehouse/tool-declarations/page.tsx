@@ -4,10 +4,10 @@ import { DECLARATION_CATEGORY_LABEL } from "@nexus/shared";
 import { X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
-import { pillSelectClass } from "@/components/customer-form";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { PageHeader } from "@/components/page-header";
 import { DeclarationFiles, DeclarationItems } from "@/components/tool-declaration";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -69,14 +69,14 @@ function DeclarationList() {
       <div className="min-w-0 flex-1">
         <PageHeader title="Tool declarations" description="The tools each technician says they hold, with photo or PDF evidence." />
         <div className="mb-4 flex flex-wrap items-center gap-3">
-          <select aria-label="Technician" value={technicianId} onChange={(e) => setTechnician(e.target.value)} className={`${pillSelectClass} max-w-64`}>
-            <option value="">All technicians</option>
+          <NativeSelect aria-label="Technician" value={technicianId} onChange={(e) => setTechnician(e.target.value)} className="max-w-64">
+            <NativeSelectOption value="">All technicians</NativeSelectOption>
             {technicians.data?.map((t) => (
-              <option key={t.id} value={t.id}>
+              <NativeSelectOption key={t.id} value={t.id}>
                 {fullName(t)}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         {list.isError ? (
           <LoadError error={list.error} onRetry={() => void list.refetch()} />

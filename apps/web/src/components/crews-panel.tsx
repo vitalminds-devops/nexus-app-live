@@ -4,8 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
 import { StatusBadge } from "@/components/status-badge";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -177,24 +178,24 @@ function CrewDialog({ crew, onClose }: { crew?: Crew; onClose: () => void }) {
               <Input id="area" name="area" maxLength={100} defaultValue={crew?.area ?? ""} />
             </Field>
             <Field label="Leader" htmlFor="leaderId">
-              <select id="leaderId" name="leaderId" defaultValue={crew?.leaderId ?? ""} className={selectClass}>
-                <option value="">No leader</option>
+              <NativeSelect id="leaderId" name="leaderId" defaultValue={crew?.leaderId ?? ""} className="w-full!">
+                <NativeSelectOption value="">No leader</NativeSelectOption>
                 {people.map((p) => (
-                  <option key={p.id} value={p.id}>
+                  <NativeSelectOption key={p.id} value={p.id}>
                     {fullName(p)}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </Field>
             <Field label="Driver (optional)" htmlFor="driverId">
-              <select id="driverId" name="driverId" defaultValue={crew?.driverId ?? ""} className={selectClass}>
-                <option value="">No driver</option>
+              <NativeSelect id="driverId" name="driverId" defaultValue={crew?.driverId ?? ""} className="w-full!">
+                <NativeSelectOption value="">No driver</NativeSelectOption>
                 {people.map((p) => (
-                  <option key={p.id} value={p.id}>
+                  <NativeSelectOption key={p.id} value={p.id}>
                     {fullName(p)}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </Field>
           </div>
           <fieldset className="space-y-2">

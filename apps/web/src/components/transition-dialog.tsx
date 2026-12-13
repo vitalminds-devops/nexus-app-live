@@ -4,7 +4,8 @@ import { JOB_ORDER_STATUS_LABEL } from "@nexus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -142,14 +143,14 @@ export function TransitionDialog({ jo, transition, onClose }: { jo: JobOrderSumm
             {dispatching && (
               <>
                 <Field label="Leader" htmlFor="leaderId">
-                  <select id="leaderId" value={crewId} onChange={(e) => pickLeader(e.target.value)} className={selectClass}>
-                    <option value="">No crew yet (future dispatch day only)</option>
+                  <NativeSelect id="leaderId" value={crewId} onChange={(e) => pickLeader(e.target.value)} className="w-full!">
+                    <NativeSelectOption value="">No crew yet (future dispatch day only)</NativeSelectOption>
                     {leaders.map((c) => (
-                      <option key={c.id} value={c.id}>
+                      <NativeSelectOption key={c.id} value={c.id}>
                         {fullName(c.leader!)} · {c.name}
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </Field>
                 {crew && (
                   <>
@@ -166,15 +167,15 @@ export function TransitionDialog({ jo, transition, onClose }: { jo: JobOrderSumm
                       </div>
                     </fieldset>
                     <Field label="Driver" htmlFor="driverId">
-                      <select id="driverId" value={driverId} onChange={(e) => setDriverId(e.target.value)} className={selectClass}>
-                        <option value="">No driver</option>
+                      <NativeSelect id="driverId" value={driverId} onChange={(e) => setDriverId(e.target.value)} className="w-full!">
+                        <NativeSelectOption value="">No driver</NativeSelectOption>
                         {drivers.map((u) => (
-                          <option key={u.id} value={u.id}>
+                          <NativeSelectOption key={u.id} value={u.id}>
                             {fullName(u)}
                             {u.id === crew.leaderId ? " (leader)" : ""}
-                          </option>
+                          </NativeSelectOption>
                         ))}
-                      </select>
+                      </NativeSelect>
                     </Field>
                   </>
                 )}
@@ -196,28 +197,28 @@ export function TransitionDialog({ jo, transition, onClose }: { jo: JobOrderSumm
             )}
             {needs("planId") && (
               <Field label="Plan installed" htmlFor="planId">
-                <select id="planId" name="planId" required defaultValue={jo.planId ?? ""} className={selectClass}>
-                  <option value="" disabled>
+                <NativeSelect id="planId" name="planId" required defaultValue={jo.planId ?? ""} className="w-full!">
+                  <NativeSelectOption value="" disabled>
                     Choose a plan
-                  </option>
+                  </NativeSelectOption>
                   {plans.data?.map((p) => (
-                    <option key={p.id} value={p.id}>
+                    <NativeSelectOption key={p.id} value={p.id}>
                       {p.family} · {p.name}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
+                </NativeSelect>
               </Field>
             )}
             {needs("qualityEvaluation") && (
               <>
                 <Field label="Quality evaluation" htmlFor="qualityEvaluation">
-                  <select id="qualityEvaluation" name="qualityEvaluation" required value={quality} onChange={(e) => setQuality(e.target.value)} className={selectClass}>
-                    <option value="" disabled>
+                  <NativeSelect id="qualityEvaluation" name="qualityEvaluation" required value={quality} onChange={(e) => setQuality(e.target.value)} className="w-full!">
+                    <NativeSelectOption value="" disabled>
                       Choose
-                    </option>
-                    <option value="STANDARD">Standard</option>
-                    <option value="SUBSTANDARD">Substandard</option>
-                  </select>
+                    </NativeSelectOption>
+                    <NativeSelectOption value="STANDARD">Standard</NativeSelectOption>
+                    <NativeSelectOption value="SUBSTANDARD">Substandard</NativeSelectOption>
+                  </NativeSelect>
                 </Field>
                 {quality === "SUBSTANDARD" && (
                   <Field label="Substandard items (one per line)" htmlFor="qualityItems">

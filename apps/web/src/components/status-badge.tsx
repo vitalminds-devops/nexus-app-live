@@ -1,14 +1,14 @@
 import type { Tone } from "@nexus/shared";
+import { Badge } from "@/components/ui/badge";
 
-const TONE: Record<Tone, string> = {
+const toneStyle: Record<Exclude<Tone, "neutral">, string> = {
   success: "bg-success-soft text-success",
   info: "bg-info-soft text-info",
   warning: "bg-warning-soft text-warning",
   danger: "bg-danger-soft text-destructive",
-  neutral: "bg-muted text-gray-700",
 };
 
-/** Soft background, strong text, always a label (DESIGN-SYSTEM § 2.3, § 7: status is never colour alone). */
 export function StatusBadge({ tone, children }: { tone: Tone; children: string }) {
-  return <span className={`inline-flex h-6 items-center rounded-md px-2 text-xs font-medium whitespace-nowrap ${TONE[tone]}`}>{children}</span>;
+  if (tone === "neutral") return <Badge variant="secondary">{children}</Badge>;
+  return <Badge variant="ghost" className={toneStyle[tone]}>{children}</Badge>;
 }

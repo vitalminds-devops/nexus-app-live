@@ -1,34 +1,33 @@
 "use client";
 
 import { CircleAlert } from "lucide-react";
-import { pillSelectClass } from "@/components/customer-form";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useRefs } from "@/lib/warehouse";
 
-const pill = `${pillSelectClass} max-w-56`;
 
 /** Material and location pickers for the ledger-style lists. Inactive rows stay pickable so old data can be filtered. */
 export function MaterialLocationFilters({ materialId, locationId, onMaterial, onLocation }: { materialId: string; locationId: string; onMaterial: (id: string) => void; onLocation: (id: string) => void }) {
   const refs = useRefs();
   return (
     <>
-      <select aria-label="Material" value={materialId} onChange={(e) => onMaterial(e.target.value)} className={pill}>
-        <option value="">All materials</option>
+      <NativeSelect aria-label="Material" value={materialId} onChange={(e) => onMaterial(e.target.value)} className="max-w-56">
+        <NativeSelectOption value="">All materials</NativeSelectOption>
         {refs.materialList.map((m) => (
-          <option key={m.id} value={m.id}>
+          <NativeSelectOption key={m.id} value={m.id}>
             {m.code}
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
-      <select aria-label="Location" value={locationId} onChange={(e) => onLocation(e.target.value)} className={pill}>
-        <option value="">All locations</option>
+      </NativeSelect>
+      <NativeSelect aria-label="Location" value={locationId} onChange={(e) => onLocation(e.target.value)} className="max-w-56">
+        <NativeSelectOption value="">All locations</NativeSelectOption>
         {refs.locationList.map((l) => (
-          <option key={l.id} value={l.id}>
+          <NativeSelectOption key={l.id} value={l.id}>
             {l.name}
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
+      </NativeSelect>
     </>
   );
 }

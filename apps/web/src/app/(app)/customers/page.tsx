@@ -3,20 +3,23 @@
 import { CUSTOMER_STATUS_LABEL, CUSTOMER_STATUS_TONE, CUSTOMER_STATUSES, JOB_ORDER_STATUS_LABEL, JOB_ORDER_STATUS_TONE, JOB_ORDER_TYPE_LABEL } from "@nexus/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Mail, MapPin, Pencil, Phone, Plus, Search, X } from "lucide-react";
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useEffect, useRef, useState, type RefObject } from "react";
 import { initials } from "@/components/app-sidebar";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
-import { CustomerForm, pillSelectClass } from "@/components/customer-form";
+import { CustomerForm } from "@/components/customer-form";
 import { JobOrderSheet } from "@/components/job-order-sheet";
 import { KycFiles } from "@/components/kyc-files";
 import { NewJobOrderDialog, useCanCreateJobOrder } from "@/components/new-job-order";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -36,6 +39,14 @@ export default function CustomersPage() {
   const [selected, setSelected] = useState<Customer | null>(null);
   const [creating, setCreating] = useState(false);
   const large = useIsLarge();
+  const searchInput = useRef<HTMLInputElement>(null);
+  const detailHeading = useRef<HTMLHeadingElement>(null);
+  const detailOpener = useRef<HTMLButtonElement | null>(null);
+  const selectedId = selected?.id;
+
+  useEffect(() => {
+    if (large && selectedId) detailHeading.current?.focus();
+  }, [large, selectedId]);
 
   const list = useQuery({
     queryKey: ["customers", q, status, cursor.after],
@@ -43,7 +54,25 @@ export default function CustomersPage() {
   });
   const tz = me.tenant?.timezone;
 
-  const detail = selected && <CustomerDetail customer={selected} onClose={() => setSelected(null)} onChanged={setSelected} />;
+  function restoreFocus() {
+    const opener = detailOpener.current;
+    (opener?.isConnected ? opener : searchInput.current)?.focus();
+  }
+
+  function closeDetail() {
+    setSelected(null);
+    if (large) restoreFocus();
+  }
+
+  const detail = selected && (
+    <CustomerDetail
+      customer={selected}
+      headingRef={detailHeading}
+      inSheet={!large}
+      onClose={closeDetail}
+      onChanged={setSelected}
+    />
+  );
   return (
     <div className="flex gap-6">
       <div className="min-w-0 flex-1">
@@ -52,7 +81,10 @@ export default function CustomersPage() {
           description="Prospects and subscribers: contact details, account terms, job orders and KYC documents."
           actions={
             can(me, "JOB_ORDERS", "C") && (
-              <Button onClick={() => setCreating(true)}>
+              <Button onClick={(event) => {
+                detailOpener.current = event.currentTarget;
+                setCreating(true);
+              }}>
                 <Plus /> New customer
               </Button>
             )
@@ -62,6 +94,7 @@ export default function CustomersPage() {
           <div className="relative min-w-60 flex-1 sm:max-w-md">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <Input
+              ref={searchInput}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -72,24 +105,38 @@ export default function CustomersPage() {
               aria-label="Search customers"
             />
           </div>
-          <select
+          <NativeSelect
             aria-label="Status"
             value={status}
             onChange={(e) => {
               setStatus(e.target.value);
               cursor.reset();
             }}
-            className={pillSelectClass}
           >
-            <option value="">All statuses</option>
+            <NativeSelectOption value="">All statuses</NativeSelectOption>
             {CUSTOMER_STATUSES.map((s) => (
-              <option key={s} value={s}>
+              <NativeSelectOption key={s} value={s}>
                 {CUSTOMER_STATUS_LABEL[s]}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </div>
 
+        {list.isPending && <p role="status" className="sr-only">Loading customers</p>}
+        {list.isError && (
+          <Alert variant="destructive" className="mb-4">
+            <AlertTitle>Could not load customers</AlertTitle>
+            <AlertDescription>
+              <p>{list.error.message}</p>
+              <Button type="button" variant="outline" size="sm" onClick={() => {
+                searchInput.current?.focus();
+                void list.refetch();
+              }}>
+                Retry
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
         <Card className="overflow-hidden p-0">
           <Table>
             <TableHeader>
@@ -116,7 +163,10 @@ export default function CustomersPage() {
                   key={c.id}
                   data-state={selected?.id === c.id ? "selected" : undefined}
                   className="cursor-pointer"
-                  onClick={() => setSelected(c)}
+                  onClick={(event) => {
+                    detailOpener.current = event.currentTarget.querySelector("button");
+                    setSelected(c);
+                  }}
                 >
                   <TableCell className="pl-4">
                     <div className="flex items-center gap-3">
@@ -124,7 +174,9 @@ export default function CustomersPage() {
                         <AvatarFallback className="text-xs">{initials(c.firstName, c.lastName)}</AvatarFallback>
                       </Avatar>
                       <div className="min-w-0">
-                        <div className="truncate font-medium">{fullName(c)}</div>
+                        <Button type="button" variant="ghost" aria-label={`View ${fullName(c)}`} className="h-auto max-w-full px-0 text-left">
+                          <span className="truncate">{fullName(c)}</span>
+                        </Button>
                         <div className="truncate text-xs text-muted-foreground">{c.accountNumber ?? "No account yet"}</div>
                       </div>
                     </div>
@@ -138,10 +190,14 @@ export default function CustomersPage() {
                   <TableCell className="hidden sm:table-cell">{date(c.createdAt, tz)}</TableCell>
                 </TableRow>
               ))}
-              {list.data?.length === 0 && (
+              {list.isSuccess && list.data.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">
-                    {q || status ? "No customer matches these filters." : "No customers yet."}
+                  <TableCell colSpan={6} className="whitespace-normal">
+                    <Empty>
+                      <EmptyHeader>
+                        <EmptyTitle>{q || status ? "No customer matches these filters." : "No customers yet."}</EmptyTitle>
+                      </EmptyHeader>
+                    </Empty>
                   </TableCell>
                 </TableRow>
               )}
@@ -153,11 +209,22 @@ export default function CustomersPage() {
 
       {/* Detail: a side column on large screens, a sheet below (DESIGN-SYSTEM § 5.1). */}
       {large ? (
-        selected && <aside className="w-96 shrink-0">{detail}</aside>
+        selected && <aside aria-labelledby="customer-detail-heading" className="w-96 shrink-0">{detail}</aside>
       ) : (
-        <Sheet open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
-          <SheetContent className="w-full overflow-y-auto p-0 sm:max-w-md">
-            <SheetTitle className="sr-only">Customer</SheetTitle>
+        <Sheet open={!!selected} onOpenChange={(open) => !open && closeDetail()}>
+          <SheetContent
+            aria-describedby={undefined}
+            className="w-full! overflow-y-auto p-0 sm:max-w-md!"
+            showCloseButton={false}
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              detailHeading.current?.focus();
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              restoreFocus();
+            }}
+          >
             {detail}
           </SheetContent>
         </Sheet>
@@ -167,7 +234,13 @@ export default function CustomersPage() {
   );
 }
 
-function CustomerDetail({ customer, onClose, onChanged }: { customer: Customer; onClose: () => void; onChanged: (c: Customer) => void }) {
+function CustomerDetail({ customer, headingRef, inSheet, onClose, onChanged }: {
+  customer: Customer;
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  inSheet: boolean;
+  onClose: () => void;
+  onChanged: (c: Customer) => void;
+}) {
   const me = useMe();
   const [editing, setEditing] = useState(false);
   const [openJo, setOpenJo] = useState<string | null>(null);
@@ -198,7 +271,15 @@ function CustomerDetail({ customer, onClose, onChanged }: { customer: Customer; 
           <AvatarFallback>{initials(customer.firstName, customer.lastName)}</AvatarFallback>
         </Avatar>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-lg font-semibold">{fullName(customer)}</div>
+          {inSheet ? (
+            <SheetTitle ref={headingRef} tabIndex={-1} className="truncate text-lg font-semibold">
+              {fullName(customer)}
+            </SheetTitle>
+          ) : (
+            <h2 id="customer-detail-heading" ref={headingRef} tabIndex={-1} className="truncate text-lg font-semibold">
+              {fullName(customer)}
+            </h2>
+          )}
           <StatusBadge tone={CUSTOMER_STATUS_TONE[customer.status]}>{CUSTOMER_STATUS_LABEL[customer.status]}</StatusBadge>
         </div>
         {can(me, "JOB_ORDERS", "U") && (
@@ -206,9 +287,13 @@ function CustomerDetail({ customer, onClose, onChanged }: { customer: Customer; 
             <Pencil />
           </Button>
         )}
-        <Button variant="ghost" size="icon" aria-label="Close" onClick={onClose} className="hidden lg:inline-flex">
-          <X />
-        </Button>
+        {inSheet ? (
+          <SheetClose asChild>
+            <Button variant="ghost" size="icon" aria-label="Close"><X /></Button>
+          </SheetClose>
+        ) : (
+          <Button variant="ghost" size="icon" aria-label="Close" onClick={onClose}><X /></Button>
+        )}
       </div>
       <div className="space-y-2 px-5 pb-4 text-sm">
         <p className="flex items-center gap-2">

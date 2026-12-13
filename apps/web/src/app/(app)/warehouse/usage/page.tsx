@@ -3,7 +3,7 @@
 import { JOB_ORDER_TYPE_LABEL } from "@nexus/shared";
 import { Search, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useDeferredValue, useState, type ReactNode } from "react";
+import { Suspense, useDeferredValue, useRef, useState, type ReactNode } from "react";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { JobOrderSheet } from "@/components/job-order-sheet";
 import { PageHeader } from "@/components/page-header";
@@ -11,14 +11,13 @@ import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { LoadError, MaterialLocationFilters, Qty } from "@/components/warehouse/list-parts";
-import { materialCount, plural, UndoUsageForm } from "@/components/warehouse/undo-usage";
+import { materialCount, plural, UndoUsageDialog } from "@/components/warehouse/undo-usage";
 import { useIsLarge } from "@/hooks/use-mobile";
 import { dateTime, fullName } from "@/lib/format";
 import { can } from "@/lib/nav";
@@ -217,14 +216,14 @@ function UsageList() {
 
 function UsagePanel({ usage: u, onClose, onReversed }: { usage: Usage; onClose: () => void; onReversed: (u: Usage) => void }) {
   const me = useMe();
+  const heading = useRef<HTMLHeadingElement>(null);
   const tz = me.tenant?.timezone;
-  const [undoing, setUndoing] = useState(false);
 
   return (
     <Card className="gap-0 p-0 lg:sticky lg:top-8">
       <div className="flex items-start gap-3 p-5">
         <div className="min-w-0 flex-1">
-          <div className="truncate text-lg font-semibold">{u.jobOrder.joNumber}</div>
+          <h2 ref={heading} tabIndex={-1} className="truncate text-lg font-semibold">{u.jobOrder.joNumber}</h2>
           <div className="truncate text-sm text-muted-foreground">
             {JOB_ORDER_TYPE_LABEL[u.jobOrder.type]} · {fullName(u.jobOrder.customer)}
           </div>
@@ -277,16 +276,11 @@ function UsagePanel({ usage: u, onClose, onReversed }: { usage: Usage; onClose: 
       </Section>
       {!u.reversedAt && can(me, "USAGE", "U") && (
         <div className="border-t px-5 py-4">
-          <Button variant="outline" className="w-full text-destructive hover:text-destructive" onClick={() => setUndoing(true)}>
-            Undo usage
-          </Button>
+          <UndoUsageDialog usage={u} focusAfterSuccess={heading} onReversed={onReversed}>
+            <Button variant="outline" className="w-full text-destructive hover:text-destructive">Undo usage</Button>
+          </UndoUsageDialog>
         </div>
       )}
-      <Dialog open={undoing} onOpenChange={setUndoing}>
-        <DialogContent className="sm:max-w-md" onOpenAutoFocus={(e) => e.preventDefault()}>
-          <UndoUsageForm usage={u} onDone={() => setUndoing(false)} onReversed={onReversed} />
-        </DialogContent>
-      </Dialog>
     </Card>
   );
 }

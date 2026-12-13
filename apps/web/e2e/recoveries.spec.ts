@@ -27,7 +27,7 @@ async function startRecovery(serialNo: string) {
   await page.getByRole("button", { name: "Record recovery" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Customer").fill("Maria");
-  await dialog.getByRole("button", { name: /^Maria Dela Cruz/ }).click();
+  await dialog.getByRole("option", { name: /^Maria Dela Cruz/ }).click();
   await dialog.getByLabel("Serial number").fill(serialNo);
   return dialog;
 }
@@ -72,7 +72,7 @@ test("Maria's usage can no longer be undone automatically", async () => {
   await page.goto("/warehouse/usage");
   await rows(page).filter({ hasText: "Maria Dela Cruz" }).getByRole("cell").first().getByRole("button").click();
   await page.locator("main aside").getByRole("button", { name: "Undo usage" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("alertdialog", { name: "Undo usage" });
   await dialog.getByLabel("Reason").fill("Wrong customer");
   await dialog.getByRole("button", { name: "Undo usage" }).click();
   await expect(dialog.getByRole("alert")).toHaveText("An installed serial has changed since; reverse by hand");

@@ -28,6 +28,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Verify generated shadcn components
+        run: node --test .github/scripts/ui-provenance.test.mjs
       # Generated code that lint and typecheck depend on.
       - run: pnpm --filter @nexus/shared build
       - run: pnpm --filter @nexus/api db:generate

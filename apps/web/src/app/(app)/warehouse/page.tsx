@@ -4,9 +4,9 @@ import { LOCATION_TYPE_LABEL, MATERIAL_KIND_LABEL, MATERIAL_KINDS, MOVEMENT_TYPE
 import { ArrowDownLeft, ArrowRight, ArrowUpRight, CircleAlert, Minus, Package, Plus, Search, Truck, Undo2, Warehouse, X } from "lucide-react";
 import Link from "next/link";
 import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
-import { pillSelectClass } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -153,24 +153,24 @@ export default function StockPage() {
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
                 <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by code or description" className="h-10 bg-background pl-9" aria-label="Search materials" />
               </div>
-              <select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)} className={pillSelectClass}>
-                <option value="">All kinds</option>
+              <NativeSelect aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)}>
+                <NativeSelectOption value="">All kinds</NativeSelectOption>
                 {MATERIAL_KINDS.map((k) => (
-                  <option key={k} value={k}>
+                  <NativeSelectOption key={k} value={k}>
                     {MATERIAL_KIND_LABEL[k]}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
-              <select aria-label="Category" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={pillSelectClass}>
-                <option value="">All categories</option>
+              </NativeSelect>
+              <NativeSelect aria-label="Category" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                <NativeSelectOption value="">All categories</NativeSelectOption>
                 {refs.categoryList
                   .filter((c) => c.isActive)
                   .map((c) => (
-                    <option key={c.id} value={c.id}>
+                    <NativeSelectOption key={c.id} value={c.id}>
                       {c.name}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-              </select>
+              </NativeSelect>
             </div>
 
             <Card className="overflow-hidden p-0">

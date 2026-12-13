@@ -3,7 +3,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -85,28 +86,28 @@ function AdjustForm({ onDone, materialId: m0, locationId: l0 }: { onDone: () => 
       ) : (
         <>
           <Field label="Material" htmlFor="adj-material">
-            <select id="adj-material" value={materialId} onChange={(e) => setMaterialId(e.target.value)} className={selectClass}>
-              <option value="">Select a material</option>
+            <NativeSelect id="adj-material" value={materialId} onChange={(e) => setMaterialId(e.target.value)} className="w-full!">
+              <NativeSelectOption value="">Select a material</NativeSelectOption>
               {refs.materialList
                 .filter((x) => x.isActive && x.kind === "BULK")
                 .map((x) => (
-                  <option key={x.id} value={x.id}>
+                  <NativeSelectOption key={x.id} value={x.id}>
                     {x.code} · {x.description}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-            </select>
+            </NativeSelect>
           </Field>
           <Field label="Location" htmlFor="adj-location">
-            <select id="adj-location" value={locationId} onChange={(e) => setLocationId(e.target.value)} className={selectClass}>
-              <option value="">Select a location</option>
+            <NativeSelect id="adj-location" value={locationId} onChange={(e) => setLocationId(e.target.value)} className="w-full!">
+              <NativeSelectOption value="">Select a location</NativeSelectOption>
               {refs.locationList
                 .filter((x) => x.isActive)
                 .map((x) => (
-                  <option key={x.id} value={x.id}>
+                  <NativeSelectOption key={x.id} value={x.id}>
                     {x.name}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-            </select>
+            </NativeSelect>
           </Field>
           <Field label={`Change${unit ? ` (${unit})` : ""}`} htmlFor="adj-delta">
             <Input id="adj-delta" type="number" step={1} value={delta} onChange={(e) => setDelta(e.target.value)} placeholder="-5 removes, 5 adds" />

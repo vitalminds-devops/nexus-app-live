@@ -4,8 +4,9 @@ import { JOB_ORDER_SOURCES, JOB_ORDER_SOURCE_LABEL, type JobOrderSource } from "
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { LogDialog, LogForm, text } from "@/components/business-center/common";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
 import { ReportingTable, ReportingTenant, type ReportingScope } from "@/components/reporting/common";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LoadError } from "@/components/warehouse/list-parts";
@@ -97,16 +98,16 @@ function TargetEditor({ target, year, month, tenantId, close }: {
             <Input id={`${id}-month`} name="month" type="month" min={`${year}-01`} max={`${year}-12`} defaultValue={month} required />
           </Field>
           <Field label="Plan family" htmlFor={`${id}-family`}>
-            <select id={`${id}-family`} name="family" className={selectClass} defaultValue="" required>
-              <option value="" disabled>{plans.isPending ? "Loading plans…" : families.length ? "Choose a plan family" : "No plan families available"}</option>
-              {families.map((family) => <option key={family}>{family}</option>)}
-            </select>
+            <NativeSelect id={`${id}-family`} name="family" className="w-full!" defaultValue="" required>
+              <NativeSelectOption value="" disabled>{plans.isPending ? "Loading plans…" : families.length ? "Choose a plan family" : "No plan families available"}</NativeSelectOption>
+              {families.map((family) => <NativeSelectOption key={family}>{family}</NativeSelectOption>)}
+            </NativeSelect>
           </Field>
           <Field label="Source" htmlFor={`${id}-source`}>
-            <select id={`${id}-source`} name="source" className={selectClass} defaultValue="" required>
-              <option value="" disabled>Choose a source</option>
-              {JOB_ORDER_SOURCES.map((source) => <option key={source} value={source}>{JOB_ORDER_SOURCE_LABEL[source]}</option>)}
-            </select>
+            <NativeSelect id={`${id}-source`} name="source" className="w-full!" defaultValue="" required>
+              <NativeSelectOption value="" disabled>Choose a source</NativeSelectOption>
+              {JOB_ORDER_SOURCES.map((source) => <NativeSelectOption key={source} value={source}>{JOB_ORDER_SOURCE_LABEL[source]}</NativeSelectOption>)}
+            </NativeSelect>
           </Field>
         </>}
         <Field label="Target activations" htmlFor={`${id}-target`}>

@@ -5,11 +5,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AddressFields } from "@/components/address-fields";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Field as FormField, FieldLabel } from "@/components/ui/field";
 import { api, ApiError } from "@/lib/api";
 import { qs } from "@/lib/format";
 import { useSession } from "@/lib/session";
@@ -36,18 +37,12 @@ const TEXT_FIELDS = [
 
 export function Field({ label, htmlFor, children, className = "" }: { label: string; htmlFor: string; children: ReactNode; className?: string }) {
   return (
-    <div className={`space-y-1.5 ${className}`}>
-      <Label htmlFor={htmlFor}>{label}</Label>
+    <FormField className={`w-auto! gap-1.5! ${className}`}>
+      <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
       {children}
-    </div>
+    </FormField>
   );
 }
-
-const selectBase =
-  "border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
-export const selectClass = `h-9 w-full rounded-lg ${selectBase}`;
-/** Filter-bar select. Separate from selectClass because, without tailwind-merge, w-auto / rounded-full lose to w-full / rounded-lg. */
-export const pillSelectClass = `h-10 w-auto rounded-full ${selectBase}`;
 
 /** Create or edit a customer. Empty optional fields are cleared on edit and left out on create. */
 export function CustomerForm({
@@ -135,13 +130,13 @@ export function CustomerForm({
           {customer && (
             <>
               <Field label="Status" htmlFor="status" className="sm:col-span-3">
-                <select id="status" name="status" defaultValue={customer.status} className={selectClass}>
+                <NativeSelect id="status" name="status" defaultValue={customer.status} className="w-full!">
                   {CUSTOMER_STATUSES.map((s) => (
-                    <option key={s} value={s}>
+                    <NativeSelectOption key={s} value={s}>
                       {CUSTOMER_STATUS_LABEL[s]}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
+                </NativeSelect>
               </Field>
               <Field label="Account number" htmlFor="accountNumber" className="sm:col-span-3">
                 <Input id="accountNumber" name="accountNumber" defaultValue={v("accountNumber")} />
@@ -158,14 +153,14 @@ export function CustomerForm({
             <Input id="taxId" name="taxId" defaultValue={v("taxId")} />
           </Field>
           <Field label="Assigned to" htmlFor="assignedToId" className="sm:col-span-6">
-            <select id="assignedToId" name="assignedToId" defaultValue={v("assignedToId")} className={selectClass}>
-              <option value="">Nobody</option>
+            <NativeSelect id="assignedToId" name="assignedToId" defaultValue={v("assignedToId")} className="w-full!">
+              <NativeSelectOption value="">Nobody</NativeSelectOption>
               {people.data?.map((p) => (
-                <option key={p.id} value={p.id}>
+                <NativeSelectOption key={p.id} value={p.id}>
                   {p.firstName} {p.lastName}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           </Field>
         </form>
         <DialogFooter>

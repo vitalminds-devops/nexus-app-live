@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { useTenantForm } from "@/components/tenant-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -42,7 +43,7 @@ export default function TenantsPage() {
     onSuccess: (_, { tenant, isActive }) => {
       toast.success(`${tenant.name} ${isActive ? "reactivated" : "deactivated"}`);
       void qc.invalidateQueries({ queryKey: ["tenants"] });
-      setDeactivating(null);
+      if (!isActive) setDeactivating((target) => target?.id === tenant.id ? null : target);
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : "Could not change the tenant"),
   });
@@ -124,11 +125,13 @@ export default function TenantsPage() {
                 <TableCell className="pr-3 text-right">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" aria-label={`Actions for ${t.name}`}>
+                      <Button variant="ghost" size="icon" id={`tenant-actions-${t.id}`} aria-label={`Actions for ${t.name}`}>
                         <MoreHorizontal />
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
+                    <DropdownMenuContent align="end" onCloseAutoFocus={(event) => {
+                      if (deactivating?.id === t.id) event.preventDefault();
+                    }}>
                       <DropdownMenuItem onSelect={() => setEditing(t)}>Edit</DropdownMenuItem>
                       <DropdownMenuItem
                         onSelect={() => {
@@ -139,7 +142,14 @@ export default function TenantsPage() {
                         Manage users
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem onSelect={() => (t.isActive ? setDeactivating(t) : setActive.mutate({ tenant: t, isActive: true }))}>
+                      <DropdownMenuItem disabled={setActive.isPending} onSelect={() => {
+                        if (t.isActive) {
+                          setActive.reset();
+                          setDeactivating(t);
+                        } else {
+                          setActive.mutate({ tenant: t, isActive: true });
+                        }
+                      }}>
                         {t.isActive ? "Deactivate" : "Reactivate"}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
@@ -159,24 +169,32 @@ export default function TenantsPage() {
       </Card>
       {editing && <TenantDialog tenant={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
       {deactivating && (
-        <Dialog open onOpenChange={(o) => !o && setDeactivating(null)}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Deactivate {deactivating.name}?</DialogTitle>
-              <DialogDescription>
+        <AlertDialog open onOpenChange={(open) => {
+          if (!open && !setActive.isPending) setDeactivating(null);
+        }}>
+          <AlertDialogContent onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            document.getElementById(`tenant-actions-${deactivating.id}`)?.focus();
+          }}>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Deactivate {deactivating.name}?</AlertDialogTitle>
+              <AlertDialogDescription>
                 Its users are signed out and cannot log in until the tenant is reactivated. Its data is kept.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setDeactivating(null)}>
-                Cancel
-              </Button>
-              <Button variant="destructive" disabled={setActive.isPending} onClick={() => setActive.mutate({ tenant: deactivating, isActive: false })}>
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            {setActive.isError && (
+              <Alert variant="destructive">
+                <AlertDescription>{setActive.error.message}</AlertDescription>
+              </Alert>
+            )}
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={setActive.isPending}>Cancel</AlertDialogCancel>
+              <Button type="button" variant="destructive" disabled={setActive.isPending} onClick={() => setActive.mutate({ tenant: deactivating, isActive: false })}>
                 {setActive.isPending ? "Deactivating…" : "Deactivate"}
               </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       )}
     </>
   );

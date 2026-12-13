@@ -1,0 +1,91 @@
+{
+  "style": "radix-nova",
+  "cliVersion": "4.24.1",
+  "components": {
+    "alert-dialog": {
+      "source": "https://ui.shadcn.com/r/styles/radix-nova/alert-dialog.json",
+      "registrySha256": "6bb591527d4cf8bf132e27ad0e271348d41bd4d1e9bd0b5a7032214d7d196388",
+      "generatedSha256": "12da38c82485c54b5d3f3ac68119676550b9249542a373ea69888bdc8c536a0a",
+      "dependencies": [
+        "cn"
+      ],
+      "registryDependencies": [
+        "button"
+      ]
+    },
+    "combobox": {
+      "source": "https://ui.shadcn.com/r/styles/radix-nova/combobox.json",
+      "registrySha256": "9ce2036bf25e8dbf255fa80f25762c683c00a455299e3af2d8194f445e9ab1b7",
+      "generatedSha256": "ca4ad386f8599b306b56fcf210de1d46fdd92d7c06dd00dcfc199fb5997da464",
+      "dependencies": [
+        "cn",
+        "@base-ui/react"
+      ],
+      "registryDependencies": [
+        "button",
+        "input-group"
+      ]
+    },
+    "empty": {
+      "source": "https://ui.shadcn.com/r/styles/radix-nova/empty.json",
+      "registrySha256": "d61e8b9b63259ffc26d9b5e24336923d1837ecad31e3df46e83ab21910614435",
+      "generatedSha256": "9b1324cc708deb854e70d0cafdc627439615f1e529495f65ed85a54e936e3d63",
+      "dependencies": [
+        "cn"
+      ],
+      "registryDependencies": []
+    },
+    "field": {
+      "source": "https://ui.shadcn.com/r/styles/radix-nova/field.json",
+      "registrySha256": "d5b8a8f1bed259d07e4a6e0431a26f07cd9fa18ab0fb6bf9ffede4c38b878c93",
+      "generatedSha256": "d9cbefddbd4a5f301a5622363230d1ab8a7a35d86ce602a08d8845bbe308573a",
+      "dependencies": [
+        "cn"
+      ],
+      "registryDependencies": [
+        "label",
+        "separator"
+      ]
+    },
+    "input-group": {
+      "source": "https://ui.shadcn.com/r/styles/radix-nova/input-group.json",
+      "registrySha256": "690cda37cca18e49d4abb81b0c56d6d20ba77f1d9a86ef9d2799d7f4786d578c",
+      "generatedSha256": "429287f5a7b3dbf5ef9bb31f518ea1946c17fb60bac6c2a2ce2e220883de7408",
+      "dependencies": [
+        "cn"
+      ],
+      "registryDependencies": [
+        "button",
+        "input",
+        "textarea"
+      ]
+    },
+    "native-select": {
+      "source": "https://ui.shadcn.com/r/styles/radix-nova/native-select.json",
+      "registrySha256": "b7768152ec197d3f9c7b4ae12e0f6bdc7de69dc1522e9ddcebb3062346a81d58",
+      "generatedSha256": "7e4807ac73ecc48c8b44ae09244c262f6c048d834d64e16401ed985f29ed7179",
+      "dependencies": [
+        "cn"
+      ],
+      "registryDependencies": []
+    },
+    "radio-group": {
+      "source": "https://ui.shadcn.com/r/styles/radix-nova/radio-group.json",
+      "registrySha256": "5e6cc661a2a19ea5c38de67c5d48e99039f872dd2b2ffd8de7030d2e8c65c178",
+      "generatedSha256": "581065819e5744e7b03b5deb7b8d4fd805fe34132a5c210f9596372b64f8b547",
+      "dependencies": [
+        "cn"
+      ],
+      "registryDependencies": []
+    },
+    "switch": {
+      "source": "https://ui.shadcn.com/r/styles/radix-nova/switch.json",
+      "registrySha256": "fee13a8c9978c7af8a87e9a9d72d9e9c033fcd62818a121e8e0f124d72168f24",
+      "generatedSha256": "22fc0e538daae41604336a8ee5d9d675a3083373c7e2f20c9bb851898417a110",
+      "dependencies": [
+        "cn"
+      ],
+      "registryDependencies": []
+    }
+  }
+}

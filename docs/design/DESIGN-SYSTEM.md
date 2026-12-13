@@ -132,29 +132,32 @@ Technicians work on phones in the field. Their screens (today's job orders, job 
 
 ## 6. Components
 
-All are shadcn/ui components or thin compositions of them. Names in `code` are the shadcn component to start from.
+Use official shadcn/ui primitives and compose them around Nexus workflows. Names in `code` identify the shadcn components. The [Radix Nova provenance manifest](../../apps/web/components.provenance.json) records the generated Phase 02 sources.
 
 | Component | Built from | Spec (from the mockups) |
 |---|---|---|
 | **Button** | `button` | Variants: `default` (primary, dark), `outline` (white, gray border), `ghost` (nav, icon buttons), `destructive`. A leading icon is common (↓ Import, ↑ Export, + New Customer). Login submit: full width, 48 px, trailing →. |
-| **Input** | `input` | Leading icon inside (✉, 🔒, 🔍). Password field has a show/hide eye toggle on the right. Placeholder in muted text. |
+| **Input** | `input`, `input-group` | Use Input Group for input addons and the password visibility control. Preserve the input label, value, autocomplete and submission behavior. |
+| **Form fields** | `field`, `native-select`, `radio-group`, `checkbox` | Preserve labels, names, empty options and disabled values. Use native selects where forms rely on their browser affordances. |
+| **Customer lookup** | `combobox` | Use asynchronous server results with an inline list in dialogs and sheets. Keep the search text distinct from the committed customer and announce pending, empty and failed reads. |
 | **Checkbox** | `checkbox` | 16 px, filled dark when checked. Table header checkbox shows "indeterminate" when some rows are selected. |
 | **Filter chip** | `popover` + `command` | Pill-shaped outline button with label and ▾ ("Status ▾", "Category ▾", "All filters ▾"). When a value is applied, the chip shows it ("Status: Active ×"). |
 | **Search field** | `input` | Wide (≈ 480 px) toolbar search with placeholder naming the searchable fields ("Search customers by name, account no. …"). Debounced 300 ms; searches on the server. |
 | **Segmented control** | `toggle-group` | Two or three options; the selected one dark-filled (Revenue / Orders). |
 | **Tabs** | `tabs` | Underline style in side panels (Overview, Orders, Notes, Activity). |
-| **Badge** | `badge` | Variants per § 2.3: `success`, `warning`, `danger`, `info`, `neutral`. Status badges: soft background, strong text. Dot form ("• Active") in dense lists. |
+| **Badge** | `badge` | Use the colors in § 2.3 for status tones and the secondary variant for neutral statuses. Keep explicit text labels in both themes. |
 | **Avatar** | `avatar` | 32 px circle, initials fallback on gray-100. Nexus stores no profile photos: initials are the default, not a fallback. |
 | **KPI card** | `card` | Icon (20 px) + label on the first line, value (28 px) below, then a delta line: ↑/↓ arrow and % in success/danger colour, followed by the comparison in muted text. Optional sparkline on the right (no axes). |
-| **Data table** | `table` + TanStack Table | Checkbox column, sortable headers (chevron), primary cell = bold name + muted ID on the second line, numbers right-aligned, status badge column, row action menu `⋯` at the end. Hover = gray-50; selected = gray-50 + checked box. |
-| **Pagination** | `pagination` | "Showing 1–10 of 242 customers" on the left; per-page select and page numbers on the right (current page dark-filled). Nexus lists are keyset-paged without totals, so most lists use "Previous / Next" instead (`WEB-UI.md § 5`). |
+| **Data table** | `table` + TanStack Table | Checkbox column, sortable headers (chevron), primary cell = bold name + muted ID on the second line, numbers right-aligned, status badge column, row action menu `⋯` at the end. Use semantic hover and selected surfaces. Include a named keyboard action when a row opens details. |
+| **Pagination** | `button` in a labeled navigation region | Keyset lists show Previous, Next and the current page. The server cursor and filter state determine navigation. See [web UI paging](../plan/WEB-UI.md#5-lists-and-paging). |
 | **Bulk action bar** | custom | Floating dark bar at the bottom centre while rows are selected: × close, "2 selected", then actions (Adjust stock, Edit, Delete). Only for actions the API supports in bulk. |
-| **Detail panel** | `sheet` on small screens | Header: avatar, name, ID, status badge, `⋯` menu. Contact lines with icons. A row of three stats. Tabs. Key/value list (label left muted, value right). A "Recent …" list with "View all →". |
+| **Detail panel** | `sheet` on small screens | Header: avatar, name, ID, status badge and distinct actions. On opening, move focus into the details and return it to the opener on dismissal. Contact lines with icons. A row of three stats. Tabs. Key/value list (label left muted, value right). A "Recent …" list with "View all →". |
 | **Donut chart** | Recharts via shadcn `chart` | Thick ring, total in the centre (value + label), legend below with colour square, label, percentage and count. |
 | **Area chart** | Recharts via shadcn `chart` | Single green line with a soft fill, horizontal grid lines only, y-axis labels on the left, tooltip card with date and value, end point marked. |
 | **Activity list** | custom | Icon in a gray-100 circle, title (bold), secondary line (muted), relative time on the right ("2 min ago"). |
 | **Alert list** | custom | Item thumbnail or icon, name, red soft badge on the right ("5 left"). |
-| **Empty state** | custom | Icon, one sentence, and the primary action if the role has it. |
+| **Empty state** | `empty` | Describe a successful empty result. Offer a relevant action when available. |
+| **Read failure** | `alert`, `button` | Announce the error and let the user retry the same read without losing filters. |
 | **Loading** | `skeleton` | Skeleton rows and cards in the layout's shape; no spinners on whole pages. |
 | **Toast** | `sonner` | Result of a save or a transition; errors show the API's message. |
 | **Confirm dialog** | `alert-dialog` | Every destructive or irreversible action (cancel a job order, delete a payment, approve a collection day). |

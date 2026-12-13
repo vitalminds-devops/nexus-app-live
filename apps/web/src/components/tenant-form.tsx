@@ -3,7 +3,8 @@
 import { contrastWithWhite, MIN_BRAND_CONTRAST } from "@nexus/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -52,13 +53,13 @@ export function useTenantForm(tenant?: Tenant) {
           <Input id="legalName" name="legalName" maxLength={200} defaultValue={tenant?.legalName ?? ""} />
         </Field>
         <Field label="Timezone" htmlFor="timezone">
-          <select id="timezone" name="timezone" required defaultValue={tenant?.timezone ?? "Asia/Manila"} className={selectClass}>
+          <NativeSelect id="timezone" name="timezone" required defaultValue={tenant?.timezone ?? "Asia/Manila"} className="w-full!">
             {TIMEZONES.map((z) => (
-              <option key={z} value={z}>
+              <NativeSelectOption key={z} value={z}>
                 {z}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </Field>
         <div className="grid grid-cols-2 gap-4">
           <Field label="Leads from (optional)" htmlFor="leadWindowStart">

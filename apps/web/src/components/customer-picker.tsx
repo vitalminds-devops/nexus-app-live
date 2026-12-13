@@ -1,54 +1,126 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Combobox, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
 import { api } from "@/lib/api";
 import { fullName, qs } from "@/lib/format";
 import type { Customer } from "@/lib/types";
 import { useDebounced } from "@/lib/warehouse";
 
-/** Search a customer by name or account number, then show the pick with Change. `id` labels the search box. */
-export function CustomerPicker({ id, value, onChange, tenantId }: { id: string; value: Customer | null; onChange: (c: Customer | null) => void; tenantId?: string }) {
+const emptyResults: Customer[] = [];
+
+export function CustomerPicker({
+  id,
+  value,
+  onChange,
+  tenantId,
+  placeholder = "Search by name or account number",
+  resultDetail = (customer) => customer.accountNumber,
+}: {
+  id: string;
+  value: Customer | null;
+  onChange: (customer: Customer | null) => void;
+  tenantId?: string;
+  placeholder?: string;
+  resultDetail?: (customer: Customer) => string | null;
+}) {
   const [search, setSearch] = useState("");
-  const q = useDebounced(search.trim());
+  const focusNext = useRef<"search" | "change" | null>(null);
+  const term = search.trim();
+  const q = useDebounced(term);
   const params = { q, tenantId, limit: 6 };
   const customers = useQuery({
-    queryKey: ["/customers", params],
+    queryKey: ["customers", "picker", params],
     queryFn: () => api<Customer[]>("GET", `/customers${qs(params)}`),
     enabled: q.length >= 2 && !value,
   });
 
-  if (value)
+  if (value) {
     return (
       <div className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
-        <span>
+        <span id={id}>
           {fullName(value)}
           {value.accountNumber && <span className="text-muted-foreground"> · {value.accountNumber}</span>}
         </span>
-        <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          ref={(button) => {
+            if (button && focusNext.current === "change") {
+              focusNext.current = null;
+              button.focus();
+            }
+          }}
+          onClick={() => {
+            focusNext.current = "search";
+            onChange(null);
+          }}
+        >
           Change
         </Button>
       </div>
     );
+  }
+
+  const loading = term !== q || customers.isPending;
+  const results = term.length < 2 || loading ? emptyResults : (customers.data ?? emptyResults);
+
   return (
-    <>
-      <Input id={id} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or account number" autoComplete="off" />
-      {customers.isError && <p className="text-xs text-destructive">{customers.error.message}</p>}
-      {customers.data?.length === 0 && <p className="text-xs text-muted-foreground">No customers match.</p>}
-      {!!customers.data?.length && (
-        <ul className="divide-y rounded-lg border">
-          {customers.data.map((c) => (
-            <li key={c.id}>
-              <button type="button" onClick={() => onChange(c)} className="w-full px-3 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted focus-visible:outline-none">
-                {fullName(c)}
-                {c.accountNumber && <span className="text-muted-foreground"> · {c.accountNumber}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
+    <Combobox<Customer>
+      items={results}
+      filter={null}
+      value={null}
+      itemToStringLabel={fullName}
+      itemToStringValue={(customer) => customer.id}
+      inputValue={search}
+      inline
+      open
+      onInputValueChange={(text, details) => {
+        if (details.reason === "input-change") setSearch(text);
+      }}
+      onValueChange={(customer) => {
+        if (!customer) return;
+        focusNext.current = "change";
+        onChange(customer);
+      }}
+    >
+      <ComboboxInput
+        id={id}
+        ref={(input) => {
+          if (input && focusNext.current === "search") {
+            focusNext.current = null;
+            input.focus();
+          }
+        }}
+        placeholder={placeholder}
+        autoComplete="off"
+        showTrigger={false}
+      />
+      <ComboboxEmpty className="block! p-0!">
+        {term.length >= 2 && (loading || !customers.isError) && (
+          <p className="px-2 py-1.5">
+            {loading ? "Searching customers..." : "No customers match."}
+          </p>
+        )}
+      </ComboboxEmpty>
+      {!loading && customers.isError && (
+        <Alert variant="destructive"><AlertDescription>{customers.error.message}</AlertDescription></Alert>
       )}
-    </>
+      <ComboboxList className={results.length > 0 ? "max-h-48! rounded-lg border" : undefined}>
+        {(customer: Customer) => {
+          const detail = resultDetail(customer);
+          return (
+            <ComboboxItem key={customer.id} value={customer}>
+              {fullName(customer)}
+              {detail && <span className="text-muted-foreground"> · {detail}</span>}
+            </ComboboxItem>
+          );
+        }}
+      </ComboboxList>
+    </Combobox>
   );
 }

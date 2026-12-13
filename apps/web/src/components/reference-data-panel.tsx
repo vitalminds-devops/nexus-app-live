@@ -5,8 +5,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Pencil, Plus } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
 import { StatusBadge } from "@/components/status-badge";
+import { NativeSelect, NativeSelectOption, NativeSelectOptGroup } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -355,19 +356,19 @@ export function ReferenceDataPanel() {
     <div className="flex flex-col gap-6 lg:flex-row">
       <nav aria-label="Reference lists" className="lg:w-60 lg:shrink-0">
         {/* Phones and tablets: one picker; desktop: the lists grouped by where they're used. */}
-        <select aria-label="Reference list" value={spec.key} onChange={(e) => setKey(e.target.value)} className={`${selectClass} lg:hidden`}>
+        <NativeSelect aria-label="Reference list" value={spec.key} onChange={(e) => setKey(e.target.value)} className="w-full! lg:hidden">
           {groups.map((g) => (
-            <optgroup key={g} label={g}>
+            <NativeSelectOptGroup key={g} label={g}>
               {specs
                 .filter((s) => s.group === g)
                 .map((s) => (
-                  <option key={s.key} value={s.key}>
+                  <NativeSelectOption key={s.key} value={s.key}>
                     {s.label}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-            </optgroup>
+            </NativeSelectOptGroup>
           ))}
-        </select>
+        </NativeSelect>
         <div className="hidden space-y-4 lg:block">
           {groups.map((g) => (
             <div key={g}>
@@ -636,14 +637,14 @@ function ReferenceForm({ spec, row, onDone }: { spec: Spec; row: Row | null; onD
         return (
           <Field key={f.key} label={f.optional && f.type !== "number" ? `${f.label} (optional)` : f.label} htmlFor={id}>
             {f.type === "select" ? (
-              <select id={id} value={String(values[f.key])} onChange={(e) => set(f.key, e.target.value)} disabled={!!row && f.fixed} className={selectClass}>
-                <option value="">{f.optional ? "None" : "Select"}</option>
+              <NativeSelect id={id} value={String(values[f.key])} onChange={(e) => set(f.key, e.target.value)} disabled={!!row && f.fixed} className="w-full!">
+                <NativeSelectOption value="">{f.optional ? "None" : "Select"}</NativeSelectOption>
                 {options.map(([v, l]) => (
-                  <option key={v} value={v}>
+                  <NativeSelectOption key={v} value={v}>
                     {l}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             ) : (
               <Input id={id} inputMode={f.type === "number" ? "numeric" : undefined} maxLength={f.max} value={String(values[f.key])} onChange={(e) => set(f.key, e.target.value)} />
             )}

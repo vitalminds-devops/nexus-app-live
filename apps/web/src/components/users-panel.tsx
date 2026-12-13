@@ -5,8 +5,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, MoreHorizontal, Plus, Search } from "lucide-react";
 import { useDeferredValue, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Field, pillSelectClass, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
 import { StatusBadge } from "@/components/status-badge";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -79,14 +80,14 @@ export function UsersPanel() {
             className="h-10 rounded-full pl-9"
           />
         </div>
-        <select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as Role | "")} className={pillSelectClass}>
-          <option value="">All roles</option>
+        <NativeSelect aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as Role | "")}>
+          <NativeSelectOption value="">All roles</NativeSelectOption>
           {TENANT_ROLES.map((r) => (
-            <option key={r} value={r}>
+            <NativeSelectOption key={r} value={r}>
               {ROLE_LABEL[r]}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
         <Button className="ml-auto" onClick={() => setEditing("new")}>
           <Plus /> New user
         </Button>
@@ -252,16 +253,16 @@ function UserDialog({
               <Input id="lastName" name="lastName" required maxLength={100} defaultValue={user?.lastName} />
             </Field>
             <Field label="Role" htmlFor="role" className="sm:col-span-2">
-              <select id="role" name="role" required disabled={isSelf} defaultValue={user?.role ?? ""} className={selectClass}>
-                <option value="" disabled>
+              <NativeSelect id="role" name="role" required disabled={isSelf} defaultValue={user?.role ?? ""} className="w-full!">
+                <NativeSelectOption value="" disabled>
                   Choose a role
-                </option>
+                </NativeSelectOption>
                 {TENANT_ROLES.map((r) => (
-                  <option key={r} value={r}>
+                  <NativeSelectOption key={r} value={r}>
                     {ROLE_LABEL[r]}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </Field>
             <Field label="Username" htmlFor="username">
               <Input

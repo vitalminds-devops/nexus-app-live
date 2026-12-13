@@ -5,9 +5,10 @@ import { Download } from "lucide-react";
 import { useId, useState } from "react";
 import { AccessDenied } from "@/components/app-recovery";
 import { FormError } from "@/components/business-center/common";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
 import { DateRangeFields, ReportingTable, ReportingTenant, monthToDate, rangeError, readRange, type ReportingScope } from "@/components/reporting/common";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -84,12 +85,12 @@ function ReportsContent({ scope }: { scope: ReportingScope }) {
                 {(validation || generate.isError) && <div className="mb-4"><FormError>{validation || generate.error?.message}</FormError></div>}
                 <div className="flex flex-wrap items-end gap-3">
                   <Field label="Report type" htmlFor={id}>
-                    <select id={id} className={selectClass} value={selected.type} onChange={(event) => {
+                    <NativeSelect id={id} value={selected.type} onChange={(event) => {
                       setSelection(event.target.value);
                       setValidation("");
                     }}>
-                      {types.data?.map((type) => <option key={type.type} value={type.type}>{type.title}</option>)}
-                    </select>
+                      {types.data?.map((type) => <NativeSelectOption key={type.type} value={type.type}>{type.title}</NativeSelectOption>)}
+                    </NativeSelect>
                   </Field>
                   {selected.range && <DateRangeFields initial={monthToDate(scope.timezone)} />}
                   <Button type="submit" disabled={generate.isPending}>{generate.isPending ? "Queueing…" : "Generate Excel"}</Button>

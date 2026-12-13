@@ -3,9 +3,9 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
-import { pillSelectClass } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
 import { RecordRecoveryDialog } from "@/components/recoveries/record-recovery-dialog";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -39,22 +39,22 @@ export default function RecoveriesPage() {
         }
       />
       <div className="mb-4 flex flex-wrap gap-3">
-        <select
+        <NativeSelect
           aria-label="Location"
           value={locationId}
           onChange={(e) => {
             cursor.reset();
             setLocationId(e.target.value);
           }}
-          className={`${pillSelectClass} max-w-56`}
+          className="max-w-56"
         >
-          <option value="">All locations</option>
+          <NativeSelectOption value="">All locations</NativeSelectOption>
           {refs.locationList.map((l) => (
-            <option key={l.id} value={l.id}>
+            <NativeSelectOption key={l.id} value={l.id}>
               {l.name}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
       </div>
       {list.isError ? (
         <LoadError error={list.error} onRetry={() => void list.refetch()} />

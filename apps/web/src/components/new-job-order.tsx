@@ -14,12 +14,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AddressFields } from "@/components/address-fields";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
 import { CustomerPicker } from "@/components/customer-picker";
 import { KycFiles, useKycFiles } from "@/components/kyc-files";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -150,43 +152,50 @@ function NewJobOrderForm({ fixed, onDone, onCreated }: { fixed?: Customer; onDon
         )}
       </Field>
       <Field label="Type" htmlFor="jo-type">
-        <select id="jo-type" required value={type} onChange={(e) => setType(e.target.value as JobOrderType)} className={selectClass}>
-          <option value="">Choose…</option>
+        <NativeSelect id="jo-type" required value={type} onChange={(e) => setType(e.target.value as JobOrderType)} className="w-full!">
+          <NativeSelectOption value="">Choose…</NativeSelectOption>
           {types.map((t) => (
-            <option key={t} value={t}>
+            <NativeSelectOption key={t} value={t}>
               {typeLabel(t)}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
       </Field>
       {instant && <InstantInstallFields customer={customer} onKycMissing={setKycMissing} />}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Source" htmlFor="jo-source">
-          <select id="jo-source" value={source} onChange={(e) => setSource(e.target.value as JobOrderSource)} className={selectClass}>
+          <NativeSelect id="jo-source" value={source} onChange={(e) => setSource(e.target.value as JobOrderSource)} className="w-full!">
             {JOB_ORDER_SOURCES.map((s) => (
-              <option key={s} value={s}>
+              <NativeSelectOption key={s} value={s}>
                 {JOB_ORDER_SOURCE_LABEL[s]}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </Field>
         <Field label="Converge JO number (optional)" htmlFor="jo-converge">
           <Input id="jo-converge" name="convergeJoNumber" maxLength={50} />
         </Field>
       </div>
       <fieldset className="space-y-2">
-        <legend className="mb-1.5 text-sm font-medium">Service address</legend>
-        <label className="flex items-start gap-2 text-sm">
-          <input type="radio" name="where" className="mt-1" checked={!elsewhere} onChange={() => setElsewhere(false)} />
-          <span>
-            The customer&apos;s address
-            {customer && <span className="block text-muted-foreground">{addressOf(customer) || "No address on file"}</span>}
-          </span>
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="radio" name="where" checked={elsewhere} onChange={() => setElsewhere(true)} />
-          Another address (relocation, site transfer)
-        </label>
+        <legend id="jo-service-address" className="mb-1.5 text-sm font-medium">Service address</legend>
+        <RadioGroup
+          aria-labelledby="jo-service-address"
+          name="where"
+          value={elsewhere ? "alternate" : "customer"}
+          onValueChange={(value) => setElsewhere(value === "alternate")}
+        >
+          <div className="flex items-start gap-2">
+            <RadioGroupItem id="jo-address-customer" value="customer" className="mt-1" />
+            <Label htmlFor="jo-address-customer" className="block">
+              The customer&apos;s address
+              {customer && <span className="block text-muted-foreground">{addressOf(customer) || "No address on file"}</span>}
+            </Label>
+          </div>
+          <div className="flex items-center gap-2">
+            <RadioGroupItem id="jo-address-alternate" value="alternate" />
+            <Label htmlFor="jo-address-alternate">Another address (relocation, site transfer)</Label>
+          </div>
+        </RadioGroup>
       </fieldset>
       {elsewhere && (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -233,28 +242,28 @@ function InstantInstallFields({ customer, onKycMissing }: { customer: Customer |
     <div className="space-y-4 rounded-lg border p-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Plan" htmlFor="jo-plan">
-          <select id="jo-plan" name="planId" required value={planId} onChange={(e) => setPlanId(e.target.value)} className={selectClass}>
-            <option value="">{plans.isPending ? "Loading plans…" : "Choose a plan"}</option>
+          <NativeSelect id="jo-plan" name="planId" required value={planId} onChange={(e) => setPlanId(e.target.value)} className="w-full!">
+            <NativeSelectOption value="">{plans.isPending ? "Loading plans…" : "Choose a plan"}</NativeSelectOption>
             {plans.data?.map((p) => (
-              <option key={p.id} value={p.id}>
+              <NativeSelectOption key={p.id} value={p.id}>
                 {p.family} · {p.name}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </Field>
         <Field label="Sales source" htmlFor="jo-sales-source">
-          <select id="jo-sales-source" name="salesSourceId" required defaultValue="" className={selectClass}>
-            <option value="" disabled>
+          <NativeSelect id="jo-sales-source" name="salesSourceId" required defaultValue="" className="w-full!">
+            <NativeSelectOption value="" disabled>
               {sources.isPending ? "Loading sources…" : "Choose a source"}
-            </option>
+            </NativeSelectOption>
             {sources.data
               ?.filter((s) => sourceAllowed(s, me.role))
               .map((s) => (
-                <option key={s.id} value={s.id}>
+                <NativeSelectOption key={s.id} value={s.id}>
                   {s.name}
-                </option>
+                </NativeSelectOption>
               ))}
-          </select>
+          </NativeSelect>
         </Field>
         <Field label="Installation type" htmlFor="jo-installation-type">
           <Input id="jo-installation-type" name="installationType" required maxLength={100} placeholder="e.g. New installation" />

@@ -50,7 +50,7 @@ test.afterAll(async () => {
 
 async function pickMaria(dialog: Locator) {
   await dialog.getByLabel("Customer", { exact: true }).fill("Maria");
-  await dialog.getByRole("button", { name: /^Maria Dela Cruz/ }).click();
+  await dialog.getByRole("option", { name: /^Maria Dela Cruz/ }).click();
 }
 
 test("Dispatch creates an inbound log and opens a repair from its concern and action", async () => {

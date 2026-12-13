@@ -3,10 +3,11 @@
 import { LOCATION_TYPE_LABEL, LOCATION_TYPES, MATERIAL_KIND_LABEL, SERIAL_STATUS_LABEL, USAGE_STATUSES, type SarMaterialOption, type SarView, type SerialStatus } from "@nexus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, ScanBarcode, X } from "lucide-react";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
 import { StatusBadge } from "@/components/status-badge";
+import { NativeSelect, NativeSelectOption, NativeSelectOptGroup } from "@/components/ui/native-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { Qty } from "@/components/warehouse/list-parts";
-import { invalidateUsage, UndoUsageForm } from "@/components/warehouse/undo-usage";
+import { invalidateUsage, UndoUsageDialog } from "@/components/warehouse/undo-usage";
 import { api, ApiError } from "@/lib/api";
 import { dateTime, fullName } from "@/lib/format";
 import { can } from "@/lib/nav";
@@ -94,7 +95,7 @@ export function JobOrderMaterials({ jo }: { jo: JobOrderDetail }) {
   const me = useMe();
   const tz = me.tenant?.timezone;
   const [encoding, setEncoding] = useState(false);
-  const [undoing, setUndoing] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
   const readable = can(me, "USAGE", "R");
   const usages = useQuery({ queryKey: ["job-order", jo.id, "usage"], queryFn: () => api<Usage[]>("GET", `/job-orders/${jo.id}/usage`), enabled: readable });
   const open = (USAGE_STATUSES as readonly string[]).includes(jo.status);
@@ -107,7 +108,7 @@ export function JobOrderMaterials({ jo }: { jo: JobOrderDetail }) {
 
   return (
     <section>
-      <h3 className="mb-3 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Materials</h3>
+      <h3 ref={heading} tabIndex={-1} className="mb-3 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Materials</h3>
       {usages.isError ? (
         <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
           {usages.error instanceof Error ? usages.error.message : "Could not load the materials."}
@@ -143,15 +144,10 @@ export function JobOrderMaterials({ jo }: { jo: JobOrderDetail }) {
           </p>
           {live.remarks && <p className="rounded-md bg-muted px-3 py-2 text-sm">{live.remarks}</p>}
           {can(me, "USAGE", "U") && (
-            <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => setUndoing(true)}>
-              Undo usage
-            </Button>
+            <UndoUsageDialog usage={live} focusAfterSuccess={heading}>
+              <Button variant="outline" size="sm" className="text-destructive hover:text-destructive">Undo usage</Button>
+            </UndoUsageDialog>
           )}
-          <Dialog open={undoing} onOpenChange={setUndoing}>
-            <DialogContent className="sm:max-w-md" onOpenAutoFocus={(e) => e.preventDefault()}>
-              <UndoUsageForm usage={live} onDone={() => setUndoing(false)} />
-            </DialogContent>
-          </Dialog>
         </div>
       ) : (
         <div className="space-y-3">
@@ -320,24 +316,24 @@ function EncodeUsageForm({ jo, onClose, prefill, prefillFailed }: {
             {dispatches.isPending || refs.isPending ? (
               <Skeleton className="h-9 w-full" />
             ) : (
-              <select id="usage-location" required value={locationId} onChange={(e) => {
+              <NativeSelect id="usage-location" required value={locationId} onChange={(e) => {
                 setPicked(e.target.value);
                 setLines((current) => current.map((line) => line.reelId ? { ...line, reelId: "" } : line));
-              }} className={selectClass}>
-                <option value="">Select a location</option>
+              }} className="w-full!">
+                <NativeSelectOption value="">Select a location</NativeSelectOption>
                 {/* Crews first: materials are usually drawn from the crew's stock. */}
                 {(["CREW", ...LOCATION_TYPES.filter((t) => t !== "CREW")] as const).map((t) => (
-                  <optgroup key={t} label={LOCATION_TYPE_LABEL[t]}>
+                  <NativeSelectOptGroup key={t} label={LOCATION_TYPE_LABEL[t]}>
                     {active
                       .filter((l) => l.type === t)
                       .map((l) => (
-                        <option key={l.id} value={l.id}>
+                        <NativeSelectOption key={l.id} value={l.id}>
                           {l.name}
-                        </option>
+                        </NativeSelectOption>
                       ))}
-                  </optgroup>
+                  </NativeSelectOptGroup>
                 ))}
-              </select>
+              </NativeSelect>
             )}
             {crew && !crew.stockLocationId && <p className="text-xs text-muted-foreground">{crew.name} has no stock location. Pick where the materials came from.</p>}
           </Field>
@@ -376,16 +372,16 @@ function EncodeUsageForm({ jo, onClose, prefill, prefillFailed }: {
                 </div>
               );
             })}
-            <select aria-label="Add material" value="" onChange={(e) => e.target.value && addLine(e.target.value)} className={`${selectClass} h-10 sm:max-w-sm`}>
-              <option value="">Add material</option>
+            <NativeSelect aria-label="Add material" value="" onChange={(e) => e.target.value && addLine(e.target.value)} className="w-full! sm:max-w-sm">
+              <NativeSelectOption value="">Add material</NativeSelectOption>
               {refs.materialList
                 .filter((m) => m.isActive && !taken.has(m.id))
                 .map((m) => (
-                  <option key={m.id} value={m.id}>
+                  <NativeSelectOption key={m.id} value={m.id}>
                     {m.code} · {m.description}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-            </select>
+            </NativeSelect>
           </div>
 
           <Field label="Remarks (optional)" htmlFor="usage-remarks">
@@ -525,14 +521,14 @@ function ReelLine({ line, locationId, locationName, update }: { line: Line; loca
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <Field label="Reel" htmlFor={`reel-${line.key}`}>
-        <select id={`reel-${line.key}`} required value={selectedId} onChange={(e) => update(line.key, (x) => ({ ...x, reelId: e.target.value, reportedReelNo: undefined }))} className={`${selectClass} font-mono`}>
-          <option value="">Select a reel</option>
+        <NativeSelect id={`reel-${line.key}`} required value={selectedId} onChange={(e) => update(line.key, (x) => ({ ...x, reelId: e.target.value, reportedReelNo: undefined }))} className="w-full! font-mono">
+          <NativeSelectOption value="">Select a reel</NativeSelectOption>
           {reels.data.map((r) => (
-            <option key={r.id} value={r.id}>
+            <NativeSelectOption key={r.id} value={r.id}>
               {r.reelNo} · {r.remainingMeters} m left
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
         {line.reportedReelNo && !reported && <p className="text-xs text-warning">SAR reel {line.reportedReelNo} is unavailable at {locationName ?? "this location"}.</p>}
       </Field>
       <Field label="Meters used" htmlFor={`meters-${line.key}`}>

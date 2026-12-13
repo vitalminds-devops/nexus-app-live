@@ -7,9 +7,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -172,17 +173,17 @@ export default function NewDeliveryPage() {
           <h2 className="text-lg font-semibold">Delivery</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Location" htmlFor="dl-location">
-              <select id="dl-location" required value={locationId} onChange={(e) => setLocationId(e.target.value)} className={selectClass}>
-                <option value="">Select a location</option>
+              <NativeSelect id="dl-location" required value={locationId} onChange={(e) => setLocationId(e.target.value)} className="w-full!">
+                <NativeSelectOption value="">Select a location</NativeSelectOption>
                 {/* The API takes deliveries into WAREHOUSE locations only. */}
                 {refs.locationList
                   .filter((l) => l.isActive && l.type === "WAREHOUSE")
                   .map((l) => (
-                    <option key={l.id} value={l.id}>
+                    <NativeSelectOption key={l.id} value={l.id}>
                       {l.name}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-              </select>
+              </NativeSelect>
             </Field>
             <Field label="Delivery date" htmlFor="dl-date">
               <Input id="dl-date" type="date" required value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} />
@@ -230,16 +231,16 @@ export default function NewDeliveryPage() {
             );
           })}
           {items.length < MAX_ITEMS ? (
-            <select aria-label="Add material" value="" onChange={(e) => addMaterial(e.target.value)} className={`${selectClass} h-10 sm:max-w-sm`}>
-              <option value="">Add material</option>
+            <NativeSelect aria-label="Add material" value="" onChange={(e) => addMaterial(e.target.value)} className="w-full! sm:max-w-sm">
+              <NativeSelectOption value="">Add material</NativeSelectOption>
               {refs.materialList
                 .filter((m) => m.isActive && !picked.has(m.id))
                 .map((m) => (
-                  <option key={m.id} value={m.id}>
+                  <NativeSelectOption key={m.id} value={m.id}>
                     {m.code} · {m.description}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-            </select>
+            </NativeSelect>
           ) : (
             <p className="text-sm text-muted-foreground">A delivery holds at most {MAX_ITEMS} materials. Save this one and start another.</p>
           )}
