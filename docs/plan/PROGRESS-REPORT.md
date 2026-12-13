@@ -61,7 +61,7 @@ An independent reviewer's findings were fixed, and its follow-up run passed. Scr
 - **Unchanged.** API contracts, permissions and lead attribution are unchanged.
 
 Local verification on the disposable database:
-- 12 new browser regressions, failing on the baseline first.
+- 12 new browser regressions. 11 failed on baseline source; the menu-focus case is timing-dependent there and was observed interactively. A mutation run confirmed the duplicate-submit guard.
 - The full browser suite, 237 PostgreSQL API tests and 69 unit tests (see the report for the final revision).
 
 An independent reviewer found three regressions in shared components. All were fixed, and its follow-up run passed. The hosted checks and the owner's decision are pending on [PR #30](https://github.com/vitalminds-devops/nexus-app-live/pull/30). Slice 4C awaits owner direction. [Verification report](nexus-uiux-package/phase-4b/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4b/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4b/ACCEPTANCE-CHECKLIST.md)

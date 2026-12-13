@@ -20,12 +20,14 @@
 - The push check on `e7083c4` passed ([run 49157470170](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49157470170)). The PR-only Compose matrix is skipped on push.
 - Phase 04A has its closeout (#29), so no separate closeout PR was needed.
 
-**Superpowers.** Superpowers was used:
-- `using-superpowers`
-- `writing-plans` (the slice plan)
-- `test-driven-development` (RED on the baseline, then GREEN)
-- `requesting-code-review`, with a fresh general-purpose reviewer and a follow-up
-- `verification-before-completion`
+**Superpowers.** Superpowers 7.1.0 was installed.
+- **Skills loaded through the Skill tool:**
+  - `using-superpowers`, loaded by the session hook;
+  - `verification-before-completion`, before the hand-off.
+- **Practices followed without loading the individual skill:**
+  - `writing-plans`: the slice plan;
+  - `test-driven-development`: RED on baseline source, then GREEN, plus a mutation run;
+  - `requesting-code-review`: a fresh reviewer and a follow-up.
 
 An advisor review of the approach came before any code.
 
@@ -49,7 +51,7 @@ Phase 02 already fixed the Customers list: the row button, focus return, Retry a
 | ID | Finding, priority | Baseline (`e7083c4`) | Change | Acceptance |
 | --- | --- | --- | --- | --- |
 | B1 | UX-01, P1 | A queue row's only keyboard control was the Move/Hold menu, which has no Open item. Viewer had no row control at all (MCP, `before/log.json`). | A named "Open ACT-…" button in the shared `JobOrderTable`. A pointer click on the row focuses that button first. | `pipeline.spec`: Admin at 1440 and 390, Viewer at 1440 |
-| B2 | UX-01/11, P1 | Closing the job order sheet left focus on `BODY` (Radix Dialog returns focus only to a Trigger). This includes "View job order" from a lead's menu, at 300 ms, 800 ms and 3 s. | `useReturnFocus` (`src/lib/focus.ts`) remembers the opener, ignores `BODY` and takes a fallback. `useAfterMenuCloses` runs menu actions after the menu has returned focus to its trigger. Used by `JobOrderSheet`, LeadDialog and CloseDealDialog. | `pipeline.spec`: menu focus, Close deal Cancel, focus after close deal, focus after a move |
+| B2 | UX-01/11, P1 | Closing the job order sheet left focus on `BODY` (Radix Dialog returns focus only to a Trigger). This includes "View job order" from a lead's menu. On `e7083c4` it stayed on `BODY` at about 300 ms (script) and 800 ms (MCP). On the `b82b593` candidate it was still `BODY` at 300 ms and 3 s. | `useReturnFocus` (`src/lib/focus.ts`) remembers the opener, ignores `BODY` and takes a fallback. `useAfterMenuCloses` runs menu actions after the menu has returned focus to its trigger. Used by `JobOrderSheet`, LeadDialog and CloseDealDialog. | `pipeline.spec`: menu focus, Close deal Cancel, focus after close deal, focus after a move |
 | B3 | UX-07, P1 | A 503 on Leads, a queue or the customer Job orders tab showed an empty table or tab, with no message or Retry. | The shared `LoadError` replaces only the list. The customer tab gets an inline Alert with Retry. Empty shows only when `isSuccess`. Retry moves focus to the filter, tab panel or list region. | `pipeline.spec`: two read-failure tests |
 | B4 | UX-07, P1 | A failed KYC read in Close deal showed "1 KYC file missing". | `KycFiles` shows the error with Retry. Close deal treats KYC as unknown and keeps submit disabled. | `pipeline.spec`: KYC read failure |
 | B5 | UX-11, P1 | After a lost response, the retry got a 409 and the open list stayed stale. Focus fell to `BODY` after the refusal. | Leads and job orders are refreshed on error. Focus returns to Plan, which references the error. | `pipeline.spec`: lost response, read back as one closed lead and one job order |
@@ -88,8 +90,10 @@ All Playwright runs use `CI=1` (fresh API build and `next build`, no server reus
 | Command | Revision | Result |
 | --- | --- | --- |
 | `sales`, `component-compliance`, `new-job-order`, `roles` | `e7083c4` | 24 passed in 1.8 min |
-| `pipeline.spec.ts` (RED, first version) | `e7083c4` source | 10 of 11 failed as intended. The menu-focus guard passed because its default 5 s poll hid the defect (see B2). |
-| `pipeline.spec.ts` (RED, strengthened) | `e7083c4` source with the spec from `3897f5f` | 11 of 11 failed, including the 1 s menu-focus poll (`red2-pipeline-baseline-src.log`) |
+| `pipeline.spec.ts` (RED, first version) | `e7083c4` source | 10 of 11 failed as intended. The menu-focus guard, then a 5 s poll, passed for reasons not determined. |
+| `pipeline.spec.ts` (RED, spec from `3897f5f`) | `e7083c4` source | 11 of 11 failed, including the 1 s menu-focus poll (`red2-pipeline-baseline-src.log`). |
+| `pipeline.spec.ts` (RED, final 12-test spec) | `e7083c4` source with the spec from `cbd0eff` | 11 failed and 1 passed. The menu-focus test passed this time, so on the baseline it is timing-dependent; the evidence for B2 there is the interactive `BODY` observation. On the baseline, the repeated-submit and move-out tests fail at earlier steps (Cancel not disabled, Open missing), so they show the slice is RED overall, not the specific guard. (`red3-final-spec-baseline-src.log`) |
+| Mutation: `pipeline.spec.ts -g "repeated submits"` with close deal's `if (saving.current) return;` removed | `cbd0eff` minus that line | Failed as intended: 3 POSTs instead of 1. The source was restored. (`mutation-no-saving-guard.log`) |
 | `pipeline.spec.ts` (GREEN) | `b82b593`, `3897f5f`, `cb2c8f6`, `cbd0eff` | 11, 11, 11 and 12 passed |
 | Seven related specs | `cb2c8f6` | 44 passed in 3.0 min |
 | `pnpm lint && pnpm typecheck && pnpm test` | `b82b593` and `cbd0eff` | Exit 0 on both. 8 Shared and 61 API unit tests. API lint warnings are in unchanged files. |
@@ -162,7 +166,7 @@ A fresh general-purpose agent received the requirements, file pointers and git r
 | Address errors were stale until the next submit. | Minor | Fixed. An error clears on change, and only the first empty level is flagged. |
 | The KYC upload id was global. | Minor | Fixed with `useId`. |
 | The repeated-submit test could pass without the guard. | Minor | Fixed with three `requestSubmit` calls in one evaluate. |
-| The 1 s focus poll is timing-dependent. | Minor | Kept. The RED run on baseline source fails it. Reviewer accepted. |
+| The 1 s focus poll is timing-dependent. | Minor | Kept. It failed in one baseline RED run and passed in another, so it is not a reliable discriminator on the baseline. On the fixed code it passed in every run, and the final exploration saw the trigger focused at 300 ms and 3 s. |
 | KYC removal coverage gaps. | Minor | Refusal and post-removal focus added. The pending state is not separately asserted. |
 | `LoadError` lives under `warehouse/`. | Minor | Recorded follow-up. Moving it touches about 19 warehouse imports. |
 | No request timeout while saving. | Minor | Known limitation, shared with LeadDialog. Out of scope. |

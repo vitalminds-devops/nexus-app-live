@@ -18,7 +18,9 @@ Phase 02 already fixed the Customers list: the row button, focus return, Retry a
 | B8 | UX-11, P2 | KYC Remove acts immediately (soft delete, no restore screen). | Alert Dialog, pending state, focus return. | `pipeline.spec`: KYC removal |
 | B9 | UX-09/11, P3 | Hand-styled Show buttons and count pill. `text-gray-300` chevron. Unlabelled actions column (axe `empty-table-header`). | Official Button with `aria-pressed`, Badge, token colour, sr-only header. | Screenshots, axe |
 
-**Not reproduced.** Duplicate New customer submit: three Enter presses while the POST was held sent one request. On "View job order" from a lead's menu, focus was `BODY` at 300 and 800 ms. The new automated guard, which waits up to 5 s, passed on the baseline. The after-run records both timings.
+**Not reproduced.** Duplicate New customer submit: three Enter presses while the POST was held sent one request.
+
+**Added to B2 during the slice.** "View job order" from a lead's menu. Focus was `BODY` at about 300 ms (script) and 800 ms (MCP) on the baseline, and still `BODY` at 3 s on the first candidate. On the baseline the automated guard is timing-dependent, so the interactive observations are the evidence.
 
 ## Out of scope
 

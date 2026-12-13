@@ -11,7 +11,7 @@ Before and after use the same synthetic fixture. See the [verification report](V
 | Case | Scope | Roles and viewports | Evidence and result |
 | --- | --- | --- | --- |
 | P01 | Queue row opens the job order by keyboard. Escape returns focus to the row. | Admin 1440 and 390, Viewer 1440 | **Baseline:** **MCP** and **Script**, no Open control. **Final:** **Spec** and **Script**. The pointer path also returns focus to the row button. |
-| P02 | "View job order" and Close deal from a lead's menu. Focus after closing. | Admin 1440 | **Baseline:** `BODY` at 300 ms, 800 ms and 3 s. **Final:** **Spec** (1 s poll, RED on baseline source). |
+| P02 | "View job order" and Close deal from a lead's menu. Focus after closing. | Admin 1440 | **Baseline:** `BODY` at about 300 ms (**Script**) and 800 ms (**MCP**). The `b82b593` candidate was still `BODY` at 3 s. **Final:** **Spec** passes, and **Script** sees the trigger at 300 ms and 3 s. On the baseline the spec is timing-dependent (it failed once and passed once). |
 | P03 | Focus after a successful close deal, and after a move takes the row out of its queue | Admin 1440 | **Spec**: the Lead status filter, and the next queue row. |
 | P04 | Read failure and Retry on Leads and a queue. Empty only on success. Focus after Retry. | Admin 1440 Light and Dark | **Spec**, **Script** and screenshots. **Axe**: `region` only (shell, pre-existing). |
 | P05 | Customer detail Job orders tab: read failure, Retry, focus | Admin 1440 | **Spec** and **Script** |

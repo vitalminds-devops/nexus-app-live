@@ -16,7 +16,7 @@
   - All eight PR #29 jobs passed.
   - The `e7083c4` push check passed.
 - [x] Short-lived branch from `origin/main`. The checkout was clean.
-- [x] Superpowers used: planning, TDD, code review and verification. Advisor review came before any code.
+- [x] Superpowers 7.1.0: `using-superpowers` and `verification-before-completion` were loaded. The planning, TDD and review practices were followed without loading those skills. Advisor review came before any code.
 - [x] Isolated environment: a disposable PostgreSQL 19 cluster with identity checked, a database guard, a random secret that was never printed, and synthetic fixtures.
 - [x] Baseline recorded:
   - 24 of 24 related specs passed, with no pre-existing failures.
@@ -35,7 +35,7 @@
 - [x] Commands, counts and environment are recorded in the report.
 - [x] Lint, typecheck, 69 unit tests, 237 API E2E tests and the CI-equivalent build passed on `cbd0eff`.
 - [x] The full browser suite passed: 171 of 171 on `3897f5f` and 172 of 172 on the tested code `cbd0eff`.
-- [x] RED on baseline source, then GREEN, for the new regressions. One existing assertion was strengthened, not weakened.
+- [x] RED on baseline source (11 of 12 on the final spec; the menu-focus test is timing-dependent there), then GREEN. A mutation run proves the repeated-submit guard. One existing assertion was strengthened, not weakened.
 - [x] Interactive MCP plus scripted exploration at 1440, 390 and 320 in Light and Dark. Screenshots were inspected before and after.
 - [x] Allowed and restricted roles exercised: Admin, Viewer and Sales Agent own scope, plus the suites. Mutations were read back through the API.
 - [x] Axe on the error, validation and confirmation states, plus manual keyboard and focus checks.
