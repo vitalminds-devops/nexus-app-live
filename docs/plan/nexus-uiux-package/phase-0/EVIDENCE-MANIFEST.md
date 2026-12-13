@@ -46,3 +46,16 @@ Every entry below is from the same baseline. E04 and E16 were never assigned in 
 4. Inspect actual screenshots, logs and persisted outcomes. Record the browser, runtime, roles, viewport, commands and exit codes. Label any new run as a reproduction at the checked revision. Review all content and embedded attachments before providing any external artifact access.
 
 Hosted results for the closeout are linked from the [handover](PHASE-1-HANDOVER.md). No original audit case was relabeled as a new browser reproduction.
+
+## Closeout replay evidence
+
+**Origin** Newly reproduced at product baseline `3536b891d41a1e9a8d5f893ae0fb95cd42baf1d4`. The sibling `closeout-replay/` directory holds 19 files including six inspected screenshots, structured measurements, scripts and install/build/runtime logs. Its `SHA256.json` digest is `ac25698b24af3e44739a2e9529f4952f1051e1be260cec36585a9f780f6acdcf`. Retention is host-local under the same rules as the originals.
+
+| ID | Retained artifacts | State and replay |
+| --- | --- | --- |
+| C01 | `01-invalid-login-light-360.png`, `02-default-dashboard-light.png`, `observations.json` | Submit invalid login at 360 CSS px and scan contrast. Sign in as the default-brand Admin at desktop and scan Dashboard. |
+| C02 | `03-tenant-branded-settings-light.png`, `06-tenant-branded-dark-os.png`, `observations.json` | Reject the white brand in Settings, save the accepted brand, upload a generated PNG and navigate to read back both. Compare light and dark OS emulation, and check anonymous access to the logo receives HTTP 401. |
+| C03 | `04-platform-tenant-menu-light.png`, `05-platform-selected-tenant-light.png`, `observations.json` | Super Admin opens the scope overlay and selects the branded tenant. Compare the Nexus branding and scope label before/after. Measure the current sidebar and document width at 1023, 1024 and 1025 CSS px. |
+| C04 | `replay.cjs`, `start-replay.ps1`, `{install,build,seed,init,stop}.log`, `db-identity.txt`, `{api,web}.{out,err}` | Rebuild from the exact Git archive, confirm isolated process/database identity, seed with the repository script and run the interactive browser replay. |
+
+For a fresh run, use the scratch tree layout above and the retained launcher as the command reference. It creates an isolated PostgreSQL 19 cluster on 55491, starts the built API and web, checks their PID and HTTP status, seeds `nexus_test_closeout` with `node apps/api/scripts/seed-warehouse-demo.mjs`, then runs `node replay.cjs` with generated environment credentials and the disposable seed password. Run against a new scratch root and stop the three services before cleanup. The launcher uses the local Node, pnpm and PostgreSQL executables. Its scratch paths and ports may need adjustment on another host.
