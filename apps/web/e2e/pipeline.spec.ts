@@ -322,3 +322,28 @@ test("removing a KYC file asks for confirmation and can be cancelled", async ({ 
     await page.context().close();
   }
 });
+
+test("closing the sheet after a move took its row out of the queue focuses the next row", async ({ browser }) => {
+  const page = await signIn(browser, "admin");
+  try {
+    const jo = closed.jobOrder!.joNumber;
+    await page.goto("/sales?tab=FOR_VERIFICATION");
+    const open = page.getByRole("button", { name: `Open ${jo}`, exact: true });
+    await open.focus();
+    await page.keyboard.press("Enter");
+    const sheet = page.getByRole("dialog", { name: jo });
+    await sheet.getByRole("button", { name: "Move or hold" }).click();
+    await page.getByRole("menuitem", { name: "For validation", exact: true }).click();
+    const move = page.getByRole("dialog", { name: `${jo} → For validation` });
+    await move.getByRole("button", { name: "Move to For validation" }).click();
+    await expect(move).toHaveCount(0);
+    await expect(open).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    // Kay's close deal (earlier test) is still waiting for verification; Cora's row is gone.
+    await expect.poll(focusedLabel(page), { timeout: 1000 }).toMatch(/^Open ACT-/);
+    expect(await focusedLabel(page)()).not.toBe(`Open ${jo}`);
+  } finally {
+    await page.context().close();
+  }
+});
