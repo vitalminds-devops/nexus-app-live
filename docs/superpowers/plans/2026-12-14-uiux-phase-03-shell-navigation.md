@@ -24,5 +24,5 @@
 - [x] In `app-shell.tsx` and `app-sidebar.tsx`, compose a named Sheet trigger and close control below 1024 px. Keep a single source for viewport detection, preserve Sidebar keyboard controls, and expose named navigation and current route state. Verify desktop rail and tablet transitions with Playwright.
 - [x] Use the existing tenant list and selected ID to expose scope in the appropriate shell chrome. Verify permissions, two synthetic tenants, private branding, explicit and System themes, field actions, password and sign-out flows. Preserve query keys and tenant/session ownership.
 - [x] Compare matched before/after visuals and keyboard, axe and reflow evidence. Run existing automated suites. Request fresh-context review and address findings.
-- [ ] Update phase evidence, coverage, checklist, progress and affected design docs. Commit focused changes, submit a PR and verify all eight hosted jobs on the final revision.
+- [x] Update phase evidence, coverage, checklist, progress and affected design docs. Commit focused changes, submit a PR and verify all eight hosted jobs on the final revision.
 

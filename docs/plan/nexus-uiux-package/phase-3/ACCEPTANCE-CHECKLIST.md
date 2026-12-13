@@ -5,7 +5,7 @@
 | Phase | 03, application shell and navigation |
 | Findings | UX-02, UX-03, UX-06 and UX-12 ([plan](../../../superpowers/plans/2026-12-14-uiux-phase-03-shell-navigation.md)) |
 | Baseline | `2005b8bd4d64107a63ee7c50f06a0be2c4e1f73b` |
-| Branch | `feat/uiux-phase-03-shell-navigation`. The tested head and PR are recorded on the [pull request](https://github.com/vitalminds-devops/nexus-app-live/pulls?q=is%3Apr+head%3Afeat%2Fuiux-phase-03-shell-navigation) |
+| Branch | `feat/uiux-phase-03-shell-navigation`, tested head `fa05e29`, [PR #26](https://github.com/vitalminds-devops/nexus-app-live/pull/26), squash merge `6d861bb` (same tree) |
 | Reviewers | `phase03_reviewer` in the first session and a fresh general-purpose reviewer in the continuation, 14 December 2026 |
 | Evidence | [Report](VERIFICATION-REPORT.md) · [Coverage](COVERAGE.md) |
 
@@ -35,12 +35,12 @@
 - [x] Axe found zero violations on settled drawers and the rail. `aria-hidden-focus` is incomplete under the Radix modal guards. A mid-animation contrast reading was traced and rechecked after the animations finished.
 - [x] Console and network checked: only expected 401s and cancelled navigations, and no page exceptions.
 - [ ] Not covered: screen readers, real devices and touch hardware.
-- [ ] Hosted standard job and seven Compose rehearsals on the final PR revision. These are pending and tracked on the PR.
+- [x] Hosted standard job and all seven Compose rehearsals passed on the final PR head `fa05e29` ([run 49142902435](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49142902435)). The post-merge push check on `main` passed ([run 49144281323](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49144281323)).
 
 ## Review and delivery
 
 - [x] Independent findings resolved: no P0 or P1 issues, and the P2 and three P3 findings fixed and re-tested. Follow-up review is recorded in the report.
-- [ ] Focused commits, PR and owner submission.
+- [x] Focused commits, PR #26 and owner submission, with CI results [posted on the PR](https://github.com/vitalminds-devops/nexus-app-live/pull/26#issuecomment-7677385245). The owner-authorized merge by `nodexmon` records final approval.
 - [x] No agent merge, direct push to main, release or Phase 04 work.
 
-Status **Locally verified, pending hosted gates and owner decision.**
+Status **Merged with owner approval. All mandatory gates passed.** The two unchecked items are recorded gaps, not failed gates: the Superpowers gap in the continuation session, and no screen-reader or real-device testing.
