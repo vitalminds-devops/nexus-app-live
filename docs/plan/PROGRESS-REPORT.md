@@ -44,7 +44,27 @@ Local verification on the disposable database:
 - 160 Chromium tests, 237 PostgreSQL API tests and 69 unit tests.
 - Axe found zero violations on the error states in both themes.
 
-An independent reviewer's findings were fixed, and its follow-up run passed. Screen-reader and real-device testing remain for Phase 5. Phase 4B awaits owner direction. [Verification report](nexus-uiux-package/phase-4a/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4a/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4a/ACCEPTANCE-CHECKLIST.md)
+An independent reviewer's findings were fixed, and its follow-up run passed. Screen-reader and real-device testing remain for Phase 5. [Verification report](nexus-uiux-package/phase-4a/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4a/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4a/ACCEPTANCE-CHECKLIST.md)
+
+## UI/UX modernization, Phase 04B
+
+**14 December 2026 · Customers and sales/pipeline, submitted for owner review.** Pipeline is now usable by keyboard and recovers from failed reads:
+- **Opening job orders.** Queue rows open their job order by keyboard.
+- **Focus.** The job order sheet and the lead dialogs return focus to whatever opened them.
+- **Failed reads.** Leads, queues, a customer's job orders and KYC documents show the error with Retry instead of an empty list.
+- **Close deal.**
+  - It no longer reports KYC files missing when the KYC read failed.
+  - It allows one submission at a time.
+  - It shows address errors at their fields.
+  - After a refusal it refreshes the lists, including the case where a lost response hid a committed close.
+- **KYC removal.** Removing a KYC file asks for confirmation.
+- **Unchanged.** API contracts, permissions and lead attribution are unchanged.
+
+Local verification on the disposable database:
+- 12 new browser regressions. 11 failed on baseline source; the menu-focus case is timing-dependent there and was observed interactively. A mutation run confirmed the duplicate-submit guard.
+- The full browser suite, 237 PostgreSQL API tests and 69 unit tests (see the report for the final revision).
+
+An independent reviewer found three regressions in shared components. All were fixed, and its follow-up run passed. The hosted checks and the owner's decision are pending on [PR #30](https://github.com/vitalminds-devops/nexus-app-live/pull/30). Slice 4C awaits owner direction. [Verification report](nexus-uiux-package/phase-4b/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4b/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4b/ACCEPTANCE-CHECKLIST.md)
 
 ## Progress by phase
 

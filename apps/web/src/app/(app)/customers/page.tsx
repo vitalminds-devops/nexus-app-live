@@ -328,9 +328,30 @@ function CustomerDetail({ customer, headingRef, inSheet, onClose, onChanged }: {
               <Plus /> New job order
             </Button>
           )}
-          {jobOrders.data?.length === 0 && <p className="text-sm text-muted-foreground">No job orders.</p>}
-          {jobOrders.data?.map((jo) => (
-            <button type="button" key={jo.id} onClick={() => setOpenJo(jo.id)} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted">
+          {jobOrders.isPending && (
+            <>
+              <p role="status" className="sr-only">Loading job orders</p>
+              <Skeleton className="h-12 w-full" />
+            </>
+          )}
+          {jobOrders.isError && (
+            <Alert variant="destructive">
+              <AlertTitle>Could not load job orders</AlertTitle>
+              <AlertDescription>
+                <p>{jobOrders.error.message}</p>
+                <Button type="button" variant="outline" size="sm" onClick={(event) => {
+                  // Retry disappears with the error; keep focus on the tab panel.
+                  event.currentTarget.closest<HTMLElement>("[role=tabpanel]")?.focus();
+                  void jobOrders.refetch();
+                }}>
+                  Retry
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
+          {jobOrders.isSuccess && jobOrders.data.length === 0 && <p className="text-sm text-muted-foreground">No job orders.</p>}
+          {jobOrders.isSuccess && jobOrders.data.map((jo) => (
+            <Button type="button" variant="ghost" key={jo.id} onClick={() => setOpenJo(jo.id)} className="-mx-2 h-auto w-[calc(100%+1rem)] justify-start gap-3 px-2 py-1.5 text-left font-normal">
               <div className="min-w-0 flex-1">
                 <div className="font-medium">{jo.joNumber}</div>
                 <div className="text-xs text-muted-foreground">
@@ -338,7 +359,7 @@ function CustomerDetail({ customer, headingRef, inSheet, onClose, onChanged }: {
                 </div>
               </div>
               <StatusBadge tone={JOB_ORDER_STATUS_TONE[jo.status]}>{JOB_ORDER_STATUS_LABEL[jo.status]}</StatusBadge>
-            </button>
+            </Button>
           ))}
         </TabsContent>
         <TabsContent value="kyc" className="pt-3">

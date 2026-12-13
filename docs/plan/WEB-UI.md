@@ -88,6 +88,8 @@ The signed-in shell offers a keyboard-operable navigation Sheet below 1024 CSS p
 | Queue counts on the pipeline tabs | `GET /job-orders/counts` |
 | Reference pickers | `/plans`, `/sales-sources`, `/isp-providers`, `/sales-teams`, `/external-agents` |
 
+Queue rows open the job order through a named button. The sheet, and the dialogs opened from a lead's menu, return focus to their opener; when the opener has gone (a lead that was just closed, a row moved out of its queue), focus goes to a stable control nearby. A failed read of the leads, a queue, a customer's job orders or KYC files shows the error with Retry and never an empty list. Close deal never reports KYC files missing from a failed read, keeps one submission at a time, shows address errors at their fields, and refreshes the lists after any refusal, including a 409 after a lost response. Removing a KYC file asks for confirmation. See the [Phase 04B verification](nexus-uiux-package/phase-4b/VERIFICATION-REPORT.md).
+
 ### UI-3 Dispatch and field (Phase 3) → Cutover A
 
 | Screen | API |

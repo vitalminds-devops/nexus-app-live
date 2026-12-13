@@ -144,7 +144,7 @@ Use official shadcn/ui primitives and compose them around Nexus workflows. Names
 | **Checkbox** | `checkbox` | 16 px, filled dark when checked. Table header checkbox shows "indeterminate" when some rows are selected. |
 | **Filter chip** | `popover` + `command` | Pill-shaped outline button with label and ▾ ("Status ▾", "Category ▾", "All filters ▾"). When a value is applied, the chip shows it ("Status: Active ×"). |
 | **Search field** | `input` | Wide (≈ 480 px) toolbar search with placeholder naming the searchable fields ("Search customers by name, account no. …"). Debounced 300 ms; searches on the server. |
-| **Segmented control** | `toggle-group` | Two or three options; the selected one dark-filled (Revenue / Orders). |
+| **Segmented control** | `toggle-group` | Two or three options; the selected one dark-filled (Revenue / Orders). Until `toggle-group` is installed, compose official Buttons with `aria-pressed` in a labelled group (Pipeline's Show filter). |
 | **Tabs** | `tabs` | Underline style in side panels (Overview, Orders, Notes, Activity). |
 | **Badge** | `badge` | Use the colors in § 2.3 for status tones and the secondary variant for neutral statuses. Keep explicit text labels in both themes. |
 | **Avatar** | `avatar` | 32 px circle, initials fallback on gray-100. Nexus stores no profile photos: initials are the default, not a fallback. |
@@ -152,16 +152,16 @@ Use official shadcn/ui primitives and compose them around Nexus workflows. Names
 | **Data table** | `table` + TanStack Table | Checkbox column, sortable headers (chevron), primary cell = bold name + muted ID on the second line, numbers right-aligned, status badge column, row action menu `⋯` at the end. Use semantic hover and selected surfaces. Include a named keyboard action when a row opens details. |
 | **Pagination** | `button` in a labeled navigation region | Keyset lists show Previous, Next and the current page. The server cursor and filter state determine navigation. See [web UI paging](../plan/WEB-UI.md#5-lists-and-paging). |
 | **Bulk action bar** | custom | Floating dark bar at the bottom centre while rows are selected: × close, "2 selected", then actions (Adjust stock, Edit, Delete). Only for actions the API supports in bulk. |
-| **Detail panel** | `sheet` on small screens | Header: avatar, name, ID, status badge and distinct actions. On opening, move focus into the details and return it to the opener on dismissal. Contact lines with icons. A row of three stats. Tabs. Key/value list (label left muted, value right). A "Recent …" list with "View all →". |
+| **Detail panel** | `sheet` on small screens | Header: avatar, name, ID, status badge and distinct actions. On opening, move focus into the details and return it to the opener on dismissal. A dialog or sheet opened without its Trigger uses `useReturnFocus` (`src/lib/focus.ts`), with a nearby fallback for an opener that has left the page; one opened from a dropdown item runs after the menu has returned focus to its trigger (`useAfterMenuCloses`). Contact lines with icons. A row of three stats. Tabs. Key/value list (label left muted, value right). A "Recent …" list with "View all →". |
 | **Donut chart** | Recharts via shadcn `chart` | Thick ring, total in the centre (value + label), legend below with colour square, label, percentage and count. |
 | **Area chart** | Recharts via shadcn `chart` | Single green line with a soft fill, horizontal grid lines only, y-axis labels on the left, tooltip card with date and value, end point marked. |
 | **Activity list** | custom | Icon in a gray-100 circle, title (bold), secondary line (muted), relative time on the right ("2 min ago"). |
 | **Alert list** | custom | Item thumbnail or icon, name, red soft badge on the right ("5 left"). |
 | **Empty state** | `empty` | Describe a successful empty result. Offer a relevant action when available. |
-| **Read failure** | `alert`, `button` | Announce the error and let the user retry the same read without losing filters. |
+| **Read failure** | `alert`, `button` | Announce the error and let the user retry the same read without losing filters. Replace only the list: sheets and dialogs opened from it stay open. Before Retry disappears, move focus to a stable control or region. Never derive "missing" or "empty" from a failed read. |
 | **Loading** | `skeleton` | Skeleton rows and cards in the layout's shape; no spinners on whole pages. |
 | **Toast** | `sonner` | Result of a save or a transition; errors show the API's message. |
-| **Confirm dialog** | `alert-dialog` | Every destructive or irreversible action (cancel a job order, delete a payment, approve a collection day). |
+| **Confirm dialog** | `alert-dialog` | Every destructive or irreversible action (cancel a job order, delete a payment, approve a collection day, remove a KYC file). |
 
 ## 7. Status vocabulary → badge
 

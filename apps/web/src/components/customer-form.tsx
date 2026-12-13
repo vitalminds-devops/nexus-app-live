@@ -10,7 +10,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Field as FormField, FieldLabel } from "@/components/ui/field";
+import { Field as FormField, FieldError, FieldLabel } from "@/components/ui/field";
 import { api, ApiError } from "@/lib/api";
 import { qs } from "@/lib/format";
 import { useSession } from "@/lib/session";
@@ -35,11 +35,13 @@ const TEXT_FIELDS = [
   "status",
 ] as const;
 
-export function Field({ label, htmlFor, children, className = "" }: { label: string; htmlFor: string; children: ReactNode; className?: string }) {
+/** `error` shows under the control as `${htmlFor}-error`; the control sets aria-invalid and aria-describedby itself. */
+export function Field({ label, htmlFor, children, className = "", error }: { label: string; htmlFor: string; children: ReactNode; className?: string; error?: string }) {
   return (
-    <FormField className={`w-auto! gap-1.5! ${className}`}>
+    <FormField data-invalid={error ? true : undefined} className={`w-auto! gap-1.5! ${className}`}>
       <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
       {children}
+      {error && <FieldError id={`${htmlFor}-error`}>{error}</FieldError>}
     </FormField>
   );
 }

@@ -21,6 +21,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
+import { useReturnFocus } from "@/lib/focus";
 import { dateTime, fullName } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
@@ -116,10 +117,12 @@ function Stepper({ status, history }: { status: JobOrderStatus; history?: Status
  * One job order. Overview: progress, what happens next, the deal, materials, its history, and the moves this user may make.
  * The other tabs hold the records that hang off it: dispatch attempts, calls, attachments and, for a pull-out, its record.
  */
-export function JobOrderSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
+export function JobOrderSheet({ id, onClose, fallbackFocus }: { id: string | null; onClose: () => void; fallbackFocus?: () => HTMLElement | null | undefined }) {
   const me = useMe();
   const tz = me.tenant?.timezone;
   const [move, setMove] = useState<AllowedTransition | null>(null);
+  // No Trigger opens this sheet, so focus goes back to whatever opened it.
+  const returnFocus = useReturnFocus(fallbackFocus);
   const jo = useQuery({ queryKey: ["job-order", id], queryFn: () => api<JobOrderDetail>("GET", `/job-orders/${id}`), enabled: !!id });
   const history = useQuery({
     queryKey: ["job-order", id, "history"],
@@ -166,7 +169,10 @@ export function JobOrderSheet({ id, onClose }: { id: string | null; onClose: () 
 
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full gap-0 overflow-y-auto p-0 sm:max-w-xl">
+      <SheetContent
+        className="w-full gap-0 overflow-y-auto p-0 sm:max-w-xl"
+        {...returnFocus}
+      >
         {/* pr-12 keeps the title clear of the sheet's close button. */}
         <SheetHeader className="gap-3 border-b px-6 pt-6 pb-5 pr-12">
           <div className="space-y-1">

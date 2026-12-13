@@ -1,0 +1,43 @@
+import { useRef } from "react";
+
+/**
+ * Focus return for a Radix Dialog or Sheet opened without its Trigger: Radix then has nothing to return focus to.
+ * Spread onto the Content: remembers what was focused when it opened and goes back there on close, if it still exists.
+ * Open it from a dropdown item with `afterMenuCloses` so the remembered element is the menu's trigger.
+ */
+export function useReturnFocus(fallback?: () => HTMLElement | null | undefined) {
+  const opener = useRef<HTMLElement | null>(null);
+  return {
+    onOpenAutoFocus: () => {
+      const active = document.activeElement;
+      // BODY means nothing useful had focus (e.g. the dialog that opened this one is already gone).
+      opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
+    },
+    onCloseAutoFocus: (event: Event) => {
+      // `fallback`: where to go when the opener has left the page (a row that moved out of its list).
+      const target = opener.current?.isConnected ? opener.current : fallback?.();
+      if (!target) return;
+      event.preventDefault();
+      target.focus();
+    },
+  };
+}
+
+/**
+ * Runs a dropdown item's action once the menu has closed and returned focus to its trigger.
+ * `select(fn)` goes on DropdownMenuItem onSelect, `onCloseAutoFocus` on DropdownMenuContent.
+ */
+export function useAfterMenuCloses() {
+  const pending = useRef<(() => void) | null>(null);
+  return {
+    select: (fn: () => void) => () => {
+      pending.current = fn;
+    },
+    onCloseAutoFocus: () => {
+      const fn = pending.current;
+      pending.current = null;
+      // The menu focuses its trigger right after this handler; the action renders after that.
+      fn?.();
+    },
+  };
+}
