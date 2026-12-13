@@ -64,7 +64,7 @@ Local verification on the disposable database:
 - 12 new browser regressions, failing on the baseline first.
 - The full browser suite, 237 PostgreSQL API tests and 69 unit tests (see the report for the final revision).
 
-An independent reviewer found three regressions in shared components. All were fixed, and its follow-up run passed. The hosted checks and the owner's decision are pending on the PR. Slice 4C awaits owner direction. [Verification report](nexus-uiux-package/phase-4b/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4b/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4b/ACCEPTANCE-CHECKLIST.md) [Verification report](nexus-uiux-package/phase-4a/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4a/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4a/ACCEPTANCE-CHECKLIST.md)
+An independent reviewer found three regressions in shared components. All were fixed, and its follow-up run passed. The hosted checks and the owner's decision are pending on [PR #30](https://github.com/vitalminds-devops/nexus-app-live/pull/30). Slice 4C awaits owner direction. [Verification report](nexus-uiux-package/phase-4b/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4b/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4b/ACCEPTANCE-CHECKLIST.md) [Verification report](nexus-uiux-package/phase-4a/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4a/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4a/ACCEPTANCE-CHECKLIST.md)
 
 ## Progress by phase
 

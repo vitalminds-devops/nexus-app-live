@@ -176,7 +176,7 @@ A fresh general-purpose agent received the requirements, file pointers and git r
 
 - **Docs.** [Progress report](../../PROGRESS-REPORT.md) · [Design system](../../../design/DESIGN-SYSTEM.md) (§6 segmented control, detail panel, read failure, confirm dialog) · [Web UI plan](../../WEB-UI.md#ui-2-sales-phase-2) · [Slice plan](../../../superpowers/plans/2026-12-14-uiux-phase-04b-customers-sales.md)
 - **Provenance.** No primitive changed.
-- **Pull request and CI.** {{PR}}
+- **Pull request and CI.** [PR #30](https://github.com/vitalminds-devops/nexus-app-live/pull/30). Hosted checks are pending at submission: see the [live checks](https://github.com/vitalminds-devops/nexus-app-live/pull/30/checks). A docs-only closeout PR records the results after the merge.
 
 ## 9. Remaining gaps
 

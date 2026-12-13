@@ -4,7 +4,7 @@
 | --- | --- |
 | Phase / slice | 04B, customers and sales/pipeline |
 | Findings | UX-01, UX-07, UX-09–11 (gaps G08, G11, G18, G24). Baseline defects B1–B9 ([plan](../../../superpowers/plans/2026-12-14-uiux-phase-04b-customers-sales.md)) |
-| Baseline / tested code / PR | `e7083c4` / `cbd0eff` / {{PRREF}} |
+| Baseline / tested code / PR | `e7083c4` / `cbd0eff` / [PR #30](https://github.com/vitalminds-devops/nexus-app-live/pull/30) |
 | Reviewer / date | Fresh general-purpose reviewer, first pass and follow-up, 14 December 2026 |
 | Report | [Verification report](VERIFICATION-REPORT.md) · [Coverage](COVERAGE.md) |
 
