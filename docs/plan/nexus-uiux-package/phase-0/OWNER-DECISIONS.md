@@ -1,6 +1,6 @@
 # Phase 0 owner decisions
 
-The owner approved the following decisions for the Nexus UI/UX modernization closeout against product baseline `3536b891d41a1e9a8d5f893ae0fb95cd42baf1d4`. This record supplements the [master specification](../MASTER-SPEC.md) and [execution protocol](../AGENT-PROTOCOL.md). Final PR approval and merge are separate gates.
+The owner approved the following decisions for the Nexus UI/UX modernization closeout against product baseline `3536b891d41a1e9a8d5f893ae0fb95cd42baf1d4`. This record supplements the [master specification](../MASTER-SPEC.md) and [execution protocol](../AGENT-PROTOCOL.md).
 
 ## 01 — SAR signature accessibility (UX-05, Phase 4D)
 
@@ -36,14 +36,13 @@ The owner accepts a representative baseline audit as the foundation for phased r
 
 ## 07 — Conditional authorization for Phase 1
 
-All seven prerequisites apply in order of readiness.
+All prerequisites apply in order of readiness.
 
 1. Commit the Phase 0 owner decisions.
 2. Preserve required baseline evidence.
 3. Address or explicitly disposition relevant Phase 0 verification gaps.
 4. Pass required hosted PR CI.
 5. Complete an independent closeout review.
-6. Obtain final owner approval of the audit PR.
-7. Have an authorized party merge the audit branch into main.
+6. Verify the owner-authorized merge of the audit PR into main as final owner approval.
 
-The owner will review the closeout, authorize merge and initiate Phase 1 in a new session. This assignment ends with the PR submitted for owner review.
+The owner confirmed that the merge of [PR #23](https://github.com/vitalminds-devops/nexus-app-live/pull/23) into main at `d30a379060086596b129d69fba52d69c817212a2` was authorized and constitutes final approval of Phase 0. The owner directed Phase 1 to proceed. A separate GitHub review or approval comment is optional. Verify all mandatory gates and stop if evidence shows an unauthorized merge or failed mandatory gate. Outstanding verification and approved scope restrictions carry forward. Agents must never automatically merge their own pull requests.

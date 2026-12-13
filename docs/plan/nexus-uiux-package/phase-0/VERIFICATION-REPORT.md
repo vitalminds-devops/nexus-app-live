@@ -1,6 +1,6 @@
 # Nexus verification report — UI/UX Phase 0
 
-**Status** PARTIALLY VERIFIED. Automated suites and representative interactive audits ran. Local Compose, complete manual WCAG verification and exhaustive interaction states remain open. Owner decisions are recorded. Final audit PR approval remains open.
+**Status** PARTIALLY VERIFIED. Automated suites and representative interactive audits ran. Local Compose, complete manual WCAG verification and exhaustive interaction states remain open. The owner confirmed that the authorized merge of PR #23 constitutes final Phase 0 approval.
 
 ## Identity and scope
 

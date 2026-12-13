@@ -1,6 +1,6 @@
 # Phase 1 handover
 
-**Phase 0 disposition** PARTIALLY VERIFIED. The owner accepted the representative baseline and remediation sequence subject to the gates below. Final acceptance applies to this closeout PR.
+**Phase 0 disposition** PARTIALLY VERIFIED. The owner accepted the representative baseline and remediation plan and confirmed that the authorized merge of PR #23 constitutes final approval. The coverage limitations carry forward.
 
 | Item | Record |
 | --- | --- |
@@ -35,16 +35,15 @@ For the final submitted documentation revision, use the [PR description](https:/
 - [x] Owner decisions included in the submitted documentation revision.
 - [x] Original browser, axe, registry, report and test evidence preserved on the audit host. Cross-host access requires a reviewed, controlled transfer.
 - [x] Representative verification gaps dispositioned. G06 has a fresh light baseline, and the affected part of G10 requires additional targeted evidence before changes to scope or query ownership. G02 and G23 govern hosted checks and approval.
-- [ ] Before merge, confirm the final PR head matches the tested head and all eight [current PR jobs](https://github.com/vitalminds-devops/nexus-app-live/pull/23/checks) passed. The PR description records the final results.
+- [x] Confirmed all eight [final PR jobs](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49055148990) passed on PR head `0383c454ff6bb6e2337cb42494013064db3d8bbd`. Its tree matches the squash merge.
 - [x] Independent review completed. See the closeout findings below.
-- [ ] Final audit PR owner approval.
-- [ ] Authorized merge into main.
+- [x] The owner confirmed that the merge of PR #23 into main at `d30a379060086596b129d69fba52d69c817212a2` was authorized and constitutes final owner approval under Decision 07.
 
 ## First implementation session, after authorization
 
 Fetch the approved merge, verify source and CI identity, and read the [Phase 1 prompt](../prompts/01-design-foundation.md). Use C01-C03 as the retained light foundation baseline. Extend it for affected states and address the applicable portion of G10 against the unchanged product before changing scope or query ownership. Preserve role and contrast measurements with replay steps. Prioritize P1 UX-03, UX-08 and UX-09 with the approved Radix Nova foundation. Candidate upgrade testing follows Decision 04. Track the approved shell breakpoint, tenant scope and SAR investigation in their assigned phases. Obtain separate business approval for any SAR semantics change.
 
-Phase 1 remains gated. The owner initiates it in a new session after final approval and authorized merge.
+The owner initiated Phase 1 after confirming the authorized merge. Complete the affected baseline work before changing product behavior.
 
 ## Independent closeout review
 
@@ -54,4 +53,4 @@ A fresh read-only reviewer (`closeout_reviewer`) inspected `d5fcbcf97932434b4e33
 - Added G24 to assign comparable baseline and after measurements to affected slices and Phase 6.
 - Follow-up review validated the 19 replay artifacts and corrected the logged HTTP 200 logo response count to four.
 
-The reviewer found no implementation or evidence blocker. The baseline remains PARTIALLY VERIFIED. Final owner approval and authorized merge remain open.
+The reviewer found no implementation or evidence blocker. The baseline remains PARTIALLY VERIFIED. The Phase 1 entry gates above carry the final approval and merge record.

@@ -15,7 +15,7 @@ Before making any changes:
 7. Read `docs/plan/PROGRESS-REPORT.md`.
 8. Read the approved baseline audit and remediation plan.
 9. Read all relevant previous phase verification reports, review findings and unresolved blockers.
-10. Verify that the required preceding phases have been approved and merged.
+10. Verify owner-authorized prerequisite merges into main and all mandatory quality gates. An owner-authorized merge records final approval without a separate comment or review. Stop and report evidence of an unauthorized merge or failed mandatory gate.
 
 Your assigned task is:
 
