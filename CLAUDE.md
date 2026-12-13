@@ -74,6 +74,7 @@ Defined once in `packages/shared` and as a Prisma enum. Never redefine them else
 
 - `main` is the only long-lived branch. Commit to it directly, or use a short-lived branch (a day or two) and merge it back.
 - Keep `main` working: lint, typecheck and tests must pass before pushing.
+- An owner-authorized pull request merge into `main` constitutes final owner approval. A separate review or approval comment is optional. Verify mandatory quality gates on the merged revision. Stop and report evidence of an unauthorized merge or a failed mandatory gate. Outstanding verification and approved scope restrictions still apply. Agents must never automatically merge their own pull requests.
 - Every push to `main` deploys to staging (once CI/CD exists).
 - Production releases are tags: `vMAJOR.MINOR.PATCH` (e.g. `v0.1.0`) on a commit that passed staging. Hotfixes: fix on `main`, tag a new patch version.
 - No `staging`, `development` or other long-lived branches.

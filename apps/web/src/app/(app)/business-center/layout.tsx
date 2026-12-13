@@ -29,7 +29,7 @@ export default function BusinessCenterLayout({ children }: { children: ReactNode
             : tabs).map(({ href, label }) => (
             <li key={href}>
               <Link href={href} aria-current={pathname === href ? "page" : undefined}
-                className="inline-flex h-10 items-center border-b-2 border-transparent text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground">
+                className="inline-flex h-10 items-center border-b-2 border-transparent text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:text-foreground">
                 {label}
               </Link>
             </li>

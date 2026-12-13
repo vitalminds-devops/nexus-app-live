@@ -2,7 +2,8 @@
 
 **Agreement:** 2026-12-13 (Asia/Manila)  
 **Repository:** `vitalminds-devops/nexus-app-live`  
-**Status:** Requirements approved; discovery and remediation plan still require owner approval.  
+**Status:** Requirements and the Phase 0 discovery and remediation plan approved.
+
 **Authority:** This specification records the owner's decisions for this initiative. It does not authorize changes to business rules, major navigation, or architectural exceptions without separate approval.
 
 ## 1. Mission and success criteria
@@ -69,7 +70,9 @@ Retain all current quality gates (lint, types, unit/integration, API E2E, browse
 
 ## 9. Governance and delivery
 
-Use trunk-based development with short-lived branches from current approved main; incremental descriptive commits and PRs. Never merge automatically or push directly to main; owner review/approval before every phase merge. Phase 0 is a discovery/plan approval gate, not authorization to implement. Stop for major navigation, workflow or architecture changes, and isolate blockers. At every meaningful milestone update `docs/plan/PROGRESS-REPORT.md` in the same commit/PR with real evidence and outstanding work; reconcile `DESIGN-SYSTEM.md`, `WEB-UI.md`, `CLAUDE.md`, and add/update `AGENTS.md` with compatible rules. Apply permanent evidence-based frontend/backend policy (backend: API integration/E2E, authorization, tenant isolation, data integrity, transactions/concurrency and business rules as relevant). Introduce no unrelated backend refactoring. Protect merge eligibility through repo-level CI and required checks where available; report settings needing owner/admin action rather than changing them without approval.
+Use short-lived branches from current approved main, focused commits and pull requests. An owner-authorized merge into main constitutes final owner approval. A separate GitHub review or approval comment is optional. Verify that all mandatory quality gates passed on the merged PR revision. Stop and report evidence of an unauthorized merge or a failed mandatory gate. Outstanding verification requirements and approved scope restrictions still apply after merge. Agents must never automatically merge their own pull requests or push directly to main. Begin a subsequent phase only on the owner's instruction and within the approved scope.
+
+Stop for major navigation, workflow or architecture changes, and isolate blockers. At each meaningful milestone update `docs/plan/PROGRESS-REPORT.md` in the same commit or PR with evidence and outstanding work. Reconcile `DESIGN-SYSTEM.md`, `WEB-UI.md`, `CLAUDE.md`, and applicable `AGENTS.md` rules. Apply evidence-based engineering policies to frontend and backend work. Protect merge eligibility through repository CI and required checks. Report settings that need owner or administrator action.
 
 ## 10. Phases and authority
 

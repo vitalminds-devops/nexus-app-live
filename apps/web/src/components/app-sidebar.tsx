@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Credit } from "@/components/credit";
 import { TenantBrand } from "@/components/tenant-logo";
+import { ThemeMenu } from "@/components/theme-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -48,7 +49,7 @@ function NavSections({ sections }: { sections: NavSection[] }) {
   const { isMobile, setOpenMobile } = useSidebar();
   return sections.map((section) => (
     <SidebarGroup key={section.label} className="py-1">
-      <SidebarGroupLabel className="text-[11px] font-semibold tracking-wider text-sidebar-foreground/50 uppercase">{section.label}</SidebarGroupLabel>
+      <SidebarGroupLabel className="text-[11px] font-semibold tracking-wider text-sidebar-muted-foreground uppercase">{section.label}</SidebarGroupLabel>
       <SidebarGroupContent>
         <SidebarMenu className="gap-0.5">
           {section.items.map((item) => (
@@ -160,7 +161,7 @@ export function AppSidebar() {
             className="size-9 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground max-md:hidden"
           />
         </div>
-        {me.tenant && <p className="truncate px-1 text-xs text-sidebar-foreground/60 group-data-[collapsible=icon]:hidden">{me.tenant.name}</p>}
+        {me.tenant && <p className="truncate px-1 text-xs text-sidebar-muted-foreground group-data-[collapsible=icon]:hidden">{me.tenant.name}</p>}
         {me.role === "SUPER_ADMIN" && (
           <SidebarMenu>
             <SidebarMenuItem>
@@ -178,7 +179,10 @@ export function AppSidebar() {
             <UserMenu />
           </SidebarMenuItem>
         </SidebarMenu>
-        <Credit className="px-1 pt-1 text-sidebar-foreground/50 group-data-[collapsible=icon]:hidden" />
+        <div className="flex items-center justify-between gap-1 group-data-[collapsible=icon]:justify-center">
+          <Credit className="px-1 pt-1 text-sidebar-muted-foreground group-data-[collapsible=icon]:hidden" />
+          <ThemeMenu className="hidden text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:border-sidebar-ring focus-visible:ring-sidebar-ring/50 md:inline-flex" />
+        </div>
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

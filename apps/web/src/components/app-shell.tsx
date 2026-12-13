@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { TenantBrand } from "@/components/tenant-logo";
+import { ThemeMenu } from "@/components/theme-menu";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -38,7 +39,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // Tenant colour replaces --primary (DESIGN-SYSTEM § 2.4); its contrast is checked when it is saved.
   const brand = session.me.tenant?.primaryColor;
-  const style = brand ? ({ "--primary": brand } as CSSProperties) : undefined;
+  const style = brand ? ({ "--primary": brand, "--primary-foreground": "var(--tenant-primary-foreground)" } as CSSProperties) : undefined;
   return (
     <SidebarProvider style={style}>
       <AppSidebar />
@@ -48,6 +49,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <SidebarTrigger aria-label="Open menu" className="size-10" />
           <TenantBrand className="h-6 w-auto" />
           {session.me.tenant && <span className="ml-auto truncate text-xs text-muted-foreground">{session.me.tenant.name}</span>}
+          <ThemeMenu className={session.me.tenant ? "shrink-0" : "ml-auto shrink-0"} />
         </header>
         <div className="min-w-0 flex-1 px-4 py-6 sm:px-6 md:py-8 lg:px-8">
           {logoutStatus === "failed" && (

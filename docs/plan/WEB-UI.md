@@ -63,6 +63,8 @@ Build order follows go-live order: the shell, then everything Cutover A needs, t
 
 ### UI-1 Shell and auth (Phase 1)
 
+The UI/UX modernization foundation adds Light, Dark and System to the auth and staff shell. Preferences are browser-local and persist through reload, tenant selection and sign-in or sign-out. The Nexus logo and platform palette remain in Super Administrator sessions. Tenant users retain the organization logo and saved primary fill. See the [theme and component rules](../design/DESIGN-SYSTEM.md#25-dark-mode) for palette pairs, portal behavior and remaining consumer verification.
+
 | Screen | API | Notes |
 |---|---|---|
 | Login | `POST /auth/login` | Login mockup. "Email or username". Shows the lockout message from the API. Nexus logo (the tenant is unknown before login). |

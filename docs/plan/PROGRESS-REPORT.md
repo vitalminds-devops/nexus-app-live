@@ -17,7 +17,11 @@ Nexus is launching as a new system. The first tenant starts with a clean databas
 
 **13 December 2026 · Partially verified, owner decisions recorded.** The audit exercised current main with disposable PostgreSQL, synthetic tenants and nine role types. Independent review reproduced the drawer, Warehouse reflow and sidebar contrast findings. Lint, typecheck, build, 69 unit, 237 PostgreSQL API and 126 Chromium tests passed.
 
-The approved plan prioritizes keyboard access and focus, permission and error recovery, responsive reflow, contrast, SAR signing and Radix Nova consistency. Phase 0 closeout preserves the original evidence and assigns outstanding verification by phase. Hosted PR checks, independent closeout review, final owner approval and authorized merge govern Phase 1 entry. [Audit and remediation plan](nexus-uiux-package/phase-0/AUDIT-AND-REMEDIATION.md) · [Decisions](nexus-uiux-package/phase-0/OWNER-DECISIONS.md) · [Handover](nexus-uiux-package/phase-0/PHASE-1-HANDOVER.md)
+The approved plan prioritizes keyboard access and focus, permission and error recovery, responsive reflow, contrast, SAR signing and Radix Nova consistency. The owner confirmed the authorized merge of PR #23 as final Phase 0 approval. All eight hosted jobs passed on the final PR revision. The outstanding audit coverage carries forward by phase. [Audit and remediation plan](nexus-uiux-package/phase-0/AUDIT-AND-REMEDIATION.md) · [Decisions](nexus-uiux-package/phase-0/OWNER-DECISIONS.md) · [Handover](nexus-uiux-package/phase-0/PHASE-1-HANDOVER.md)
+
+## UI/UX modernization, Phase 01
+
+**13 December 2026 · Design foundation verified and submitted for owner review.** Auth and the staff shell offer Light, Dark and System. The browser preference persists through sign-in, sign-out and tenant selection. The dark sidebar and white-label assets remain, and the theme foundation uses Radix Nova. Interactive Chromium verified the sampled alert and sidebar contrast fixes. Independent review checked theme resolution without hydration bundles, registry provenance and branded contrast. The corrected implementation passed 131 Chromium tests, 237 API E2E tests, 69 unit tests and all seven hosted Compose rehearsals. See the report and live PR checks for the tested revision and remaining coverage. [Verification report](nexus-uiux-package/phase-1/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-1/COVERAGE.md) · [PR #24](https://github.com/vitalminds-devops/nexus-app-live/pull/24)
 
 ## Progress by phase
 

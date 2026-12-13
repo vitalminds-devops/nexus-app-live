@@ -1,6 +1,6 @@
 # AGENT prompt — UI/UX Phase 3: application shell and navigation
 
-Use Superpowers. Read master spec, agent protocol, templates, current repository docs, approved audit and previous reports. Confirm approved scope/merged prerequisites, record baseline and checkout short-lived branch.
+Use Superpowers. Read the master specification, agent protocol, templates, repository instructions, approved audit and previous reports. Confirm approved scope, owner-authorized prerequisite merges and mandatory gates. Record the baseline and check out a short-lived branch.
 
 Audit actual `app-shell.tsx`, `app-sidebar.tsx`, app/auth layouts, navigation definitions, page-header, tenant logo and session recovery. Refine using existing official shadcn Sidebar/Sheet/Dropdown Menu/Tooltip and other relevant primitives, not a new UI kit or router. Preserve dark sidebar and tenant logo behavior, role-based landing, selected tenant, route accessibility, current user menus/session and business navigation semantics. No change to role matrix, server authorization or major navigation without owner approval. Standardize hierarchy and actions by page type, improve focus/navigation, collapse/expand, mobile drawer, active states, keyboard accessibility and overflow. Keep phone-first technician workflow and exact required controls; do not force staff layouts on field routes. Resolve responsive breakpoints from actual docs/code and approved audit, document rationale. Integrate approved theme behavior where applicable.
 

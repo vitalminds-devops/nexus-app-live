@@ -12,4 +12,4 @@ You are the lead discovery agent for Nexus (`vitalminds-devops/nexus-app-live`).
 
 Acceptance: source inventory and real-browser audit with evidence; verified coverage ledger or explicit gaps; compatibility and provenance assessment; baseline checks and pre-existing failures; prioritized remediation plan mapped to future slices; independent review. If required verification is unavailable, mark audit partially verified/blocked and request remedy. A verified audit does not mean product is defect-free.
 
-**STOP:** Return audit summary, branch/commit/PR, evidence, decisions needed and request owner's explicit approval of the audit and remediation plan. Do not begin Phase 1 or merge automatically.
+**STOP:** Submit the audit summary, branch, commit and PR, evidence and open decisions to the owner. Verify all mandatory gates. An owner-authorized merge into main constitutes final approval of the audit and its approved plan. Agents must never automatically merge their own PRs. Phase 1 requires a separate assignment.

@@ -28,8 +28,8 @@
 - [x] Audit docs and progress report link the approved decisions and open work. Coverage matrix maps remaining gaps to evidence and phase.
 - [x] Documentation committed and submitted as [PR #23](https://github.com/vitalminds-devops/nexus-app-live/pull/23).
 - [x] Initial hosted PR check and all seven Compose rehearsals passed on the revision recorded in the handover.
-- [ ] Confirm the [final PR revision](https://github.com/vitalminds-devops/nexus-app-live/pull/23/checks) and all eight hosted outcomes before merge. The PR description carries the current verification record.
+- [x] Confirmed all eight hosted jobs passed on the [final PR revision](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49055148990).
 - [x] Independent closeout review completed. Delivery status and comparable performance requirements were added in response to its findings.
-- [ ] Final owner PR approval and authorized merge.
+- [x] The owner confirmed the authorized merge of PR #23 into main as final Phase 0 approval.
 
 **Disposition** PARTIALLY VERIFIED. [Verification report](VERIFICATION-REPORT.md) · [Handover and release gates](PHASE-1-HANDOVER.md)

@@ -79,4 +79,4 @@ For Phase 0 add the prioritized remediation plan: finding IDs, phase/slice, depe
 ## 10. Recommendation to owner
 - Phase acceptance status and reason:
 - Specific owner decision requested:
-- Next phase eligibility: not authorized / eligible after recorded approval and merge.
+- Next phase eligibility: verify the owner-authorized merge as final approval and verify all mandatory gates. Record any remaining restrictions and await the owner's next-phase instruction.
