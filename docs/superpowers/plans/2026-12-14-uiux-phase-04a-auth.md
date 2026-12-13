@@ -31,6 +31,8 @@ The before evidence is in `%TEMP%/nexus-uiux-phase04a-e27c0ec/before/`.
 
 UX-03 (contrast) and UX-08 (themes) on the auth screens were fixed in Phases 1 and 2. This slice re-verifies them with axe in Light and Dark and does not re-implement them.
 
+**Execution record.** Done natively on `feat/uiux-phase-04a-auth` (`90aec19`, then review fixes `ebf46d7`). Task 1 ended with nine tests rather than five: a network failure case, plus three review additions and the root status. See the [Phase 04A verification report](../../plan/nexus-uiux-package/phase-4a/VERIFICATION-REPORT.md).
+
 ## Review focus
 
 - A server refusal after a client check passes must show the API message and clear any earlier field error.
@@ -45,7 +47,7 @@ UX-03 (contrast) and UX-08 (themes) on the auth screens were fixed in Phases 1 a
 
 **Files:** Create `apps/web/e2e/auth-forms.spec.ts`.
 
-- [ ] Write the tests:
+- [x] Write the tests:
   - `empty sign-in marks both fields without calling the API`:
     - Click Sign in with empty fields at 390 px.
     - Expect no `/auth/login` request.
@@ -66,17 +68,17 @@ UX-03 (contrast) and UX-08 (themes) on the auth screens were fixed in Phases 1 a
     - Hold `/auth/refresh` and visit `/change-password`.
     - A `role=status` element reads "Checking your session…".
     - Release the refresh, then the form appears.
-- [ ] Run against the unchanged build with `pnpm --filter @nexus/web exec playwright test e2e/auth-forms.spec.ts --retries=0`. All five must fail, and the output is kept as evidence.
+- [x] Run against the unchanged build with `pnpm --filter @nexus/web exec playwright test e2e/auth-forms.spec.ts --retries=0`. All five must fail, and the output is kept as evidence.
 
 ### Task 2: Login composition and focus (A1, A2, A4)
 
 **Files:** Modify `apps/web/src/app/(auth)/login/page.tsx`.
 
-- [ ] Wrap the fields in `FieldGroup`, each a `Field` with a `FieldLabel` and a `FieldError id="<input>-error"`.
-- [ ] Put the email field in `InputGroup` with `InputGroupInput` and an inline-start `InputGroupAddon` holding Mail, matching PasswordInput.
-- [ ] On submit, read FormData. If a field is empty (the API's `MinLength(1)`, not trimmed), set the field errors, mark `aria-invalid` and `aria-describedby`, focus the first empty input and don't call `login`.
-- [ ] After a server or network refusal, focus the Password input once `pending` is false. Use an effect keyed on the error, so the button is enabled before focus moves.
-- [ ] Run Task 1's login tests, the full `component-compliance` and `foundation-auth` specs, and `theme`. All must pass.
+- [x] Wrap the fields in `FieldGroup`, each a `Field` with a `FieldLabel` and a `FieldError id="<input>-error"`.
+- [x] Put the email field in `InputGroup` with `InputGroupInput` and an inline-start `InputGroupAddon` holding Mail, matching PasswordInput.
+- [x] On submit, read FormData. If a field is empty (the API's `MinLength(1)`, not trimmed), set the field errors, mark `aria-invalid` and `aria-describedby`, focus the first empty input and don't call `login`.
+- [x] After a server or network refusal, focus the Password input once `pending` is false. Use an effect keyed on the error, so the button is enabled before focus moves.
+- [x] Run Task 1's login tests, the full `component-compliance` and `foundation-auth` specs, and `theme`. All must pass.
 
 ### Task 3: Change password composition, focus and restore status (A2, A3, A5)
 
@@ -84,16 +86,16 @@ UX-03 (contrast) and UX-08 (themes) on the auth screens were fixed in Phases 1 a
 - Modify `apps/web/src/app/(auth)/change-password/page.tsx` and `apps/web/src/app/page.tsx`.
 - PasswordInput needs `aria-invalid` and `aria-describedby` to pass through, which it already does via `...props`.
 
-- [ ] Use the same Field composition, with required-empty errors on each field and the mismatch error on Confirm. Focus the first invalid field.
-- [ ] After a server refusal, the Alert shows the API message and focus goes to Current password.
-- [ ] While `session.status === "loading"`, render `<p role="status">Checking your session…</p>` instead of `null`. Do this on change password and on `/`.
-- [ ] Run Task 1, `foundation-auth`, `foundation-users`, `shell-navigation` and `roles`. All must pass.
-- [ ] Commit with the spec: `fix(web): accessible auth form validation and focus (Phase 04A)`.
+- [x] Use the same Field composition, with required-empty errors on each field and the mismatch error on Confirm. Focus the first invalid field.
+- [x] After a server refusal, the Alert shows the API message and focus goes to Current password.
+- [x] While `session.status === "loading"`, render `<p role="status">Checking your session…</p>` instead of `null`. Do this on change password and on `/`.
+- [x] Run Task 1, `foundation-auth`, `foundation-users`, `shell-navigation` and `roles`. All must pass.
+- [x] Commit with the spec: `fix(web): accessible auth form validation and focus (Phase 04A)`.
 
 ### Task 4: Verification, review and evidence
 
-- [ ] Run lint and typecheck, the web build, then the full `pnpm test:browser --retries=0`, plus `pnpm test` and `pnpm test:e2e`.
-- [ ] Rerun `explore.mjs` into `after/`. Compare the before and after screenshots at 320, 390 and 1440 px in Light and Dark. Run axe on the error states.
-- [ ] Get a fresh-context independent review of the diff and evidence, then resolve its findings.
-- [ ] Write `docs/plan/nexus-uiux-package/phase-4a/{VERIFICATION-REPORT,ACCEPTANCE-CHECKLIST,COVERAGE}.md`. Update `PROGRESS-REPORT.md` and DESIGN-SYSTEM § Forms if needed.
+- [x] Run lint and typecheck, the web build, then the full `pnpm test:browser --retries=0`, plus `pnpm test` and `pnpm test:e2e`.
+- [x] Rerun `explore.mjs` into `after/`. Compare the before and after screenshots at 320, 390 and 1440 px in Light and Dark. Run axe on the error states.
+- [x] Get a fresh-context independent review of the diff and evidence, then resolve its findings.
+- [x] Write `docs/plan/nexus-uiux-package/phase-4a/{VERIFICATION-REPORT,ACCEPTANCE-CHECKLIST,COVERAGE}.md`. Update `PROGRESS-REPORT.md` and DESIGN-SYSTEM § Forms if needed.
 - [ ] Push the branch, open the PR, and verify the eight hosted jobs.

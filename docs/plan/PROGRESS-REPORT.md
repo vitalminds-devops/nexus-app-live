@@ -31,6 +31,21 @@ The approved plan prioritizes keyboard access and focus, permission and error re
 
 **14 December 2026 · Shell and navigation, merged.** The owner merged [PR #26](https://github.com/vitalminds-devops/nexus-app-live/pull/26) as `6d861bb` after the standard check and all seven Compose rehearsals passed on the final head ([PR checks](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49142902435)). The post-merge check on `main` also passed ([main check](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49144281323)). Staff navigation uses a keyboard-operable drawer below 1024 CSS px and a collapsible Sidebar from 1024 CSS px. Escape and Close return focus to the menu button. Settings and Dispatch check read access before loading, so denied users get a recovery page instead of an empty screen. Super Administrators see the selected tenant or "Platform scope" when the picker is hidden. Technician phone screens are unchanged. Local verification covered 151 Chromium browser tests, 237 PostgreSQL API tests, 69 unit tests and 12 provenance checks. Two fresh-context reviews found no blocking issues. Screen-reader and real-device testing remain open. Phase 04 awaits owner direction. [Verification report](nexus-uiux-package/phase-3/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-3/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-3/ACCEPTANCE-CHECKLIST.md)
 
+## UI/UX modernization, Phase 04A
+
+**14 December 2026 · Authentication and account flows, submitted for owner review.**
+- **Field errors.** Login and change password report empty fields and a mismatched confirmation next to the field. These checks no longer send a request or show raw validation text.
+- **Server refusals.** API messages are shown as is. Keyboard focus returns to the form after a refusal instead of being lost.
+- **Restore status.** Change password and the root entry show a status while the session restores.
+- **Unchanged.** Auth semantics, the API and the session are unchanged.
+
+Local verification on the disposable database:
+- Nine new browser regressions, failing on the baseline first.
+- 160 Chromium tests, 237 PostgreSQL API tests and 69 unit tests.
+- Axe found zero violations on the error states in both themes.
+
+An independent reviewer's findings were fixed, and its follow-up run passed. Screen-reader and real-device testing remain for Phase 5. Hosted checks are tracked on the pull request. [Verification report](nexus-uiux-package/phase-4a/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4a/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4a/ACCEPTANCE-CHECKLIST.md)
+
 ## Progress by phase
 
 | Phase | Delivered | Remaining before operational use |

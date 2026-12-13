@@ -224,4 +224,4 @@ Copy the files into `apps/web/public/brand/` when the shell is built. Tenant log
 - Visible focus ring on every interactive element; the full app works by keyboard (tables: arrow keys move rows, space selects).
 - Icon-only buttons (`⋯`, `⇤`, the eye toggle) have an `aria-label`.
 - Charts have a text alternative: the legend values or a data table.
-- Form errors appear next to the field and are announced; the API's message is shown as is.
+- Form errors appear next to the field and are announced; the API's message is shown as is. Compose fields with Field, FieldLabel and FieldError, mark the input `aria-invalid` and reference the error with `aria-describedby`. Client checks cover only what the server refuses outright (an empty value) or never sees (a confirmation). A server refusal without a field code stays in the form Alert, and the field that receives focus references it. After a refused submit, focus returns to the form.

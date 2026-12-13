@@ -72,6 +72,8 @@ The UI/UX modernization foundation adds Light, Dark and System to the auth and s
 | App shell | `GET /auth/me` | Sidebar, header, user menu, tenant logo, role-filtered nav, SUPER_ADMIN tenant switcher. |
 | 403, 404, error pages | | Include a way back to the effective role landing. Settings and Dispatch check effective read access before mounting their page content. |
 
+Login and change password report empty fields and a mismatched confirmation next to the field, keep the API's messages as is and return focus to the form after a refusal. Change password and the root entry show a status while the session restores. See the [Phase 04A verification](nexus-uiux-package/phase-4a/VERIFICATION-REPORT.md).
+
 The signed-in shell offers a keyboard-operable navigation Sheet below 1024 CSS px and a collapsible Sidebar from 1024 CSS px. The tenant picker identifies the selected tenant for routes that use it. The compact header and collapsed platform rail keep that selection visible. See the [Phase 03 verification](nexus-uiux-package/phase-3/VERIFICATION-REPORT.md).
 
 ### UI-2 Sales (Phase 2)
