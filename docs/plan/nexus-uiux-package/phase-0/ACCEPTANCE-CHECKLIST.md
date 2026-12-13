@@ -1,38 +1,33 @@
-# UI/UX Phase 0 acceptance checklist
+# Phase 0 closeout acceptance checklist
 
-**Baseline and tested source** `3536b891d41a1e9a8d5f893ae0fb95cd42baf1d4`. **Branch** `audit/uiux-phase-0`. **Reviewer** independent_review, 13 December 2026. **Owner decision** Pending. [Verification report](VERIFICATION-REPORT.md) · [Findings and plan](AUDIT-AND-REMEDIATION.md)
+**Product baseline** `3536b891d41a1e9a8d5f893ae0fb95cd42baf1d4` · **Original audit** `6959052065251a6ec972c07a7e5294948e9da7ad` · **Branch** `audit/uiux-phase-0`
 
-## Entry
+## Entry and decisions
 
-- [x] Read repository instructions, the modernization master spec and protocol, relevant architectural decisions and design and progress documents.
-- [x] Phase 0 discovery was authorized. Dedicated branch from freshly fetched main with a clean starting tree.
-- [x] Superpowers guided the scope, plan, debugging and verification, including the fresh reviewer.
-- [x] Exact source, disposable test cluster, synthetic fixtures, role-based accounts, and isolated uploads were checked.
-- [x] Setup failures and exploratory harness assumptions are recorded with retries and gaps.
+- [x] Fetched remote refs, confirmed both supplied commits and their ancestry, and continued the existing audit branch.
+- [x] Reviewed the repository instructions, specification, protocol, design, plan, architectural decisions and audit records.
+- [x] Recorded all seven approved decisions with future verification and approval obligations.
+- [x] Preserved the master specification and protocol. The closeout changes documentation only.
 
-## Implementation
+## Evidence and verification
 
-N/A for Phase 0. Product behavior, dependencies, CI and tests were outside the documentation-only phase. The remediation plan carries the applicable requirements for future slices.
-
-## Verification
-
-- [x] Commands, exit codes, elapsed times and evidence recorded. Lint, typecheck, build, 69 unit, 237 API E2E and 126 browser tests passed.
-- [x] Actual Playwright interfaces operated and screenshots inspected. Real API mutations, read-back and controlled network error identified.
-- [x] Allowed and denied roles, tenant switching, initial scope and representative mutation paths checked.
-- [x] Installed primitives, latest stable CLI and upstream Nova references compared with reproducible registry evidence.
-- [x] Responsive, technician, contrast, focus and keyboard checks sampled and recorded with defects and open states.
-- [x] Console, HTTP and request-failure outcomes examined.
-- [ ] Full manual and automated accessibility, role/action coverage and theme matrix. Remaining checks are recorded in the coverage ledger.
-- [ ] Local Compose and private S3 verification. Docker unavailable. Baseline hosted push CI checked, with PR-only matrix skipped.
-- [ ] Candidate lockfile and transitive/runtime compatibility verified. The CLI candidate was assessed by dry-run only.
-- [x] Evidence distinguishes observed checks, pre-existing failures, harness effects and unverified behaviors. After screenshots and comparative performance are N/A for this unchanged baseline.
+- [x] Original automated runs recorded with commands, exit codes and timings. The original local results were 69 unit, 237 API E2E and 126 Chromium tests, plus lint, types, build and smoke syntax checks.
+- [x] Original interactive browser sessions sampled allowed and denied roles, tenant switching, mutations, read-back, responsive states, keyboard/focus, contrast and console/HTTP behavior.
+- [x] Registry provenance and dry-run parity evidence retained.
+- [x] Retention manifest maps original artifacts, baseline, replay steps and host-local storage. Public Git carries documentation.
+- [x] Verified disposable listeners were stopped, preserved evidence and removed the three identified database/upload directories.
+- [x] Node 24 baseline hosted push check verified. The applicable hosted PR-only gates are tracked below.
+- [ ] Full manual and automated accessibility, roles, actions, browsers and themes. Scoped by G06–G18 and G21–G22.
+- [ ] Local Compose and private S3 verification. Docker unavailable locally. G20 records the limitation.
+- [ ] Shadcn candidate lockfile and runtime compatibility. Deferred to the Phase 1 decision gate in G19.
 
 ## Review and delivery
 
-- [x] A separate reviewer ran browser and registry checks and examined primary evidence and drafts.
-- [x] Focused browser reruns reconciled findings. Product revision matches the audit base.
-- [x] Progress report and audit docs cross-link, with local artifacts and retention documented.
-- [x] Docs-only commit and final diff verification provided in the handoff. Local branch has no PR or independent CI run.
-- [x] Blockers and required decisions recorded, with remediation and merge gated on owner approval.
+- [x] Original independent audit reviewer exercised browser and registry reproduction. Closeout review has its own gate.
+- [x] Audit docs and progress report link the approved decisions and open work. Coverage matrix maps remaining gaps to evidence and phase.
+- [ ] Documentation committed and submitted on the existing audit PR.
+- [ ] Hosted PR check and all seven Compose rehearsals verified on the submitted revision.
+- [ ] Independent closeout review complete.
+- [ ] Final owner PR approval and authorized merge.
 
-**Final status** PARTIALLY VERIFIED. Required verification gaps are recorded and owner approval remains pending.
+**Disposition** PARTIALLY VERIFIED. [Verification report](VERIFICATION-REPORT.md) · [Handover and release gates](PHASE-1-HANDOVER.md)

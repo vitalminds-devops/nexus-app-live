@@ -1,10 +1,10 @@
 # Nexus verification report — UI/UX Phase 0
 
-**Status** PARTIALLY VERIFIED. Automated suites and representative interactive audits ran. Local Compose, complete manual WCAG verification and exhaustive interaction states remain open. Owner approval is pending.
+**Status** PARTIALLY VERIFIED. Automated suites and representative interactive audits ran. Local Compose, complete manual WCAG verification and exhaustive interaction states remain open. Owner decisions are recorded. Final audit PR approval remains open.
 
 ## Identity and scope
 
-On 13 December 2026 in Asia/Manila, fetched main and the clean local checkout both resolved to `3536b891d41a1e9a8d5f893ae0fb95cd42baf1d4`. Branch `audit/uiux-phase-0` contains the documentation follow-up for the same tree of product sources. Use `git log -1 audit/uiux-phase-0` for the report commit.
+On 13 December 2026 in Asia/Manila, fetched main and the clean local checkout both resolved to `3536b891d41a1e9a8d5f893ae0fb95cd42baf1d4`. Branch `audit/uiux-phase-0` contains the documentation follow-up for the same tree of product sources. The original audit commit is `6959052065251a6ec972c07a7e5294948e9da7ad`. Closeout fetch confirmed it was the remote branch tip and direct child of the unchanged main baseline.
 
 Superpowers guided scope and planning, systematic debugging of process, font and locator assumptions, fresh independent review, and verification before committing. Product TDD was inapplicable to discovery. Read the tracked execution package in `docs/plan/nexus-uiux-package/`, repository and app instructions, ADRs 0001–0012, design system, frontend plan, and progress report. See the [prioritized plan](AUDIT-AND-REMEDIATION.md), [coverage ledger](COVERAGE.md) and [registry inventory](SHADCN-INVENTORY.md).
 
@@ -46,7 +46,7 @@ Primary logs recorded 14 HTTP errors and 14 corresponding console resource error
 
 ### Browser artifacts
 
-Synthetic screenshots and browser measurements are in `%TEMP%/nexus-uiux-3536b89/artifacts/`. They remain local and use temporary-directory retention. The committed records preserve the observations and reproduction steps.
+The original browser measurements and screenshots were recovered and copied into host-local retention. See the [evidence manifest](EVIDENCE-MANIFEST.md) for artifacts, checksums and replay steps.
 
 | ID | File | Inspected state |
 | --- | --- | --- |
@@ -76,10 +76,12 @@ Fresh-context reviewer `independent_review` ran a separate read-only browser ses
 | Registry replay | Verified downloaded hashes for Button and Sidebar. Identified CRLF-only raw comparison differences. Independently replayed all 21 targeted previews with each CLI and verified saved hashes, then recanonicalized generated and local sources. Eighteen match, and Sidebar, Sonner and Switch differ. |
 | Documentation | Reviewed the audit, coverage, registry and verification drafts. The docs record coverage and local-artifact retention limits. |
 
-## Governance and decisions
+## Closeout verification
 
-- [Progress report](../../PROGRESS-REPORT.md) links this audit. The docs branch is local, with no PR or separate CI run. Hosted evidence above applies to the product baseline.
-- Both Nexus listeners and the temporary database were stopped and their ports verified clear. The environment rejected recursive cleanup, so the stopped synthetic cluster and temporary upload files remain under the audit folder alongside the evidence.
-- Local Compose and private S3-compatible verification are blocked by unavailable Docker. Complete WCAG, other browsers and hardware, remaining role/state combinations and future theme verification are recorded in the [coverage gaps](COVERAGE.md#remaining-matrix).
-- Candidate dependency changes require an approved lockfile and runtime test plan. SAR signing alternatives and major navigation choices require an owner decision.
-- Review the [audit and plan](AUDIT-AND-REMEDIATION.md) and [acceptance checklist](ACCEPTANCE-CHECKLIST.md). Owner approval is required before Phase 1.
+The historical results above retain their original scope and counts. Closeout verified the hosted baseline push run had the exact product SHA, a successful Node 24 check and a skipped PR-only job. The closeout PR, current CI job results and independent review are tracked in the [handover](PHASE-1-HANDOVER.md). Local Docker remains unavailable.
+
+The retained original Playwright evidence supports the sampled cases. The [gap matrix](COVERAGE.md#closeout-gap-disposition-matrix) identifies additional matching baseline measurements before affected implementation and future verification by phase. The [owner decisions](OWNER-DECISIONS.md) supplement the specification.
+
+## Environment cleanup
+
+The original API, web and PostgreSQL ports (3100, 3101 and 55490) had no listeners at closeout inspection. The stale PostgreSQL PID file identified the disposable cluster and its original port, and its PID was no longer active. After verifying retained artifact hashes, closeout removed the verified disposable `pg`, `exploratory-uploads` and `source/apps/api/.e2e-uploads` directories under the audit root. Each path was resolved under the audit root, checked for reparse points and verified absent afterward.
