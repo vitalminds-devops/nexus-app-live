@@ -1,6 +1,11 @@
 ﻿# Nexus UI/UX Phase 03 shell and navigation verification
 
-**Status** Locally verified on 14 December 2026, Asia/Manila. Final hosted checks and owner handoff are tracked on the [Phase 03 pull request](https://github.com/vitalminds-devops/nexus-app-live/pulls?q=is%3Apr+head%3Afeat%2Fuiux-phase-03-shell-navigation). See the [coverage ledger](COVERAGE.md) and [acceptance checklist](ACCEPTANCE-CHECKLIST.md).
+**Status** Merged on 14 December 2026, Asia/Manila.
+
+- **Merge.** `nodexmon` merged [PR #26](https://github.com/vitalminds-devops/nexus-app-live/pull/26), with final head `fa05e29`, as squash merge `6d861bb`. Both commits have tree `05cb239`.
+- **PR gates.** All eight jobs passed on the final head ([run 49142902435](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49142902435)).
+- **Post-merge check.** The push check on `main` passed ([run 49144281323](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49144281323)).
+- **Cleanup.** The disposable PostgreSQL cluster and worktree were removed after the merge. See the [coverage ledger](COVERAGE.md) and [acceptance checklist](ACCEPTANCE-CHECKLIST.md).
 
 ## Identity and prerequisites
 
