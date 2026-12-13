@@ -82,7 +82,7 @@ export default function ChangePasswordPage() {
       <form ref={form} onSubmit={submit} className="mt-10 space-y-6" noValidate>
         {error && (
           <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
+            <AlertDescription id="form-error">{error}</AlertDescription>
           </Alert>
         )}
         <FieldGroup className="gap-6">
@@ -96,7 +96,11 @@ export default function ChangePasswordPage() {
                 name={name}
                 autoComplete={autoComplete}
                 required
-                {...(fieldErrors[name] ? { "aria-invalid": true, "aria-describedby": `${name}-error` } : {})}
+                {...(fieldErrors[name]
+                  ? { "aria-invalid": true, "aria-describedby": `${name}-error` }
+                  : error && name === "current" // focus lands here as the form-level refusal appears
+                    ? { "aria-describedby": "form-error" }
+                    : {})}
               />
               <FieldError id={`${name}-error`}>{fieldErrors[name]}</FieldError>
             </Field>

@@ -59,7 +59,9 @@ export default function LoginPage() {
     }
   }
 
-  const invalid = (name: FieldName) => (fieldErrors[name] ? { "aria-invalid": true, "aria-describedby": `${name}-error` } : {});
+  // A server refusal is form-level, but focus lands on Password as it appears: describe that field with it too.
+  const invalid = (name: FieldName) =>
+    fieldErrors[name] ? { "aria-invalid": true, "aria-describedby": `${name}-error` } : error && name === "password" ? { "aria-describedby": "form-error" } : {};
 
   return (
     <>
@@ -69,7 +71,7 @@ export default function LoginPage() {
       <form ref={form} onSubmit={submit} className="mt-10 space-y-6" noValidate>
         {error && (
           <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
+            <AlertDescription id="form-error">{error}</AlertDescription>
           </Alert>
         )}
         <FieldGroup className="gap-6">
