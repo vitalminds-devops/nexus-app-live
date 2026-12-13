@@ -20,9 +20,9 @@ Reconstruct your context from the repository.
 
 ## Assigned task
 
-PHASE: 01
+PHASE: 02
 
-PROMPT: `docs/plan/nexus-uiux-package/prompts/01-design-foundation.md`
+PROMPT: `docs\plan\nexus-uiux-package\prompts\02-component-compliance.md`
 
 Follow the assigned prompt and all applicable master specification, agent protocol and owner-approved requirements.
 
