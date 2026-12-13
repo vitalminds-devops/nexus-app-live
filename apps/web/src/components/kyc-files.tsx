@@ -5,7 +5,18 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Circle, Download, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError, downloadFile } from "@/lib/api";
 import { date } from "@/lib/format";
 import { can } from "@/lib/nav";
@@ -28,6 +39,9 @@ export function KycFiles({ customerId, required }: { customerId: string; require
   const files = useKycFiles(customerId);
   const input = useRef<HTMLInputElement>(null);
   const [kind, setKind] = useState<KycKind | null>(null);
+  const [removing, setRemoving] = useState<FileMeta | null>(null);
+  // Where focus goes after the confirmation: the Remove button, or the kind's Upload button once the file is gone.
+  const removeOpener = useRef<{ button: HTMLButtonElement; kind: string } | null>(null);
 
   const upload = useMutation({
     mutationFn: ({ kind, file }: { kind: KycKind; file: File }) => {
@@ -44,8 +58,10 @@ export function KycFiles({ customerId, required }: { customerId: string; require
   });
   const remove = useMutation({
     mutationFn: (id: string) => api("DELETE", `/customers/${customerId}/kyc-files/${id}`),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: kycKey(customerId) }),
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Could not remove the file"),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: kycKey(customerId) });
+      setRemoving(null);
+    },
   });
 
   const canUpload = can(me, "KYC_FILES", "C");
@@ -55,6 +71,26 @@ export function KycFiles({ customerId, required }: { customerId: string; require
     setKind(k);
     input.current?.click();
   };
+
+  if (files.isError)
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>Could not load the KYC documents</AlertTitle>
+        <AlertDescription>
+          <p>{files.error.message}</p>
+          <Button type="button" variant="outline" size="sm" onClick={() => void files.refetch()}>
+            Retry
+          </Button>
+        </AlertDescription>
+      </Alert>
+    );
+  if (files.isPending)
+    return (
+      <div className="space-y-2">
+        <p role="status" className="sr-only">Loading KYC documents</p>
+        {kinds.map((k) => <Skeleton key={k} className="h-14 w-full" />)}
+      </div>
+    );
 
   return (
     <div className="space-y-2">
@@ -70,7 +106,7 @@ export function KycFiles({ customerId, required }: { customerId: string; require
         }}
       />
       {kinds.map((k) => {
-        const present = files.data?.filter((f) => f.kind === k) ?? [];
+        const present = files.data.filter((f) => f.kind === k);
         return (
           <div key={k} className="rounded-lg border p-3">
             <div className="flex items-center gap-2">
@@ -82,7 +118,7 @@ export function KycFiles({ customerId, required }: { customerId: string; require
                 ))}
               <span className="flex-1 text-sm font-medium">{KYC_KIND_LABEL[k]}</span>
               {canUpload && (
-                <Button variant="outline" size="sm" onClick={() => pick(k)} disabled={upload.isPending}>
+                <Button id={`kyc-upload-${k}`} variant="outline" size="sm" onClick={() => pick(k)} disabled={upload.isPending}>
                   <Upload /> Upload
                 </Button>
               )}
@@ -101,7 +137,17 @@ export function KycFiles({ customerId, required }: { customerId: string; require
                   <Download />
                 </Button>
                 {canRemove && (
-                  <Button variant="ghost" size="icon" className="size-8" aria-label={`Remove ${f.originalName}`} onClick={() => remove.mutate(f.id)}>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-8"
+                    aria-label={`Remove ${f.originalName}`}
+                    onClick={(event) => {
+                      removeOpener.current = { button: event.currentTarget, kind: f.kind };
+                      remove.reset();
+                      setRemoving(f);
+                    }}
+                  >
                     <Trash2 />
                   </Button>
                 )}
@@ -110,6 +156,34 @@ export function KycFiles({ customerId, required }: { customerId: string; require
           </div>
         );
       })}
+      {/* Removal hides the document from staff (soft delete, 0006) and there is no restore screen, so it is confirmed. */}
+      <AlertDialog open={!!removing} onOpenChange={(open) => !open && !remove.isPending && setRemoving(null)}>
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const opener = removeOpener.current;
+            (opener?.button.isConnected ? opener.button : document.getElementById(`kyc-upload-${opener?.kind}`))?.focus();
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {removing?.originalName}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The {removing && KYC_KIND_LABEL[removing.kind as KycKind]} document is removed from this customer. Upload it again if it is still needed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {remove.isError && (
+            <Alert variant="destructive">
+              <AlertDescription>{remove.error instanceof ApiError ? remove.error.message : "Could not remove the file."}</AlertDescription>
+            </Alert>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={remove.isPending}>Cancel</AlertDialogCancel>
+            <Button variant="destructive" disabled={remove.isPending} onClick={() => removing && remove.mutate(removing.id)}>
+              {remove.isPending ? "Removing…" : "Remove"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

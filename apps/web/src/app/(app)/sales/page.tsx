@@ -6,7 +6,7 @@ import { CheckCircle2, ChevronRight, FileText, Handshake, MoreHorizontal, Pencil
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { AddressFields } from "@/components/address-fields";
+import { AddressFields, type AddressErrors } from "@/components/address-fields";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { Field } from "@/components/customer-form";
 import { CustomerPicker } from "@/components/customer-picker";
@@ -15,11 +15,14 @@ import { JobOrderSheet } from "@/components/job-order-sheet";
 import { KycFiles, useKycFiles } from "@/components/kyc-files";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
+import { LoadError } from "@/components/warehouse/list-parts";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -100,7 +103,7 @@ function Pipeline() {
             {QUEUES.map((q) => (
               <Fragment key={q.status}>
                 {/* The stages in order: a deal moves left to right. */}
-                <ChevronRight aria-hidden className="size-4 flex-none text-gray-300" />
+                <ChevronRight aria-hidden className="size-4 flex-none text-muted-foreground" />
                 <TabsTrigger value={q.status} className={tabClass}>
                   {JOB_ORDER_STATUS_LABEL[q.status].replace("For ", "")}
                   <TabCount value={counts.data ? (counts.data[q.status] ?? 0) : undefined} />
@@ -127,10 +130,10 @@ function Pipeline() {
 function TabCount({ value }: { value: number | undefined }) {
   if (value === undefined) return null;
   return (
-    <span className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+    <Badge variant={value ? "default" : "secondary"} className="tabular-nums">
       {value}
       <span className="sr-only"> job orders</span>
-    </span>
+    </Badge>
   );
 }
 
@@ -167,24 +170,31 @@ function LeadsTab() {
           ))}
         </NativeSelect>
         {/* Open leads are the work list; closed deals are followed through their job order. */}
-        <div role="group" aria-label="Show" className="inline-flex rounded-full border bg-background p-1">
+        {/* Toggle buttons from the official Button; toggle-group (DESIGN-SYSTEM § 6) is not installed (UI/UX 04B report). */}
+        <div role="group" aria-label="Show" className="inline-flex gap-1 rounded-full border bg-background p-1">
           {[
             ["false", "Open leads"],
             ["true", "Closed deals"],
             ["", "All"],
           ].map(([value, label]) => (
-            <button
+            <Button
               key={value}
               type="button"
+              size="sm"
+              variant={closed === value ? "default" : "ghost"}
               aria-pressed={closed === value}
               onClick={() => reset(setClosed)(value)}
-              className={`rounded-full px-3 py-1 text-sm ${closed === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              className="rounded-full"
             >
               {label}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
+      {list.isPending && <p role="status" className="sr-only">Loading leads</p>}
+      {list.isError ? (
+        <LoadError error={list.error} onRetry={() => void list.refetch()} />
+      ) : (
       <Card className="overflow-hidden p-0">
         <Table>
           <TableHeader>
@@ -196,7 +206,7 @@ function LeadsTab() {
               <TableHead className="hidden lg:table-cell">Plan</TableHead>
               <TableHead className="hidden lg:table-cell">Remarks</TableHead>
               <TableHead className="hidden sm:table-cell">Created</TableHead>
-              <TableHead className="w-12" />
+              <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -268,16 +278,21 @@ function LeadsTab() {
                 </TableRow>
               );
             })}
-            {list.data?.length === 0 && (
+            {list.isSuccess && list.data.length === 0 && (
               <TableRow>
-                <TableCell colSpan={8} className="py-12 text-center text-muted-foreground">
-                  No leads here.
+                <TableCell colSpan={8} className="whitespace-normal">
+                  <Empty>
+                    <EmptyHeader>
+                      <EmptyTitle>No leads here.</EmptyTitle>
+                    </EmptyHeader>
+                  </Empty>
                 </TableCell>
               </TableRow>
             )}
           </TableBody>
         </Table>
       </Card>
+      )}
       <CursorPager cursor={cursor} rows={list.data} />
       {dialog?.kind === "edit" && <LeadDialog lead={dialog.lead} onClose={() => setDialog(null)} />}
       {dialog?.kind === "close" && <CloseDealDialog lead={dialog.lead} onClose={() => setDialog(null)} onClosed={setOpenJo} />}
@@ -286,10 +301,10 @@ function LeadsTab() {
   );
 }
 
-function ErrorAlert({ error }: { error: string | null }) {
+function ErrorAlert({ error, id }: { error: string | null; id?: string }) {
   return error ? (
     <Alert variant="destructive">
-      <AlertDescription>{error}</AlertDescription>
+      <AlertDescription id={id}>{error}</AlertDescription>
     </Alert>
   ) : null;
 }
@@ -558,12 +573,17 @@ function CloseDealDialog({ lead, onClose, onClosed }: { lead: Lead; onClose: () 
   const [planId, setPlanId] = useState("");
   const [complementary, setComplementary] = useState(false);
   const [alternateAddress, setAlternateAddress] = useState(false);
+  const [addressErrors, setAddressErrors] = useState<AddressErrors>({});
+  const saving = useRef(false);
+  const planField = useRef<HTMLSelectElement>(null);
   const referenceQuery = qs({ tenantId: lead.tenantId });
   const plans = useQuery({ queryKey: ["plans", lead.tenantId], queryFn: () => api<Plan[]>("GET", `/plans${referenceQuery}`) });
   const sources = useQuery({ queryKey: ["sales-sources", lead.tenantId], queryFn: () => api<Named[]>("GET", `/sales-sources${referenceQuery}`) });
   const files = useKycFiles(lead.customerId);
   const plan = plans.data?.find((p) => p.id === planId);
-  const missing = plan?.requiredKycKinds.filter((k) => !files.data?.some((f) => f.kind === k)) ?? [];
+  // Only a successful read can say a file is missing; a failed read shows its own error and Retry (KycFiles).
+  const kycKnown = !plan?.requiredKycKinds.length || files.isSuccess;
+  const missing = (files.isSuccess && plan?.requiredKycKinds.filter((k) => !files.data.some((f) => f.kind === k))) || [];
 
   const save = useMutation({
     mutationFn: (body: object) => api<Lead>("POST", `/leads/${lead.id}/close-deal`, body),
@@ -575,23 +595,44 @@ function CloseDealDialog({ lead, onClose, onClosed }: { lead: Lead; onClose: () 
       void qc.invalidateQueries({ queryKey: ["job-orders"] });
       onClose();
     },
-    onError: (e) => setError(e instanceof ApiError ? e.message : "Could not close the deal"),
+    onError: (e) => {
+      // A lost response may hide a committed close (a retry then gets 409), so refresh what the lists show.
+      void qc.invalidateQueries({ queryKey: ["leads"] });
+      void qc.invalidateQueries({ queryKey: ["job-orders"] });
+      setError(e instanceof ApiError ? e.message : "Could not close the deal");
+    },
+    onSettled: () => {
+      saving.current = false;
+      // The submit button was disabled while saving; return focus to the form (DESIGN-SYSTEM § 11).
+      requestAnimationFrame(() => planField.current?.focus());
+    },
   });
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (saving.current) return;
     setError(null);
     const form = new FormData(e.currentTarget);
     const serviceProvinceCode = String(form.get("provinceCode") ?? "");
     const serviceCityCode = String(form.get("cityCode") ?? "");
     const serviceBarangayCode = String(form.get("barangayCode") ?? "");
     const serviceStreet = String(form.get("street") ?? "").trim();
-    if (alternateAddress && (!serviceProvinceCode || !serviceCityCode || !serviceBarangayCode)) {
-      return setError("Pick the province, city and barangay of the service address.");
+    const errors: AddressErrors = alternateAddress
+      ? {
+          ...(!serviceProvinceCode && { provinceCode: "Pick a province." }),
+          ...(!serviceCityCode && { cityCode: "Pick a city or municipality." }),
+          ...(!serviceBarangayCode && { barangayCode: "Pick a barangay." }),
+          ...((!serviceStreet || serviceStreet.length > 300) && { street: "Enter a street address of up to 300 characters." }),
+        }
+      : {};
+    setAddressErrors(errors);
+    const first = Object.keys(errors)[0];
+    if (first) {
+      // Focus the first field to fix; a parent level left empty keeps its children disabled.
+      requestAnimationFrame(() => document.getElementById(first)?.focus());
+      return;
     }
-    if (alternateAddress && (!serviceStreet || serviceStreet.length > 300)) {
-      return setError("Enter a street address of up to 300 characters.");
-    }
+    saving.current = true;
     save.mutate({
       planId,
       salesSourceId: String(form.get("salesSourceId")),
@@ -604,7 +645,7 @@ function CloseDealDialog({ lead, onClose, onClosed }: { lead: Lead; onClose: () 
   }
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && !saving.current && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Close deal</DialogTitle>
@@ -612,10 +653,18 @@ function CloseDealDialog({ lead, onClose, onClosed }: { lead: Lead; onClose: () 
         </DialogHeader>
         <form id="close-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <ErrorAlert error={error} />
+            <ErrorAlert error={error} id="close-form-error" />
           </div>
           <Field label="Plan" htmlFor="planId">
-            <NativeSelect id="planId" required value={planId} onChange={(e) => setPlanId(e.target.value)} className="w-full!">
+            <NativeSelect
+              ref={planField}
+              id="planId"
+              required
+              value={planId}
+              onChange={(e) => setPlanId(e.target.value)}
+              aria-describedby={error ? "close-form-error" : undefined}
+              className="w-full!"
+            >
               <NativeSelectOption value="">Choose a plan</NativeSelectOption>
               {plans.data?.map((p) => (
                 <NativeSelectOption key={p.id} value={p.id}>
@@ -667,7 +716,7 @@ function CloseDealDialog({ lead, onClose, onClosed }: { lead: Lead; onClose: () 
             </RadioGroup>
             {alternateAddress && (
               <div className="grid gap-4 pt-2 sm:grid-cols-2">
-                <AddressFields />
+                <AddressFields errors={addressErrors} />
               </div>
             )}
           </fieldset>
@@ -682,10 +731,10 @@ function CloseDealDialog({ lead, onClose, onClosed }: { lead: Lead; onClose: () 
           )}
         </form>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" disabled={save.isPending} onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form="close-form" disabled={save.isPending || !plan || missing.length > 0}>
+          <Button type="submit" form="close-form" disabled={save.isPending || !plan || !kycKnown || missing.length > 0}>
             {missing.length ? `${missing.length} KYC file${missing.length > 1 ? "s" : ""} missing` : save.isPending ? "Saving…" : "Close deal"}
           </Button>
         </DialogFooter>

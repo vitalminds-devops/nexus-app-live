@@ -325,7 +325,7 @@ test("a KYC-gated lead reaches activation through the Sales queues", async ({ br
     await dialog.getByRole("radio", { name: "Another address", exact: true }).click();
     await expect(dialog.getByRole("radio", { name: "Another address", exact: true })).toBeChecked();
     await close.click();
-    await expect(dialog.getByText("Pick the province, city and barangay of the service address.")).toBeVisible();
+    await expect(dialog.getByLabel("Province", { exact: true })).toHaveAccessibleDescription("Pick a province.");
     const address = await pickAddress(dialog, "9 Installation Street", 2);
     const closed = responseTo(sales, "POST", `/leads/${lead.id}/close-deal`);
     await close.click();
