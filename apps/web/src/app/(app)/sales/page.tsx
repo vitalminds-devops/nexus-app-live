@@ -33,6 +33,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError } from "@/lib/api";
+import { useAfterMenuCloses, useReturnFocus } from "@/lib/focus";
 import { date, fromLocalInput, fullName, nowLocalInput, qs } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe, useSession } from "@/lib/session";
@@ -146,6 +147,8 @@ function LeadsTab() {
   const [closed, setClosed] = useState("false");
   const [dialog, setDialog] = useState<{ kind: "edit" | "close"; lead: Lead } | null>(null);
   const [openJo, setOpenJo] = useState<string | null>(null);
+  const menu = useAfterMenuCloses();
+  const statusFilter = useRef<HTMLSelectElement>(null);
   const list = useQuery({
     queryKey: ["leads", status, closed, cursor.after],
     queryFn: () => api<Lead[]>("GET", `/leads${qs({ status, closed, after: cursor.after, limit: PAGE_SIZE })}`),
@@ -161,7 +164,7 @@ function LeadsTab() {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <NativeSelect aria-label="Lead status" value={status} onChange={(e) => reset(setStatus)(e.target.value)}>
+        <NativeSelect ref={statusFilter} aria-label="Lead status" value={status} onChange={(e) => reset(setStatus)(e.target.value)}>
           <NativeSelectOption value="">All statuses</NativeSelectOption>
           {LEAD_STATUSES.map((s) => (
             <NativeSelectOption key={s} value={s}>
@@ -193,7 +196,11 @@ function LeadsTab() {
       </div>
       {list.isPending && <p role="status" className="sr-only">Loading leads</p>}
       {list.isError ? (
-        <LoadError error={list.error} onRetry={() => void list.refetch()} />
+        <LoadError error={list.error} onRetry={() => {
+          // Retry disappears with the error; keep focus on the filters, as Customers does.
+          statusFilter.current?.focus();
+          void list.refetch();
+        }} />
       ) : (
       <Card className="overflow-hidden p-0">
         <Table>
@@ -221,7 +228,15 @@ function LeadsTab() {
               const jo = lead.jobOrder;
               return (
                 // A closed deal opens its job order: that is where the deal moves on (0002).
-                <TableRow key={lead.id} className={jo ? "cursor-pointer" : undefined} onClick={jo ? () => setOpenJo(jo.id) : undefined}>
+                <TableRow
+                  key={lead.id}
+                  className={jo ? "cursor-pointer" : undefined}
+                  onClick={jo ? (event) => {
+                    // Focus the row menu first so that closing the sheet returns focus to this row.
+                    event.currentTarget.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.focus();
+                    setOpenJo(jo.id);
+                  } : undefined}
+                >
                   <TableCell className="pl-4">
                     <div className="font-medium">{fullName(lead.customer)}</div>
                     <div className="text-xs text-muted-foreground">{lead.customer.mobileNumber ?? "—"}</div>
@@ -252,20 +267,20 @@ function LeadsTab() {
                             <MoreHorizontal />
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-48">
+                        <DropdownMenuContent align="end" className="w-48" onCloseAutoFocus={menu.onCloseAutoFocus}>
                           {jo ? (
-                            <DropdownMenuItem onSelect={() => setOpenJo(jo.id)}>
+                            <DropdownMenuItem onSelect={menu.select(() => setOpenJo(jo.id))}>
                               <FileText /> View job order
                             </DropdownMenuItem>
                           ) : (
                             <>
                               {canCreate && (
-                                <DropdownMenuItem onSelect={() => setDialog({ kind: "close", lead })}>
+                                <DropdownMenuItem onSelect={menu.select(() => setDialog({ kind: "close", lead }))}>
                                   <Handshake /> Close deal
                                 </DropdownMenuItem>
                               )}
                               {canEdit && (
-                                <DropdownMenuItem onSelect={() => setDialog({ kind: "edit", lead })}>
+                                <DropdownMenuItem onSelect={menu.select(() => setDialog({ kind: "edit", lead }))}>
                                   <Pencil /> Edit lead
                                 </DropdownMenuItem>
                               )}
@@ -322,6 +337,7 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
   const [submissionUncertain, setSubmissionUncertain] = useState(false);
   const [recovered, setRecovered] = useState<Lead | null>(null);
   const saving = useRef(false);
+  const returnFocus = useReturnFocus();
   const [existingIspId, setExistingIspId] = useState(lead?.existingIspId ?? "");
   const [externalAgentId, setExternalAgentId] = useState(lead?.externalAgentId ?? "");
   const referenceTenantId = lead?.tenantId ?? customer?.tenantId ?? tenantId;
@@ -446,7 +462,7 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && !saving.current && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" {...returnFocus}>
         <DialogHeader>
           <DialogTitle>{lead ? "Edit lead" : "New lead"}</DialogTitle>
           <DialogDescription>{lead ? fullName(lead.customer) : "A call card that is not a close deal yet."}</DialogDescription>
@@ -575,6 +591,7 @@ function CloseDealDialog({ lead, onClose, onClosed }: { lead: Lead; onClose: () 
   const [alternateAddress, setAlternateAddress] = useState(false);
   const [addressErrors, setAddressErrors] = useState<AddressErrors>({});
   const saving = useRef(false);
+  const returnFocus = useReturnFocus();
   const planField = useRef<HTMLSelectElement>(null);
   const referenceQuery = qs({ tenantId: lead.tenantId });
   const plans = useQuery({ queryKey: ["plans", lead.tenantId], queryFn: () => api<Plan[]>("GET", `/plans${referenceQuery}`) });
@@ -646,7 +663,7 @@ function CloseDealDialog({ lead, onClose, onClosed }: { lead: Lead; onClose: () 
 
   return (
     <Dialog open onOpenChange={(o) => !o && !saving.current && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl" {...returnFocus}>
         <DialogHeader>
           <DialogTitle>Close deal</DialogTitle>
           <DialogDescription>{fullName(lead.customer)} · creates an activation job order for verification.</DialogDescription>

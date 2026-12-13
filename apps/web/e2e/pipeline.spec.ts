@@ -40,7 +40,9 @@ test.beforeAll(async () => {
   });
 });
 
-const failReads = (page: Page, match: (url: URL) => boolean) =>
+const focusedLabel = (page: Page) => () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName);
+
+const failReads =(page: Page, match: (url: URL) => boolean) =>
   page.route((url) => url.origin === API && match(url), (route) =>
     route.request().method() === "GET" ? route.fulfill({ status: 503, json: { message: "Controlled read failure" } }) : route.continue());
 
@@ -87,7 +89,20 @@ test("View job order from a closed lead's menu returns focus to that menu", asyn
     await expect(sheet).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
-    await expect(trigger).toBeFocused();
+    // Radix restores focus in a timeout after unmount; allow 1 s, not the default 5 s (the baseline stayed on BODY).
+    await expect.poll(focusedLabel(page), { timeout: 1000 }).toBe("Actions for Cora Pipeline");
+
+    // A dialog opened from the same menu returns focus to it too.
+    await page.getByRole("group", { name: "Show" }).getByRole("button", { name: "Open leads" }).click();
+    const kay = page.getByRole("button", { name: "Actions for Kay Pipeline" });
+    await kay.focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("menuitem", { name: "Close deal" }).press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Close deal" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).press("Enter");
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(focusedLabel(page), { timeout: 1000 }).toBe("Actions for Kay Pipeline");
   } finally {
     await page.context().close();
   }
@@ -103,8 +118,9 @@ test("Leads and queues report a failed read and recover with Retry", async ({ br
     await expect(leadsError).toBeVisible();
     await expect(page.getByText("No leads here.")).toHaveCount(0);
     refuse = false;
-    await leadsError.getByRole("button", { name: "Retry" }).click();
+    await leadsError.getByRole("button", { name: "Retry" }).press("Enter");
     await expect(page.getByRole("row", { name: /Lou Pipeline/ })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Lead status" })).toBeFocused();
 
     refuse = true;
     await page.getByRole("tab", { name: /^verification/i }).click();
@@ -112,8 +128,9 @@ test("Leads and queues report a failed read and recover with Retry", async ({ br
     await expect(queueError).toBeVisible();
     await expect(page.getByText("Nothing to verify.")).toHaveCount(0);
     refuse = false;
-    await queueError.getByRole("button", { name: "Retry" }).click();
+    await queueError.getByRole("button", { name: "Retry" }).press("Enter");
     await expect(page.getByRole("button", { name: `Open ${closed.jobOrder!.joNumber}` })).toBeVisible();
+    await expect(page.getByRole("tabpanel")).toBeFocused();
   } finally {
     await page.context().close();
   }

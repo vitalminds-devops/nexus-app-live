@@ -76,7 +76,17 @@ export function JobOrderTable({ filters, empty }: { filters: JobOrderFilters; em
   const tz = me.tenant?.timezone;
   const canAct = can(me, "JOB_ORDERS", "U");
 
-  if (list.isError) return <LoadError error={list.error} onRetry={() => void list.refetch()} />;
+  if (list.isError)
+    return (
+      <LoadError
+        error={list.error}
+        onRetry={() => {
+          // Retry disappears with the error. In a Pipeline queue, keep focus on its tab panel.
+          (document.activeElement?.closest("[role=tabpanel]") as HTMLElement | null)?.focus();
+          void list.refetch();
+        }}
+      />
+    );
   return (
     <>
       {list.isPending && <p role="status" className="sr-only">Loading job orders</p>}

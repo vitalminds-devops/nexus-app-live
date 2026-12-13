@@ -10,7 +10,7 @@ import {
 } from "@nexus/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRightCircle, Check, CircleDot, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { JobOrderMaterials } from "@/components/job-order-materials";
 import { ContactAttempts, DispatchAttempts, JobOrderAttachments, ModemPullOutRecord } from "@/components/job-order-records";
 import { JobOrderActions } from "@/components/job-order-queue";
@@ -21,6 +21,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
+import { useReturnFocus } from "@/lib/focus";
 import { dateTime, fullName } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
@@ -120,7 +121,8 @@ export function JobOrderSheet({ id, onClose }: { id: string | null; onClose: () 
   const me = useMe();
   const tz = me.tenant?.timezone;
   const [move, setMove] = useState<AllowedTransition | null>(null);
-  const opener = useRef<HTMLElement | null>(null);
+  // No Trigger opens this sheet, so focus goes back to whatever opened it.
+  const returnFocus = useReturnFocus();
   const jo = useQuery({ queryKey: ["job-order", id], queryFn: () => api<JobOrderDetail>("GET", `/job-orders/${id}`), enabled: !!id });
   const history = useQuery({
     queryKey: ["job-order", id, "history"],
@@ -169,13 +171,7 @@ export function JobOrderSheet({ id, onClose }: { id: string | null; onClose: () 
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
       <SheetContent
         className="w-full gap-0 overflow-y-auto p-0 sm:max-w-xl"
-        // No DialogTrigger opens this sheet, so Radix cannot return focus by itself: go back to whatever opened it.
-        onOpenAutoFocus={() => { opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; }}
-        onCloseAutoFocus={(event) => {
-          if (!opener.current?.isConnected) return;
-          event.preventDefault();
-          opener.current.focus();
-        }}
+        {...returnFocus}
       >
         {/* pr-12 keeps the title clear of the sheet's close button. */}
         <SheetHeader className="gap-3 border-b px-6 pt-6 pb-5 pr-12">
