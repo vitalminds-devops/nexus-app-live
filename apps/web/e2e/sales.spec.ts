@@ -322,7 +322,8 @@ test("a KYC-gated lead reaches activation through the Sales queues", async ({ br
     await expect(dialog.getByRole("button", { name: "Download sample.pdf" })).toBeVisible();
     const close = dialog.getByRole("button", { name: "Close deal", exact: true });
     await expect(close).toBeEnabled();
-    await dialog.getByLabel("Another address", { exact: true }).check();
+    await dialog.getByRole("radio", { name: "Another address", exact: true }).click();
+    await expect(dialog.getByRole("radio", { name: "Another address", exact: true })).toBeChecked();
     await close.click();
     await expect(dialog.getByText("Pick the province, city and barangay of the service address.")).toBeVisible();
     const address = await pickAddress(dialog, "9 Installation Street", 2);
@@ -504,9 +505,11 @@ test("close deal can use the customer address and omit external attribution", as
   const { id } = await (await created).json();
   const dialog = await leadAction(sales, prospect, "Close deal");
   await fillDeal(dialog, "Fiber · Fiber 100", "Walk-in");
-  await dialog.getByLabel("Another address", { exact: true }).check();
+  await dialog.getByRole("radio", { name: "Another address", exact: true }).click();
+  await expect(dialog.getByRole("radio", { name: "Another address", exact: true })).toBeChecked();
   await pickAddress(dialog, "9 Installation Street", 2);
-  await dialog.getByLabel("The customer's address", { exact: true }).check();
+  await dialog.getByRole("radio", { name: "The customer's address", exact: true }).click();
+  await expect(dialog.getByRole("radio", { name: "The customer's address", exact: true })).toBeChecked();
   const closed = responseTo(sales, "POST", `/leads/${id}/close-deal`);
   const details = sales.waitForResponse((response) => response.request().method() === "GET" &&
     /^\/job-orders\/[0-9a-f-]{36}$/.test(new URL(response.url()).pathname) && response.ok());

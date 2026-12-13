@@ -5,7 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { CustomerPicker } from "@/components/customer-picker";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -171,18 +172,18 @@ function RecordForm({ source, onDone }: { source: Source; onDone: () => void }) 
         )}
         {serialProblem && <p role="status" className="text-xs text-destructive">{serialProblem}</p>}
         {needsMaterial && (
-          <select aria-label="Material" value={picked?.id ?? ""} onChange={(e) => setPickedId(e.target.value)} className={selectClass}>
-            <option value="">{choiceExpired ? "Pick an available material" : "This number exists on several materials. Pick one"}</option>
-            {installed.map((hit) => <option key={hit.id} value={hit.id}>{hit.materialCode}</option>)}
-          </select>
+          <NativeSelect aria-label="Material" value={picked?.id ?? ""} onChange={(e) => setPickedId(e.target.value)} className="w-full!">
+            <NativeSelectOption value="">{choiceExpired ? "Pick an available material" : "This number exists on several materials. Pick one"}</NativeSelectOption>
+            {installed.map((hit) => <NativeSelectOption key={hit.id} value={hit.id}>{hit.materialCode}</NativeSelectOption>)}
+          </NativeSelect>
         )}
         {serial && <p role="status" className="text-xs text-muted-foreground">Installed · {serial.materialCode}</p>}
       </Field>
       <Field label="Receiving location" htmlFor="rec-location">
-        <select id="rec-location" value={locationId} onChange={(e) => setLocationId(e.target.value)} className={selectClass}>
-          <option value="">{businessCenter && receiving.isPending ? "Loading locations…" : "Select a location"}</option>
-          {locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
-        </select>
+        <NativeSelect id="rec-location" value={locationId} onChange={(e) => setLocationId(e.target.value)} className="w-full!">
+          <NativeSelectOption value="">{businessCenter && receiving.isPending ? "Loading locations…" : "Select a location"}</NativeSelectOption>
+          {locations.map((location) => <NativeSelectOption key={location.id} value={location.id}>{location.name}</NativeSelectOption>)}
+        </NativeSelect>
         {businessCenter && receiving.isError && (
           <div className="flex items-center gap-2">
             <p role="status" className="text-xs text-destructive">{receiving.error.message}</p>

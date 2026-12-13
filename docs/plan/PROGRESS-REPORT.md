@@ -1,6 +1,6 @@
 # Nexus progress report
 
-**Status as of 13 December 2026**
+**Status as of 14 December 2026**
 
 ## Executive summary
 
@@ -22,6 +22,10 @@ The approved plan prioritizes keyboard access and focus, permission and error re
 ## UI/UX modernization, Phase 01
 
 **13 December 2026 · Design foundation verified and submitted for owner review.** Auth and the staff shell offer Light, Dark and System. The browser preference persists through sign-in, sign-out and tenant selection. The dark sidebar and white-label assets remain, and the theme foundation uses Radix Nova. Interactive Chromium verified the sampled alert and sidebar contrast fixes. Independent review checked theme resolution without hydration bundles, registry provenance and branded contrast. The corrected implementation passed 131 Chromium tests, 237 API E2E tests, 69 unit tests and all seven hosted Compose rehearsals. See the report and live PR checks for the tested revision and remaining coverage. [Verification report](nexus-uiux-package/phase-1/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-1/COVERAGE.md) · [PR #24](https://github.com/vitalminds-devops/nexus-app-live/pull/24)
+
+## UI/UX modernization, Phase 02
+
+**14 December 2026 · Shared component compliance.** Customers rows support keyboard activation, detail dismissal restores focus, and failed reads can recover through Retry. Official Radix Nova controls cover password visibility, asynchronous customer search, form fields, status and consequential confirmations. Local verification covered 140 Chromium cases, 237 PostgreSQL API tests, 69 unit tests and 11 provenance checks. Independent review verified all eight generated sources and the final focus, error and form layout fixes. Final hosted status and owner handoff are tracked on the [Phase 02 pull request](https://github.com/vitalminds-devops/nexus-app-live/pulls?q=is%3Apr+head%3Afeat%2Fuiux-phase-02-components). The [verification report](nexus-uiux-package/phase-2/VERIFICATION-REPORT.md), [acceptance checklist](nexus-uiux-package/phase-2/ACCEPTANCE-CHECKLIST.md) and [coverage ledger](nexus-uiux-package/phase-2/COVERAGE.md) record verification and remaining coverage.
 
 ## Progress by phase
 

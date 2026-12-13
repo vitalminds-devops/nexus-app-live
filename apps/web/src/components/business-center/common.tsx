@@ -5,7 +5,8 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tan
 import { useId, type ReactNode } from "react";
 import { toast } from "sonner";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -223,10 +224,10 @@ export function CallFields({ status, onStatus }: { status: CallStatus | ""; onSt
   return (
     <>
       <Field label="Call outcome" htmlFor={id}>
-        <select id={id} name="callStatus" required className={selectClass} value={status} onChange={(e) => onStatus(e.target.value as CallStatus | "")}>
-          <option value="">Select an outcome</option>
-          {CALL_STATUSES.map((outcome) => <option key={outcome} value={outcome}>{CALL_STATUS_LABEL[outcome]}</option>)}
-        </select>
+        <NativeSelect id={id} name="callStatus" required className="w-full!" value={status} onChange={(e) => onStatus(e.target.value as CallStatus | "")}>
+          <NativeSelectOption value="">Select an outcome</NativeSelectOption>
+          {CALL_STATUSES.map((outcome) => <NativeSelectOption key={outcome} value={outcome}>{CALL_STATUS_LABEL[outcome]}</NativeSelectOption>)}
+        </NativeSelect>
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <DateField name="calledAt" label="Call started" required now />

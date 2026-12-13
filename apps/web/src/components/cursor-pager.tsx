@@ -25,16 +25,16 @@ export function CursorPager({ cursor, rows }: { cursor: ReturnType<typeof useCur
   const hasNext = (rows?.length ?? 0) === PAGE_SIZE;
   if (cursor.page === 1 && !hasNext) return null;
   return (
-    <div className="flex items-center justify-between gap-3 pt-4 text-sm text-muted-foreground">
-      <span>Page {cursor.page}</span>
+    <nav aria-label="Pagination" className="flex items-center justify-between gap-3 pt-4 text-sm text-muted-foreground">
+      <span aria-live="polite">Page {cursor.page}</span>
       <div className="flex gap-2">
-        <Button variant="outline" size="sm" disabled={cursor.page === 1} onClick={cursor.previous}>
+        <Button type="button" variant="outline" size="sm" disabled={cursor.page === 1} onClick={cursor.previous}>
           <ChevronLeft /> Previous
         </Button>
-        <Button variant="outline" size="sm" disabled={!hasNext} onClick={() => rows && cursor.next(rows[rows.length - 1].id)}>
+        <Button type="button" variant="outline" size="sm" disabled={!hasNext} onClick={() => rows && cursor.next(rows[rows.length - 1].id)}>
           Next <ChevronRight />
         </Button>
       </div>
-    </div>
+    </nav>
   );
 }

@@ -5,9 +5,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, Plus, Trash2, X } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
 import { COUNT_LABEL, COUNTS, DeclarationFiles, DeclarationItems, DECLARATIONS_KEY, type Count } from "@/components/tool-declaration";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -193,14 +194,14 @@ function DeclareForm({ onDone }: { onDone: () => void }) {
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Category" htmlFor="decl-category">
-          <select id="decl-category" required value={category} onChange={(e) => setCategory(e.target.value as DeclarationCategory)} className={selectClass}>
-            <option value="">Choose…</option>
+          <NativeSelect id="decl-category" required value={category} onChange={(e) => setCategory(e.target.value as DeclarationCategory)} className="w-full!">
+            <NativeSelectOption value="">Choose…</NativeSelectOption>
             {DECLARATION_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
+              <NativeSelectOption key={c} value={c}>
                 {DECLARATION_CATEGORY_LABEL[c]}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </Field>
         <Field label="Issue date (optional)" htmlFor="decl-issue">
           <Input id="decl-issue" type="date" value={issueDate} onChange={(e) => setIssueDate(e.target.value)} />
@@ -232,20 +233,20 @@ function DeclareForm({ onDone }: { onDone: () => void }) {
             </div>
           </fieldset>
         ))}
-        <select
+        <NativeSelect
           aria-label="Add tool"
           value=""
           disabled={!unused.length}
           onChange={(e) => e.target.value && setLines((ls) => [...ls, { toolId: e.target.value, counts: { good: "", defective: "", missing: "", returned: "" } }])}
-          className={`${selectClass} h-11`}
+          className="w-full! [&>select]:min-h-11"
         >
-          <option value="">{tools.isPending ? "Loading tools…" : unused.length ? "Add a tool…" : "Every tool is on the list"}</option>
+          <NativeSelectOption value="">{tools.isPending ? "Loading tools…" : unused.length ? "Add a tool…" : "Every tool is on the list"}</NativeSelectOption>
           {unused.map((t) => (
-            <option key={t.id} value={t.id}>
+            <NativeSelectOption key={t.id} value={t.id}>
               {t.name}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
       </div>
 
       <div className="space-y-2">

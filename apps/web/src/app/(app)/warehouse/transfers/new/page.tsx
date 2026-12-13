@@ -7,9 +7,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Field, selectClass } from "@/components/customer-form";
+import { Field } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
+import { NativeSelect, NativeSelectOption, NativeSelectOptGroup } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -220,36 +221,36 @@ export default function NewTransferPage() {
           <h2 className="text-lg font-semibold">Transfer</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="From" htmlFor="tr-from">
-              <select id="tr-from" required value={from} onChange={(e) => changeFrom(e.target.value)} className={selectClass}>
-                <option value="">Select a location</option>
+              <NativeSelect id="tr-from" required value={from} onChange={(e) => changeFrom(e.target.value)} className="w-full!">
+                <NativeSelectOption value="">Select a location</NativeSelectOption>
                 {LOCATION_TYPES.map((t) => (
-                  <optgroup key={t} label={LOCATION_TYPE_LABEL[t]}>
+                  <NativeSelectOptGroup key={t} label={LOCATION_TYPE_LABEL[t]}>
                     {active
                       .filter((l) => l.type === t)
                       .map((l) => (
-                        <option key={l.id} value={l.id}>
+                        <NativeSelectOption key={l.id} value={l.id}>
                           {l.name}
-                        </option>
+                        </NativeSelectOption>
                       ))}
-                  </optgroup>
+                  </NativeSelectOptGroup>
                 ))}
-              </select>
+              </NativeSelect>
             </Field>
             <Field label="To" htmlFor="tr-to">
-              <select id="tr-to" required value={to} onChange={(e) => setTo(e.target.value)} className={selectClass}>
-                <option value="">Select a location</option>
+              <NativeSelect id="tr-to" required value={to} onChange={(e) => setTo(e.target.value)} className="w-full!">
+                <NativeSelectOption value="">Select a location</NativeSelectOption>
                 {toTypes.map((t) => (
-                  <optgroup key={t} label={LOCATION_TYPE_LABEL[t]}>
+                  <NativeSelectOptGroup key={t} label={LOCATION_TYPE_LABEL[t]}>
                     {active
                       .filter((l) => l.type === t && l.id !== from)
                       .map((l) => (
-                        <option key={l.id} value={l.id}>
+                        <NativeSelectOption key={l.id} value={l.id}>
                           {l.name}
-                        </option>
+                        </NativeSelectOption>
                       ))}
-                  </optgroup>
+                  </NativeSelectOptGroup>
                 ))}
-              </select>
+              </NativeSelect>
             </Field>
             <Field label="Remarks" htmlFor="tr-remarks" className="sm:col-span-2">
               <Textarea id="tr-remarks" rows={2} required maxLength={2000} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
@@ -275,22 +276,22 @@ export default function NewTransferPage() {
                       <StatusBadge tone="neutral">{MATERIAL_KIND_LABEL[m.kind]}</StatusBadge>
                     </>
                   ) : (
-                    <select
+                    <NativeSelect
                       aria-label="Material"
                       required
                       value=""
                       onChange={(e) => update(i.key, (x) => ({ ...x, materialId: e.target.value }))}
-                      className={`${selectClass} h-10 flex-1 sm:max-w-sm`}
+                      className="flex-1 sm:max-w-sm"
                     >
-                      <option value="">Pick the material, or scan to find it</option>
+                      <NativeSelectOption value="">Pick the material, or scan to find it</NativeSelectOption>
                       {refs.materialList
                         .filter((x) => x.isActive && x.kind === "SERIALIZED" && !picked.has(x.id))
                         .map((x) => (
-                          <option key={x.id} value={x.id}>
+                          <NativeSelectOption key={x.id} value={x.id}>
                             {x.code} · {x.description}
-                          </option>
+                          </NativeSelectOption>
                         ))}
-                    </select>
+                    </NativeSelect>
                   )}
                   <Button type="button" variant="ghost" size="icon" className="ml-auto size-8 shrink-0" aria-label={`Remove ${m?.code ?? "item"}`} onClick={() => setItems((xs) => xs.filter((x) => x.key !== i.key))}>
                     <X />
@@ -308,16 +309,16 @@ export default function NewTransferPage() {
           })}
           {items.length < MAX_ITEMS ? (
             <div className="flex flex-wrap items-center gap-3">
-              <select aria-label="Add material" value="" onChange={(e) => e.target.value && addItem(e.target.value)} className={`${selectClass} h-10 sm:max-w-sm`}>
-                <option value="">Add material</option>
+              <NativeSelect aria-label="Add material" value="" onChange={(e) => e.target.value && addItem(e.target.value)} className="w-full! sm:max-w-sm">
+                <NativeSelectOption value="">Add material</NativeSelectOption>
                 {refs.materialList
                   .filter((m) => m.isActive && !picked.has(m.id))
                   .map((m) => (
-                    <option key={m.id} value={m.id}>
+                    <NativeSelectOption key={m.id} value={m.id}>
                       {m.code} · {m.description}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-              </select>
+              </NativeSelect>
               <Button type="button" variant="outline" onClick={() => addItem("")}>
                 <ScanBarcode /> Scan serials
               </Button>

@@ -101,8 +101,12 @@ test("Show reversed: Lena's reversed usage, no Undo", async () => {
 
 test("Undo Jose's usage needs a reason, then reverses it", async () => {
   await openPanel(page, "Jose Rizal");
-  await panel(page).getByRole("button", { name: "Undo usage" }).click();
-  const dialog = page.getByRole("dialog");
+  const trigger = panel(page).getByRole("button", { name: "Undo usage" });
+  await trigger.click();
+  const dialog = page.getByRole("alertdialog", { name: "Undo usage" });
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
   const statement = dialog.getByText(/^Return 2 materials to Crew Alpha and reopen .+ for encoding\?$/);
   await expect(statement).toBeFocused();
   const confirm = dialog.getByRole("button", { name: "Undo usage" });
@@ -114,6 +118,7 @@ test("Undo Jose's usage needs a reason, then reverses it", async () => {
   await expect(page.locator("[data-sonner-toast]").getByText("Usage undone. Items returned to Crew Alpha.", { exact: true })).toBeVisible();
   await expect(dialog).toBeHidden();
   await expect(panel(page).getByText("Reversed", { exact: true })).toBeVisible();
+  await expect(panel(page).getByRole("heading", { level: 2 }).first()).toBeFocused();
   await expect(panel(page).getByText(/^Reversed by/)).toHaveText(/^Reversed by Ivy Reyes on .+: Wrong customer$/);
 });
 
@@ -179,7 +184,7 @@ test("inventory can undo a swap and then undo the original installation", async 
     const usage = rows(page).filter({ has: page.getByRole("button", { name: order.joNumber, exact: true }) });
     await usage.getByRole("cell").first().getByRole("button").click();
     await panel(page).getByRole("button", { name: "Undo usage" }).click();
-    const dialog = page.getByRole("dialog", { name: "Undo usage" });
+    const dialog = page.getByRole("alertdialog", { name: "Undo usage" });
     await dialog.getByLabel("Reason").fill(`Correct ${order.joNumber}`);
     await dialog.getByRole("button", { name: "Undo usage" }).click();
     await expect(usage.getByRole("cell").last()).toHaveText("Reversed");

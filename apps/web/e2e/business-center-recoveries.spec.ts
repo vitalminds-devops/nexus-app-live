@@ -25,7 +25,7 @@ async function staffApi(request: APIRequestContext, login: "admin" | "inventory"
 
 async function pickCustomer(dialog: Locator, name: string) {
   await dialog.getByLabel("Customer", { exact: true }).fill(name.split(" ")[0]);
-  await dialog.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+  await dialog.getByRole("option", { name: new RegExp(`^${name}`) }).click();
 }
 
 async function openForm(page: Page) {
