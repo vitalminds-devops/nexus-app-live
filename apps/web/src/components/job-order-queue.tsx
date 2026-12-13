@@ -14,7 +14,7 @@ import {
 } from "@nexus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, MoreHorizontal } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { JobOrderSheet } from "@/components/job-order-sheet";
@@ -75,21 +75,25 @@ export function JobOrderTable({ filters, empty }: { filters: JobOrderFilters; em
   const showStatus = !filters.status;
   const tz = me.tenant?.timezone;
   const canAct = can(me, "JOB_ORDERS", "U");
+  // Focus target when the control that had focus is gone: the queue's tab panel (Pipeline) or this list region.
+  const region = useRef<HTMLDivElement>(null);
+  const regionFocus = () => region.current?.closest<HTMLElement>("[role=tabpanel]") ?? region.current;
 
-  if (list.isError)
-    return (
-      <LoadError
-        error={list.error}
-        onRetry={() => {
-          // Retry disappears with the error. In a Pipeline queue, keep focus on its tab panel.
-          (document.activeElement?.closest("[role=tabpanel]") as HTMLElement | null)?.focus();
-          void list.refetch();
-        }}
-      />
-    );
   return (
     <>
       {list.isPending && <p role="status" className="sr-only">Loading job orders</p>}
+      <div ref={region} tabIndex={-1} className="outline-none">
+      {list.isError ? (
+        // Only the list is replaced: an open sheet or transition dialog stays mounted below.
+        <LoadError
+          error={list.error}
+          onRetry={() => {
+            regionFocus()?.focus();
+            void list.refetch();
+          }}
+        />
+      ) : (
+      <>
       <Card className="overflow-hidden p-0">
         <Table>
           <TableHeader>
@@ -161,8 +165,16 @@ export function JobOrderTable({ filters, empty }: { filters: JobOrderFilters; em
         </Table>
       </Card>
       <CursorPager cursor={cursor} rows={list.data} />
+      </>
+      )}
+      </div>
       {move && <TransitionDialog jo={move.jo} transition={move.t} onClose={() => setMove(null)} />}
-      <JobOrderSheet id={open} onClose={() => setOpen(null)} />
+      <JobOrderSheet
+        id={open}
+        onClose={() => setOpen(null)}
+        // A move can take the row out of this list; then the first remaining row, else the region.
+        fallbackFocus={() => region.current?.querySelector<HTMLElement>("button[data-open-row]") ?? regionFocus()}
+      />
     </>
   );
 }

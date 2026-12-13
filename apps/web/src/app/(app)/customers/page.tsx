@@ -339,7 +339,11 @@ function CustomerDetail({ customer, headingRef, inSheet, onClose, onChanged }: {
               <AlertTitle>Could not load job orders</AlertTitle>
               <AlertDescription>
                 <p>{jobOrders.error.message}</p>
-                <Button type="button" variant="outline" size="sm" onClick={() => void jobOrders.refetch()}>
+                <Button type="button" variant="outline" size="sm" onClick={(event) => {
+                  // Retry disappears with the error; keep focus on the tab panel.
+                  event.currentTarget.closest<HTMLElement>("[role=tabpanel]")?.focus();
+                  void jobOrders.refetch();
+                }}>
                   Retry
                 </Button>
               </AlertDescription>

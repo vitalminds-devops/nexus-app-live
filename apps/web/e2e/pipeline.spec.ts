@@ -149,8 +149,9 @@ test("customer job orders report a failed read and recover with Retry", async ({
     const error = panel.getByRole("alert").filter({ hasText: "Controlled read failure" });
     await expect(error).toBeVisible();
     refuse = false;
-    await error.getByRole("button", { name: "Retry" }).click();
+    await error.getByRole("button", { name: "Retry" }).press("Enter");
     await expect(panel.getByRole("button", { name: new RegExp(closed.jobOrder!.joNumber) })).toBeVisible();
+    await expect(panel).toBeFocused();
   } finally {
     await page.context().close();
   }
@@ -196,6 +197,8 @@ test("close deal reports address errors at their fields and keeps focus in the f
     await expect(province).toBeFocused();
     await expect(province).toHaveAttribute("aria-invalid", "true");
     await expect(province).toHaveAccessibleDescription("Pick a province.");
+    // The city stays disabled until a province is picked, so it carries no error of its own yet.
+    await expect(dialog.getByLabel("City / municipality")).not.toHaveAttribute("aria-invalid", "true");
     await expect(dialog.getByLabel("Street", { exact: true })).toHaveAccessibleDescription(/Enter a street address/);
     expect(posts).toBe(0);
   } finally {
@@ -259,15 +262,21 @@ test("close deal ignores repeated submits and cannot be dismissed while saving",
     await dialog.getByLabel("Sales source").selectOption({ index: 1 });
     const type = dialog.getByLabel("Installation type");
     await type.fill("New installation");
-    await type.press("Enter");
-    await type.press("Enter");
-    await type.press("Enter");
+    // Three submits with no render in between: only the synchronous guard can stop the second and third.
+    await page.locator("#close-form").evaluate((form: HTMLFormElement) => { form.requestSubmit(); form.requestSubmit(); form.requestSubmit(); });
     await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeVisible();
-    expect(posts).toBe(1);
     release();
     await expect(dialog).toBeHidden();
+    expect(posts).toBe(1);
+
+    // The new job order opens; the lead has left the open list, so closing the sheet returns focus to the filter.
+    const sheet = page.getByRole("dialog", { name: /^ACT-/ });
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect.poll(focusedLabel(page), { timeout: 1000 }).toBe("Lead status");
   } finally {
     await page.context().close();
   }
@@ -297,9 +306,16 @@ test("removing a KYC file asks for confirmation and can be cancelled", async ({ 
     const kept = await call<unknown[]>("GET", `/customers/${val.customerId}/kyc-files`, admin);
     expect(kept).toHaveLength(1);
 
+    // A refused removal keeps the dialog open with the API's message.
+    await page.route((url) => url.origin === API && url.pathname.includes("/kyc-files/"), (route) =>
+      route.request().method() === "DELETE" ? route.fulfill({ status: 409, json: { message: "Controlled removal refusal" } }) : route.continue(), { times: 1 });
     await remove.click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+    await expect(page.getByRole("alertdialog").getByText("Controlled removal refusal")).toBeVisible();
+
+    await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
     await expect(remove).toHaveCount(0);
+    await expect(page.getByRole("tabpanel", { name: "KYC" }).getByRole("button", { name: "Upload" }).first()).toBeFocused();
     const left = await call<unknown[]>("GET", `/customers/${val.customerId}/kyc-files`, admin);
     expect(left).toHaveLength(0);
   } finally {

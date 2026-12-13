@@ -117,12 +117,12 @@ function Stepper({ status, history }: { status: JobOrderStatus; history?: Status
  * One job order. Overview: progress, what happens next, the deal, materials, its history, and the moves this user may make.
  * The other tabs hold the records that hang off it: dispatch attempts, calls, attachments and, for a pull-out, its record.
  */
-export function JobOrderSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
+export function JobOrderSheet({ id, onClose, fallbackFocus }: { id: string | null; onClose: () => void; fallbackFocus?: () => HTMLElement | null | undefined }) {
   const me = useMe();
   const tz = me.tenant?.timezone;
   const [move, setMove] = useState<AllowedTransition | null>(null);
   // No Trigger opens this sheet, so focus goes back to whatever opened it.
-  const returnFocus = useReturnFocus();
+  const returnFocus = useReturnFocus(fallbackFocus);
   const jo = useQuery({ queryKey: ["job-order", id], queryFn: () => api<JobOrderDetail>("GET", `/job-orders/${id}`), enabled: !!id });
   const history = useQuery({
     queryKey: ["job-order", id, "history"],

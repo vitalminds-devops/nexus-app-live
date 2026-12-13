@@ -311,7 +311,8 @@ function LeadsTab() {
       <CursorPager cursor={cursor} rows={list.data} />
       {dialog?.kind === "edit" && <LeadDialog lead={dialog.lead} onClose={() => setDialog(null)} />}
       {dialog?.kind === "close" && <CloseDealDialog lead={dialog.lead} onClose={() => setDialog(null)} onClosed={setOpenJo} />}
-      <JobOrderSheet id={openJo} onClose={() => setOpenJo(null)} />
+      {/* After close deal the lead leaves the open list, so its menu is gone: fall back to the filter. */}
+      <JobOrderSheet id={openJo} onClose={() => setOpenJo(null)} fallbackFocus={() => statusFilter.current} />
     </>
   );
 }
@@ -636,9 +637,12 @@ function CloseDealDialog({ lead, onClose, onClosed }: { lead: Lead; onClose: () 
     const serviceStreet = String(form.get("street") ?? "").trim();
     const errors: AddressErrors = alternateAddress
       ? {
-          ...(!serviceProvinceCode && { provinceCode: "Pick a province." }),
-          ...(!serviceCityCode && { cityCode: "Pick a city or municipality." }),
-          ...(!serviceBarangayCode && { barangayCode: "Pick a barangay." }),
+          // Only the first empty level: the ones below it stay disabled until it is picked.
+          ...(!serviceProvinceCode
+            ? { provinceCode: "Pick a province." }
+            : !serviceCityCode
+              ? { cityCode: "Pick a city or municipality." }
+              : !serviceBarangayCode && { barangayCode: "Pick a barangay." }),
           ...((!serviceStreet || serviceStreet.length > 300) && { street: "Enter a street address of up to 300 characters." }),
         }
       : {};
@@ -668,7 +672,16 @@ function CloseDealDialog({ lead, onClose, onClosed }: { lead: Lead; onClose: () 
           <DialogTitle>Close deal</DialogTitle>
           <DialogDescription>{fullName(lead.customer)} · creates an activation job order for verification.</DialogDescription>
         </DialogHeader>
-        <form id="close-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <form
+          id="close-form"
+          onSubmit={submit}
+          // A corrected address field drops its own error; the rest wait for the next submit.
+          onChange={(e) => {
+            const id = (e.target as HTMLElement).id as keyof AddressErrors;
+            if (addressErrors[id]) setAddressErrors((current) => { const next = { ...current }; delete next[id]; return next; });
+          }}
+          className="grid gap-4 sm:grid-cols-2"
+        >
           <div className="sm:col-span-2">
             <ErrorAlert error={error} id="close-form-error" />
           </div>

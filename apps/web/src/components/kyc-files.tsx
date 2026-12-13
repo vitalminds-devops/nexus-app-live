@@ -3,7 +3,7 @@
 import { KYC_KIND_LABEL, KYC_KINDS, type KycKind } from "@nexus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Circle, Download, Trash2, Upload } from "lucide-react";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -42,6 +42,9 @@ export function KycFiles({ customerId, required }: { customerId: string; require
   const [removing, setRemoving] = useState<FileMeta | null>(null);
   // Where focus goes after the confirmation: the Remove button, or the kind's Upload button once the file is gone.
   const removeOpener = useRef<{ button: HTMLButtonElement; kind: string } | null>(null);
+  // Focus fallback while the list is replaced by an error or skeleton; useId keeps two lists' ids apart.
+  const region = useRef<HTMLDivElement>(null);
+  const uid = useId();
 
   const upload = useMutation({
     mutationFn: ({ kind, file }: { kind: KycKind; file: File }) => {
@@ -72,28 +75,9 @@ export function KycFiles({ customerId, required }: { customerId: string; require
     input.current?.click();
   };
 
-  if (files.isError)
-    return (
-      <Alert variant="destructive">
-        <AlertTitle>Could not load the KYC documents</AlertTitle>
-        <AlertDescription>
-          <p>{files.error.message}</p>
-          <Button type="button" variant="outline" size="sm" onClick={() => void files.refetch()}>
-            Retry
-          </Button>
-        </AlertDescription>
-      </Alert>
-    );
-  if (files.isPending)
-    return (
-      <div className="space-y-2">
-        <p role="status" className="sr-only">Loading KYC documents</p>
-        {kinds.map((k) => <Skeleton key={k} className="h-14 w-full" />)}
-      </div>
-    );
-
   return (
-    <div className="space-y-2">
+    // The file input and the removal confirmation stay mounted while the list reloads or fails.
+    <div ref={region} tabIndex={-1} className="space-y-2 outline-none">
       <input
         ref={input}
         type="file"
@@ -105,7 +89,27 @@ export function KycFiles({ customerId, required }: { customerId: string; require
           e.target.value = "";
         }}
       />
-      {kinds.map((k) => {
+      {files.isError && (
+        <Alert variant="destructive">
+          <AlertTitle>Could not load the KYC documents</AlertTitle>
+          <AlertDescription>
+            <p>{files.error.message}</p>
+            <Button type="button" variant="outline" size="sm" onClick={() => {
+              region.current?.focus();
+              void files.refetch();
+            }}>
+              Retry
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {files.isPending && (
+        <>
+          <p role="status" className="sr-only">Loading KYC documents</p>
+          {kinds.map((k) => <Skeleton key={k} className="h-14 w-full" />)}
+        </>
+      )}
+      {files.isSuccess && kinds.map((k) => {
         const present = files.data.filter((f) => f.kind === k);
         return (
           <div key={k} className="rounded-lg border p-3">
@@ -118,7 +122,7 @@ export function KycFiles({ customerId, required }: { customerId: string; require
                 ))}
               <span className="flex-1 text-sm font-medium">{KYC_KIND_LABEL[k]}</span>
               {canUpload && (
-                <Button id={`kyc-upload-${k}`} variant="outline" size="sm" onClick={() => pick(k)} disabled={upload.isPending}>
+                <Button id={`${uid}-upload-${k}`} variant="outline" size="sm" onClick={() => pick(k)} disabled={upload.isPending}>
                   <Upload /> Upload
                 </Button>
               )}
@@ -162,7 +166,7 @@ export function KycFiles({ customerId, required }: { customerId: string; require
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             const opener = removeOpener.current;
-            (opener?.button.isConnected ? opener.button : document.getElementById(`kyc-upload-${opener?.kind}`))?.focus();
+            (opener?.button.isConnected ? opener.button : document.getElementById(`${uid}-upload-${opener?.kind}`) ?? region.current)?.focus();
           }}
         >
           <AlertDialogHeader>

@@ -5,16 +5,20 @@ import { useRef } from "react";
  * Spread onto the Content: remembers what was focused when it opened and goes back there on close, if it still exists.
  * Open it from a dropdown item with `afterMenuCloses` so the remembered element is the menu's trigger.
  */
-export function useReturnFocus() {
+export function useReturnFocus(fallback?: () => HTMLElement | null | undefined) {
   const opener = useRef<HTMLElement | null>(null);
   return {
     onOpenAutoFocus: () => {
-      opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const active = document.activeElement;
+      // BODY means nothing useful had focus (e.g. the dialog that opened this one is already gone).
+      opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
     },
     onCloseAutoFocus: (event: Event) => {
-      if (!opener.current?.isConnected) return;
+      // `fallback`: where to go when the opener has left the page (a row that moved out of its list).
+      const target = opener.current?.isConnected ? opener.current : fallback?.();
+      if (!target) return;
       event.preventDefault();
-      opener.current.focus();
+      target.focus();
     },
   };
 }
