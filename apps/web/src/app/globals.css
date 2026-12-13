@@ -7,6 +7,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-canvas: var(--canvas);
+  --color-logo-surface: var(--logo-surface);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
@@ -25,6 +26,7 @@
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted-foreground: var(--sidebar-muted-foreground);
   --color-sidebar: var(--sidebar);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
@@ -56,7 +58,7 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* docs/design/DESIGN-SYSTEM.md § 2. Light only for v1; the .dark block below is the shadcn default, unused. */
+/* Semantic pairs and white-label rules are documented in docs/design/DESIGN-SYSTEM.md. */
 :root {
   --background: #ffffff;
   --canvas: #f9fafb;
@@ -68,71 +70,74 @@
   /* Replaced by the tenant colour when set (DESIGN-SYSTEM § 2.4). */
   --primary: #111827;
   --primary-foreground: #ffffff;
+  --tenant-primary-foreground: #ffffff;
+  --logo-surface: #ffffff;
   --secondary: #f3f4f6;
   --secondary-foreground: #111827;
   --muted: #f3f4f6;
-  --muted-foreground: #6b7280;
+  --muted-foreground: #596273;
   --accent: #f9fafb;
   --accent-foreground: #111827;
-  --destructive: #dc2626;
+  --destructive: #b91c1c;
   --border: #e5e7eb;
-  --input: #e5e7eb;
-  --ring: rgb(17 24 39 / 40%);
-  --success: #15803d;
+  --input: #7c8695;
+  --ring: #111827;
+  --success: #166534;
   --success-soft: #dcfce7;
-  --warning: #b45309;
+  --warning: #92400e;
   --warning-soft: #fef3c7;
   --info: #1d4ed8;
   --info-soft: #dbeafe;
   --danger-soft: #fee2e2;
   --chart-1: #15803d;
   --chart-2: #dc2626;
-  --chart-3: #d1d5db;
+  --chart-3: #64748b;
   --chart-4: #1d4ed8;
   --chart-5: #b45309;
   --radius: 0.5rem;
   --sidebar: #0b1220;
   --sidebar-foreground: #d1d5db;
+  --sidebar-muted-foreground: #9ca3af;
   --sidebar-primary: #ffffff;
   --sidebar-primary-foreground: #0b1220;
   --sidebar-accent: #1f2937;
   --sidebar-accent-foreground: #ffffff;
   --sidebar-border: #1f2937;
-  --sidebar-ring: #6b7280;
+  --sidebar-ring: #d1d5db;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #141922;
+  --canvas: #10141c;
+  --foreground: #f3f4f6;
+  --card: #1b222d;
+  --card-foreground: #f3f4f6;
+  --popover: #222b38;
+  --popover-foreground: #f3f4f6;
+  --primary: #e5e7eb;
+  --primary-foreground: #111827;
+  --secondary: #2b3544;
+  --secondary-foreground: #f3f4f6;
+  --muted: #26303d;
+  --muted-foreground: #bbc5d2;
+  --accent: #313d4b;
+  --accent-foreground: #f3f4f6;
+  --destructive: #fca5a5;
+  --border: #384453;
+  --input: #7b8899;
+  --ring: #d1d5db;
+  --success: #86efac;
+  --success-soft: #153724;
+  --warning: #fcd34d;
+  --warning-soft: #422c13;
+  --info: #93c5fd;
+  --info-soft: #193554;
+  --danger-soft: #481f28;
+  --chart-1: #4ade80;
+  --chart-2: #f87171;
+  --chart-3: #94a3b8;
+  --chart-4: #60a5fa;
+  --chart-5: #fbbf24;
 }
 
 @layer base {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { PlatformBrand } from "@/components/platform-brand";
 import { fetchFile } from "@/lib/api";
 import { useMe } from "@/lib/session";
 
@@ -39,12 +40,9 @@ export function TenantBrand({ dark, className }: { dark?: boolean; className: st
   const { url, loading } = useTenantLogo(me.tenant?.id, me.tenant?.logoFileId);
   // Keeps the logo's place instead of flashing the Nexus one first.
   if (loading) return <span aria-hidden className={`inline-block ${className}`} />;
-  if (!url) {
-    // eslint-disable-next-line @next/next/no-img-element -- static SVG
-    return <img src={dark ? "/brand/nexus-one-line-light.svg" : "/brand/nexus-one-line-dark.svg"} alt="Nexus" className={className} />;
-  }
+  if (!url) return <PlatformBrand dark={dark} className={className} />;
   return (
-    <span className={dark ? `inline-flex rounded-md bg-white px-2 py-1 ${className}` : `inline-flex ${className}`}>
+    <span className={`inline-flex rounded-md bg-logo-surface px-2 py-1 ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element -- blob URL of a private file */}
       <img src={url} alt={me.tenant!.name} className="h-full max-w-40 object-contain" />
     </span>

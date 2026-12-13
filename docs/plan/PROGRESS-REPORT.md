@@ -17,7 +17,11 @@ Nexus is launching as a new system. The first tenant starts with a clean databas
 
 **13 December 2026 · Partially verified, owner decisions recorded.** The audit exercised current main with disposable PostgreSQL, synthetic tenants and nine role types. Independent review reproduced the drawer, Warehouse reflow and sidebar contrast findings. Lint, typecheck, build, 69 unit, 237 PostgreSQL API and 126 Chromium tests passed.
 
-The approved plan prioritizes keyboard access and focus, permission and error recovery, responsive reflow, contrast, SAR signing and Radix Nova consistency. Phase 0 closeout preserves the original evidence and assigns outstanding verification by phase. Hosted PR checks, independent closeout review, final owner approval and authorized merge govern Phase 1 entry. [Audit and remediation plan](nexus-uiux-package/phase-0/AUDIT-AND-REMEDIATION.md) · [Decisions](nexus-uiux-package/phase-0/OWNER-DECISIONS.md) · [Handover](nexus-uiux-package/phase-0/PHASE-1-HANDOVER.md)
+The approved plan prioritizes keyboard access and focus, permission and error recovery, responsive reflow, contrast, SAR signing and Radix Nova consistency. The owner confirmed the authorized merge of PR #23 as final Phase 0 approval. All eight hosted jobs passed on the final PR revision. The outstanding audit coverage carries forward by phase. [Audit and remediation plan](nexus-uiux-package/phase-0/AUDIT-AND-REMEDIATION.md) · [Decisions](nexus-uiux-package/phase-0/OWNER-DECISIONS.md) · [Handover](nexus-uiux-package/phase-0/PHASE-1-HANDOVER.md)
+
+## UI/UX modernization, Phase 01
+
+**13 December 2026 · Design foundation submitted for verification.** Auth and the staff shell offer Light, Dark and System. The saved browser preference follows the user through sign-in, sign-out and tenant selection. The dark sidebar and white-label assets remain, and the theme foundation uses the existing Radix Nova preset. The baseline and follow-up Chromium replay measured the login alert contrast and sidebar labels. Independent review checked initial theme resolution without hydration bundles, registry provenance and branded contrast. See the phase report for exact test results, residual contrast and coverage, and hosted status. [Verification report](nexus-uiux-package/phase-1/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-1/COVERAGE.md)
 
 ## Progress by phase
 

@@ -8,7 +8,7 @@ Build on shadcn/ui + Tailwind v4 (`CLAUDE.md § Stack`). Every token below is a 
 
 ## 1. Principles
 
-1. **Quiet chrome, loud data.** White surfaces, thin grey borders, one dark accent (the sidebar and primary buttons). Colour is reserved for status and charts.
+1. **Quiet chrome, prominent data.** Use neutral themed surfaces and borders, a dark sidebar and restrained color for status and charts.
 2. **Dense, but readable.** These are all-day work screens: 14 px body text, compact table rows, nothing decorative.
 3. **Status is never colour alone.** Every status badge has text, and success/failure badges also carry an icon or dot (the mockups' "✓ Paid", "• Active").
 4. **White label.** The tenant's logo and colour come from tenant data (`tenants.logo_file_id`, `tenants.primary_color`), never from code (`CLAUDE.md § Rules`). The Nexus logo is the platform default.
@@ -16,22 +16,23 @@ Build on shadcn/ui + Tailwind v4 (`CLAUDE.md § Stack`). Every token below is a 
 
 ## 2. Colour
 
-Values are sampled from the mockup PNGs and rounded to the nearest Tailwind palette step. Treat them as the starting point; `globals.css` is the source of truth once built.
+The light palette follows the mockups. `apps/web/src/app/globals.css` defines the semantic tokens for both themes. Use the foreground for its paired surface so components such as menus and dialogs inherit readable colors.
 
 ### 2.1 Neutral and surface tokens
 
-| Token | Value | Tailwind | Used for |
+| Token | Light | Dark | Used for |
 |---|---|---|---|
-| `--background` | `#FFFFFF` | white | Cards, tables, main content |
-| `--canvas` | `#F9FAFB` | gray-50 | Page background behind cards; login brand panel |
-| `--foreground` | `#111827` | gray-900 | Body text, headings, numbers |
-| `--muted-foreground` | `#6B7280` | gray-500 | Descriptions, secondary lines (customer ID, SKU), table headers, "vs. previous 30 days" |
-| `--border` / `--input` | `#E5E7EB` | gray-200 | Card, input and table row borders |
-| `--muted` | `#F3F4F6` | gray-100 | Neutral badges, avatar fallback, hover rows |
-| `--accent` | `#F9FAFB` | gray-50 | Selected table row tint |
-| `--primary` | `#111827` | gray-900 | Primary buttons, active segmented tab, selected page number, checkbox fill |
-| `--primary-foreground` | `#FFFFFF` | white | Text on primary |
-| `--ring` | `#111827` @ 40 % | | Focus ring |
+| `--background` | `#FFFFFF` | `#141922` | Main content |
+| `--canvas` | `#F9FAFB` | `#10141C` | Page background and auth brand panel |
+| `--foreground` | `#111827` | `#F3F4F6` | Body text, headings, numbers |
+| `--card` / `--popover` | `#FFFFFF` | `#1B222D` / `#222B38` | Cards and overlays with their own foreground tokens |
+| `--muted-foreground` | `#596273` | `#BBC5D2` | Descriptions, secondary lines and table headers |
+| `--border` / `--input` | `#E5E7EB` / `#7C8695` | `#384453` / `#7B8899` | Decorative dividers and identifiable input boundaries |
+| `--muted` | `#F3F4F6` | `#26303D` | Neutral badges, avatar fallback, hover rows |
+| `--accent` | `#F9FAFB` | `#313D4B` | Selected rows and interactive menu items |
+| `--primary` | `#111827` | `#E5E7EB` | Primary buttons and controls |
+| `--primary-foreground` | `#FFFFFF` | `#111827` | Text on platform primary |
+| `--ring` | `#111827` | `#D1D5DB` | Focus indicator with opacity set by supported variants |
 
 ### 2.2 Sidebar
 
@@ -39,31 +40,36 @@ Values are sampled from the mockup PNGs and rounded to the nearest Tailwind pale
 |---|---|---|
 | `--sidebar` | `#0B1220` | Near-black navy. Full height. |
 | `--sidebar-foreground` | `#D1D5DB` | Nav labels |
+| `--sidebar-muted-foreground` | `#9CA3AF` | Group labels, tenant label and credit |
 | `--sidebar-accent` | `#1F2937` | Active item background (rounded 8 px) |
 | `--sidebar-accent-foreground` | `#FFFFFF` | Active item label and icon |
 | `--sidebar-border` | `#1F2937` | Divider between nav groups; search field border |
 
 ### 2.3 Semantic (status) colours
 
-One set, used by badges, deltas, alerts and charts. Each has a soft background for badges and a strong colour for text, icons and chart strokes.
+Use semantic text and soft background pairs for badges, deltas and alerts. For data graphics use `--chart-1` through `--chart-5` for success, negative, other, information and warning. Label the values or series so color is supplementary.
 
 | Role | Text / stroke | Soft background | Mockup examples |
 |---|---|---|---|
-| `success` | `#15803D` (green-700) | `#DCFCE7` (green-100) | Paid, Active, "120 in stock", ↑ +12.8 % |
-| `warning` | `#B45309` (amber-700) | `#FEF3C7` (amber-100) | Inactive |
-| `danger` | `#DC2626` (red-600) | `#FEE2E2` (red-100) | Blocked, "5 left", Out of stock, ↓ −27.3 %, notification count |
-| `info` | `#1D4ED8` (blue-700) | `#DBEAFE` (blue-100) | Not in the mockups. Needed for "in progress" job-order states (§ 7). |
-| `neutral` | `#374151` (gray-700) | `#F3F4F6` (gray-100) | Category and type pills (Retail, Business, PPE), Refunded |
+| `success` | `#166534` / `#86EFAC` | `#DCFCE7` / `#153724` | Paid and Active |
+| `warning` | `#92400E` / `#FCD34D` | `#FEF3C7` / `#422C13` | Warning and pending |
+| `destructive` with `danger-soft` | `#B91C1C` / `#FCA5A5` | `#FEE2E2` / `#481F28` | Invalid, Blocked and Out of stock |
+| `info` | `#1D4ED8` / `#93C5FD` | `#DBEAFE` / `#193554` | In-progress job-order states |
+| `muted-foreground` with `muted` | `#596273` / `#BBC5D2` | `#F3F4F6` / `#26303D` | Neutral labels |
 
-Charts use the success green as their main series (`#15803D` line, a 10 % fill underneath), red for the negative series and gray-300 for "other". They do not use the tenant colour: charts must read the same in every tenant.
+Each pair lists light before dark. Chart palettes are shared across tenants.
 
 ### 2.4 Tenant brand colour
 
-`tenants.primary_color` (hex) replaces `--primary` when set; the default is gray-900 as in the mockups. Because white text sits on it, a tenant colour must reach a 4.5:1 contrast ratio with white. The tenant settings form checks this and refuses colours that fail. The sidebar stays dark in every tenant; only the logo and `--primary` change.
+The signed-in tenant shell applies the saved `tenants.primary_color` as the primary fill with white foreground in both themes. The settings form and API retain the 4.5:1 white contrast rule. The sidebar stays dark. Uploaded logos retain their artwork on a stable light surface. Super Administrators keep platform palettes and the Nexus logo when selecting a tenant. The tenant selector identifies scope separately from branding.
 
 ### 2.5 Dark mode
 
-The mockups are light only. v1 ships light only. All colours go through tokens, so dark mode is a later change to `globals.css`, not to components.
+The auth and staff shell theme menus offer Light, Dark and System. System is the default and follows OS changes live. The browser stores the preference as `nexus-theme` across reloads, sign-in, sign-out and tenant selection. Use the documented shadcn Next.js provider and Radix Nova Button and Dropdown Menu composition. The provider applies the theme class before hydration. Keep the theme and its preference outside session policy and tenant data.
+
+Use inherited semantic tokens for surfaces, text, focus, inputs, statuses, charts and overlays. Reserve tenant primary for fill and pair it with its matching foreground. The approved tenant hex guarantees white text contrast. For standalone text and icons on a surface, use the surface's foreground or an approved semantic text token. Keep uploaded logos and print/signature substrates on the surface they were designed for.
+
+Keep generated primitives on the official Radix Nova registry. Use supported props, variants and feature compositions for adaptation. Only mechanically normalize aliases, line endings and formatting. Document the source, dependency delta and generated content hash before changing a primitive. Check both themes, keyboard focus and real consumer states when applying a token or changing a composition. [Registry provenance](../plan/nexus-uiux-package/phase-0/SHADCN-INVENTORY.md) · [shadcn Next.js theme guide](https://ui.shadcn.com/docs/dark-mode/next)
 
 ## 3. Typography
 
