@@ -14,7 +14,7 @@
 - [x] Repository instructions, specification, protocol, owner decisions, previous evidence and templates read.
 - [x] Prerequisite merges verified as owner-authorized: PRs #23–#25 merged by `nodexmon`, with head trees equal to their squash merges. All eight jobs passed on each, and the baseline push check passed.
 - [x] Short-lived branch from current main. Unrelated work was protected; the original checkout stayed on `main`.
-- [x] Superpowers, partial. The first session used Superpowers. The continuation session had no Superpowers skills installed, so they did not run there. It used advisor plan review, an independent reviewer and verification reruns instead.
+- [ ] Superpowers throughout. **Gap:** the first session used Superpowers, but the continuation session had no Superpowers skills installed and did not run them. It used advisor plan review, an independent reviewer and verification reruns instead. The owner is asked for a remedy: install Superpowers for later phases, or accept this substitute for Phase 03.
 - [x] Isolated synthetic environment verified. The disposable PostgreSQL cluster's identity was checked before every run, with isolated uploads and no production data.
 - [x] Baseline behavior recorded. The eight shell regressions failed on the baseline, and Today and job detail were recaptured in a settled state from the exact baseline export.
 

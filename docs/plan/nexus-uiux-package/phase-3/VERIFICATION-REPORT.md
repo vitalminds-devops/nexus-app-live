@@ -27,7 +27,7 @@ Windows, Next.js 16.4.6, pinned shadcn 4.24.1, Playwright 1.65.1 and Chromium 15
 
 - **Node.** The first session ran Node 24.23.0 with pnpm 12.15.0. The continuation's final local reruns used Node 26.13.1, the only Node installed at that point, which satisfies `engines >=24`. The hosted Node 24 job is the authoritative gate.
 - **Targets.** A production Next.js build on 3101 against the real API on 3100.
-- **Database.** A new PostgreSQL 19 cluster on 127.0.0.1:55528 held `nexus_test_phase03` (browser) and `nexus_test_phase03_api` (API E2E). Before every run, the database identity was checked with `current_database()`, `inet_server_port()`, the data directory, UTF8 encoding and 20 finished migrations.
+- **Database.** A new PostgreSQL 19 cluster on 127.0.0.1:55528 held `nexus_test_phase03` (browser) and `nexus_test_phase03_api` (API E2E). Database identity was checked with `current_database()`, `inet_server_port()`, the data directory, UTF8 encoding and 20 finished migrations. The first session checked it, and the continuation checked it at its start and again before the final browser run. Every test command used a launcher that accepts only these two database names on port 55528.
 - **Secrets.** Credentials were injected by a local launcher that never prints them. Each run generated a fresh random `JWT_SECRET`.
 - **Data and Docker.** Fixtures are the repository's synthetic Demo MSP and dispatch seeds, with isolated `apps/api/.e2e-uploads`. Local Docker is unavailable, so the Compose rehearsals run only on the hosted jobs.
 
@@ -124,10 +124,9 @@ The final tree contains the review fixes.
 
 | Check | Result |
 | --- | --- |
-| Web lint and typecheck | Passed. |
-| `pnpm test:browser --retries=0` | 151 of 151 passed in 6.4 min. |
-| `NEXT_PUBLIC_API_URL=http://localhost:3000 pnpm build` (as in CI) | Passed. |
-| `shell-navigation.spec.ts` after the last test edit | 11 of 11 passed. |
+| Web lint and typecheck | Passed after each review fix, including the final two-line scope label. |
+| `pnpm test:browser --retries=0` | Passed 151 of 151 three times: 6.3 min before the review fixes, 6.4 min after them, and 7.2 min on the submitted tree with the two-line scope label. |
+| `NEXT_PUBLIC_API_URL=http://localhost:3000 pnpm build` (as in CI) | Passed before the final label change. The hosted job rebuilds the submitted revision. |
 | Interactive replay into `after-final/` | Same 10 widths, 24 px font and nine roles. Document width equalled the viewport throughout. Escape closed each drawer and returned focus. Every role reached its landing and recovered from its denied route. The technician Call control measured 44 px. Only the expected 401s and cancelled navigations, with no page exceptions. |
 
 **Axe on settled drawers.** The replay's drawer-390 scan reported `color-contrast` at 3.81:1 because axe ran during the Sheet's opening fade. Every flagged node was the same 66.4% blend of `--sidebar-muted-foreground` `#9ca3af` over `#101723`, and the token itself is about 7:1. `settled-axe.cjs` waits for `document.getAnimations()` to finish. It found zero violations, with `aria-hidden-focus` incomplete, on three drawers:
@@ -140,7 +139,8 @@ The computed credit color was `rgb(156, 163, 175)`. Results are in `after-final/
 
 **Follow-up review.** The continuation reviewer checked the review fixes and ran the shell spec (11 of 11). It found **no remaining P0 or P1 issues**. Its findings and their resolutions:
 
-- **P2: the pointer click on Settings could not reach the old overlap.** The click now targets Collections, which sits directly above the Administration label. A mutation check put back the old visible-but-transparent group label: both rail tests then timed out, and with the fix they pass.
+- **P2: the pointer click on Settings could not reach the old overlap.** The click now targets Collections, which sits directly above the Administration label. A mutation check put back the old transparent, pointer-receiving group label. Both rail tests then timed out. The retained trace shows the test hanging on the pointer hover over Reports, with Playwright logging that the hidden "Sales" group label "subtree intercepts pointer events". The test therefore catches the original defect. With the fix restored, it passes.
+- **Scope label width.** On the same line, the visible prefix left only 22 px of a long tenant name at 320 CSS px. The prefix now sits on its own line above the name. With "Synthetic Connectivity Services for Long Tenant Names" selected, the name gets the full label width: 116, 156 and 186 px at 320, 360 and 390. It is truncated with the full name in its title. The two-line status is 32 px tall inside the 56 px header, with no document overflow. Screenshots are `after-final/scope-header-long-*.png`.
 - **P3: a duplicate `tenant-switcher-description` id.** It exists briefly for a Super Administrator during the 1023→1024 exit animation, while the closing Sheet is still mounted. It is harmless and left as is.
 
 ## Remaining work and limitations
