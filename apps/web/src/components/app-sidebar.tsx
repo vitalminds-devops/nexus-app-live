@@ -97,9 +97,10 @@ export function PlatformTenantScope({ className }: { className?: string }) {
   const tenant = data?.find(({ id }) => id === tenantId);
   const scope = tenant?.name ?? (tenantId ? (isPending ? "Loading tenant" : "Tenant unavailable") : "Platform scope");
   return (
-    <p role="status" title={tenantId ? `Selected tenant: ${scope}` : scope} className={`truncate text-xs font-medium text-foreground ${className ?? ""}`}>
-      {/* Visible, so a tenant name is not read as a filter on platform-wide pages. */}
-      {tenantId && <span className="font-normal text-muted-foreground">Selected tenant: </span>}{scope}
+    <p role="status" title={tenantId ? `Selected tenant: ${scope}` : scope} className={`text-xs font-medium text-foreground ${className ?? ""}`}>
+      {/* Visible on its own line, so the name keeps its width and is not read as a filter on platform-wide pages. */}
+      {tenantId && <span className="block font-normal text-muted-foreground">Selected tenant: </span>}
+      <span className="block truncate">{scope}</span>
     </p>
   );
 }
