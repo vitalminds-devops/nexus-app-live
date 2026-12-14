@@ -9,6 +9,16 @@ import { ChangeDispatchCrewDialog } from "@/components/change-dispatch-crew-dial
 import { Field } from "@/components/customer-form";
 import { StatusBadge } from "@/components/status-badge";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -16,6 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { invalidateUsage } from "@/components/warehouse/undo-usage";
 import { api, ApiError, downloadFile } from "@/lib/api";
+import { useReturnFocus } from "@/lib/focus";
 import { date, dateTime, fromLocalInput, fullName, nowLocalInput, toLocalInput } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe, useSession } from "@/lib/session";
@@ -221,6 +232,10 @@ export function JobOrderAttachments({ jo }: { jo: JobOrderDetail }) {
   const tz = me.tenant?.timezone;
   const qc = useQueryClient();
   const input = useRef<HTMLInputElement>(null);
+  const uploadButton = useRef<HTMLButtonElement>(null);
+  const [removing, setRemoving] = useState<FileMeta | null>(null);
+  // Back to Remove on Cancel; to Upload once the file and its button are gone.
+  const returnFocus = useReturnFocus(() => uploadButton.current);
   const key = ["job-order", jo.id, "attachments"];
   const files = useQuery({ queryKey: key, queryFn: () => api<FileMeta[]>("GET", `/job-orders/${jo.id}/attachments`) });
   const editable = can(me, "JOB_ORDERS", "U");
@@ -240,8 +255,10 @@ export function JobOrderAttachments({ jo }: { jo: JobOrderDetail }) {
   });
   const remove = useMutation({
     mutationFn: (fileId: string) => api("DELETE", `/job-orders/${jo.id}/attachments/${fileId}`),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: key }),
-    onError: (e) => toast.error(errorText(e, "Could not remove the file")),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: key });
+      setRemoving(null);
+    },
   });
 
   return (
@@ -263,7 +280,7 @@ export function JobOrderAttachments({ jo }: { jo: JobOrderDetail }) {
             }}
           />
           <div className="flex flex-wrap items-center gap-3">
-            <Button variant="outline" size="sm" onClick={() => input.current?.click()} disabled={upload.isPending}>
+            <Button ref={uploadButton} variant="outline" size="sm" onClick={() => input.current?.click()} disabled={upload.isPending}>
               <Upload /> {upload.isPending ? "Uploading…" : "Upload"}
             </Button>
             <span className="text-xs text-muted-foreground">JPEG, PNG or PDF, up to 10 MB</span>
@@ -287,7 +304,12 @@ export function JobOrderAttachments({ jo }: { jo: JobOrderDetail }) {
                   <Download />
                 </Button>
                 {editable && (
-                  <Button variant="ghost" size="icon" className="size-8" aria-label={`Remove ${f.originalName}`} disabled={remove.isPending} onClick={() => remove.mutate(f.id)}>
+                  <Button variant="ghost" size="icon" className="size-8" aria-label={`Remove ${f.originalName}`}
+                    onClick={() => {
+                      remove.reset();
+                      setRemoving(f);
+                    }}
+                  >
                     <Trash2 />
                   </Button>
                 )}
@@ -296,6 +318,26 @@ export function JobOrderAttachments({ jo }: { jo: JobOrderDetail }) {
           </ul>
         )}
       </Loaded>
+      {/* Removal hides the file from the job order (soft delete, 0006) and there is no restore screen, so it is confirmed. */}
+      <AlertDialog open={!!removing} onOpenChange={(open) => !open && !remove.isPending && setRemoving(null)}>
+        <AlertDialogContent {...returnFocus}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {removing?.originalName}?</AlertDialogTitle>
+            <AlertDialogDescription>The file is removed from {jo.joNumber}. Upload it again if it is still needed.</AlertDialogDescription>
+          </AlertDialogHeader>
+          {remove.isError && (
+            <Alert variant="destructive">
+              <AlertDescription>{errorText(remove.error, "Could not remove the file.")}</AlertDescription>
+            </Alert>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={remove.isPending}>Cancel</AlertDialogCancel>
+            <Button variant="destructive" disabled={remove.isPending} onClick={() => removing && remove.mutate(removing.id)}>
+              {remove.isPending ? "Removing…" : "Remove"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

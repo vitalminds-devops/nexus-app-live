@@ -79,6 +79,7 @@ test("upload, download and remove an attachment", async () => {
   expect((await download).suggestedFilename()).toBe("site-photo.png");
 
   await sheet.getByRole("button", { name: "Remove site-photo.png" }).click();
+  await page.getByRole("alertdialog", { name: "Remove site-photo.png?" }).getByRole("button", { name: "Remove", exact: true }).click();
   await expect(sheet.getByText("No attachments.", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
 });

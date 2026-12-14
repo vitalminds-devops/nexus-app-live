@@ -2,11 +2,11 @@
 
 import { JOB_ORDER_STATUS_LABEL } from "@nexus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/customer-form";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError } from "@/lib/api";
+import { useReturnFocus } from "@/lib/focus";
 import { fromLocalInput, fullName, nowLocalInput } from "@/lib/format";
 import type { AllowedTransition, Crew, JobOrderSummary, Plan } from "@/lib/types";
 
@@ -33,9 +34,20 @@ const SUPPORTED = new Set<string>([...Object.keys(TEXT_FIELDS), ...Object.keys(D
  * Moves a job order to `transition.to` (0002). The server owns the rules: this dialog shows the fields the move
  * requires and posts them; anything it rejects (date order, crew for today's dispatch, …) comes back as the error.
  */
-export function TransitionDialog({ jo, transition, onClose }: { jo: JobOrderSummary & { planId?: string | null }; transition: AllowedTransition; onClose: () => void }) {
+export function TransitionDialog({ jo, transition, onClose, fallbackFocus }: {
+  jo: JobOrderSummary & { planId?: string | null };
+  transition: AllowedTransition;
+  onClose: () => void;
+  /** Where focus goes when the opener has gone (the move took the row out of its list). */
+  fallbackFocus?: () => HTMLElement | null | undefined;
+}) {
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  // Opened from a menu item, without a Trigger.
+  const returnFocus = useReturnFocus(fallbackFocus);
+  // Set synchronously: repeated submits in one frame would all see isPending false.
+  const saving = useRef(false);
   const [fieldOutcome] = useState(jo.status === "DISPATCHED");
   const [expectedDispatchId] = useState(jo.openDispatchId);
   const [quality, setQuality] = useState("");
@@ -82,19 +94,31 @@ export function TransitionDialog({ jo, transition, onClose }: { jo: JobOrderSumm
 
   const save = useMutation({
     mutationFn: (body: object) => api("POST", `/job-orders/${jo.id}/transitions`, body),
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success(`${jo.joNumber}: ${JOB_ORDER_STATUS_LABEL[transition.to]}`);
-      void qc.invalidateQueries({ queryKey: ["job-orders"] });
-      void qc.invalidateQueries({ queryKey: ["job-order", jo.id] });
-      void qc.invalidateQueries({ queryKey: ["leads"] });
-      void qc.invalidateQueries({ queryKey: ["dispatches"] });
+      // Close once the lists are fresh: a row that left its list then has no button to return focus to, and the fallback finds its neighbour.
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["job-orders"] }),
+        qc.invalidateQueries({ queryKey: ["job-order", jo.id] }),
+        qc.invalidateQueries({ queryKey: ["leads"] }),
+        qc.invalidateQueries({ queryKey: ["dispatches"] }),
+      ]);
       onClose();
     },
     onError: (e) => setError(e instanceof ApiError ? e.message : "Could not move the job order"),
+    onSettled: () => {
+      saving.current = false;
+    },
   });
+  // The submit button was disabled while saving, which drops focus: put it on the refusal, inside the dialog.
+  useEffect(() => {
+    if (error && !save.isPending) errorRef.current?.focus();
+  }, [error, save.isPending]);
+  const dismiss = (open: boolean) => !open && !save.isPending && onClose();
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (saving.current) return;
     if (fieldOutcome && !expectedDispatchId) {
       setError("There is no open dispatch attempt. Reload the job order before recording an outcome.");
       return;
@@ -102,6 +126,7 @@ export function TransitionDialog({ jo, transition, onClose }: { jo: JobOrderSumm
     const form = new FormData(e.currentTarget);
     const text = (name: string) => String(form.get(name) ?? "").trim() || undefined;
     const port = text("napPortNumber");
+    saving.current = true;
     save.mutate({
       to: transition.to,
       expectedDispatchId: fieldOutcome ? expectedDispatchId : undefined,
@@ -119,8 +144,8 @@ export function TransitionDialog({ jo, transition, onClose }: { jo: JobOrderSumm
   }
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
+    <Dialog open onOpenChange={dismiss}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto" {...returnFocus}>
         <DialogHeader>
           <DialogTitle>
             {jo.joNumber} → {JOB_ORDER_STATUS_LABEL[transition.to]}
@@ -136,8 +161,29 @@ export function TransitionDialog({ jo, transition, onClose }: { jo: JobOrderSumm
         ) : (
           <form id="transition-form" onSubmit={submit} className="space-y-4">
             {error && (
-              <Alert variant="destructive">
+              <Alert ref={errorRef} tabIndex={-1} variant="destructive">
                 <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+            {dispatching && crews.isError && (
+              <Alert variant="destructive">
+                <AlertTitle>Could not load the crews</AlertTitle>
+                <AlertDescription>
+                  {crews.error.message}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-2"
+                    onClick={() => {
+                      // Retry leaves with the alert: keep focus in the form.
+                      document.getElementById("leaderId")?.focus();
+                      void crews.refetch();
+                    }}
+                  >
+                    Retry
+                  </Button>
+                </AlertDescription>
               </Alert>
             )}
             {dispatching && (
@@ -265,11 +311,12 @@ export function TransitionDialog({ jo, transition, onClose }: { jo: JobOrderSumm
           </form>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} disabled={save.isPending}>
             Cancel
           </Button>
           {!unsupported.length && (
-            <Button type="submit" form="transition-form" variant={destructive ? "destructive" : "default"} disabled={save.isPending}>
+            // A failed crews read would leave only "No crew yet": don't let that pass for a choice.
+            <Button type="submit" form="transition-form" variant={destructive ? "destructive" : "default"} disabled={save.isPending || (dispatching && crews.isError)}>
               {save.isPending ? "Saving…" : `Move to ${JOB_ORDER_STATUS_LABEL[transition.to]}`}
             </Button>
           )}

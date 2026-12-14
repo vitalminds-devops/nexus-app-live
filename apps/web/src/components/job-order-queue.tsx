@@ -78,6 +78,8 @@ export function JobOrderTable({ filters, empty }: { filters: JobOrderFilters; em
   // Focus target when the control that had focus is gone: the queue's tab panel (Pipeline) or this list region.
   const region = useRef<HTMLDivElement>(null);
   const regionFocus = () => region.current?.closest<HTMLElement>("[role=tabpanel]") ?? region.current;
+  // A move can take the row out of this list; then the first remaining row, else the region.
+  const rowFocus = () => region.current?.querySelector<HTMLElement>("button[data-open-row]") ?? regionFocus();
 
   return (
     <>
@@ -168,12 +170,11 @@ export function JobOrderTable({ filters, empty }: { filters: JobOrderFilters; em
       </>
       )}
       </div>
-      {move && <TransitionDialog jo={move.jo} transition={move.t} onClose={() => setMove(null)} />}
+      {move && <TransitionDialog jo={move.jo} transition={move.t} onClose={() => setMove(null)} fallbackFocus={rowFocus} />}
       <JobOrderSheet
         id={open}
         onClose={() => setOpen(null)}
-        // A move can take the row out of this list; then the first remaining row, else the region.
-        fallbackFocus={() => region.current?.querySelector<HTMLElement>("button[data-open-row]") ?? regionFocus()}
+        fallbackFocus={rowFocus}
       />
     </>
   );
@@ -221,6 +222,15 @@ export function JobOrderActions({ jo, onMove, button }: { jo: JobOrderSummary; o
         <DropdownMenuLabel>Move to</DropdownMenuLabel>
         {transitions.isPending && <DropdownMenuItem disabled>Loading…</DropdownMenuItem>}
         {transitions.data?.length === 0 && <DropdownMenuItem disabled>No moves for your role</DropdownMenuItem>}
+        {transitions.isError && (
+          <>
+            <DropdownMenuItem disabled className="whitespace-normal">
+              {transitions.error.message}
+            </DropdownMenuItem>
+            {/* preventDefault keeps the menu open for the moves that load. */}
+            <DropdownMenuItem onSelect={(e) => { e.preventDefault(); void transitions.refetch(); }}>Retry</DropdownMenuItem>
+          </>
+        )}
         {transitions.data?.map((t) => (
           <DropdownMenuItem key={t.to} onSelect={() => onMove(t)}>
             {JOB_ORDER_STATUS_LABEL[t.to]}

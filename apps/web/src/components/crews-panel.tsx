@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Field } from "@/components/customer-form";
 import { StatusBadge } from "@/components/status-badge";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -17,7 +17,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LoadError } from "@/components/warehouse/list-parts";
 import { api, ApiError } from "@/lib/api";
+import { useAfterMenuCloses, useReturnFocus } from "@/lib/focus";
 import { fullName, qs } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe, useSession } from "@/lib/session";
@@ -31,6 +33,7 @@ export function CrewsPanel() {
   const [editing, setEditing] = useState<Crew | "new" | null>(null);
   const canCreate = can(me, "DISPATCH", "C");
   const canEdit = can(me, "DISPATCH", "U");
+  const menu = useAfterMenuCloses();
   const crews = useQuery({
     queryKey: ["crews", { showInactive }],
     queryFn: () => api<Crew[]>("GET", `/crews${qs({ includeInactive: showInactive || undefined })}`),
@@ -56,6 +59,9 @@ export function CrewsPanel() {
           </Button>
         )}
       </div>
+      {crews.isError ? (
+        <LoadError error={crews.error} onRetry={() => void crews.refetch()} />
+      ) : (
       <Card className="overflow-hidden p-0">
         <Table>
           <TableHeader>
@@ -64,7 +70,7 @@ export function CrewsPanel() {
               <TableHead>Leader</TableHead>
               <TableHead className="hidden md:table-cell">Driver</TableHead>
               <TableHead className="hidden md:table-cell">Members</TableHead>
-              {canEdit && <TableHead className="w-12" />}
+              {canEdit && <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -97,8 +103,8 @@ export function CrewsPanel() {
                           <MoreHorizontal />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => setEditing(c)}>Edit</DropdownMenuItem>
+                      <DropdownMenuContent align="end" onCloseAutoFocus={menu.onCloseAutoFocus}>
+                        <DropdownMenuItem onSelect={menu.select(() => setEditing(c))}>Edit</DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => setActive.mutate(c)}>{c.isActive ? "Deactivate" : "Reactivate"}</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -106,7 +112,7 @@ export function CrewsPanel() {
                 )}
               </TableRow>
             ))}
-            {crews.data?.length === 0 && (
+            {crews.isSuccess && crews.data.length === 0 && (
               <TableRow>
                 <TableCell colSpan={5} className="py-12 text-center text-muted-foreground">
                   No crews yet.
@@ -116,6 +122,7 @@ export function CrewsPanel() {
           </TableBody>
         </Table>
       </Card>
+      )}
       {editing && <CrewDialog crew={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
     </>
   );
@@ -126,6 +133,8 @@ function CrewDialog({ crew, onClose }: { crew?: Crew; onClose: () => void }) {
   const qc = useQueryClient();
   const { tenantId } = useSession();
   const [error, setError] = useState<string | null>(null);
+  // Opened from a row menu or New crew, without a Trigger.
+  const returnFocus = useReturnFocus();
   const [members, setMembers] = useState<Set<string>>(() => new Set(crew?.members.map((m) => m.user.id)));
   const technicians = useQuery({
     queryKey: ["people", tenantId, "TECHNICIAN"],
@@ -159,7 +168,7 @@ function CrewDialog({ crew, onClose }: { crew?: Crew; onClose: () => void }) {
   const people = technicians.data ?? [];
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[90vh] overflow-y-auto" {...returnFocus}>
         <DialogHeader>
           <DialogTitle>{crew ? `Edit ${crew.name}` : "New crew"}</DialogTitle>
           <DialogDescription>A dispatch for today or earlier needs a crew with a leader and at least one member.</DialogDescription>
@@ -170,6 +179,22 @@ function CrewDialog({ crew, onClose }: { crew?: Crew; onClose: () => void }) {
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
+          {technicians.isError && (
+            <Alert variant="destructive">
+              <AlertTitle>Could not load the technicians</AlertTitle>
+              <AlertDescription>
+                {technicians.error.message}
+                <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => {
+                    // Retry leaves with the alert: keep focus in the form.
+                    document.getElementById("name")?.focus();
+                    void technicians.refetch();
+                  }}
+                >
+                  Retry
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Name" htmlFor="name">
               <Input id="name" name="name" required maxLength={100} defaultValue={crew?.name} />
@@ -178,7 +203,8 @@ function CrewDialog({ crew, onClose }: { crew?: Crew; onClose: () => void }) {
               <Input id="area" name="area" maxLength={100} defaultValue={crew?.area ?? ""} />
             </Field>
             <Field label="Leader" htmlFor="leaderId">
-              <NativeSelect id="leaderId" name="leaderId" defaultValue={crew?.leaderId ?? ""} className="w-full!">
+              {/* key: remount once the options exist, so the saved leader and driver are selected (defaultValue applies on mount only). */}
+              <NativeSelect key={String(technicians.isSuccess)} id="leaderId" name="leaderId" defaultValue={crew?.leaderId ?? ""} className="w-full!">
                 <NativeSelectOption value="">No leader</NativeSelectOption>
                 {people.map((p) => (
                   <NativeSelectOption key={p.id} value={p.id}>
@@ -188,7 +214,7 @@ function CrewDialog({ crew, onClose }: { crew?: Crew; onClose: () => void }) {
               </NativeSelect>
             </Field>
             <Field label="Driver (optional)" htmlFor="driverId">
-              <NativeSelect id="driverId" name="driverId" defaultValue={crew?.driverId ?? ""} className="w-full!">
+              <NativeSelect key={String(technicians.isSuccess)} id="driverId" name="driverId" defaultValue={crew?.driverId ?? ""} className="w-full!">
                 <NativeSelectOption value="">No driver</NativeSelectOption>
                 {people.map((p) => (
                   <NativeSelectOption key={p.id} value={p.id}>
@@ -226,7 +252,8 @@ function CrewDialog({ crew, onClose }: { crew?: Crew; onClose: () => void }) {
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form="crew-form" disabled={save.isPending}>
+          {/* Until the technicians load, Leader and Driver have no options and would save as cleared. */}
+          <Button type="submit" form="crew-form" disabled={!technicians.isSuccess || save.isPending}>
             {save.isPending ? "Saving…" : crew ? "Save" : "Create crew"}
           </Button>
         </DialogFooter>
