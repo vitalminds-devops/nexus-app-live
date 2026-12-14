@@ -139,6 +139,8 @@ test("W5 a failed reference read on New delivery is announced with Retry", async
   await alert.getByRole("button", { name: "Retry" }).click();
   await expect(admin.getByLabel("Add material").locator("option", { hasText: "FC-SC-APC" })).toBeAttached();
   await expect(alert).toBeHidden();
+  // Focus moves to the current Warehouse tab before Retry leaves the page (DESIGN-SYSTEM § 6 Read failure).
+  await expect(admin.getByRole("navigation", { name: "Warehouse" }).getByRole("link", { name: "Deliveries" })).toBeFocused();
 });
 
 test("W5 Adjust stock shows a failed location read inside the dialog and stays disabled", async () => {
@@ -152,6 +154,13 @@ test("W5 Adjust stock shows a failed location read inside the dialog and stays d
   await admin.unrouteAll({ behavior: "ignoreErrors" });
   await alert.getByRole("button", { name: "Retry" }).click();
   await expect(dialog.getByLabel("Location", { exact: true }).locator("option", { hasText: "Main warehouse" })).toBeAttached();
+  await expect(dialog.getByLabel("Material", { exact: true })).toBeFocused();
+  // Once the lists load the form can be completed again.
+  await dialog.getByLabel("Material", { exact: true }).selectOption({ label: connector });
+  await dialog.getByLabel("Location", { exact: true }).selectOption({ label: "Main warehouse" });
+  await dialog.getByRole("spinbutton", { name: /^Change/ }).fill("1");
+  await dialog.getByLabel("Reason", { exact: true }).fill("Count correction");
+  await expect(dialog.getByRole("button", { name: "Adjust stock" })).toBeEnabled();
   await dialog.getByRole("button", { name: "Cancel" }).click();
 });
 
@@ -164,6 +173,7 @@ test("W6 the Stock panel retries failed balances", async () => {
   await admin.unrouteAll({ behavior: "ignoreErrors" });
   await panel.getByRole("button", { name: "Retry" }).click();
   await expect(panel.locator("dt", { hasText: "Main warehouse" })).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "ONU-HG8145" })).toBeFocused();
 });
 
 test("W6 a failed technician list is announced with Retry", async () => {
@@ -174,6 +184,7 @@ test("W6 a failed technician list is announced with Retry", async () => {
   await admin.unrouteAll({ behavior: "ignoreErrors" });
   await alert.getByRole("button", { name: "Retry" }).click();
   await expect(admin.getByLabel("Technician").locator("option")).not.toHaveCount(1);
+  await expect(admin.getByLabel("Technician")).toBeFocused();
 });
 
 const PANELS = [
@@ -217,6 +228,25 @@ test("W7 Deliveries: closing the sheet returns focus to its row", async () => {
   await expect(row).toBeFocused();
 });
 
+test("W7 Deliveries: a sheet opened from a link returns focus to its row", async () => {
+  const [latest] = await call<{ id: string }[]>("GET", "/deliveries?limit=1", token);
+  await admin.goto(`/warehouse/deliveries?open=${latest.id}`);
+  await expect(admin.getByRole("dialog")).toBeVisible();
+  await admin.keyboard.press("Escape");
+  await expect(admin.getByRole("dialog")).toBeHidden();
+  await expect(admin.locator("tbody tr").first().getByRole("button").first()).toBeFocused();
+});
+
+test("W7 Stock: closing a material that the search has hidden focuses the search", async () => {
+  await admin.goto("/warehouse");
+  await admin.getByRole("button", { name: "ONU-HG8145" }).click();
+  const search = admin.getByLabel("Search materials");
+  await search.fill("FC-");
+  await expect(admin.getByRole("button", { name: "ONU-HG8145" })).toHaveCount(0);
+  await admin.getByRole("complementary").getByRole("button", { name: "Close" }).click();
+  await expect(search).toBeFocused();
+});
+
 test("W8 removing a delivery document is confirmed, sent once and read back", async () => {
   await admin.goto("/warehouse/deliveries");
   await admin.locator("tbody tr").first().getByRole("button").first().click();
@@ -234,8 +264,16 @@ test("W8 removing a delivery document is confirmed, sent once and read back", as
 
   const deletes = counter(admin, "DELETE", /\/files\//);
   await remove.click();
+  // A slow read-back must not leave focus on the removed file's button.
+  await admin.route((u) => u.origin === API && /^\/deliveries\/[^/]+$/.test(u.pathname), async (r) => {
+    if (r.request().method() === "GET") await new Promise((done) => setTimeout(done, 800));
+    await r.fallback();
+  });
   await confirm.getByRole("button", { name: "Remove" }).evaluate((b: HTMLButtonElement) => { b.click(); b.click(); b.click(); });
+  await expect(confirm).toBeHidden();
   await expect(sheet.getByText("receipt.pdf")).toBeHidden();
+  await expect(sheet.getByRole("heading", { name: "Documents" })).toBeFocused();
+  await admin.unrouteAll({ behavior: "ignoreErrors" });
   expect(deletes).toHaveLength(1);
   const id = new URL(admin.url()).searchParams.get("open");
   expect((await call<{ files: unknown[] }>("GET", `/deliveries/${id}`, token)).files).toHaveLength(0);

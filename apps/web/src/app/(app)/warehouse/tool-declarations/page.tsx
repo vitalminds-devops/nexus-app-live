@@ -50,7 +50,7 @@ function DeclarationList() {
   const cursor = useCursor();
   const [selected, setSelected] = useState<ToolDeclaration | null>(null);
   const large = useIsLarge();
-  const opener = useRowOpener();
+  const opener = useRowOpener(() => document.getElementById("declaration-technician"));
   const close = () => {
     setSelected(null);
     if (large) opener.restore();
@@ -75,7 +75,7 @@ function DeclarationList() {
       <div className="min-w-0 flex-1">
         <PageHeader title="Tool declarations" description="The tools each technician says they hold, with photo or PDF evidence." />
         <div className="mb-4 flex flex-wrap items-center gap-3">
-          <NativeSelect aria-label="Technician" value={technicianId} onChange={(e) => setTechnician(e.target.value)} className="max-w-64">
+          <NativeSelect id="declaration-technician" aria-label="Technician" value={technicianId} onChange={(e) => setTechnician(e.target.value)} className="max-w-64">
             <NativeSelectOption value="">All technicians</NativeSelectOption>
             {technicians.data?.map((t) => (
               <NativeSelectOption key={t.id} value={t.id}>
@@ -83,7 +83,7 @@ function DeclarationList() {
               </NativeSelectOption>
             ))}
           </NativeSelect>
-          {technicians.isError && <InlineError error={technicians.error} onRetry={() => void technicians.refetch()} />}
+          {technicians.isError && <InlineError error={technicians.error} onRetry={() => void technicians.refetch()} focusAfter={() => document.getElementById("declaration-technician")} />}
         </div>
         {list.isError ? (
           <LoadError error={list.error} onRetry={() => void list.refetch()} />
@@ -156,8 +156,7 @@ function DeclarationList() {
             showCloseButton={false}
             className="overflow-y-auto p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md"
             onCloseAutoFocus={(e) => {
-              e.preventDefault();
-              opener.restore();
+              if (opener.restore()) e.preventDefault();
             }}
           >
             <SheetTitle className="sr-only">Tool declaration</SheetTitle>

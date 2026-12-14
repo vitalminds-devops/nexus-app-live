@@ -140,7 +140,8 @@ function RecordForm({ source, onDone }: { source: Source; onDone: () => void }) 
     ? receiving.isSuccess && !receiving.isFetching && locations.some((location) => location.id === locationId)
     : !!locationId;
   const serialReady = !!serial && (!businessCenter || !recoveryLookup.isFetching);
-  const valid = !!customer && serialReady && locationReady && !!fromLocalInput(pulledOutAt);
+  // Warehouse locations come from the reference lists; never save while they failed.
+  const valid = !!customer && serialReady && locationReady && !!fromLocalInput(pulledOutAt) && (businessCenter || !refs.error);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!valid || saving.current) return;
@@ -154,7 +155,7 @@ function RecordForm({ source, onDone }: { source: Source; onDone: () => void }) 
         <DialogTitle>Record recovery</DialogTitle>
         <DialogDescription>Choose the customer, their installed serial, and the location receiving the unit.</DialogDescription>
       </DialogHeader>
-      {!businessCenter && <RefsError refs={refs} />}
+      {!businessCenter && <RefsError refs={refs} focusAfter={() => document.getElementById("rec-customer")} />}
       <Field label="Customer" htmlFor="rec-customer">
         <CustomerPicker
           id="rec-customer"

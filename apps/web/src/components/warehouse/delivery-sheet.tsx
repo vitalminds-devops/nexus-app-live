@@ -23,7 +23,7 @@ const SECTION = "mb-3 text-[13px] font-semibold tracking-[0.04em] text-muted-for
 const ACCEPT = ".jpg,.jpeg,.png,.pdf,.xlsx,.xls,.docx,.csv";
 
 /** One delivery: its header, the lines it posted, and its documents. Deliveries are never edited. */
-export function DeliverySheet({ id, onClose, returnFocus }: { id: string | null; onClose: () => void; returnFocus?: () => void }) {
+export function DeliverySheet({ id, onClose, returnFocus }: { id: string | null; onClose: () => void; returnFocus?: () => boolean }) {
   const me = useMe();
   const refs = useRefs();
   const qc = useQueryClient();
@@ -53,9 +53,10 @@ export function DeliverySheet({ id, onClose, returnFocus }: { id: string | null;
   });
   const remove = useMutation({
     mutationFn: (fileId: string) => api("DELETE", `${path}/files/${fileId}`),
-    onSuccess: () => {
+    // Close only once the list no longer has the file, so focus never lands on its stale Remove button.
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: [path] });
       setConfirmId(null);
-      refresh();
     },
     onSettled: () => {
       removing.current = false;
@@ -80,9 +81,7 @@ export function DeliverySheet({ id, onClose, returnFocus }: { id: string | null;
       <SheetContent
         className="gap-0 overflow-y-auto p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
         onCloseAutoFocus={(e) => {
-          if (!returnFocus) return;
-          e.preventDefault();
-          returnFocus();
+          if (returnFocus?.()) e.preventDefault();
         }}
       >
         <SheetHeader className="gap-1 border-b p-5 pr-12">

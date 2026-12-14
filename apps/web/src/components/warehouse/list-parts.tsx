@@ -57,16 +57,27 @@ export function LoadError({ error, onRetry }: { error: unknown; onRetry: () => v
   );
 }
 
-/** A failed reference read: the pickers would be empty and names "—", so say so and offer Retry. */
-export function RefsError({ refs, className }: { refs: ReturnType<typeof useRefs>; className?: string }) {
+/**
+ * A failed reference read: the pickers would be empty and names "—", so say so and offer Retry.
+ * `focusAfter`: a stable control that takes focus before Retry disappears (DESIGN-SYSTEM § 6 Read failure).
+ */
+export function RefsError({ refs, focusAfter, className }: { refs: ReturnType<typeof useRefs>; focusAfter: () => HTMLElement | null | undefined; className?: string }) {
   if (!refs.error) return null;
   return (
     <Alert variant="destructive" className={className}>
       <CircleAlert />
-      <AlertTitle>Could not load materials and locations</AlertTitle>
+      <AlertTitle>Could not load warehouse lists</AlertTitle>
       <AlertDescription>
         <p>{refs.error.message}</p>
-        <Button type="button" variant="outline" size="sm" onClick={refs.refetch}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            focusAfter()?.focus();
+            refs.refetch();
+          }}
+        >
           Retry
         </Button>
       </AlertDescription>
@@ -74,12 +85,20 @@ export function RefsError({ refs, className }: { refs: ReturnType<typeof useRefs
   );
 }
 
-/** A failed read inside a form or panel, with Retry next to its message. */
-export function InlineError({ error, message, onRetry }: { error: unknown; message?: string; onRetry: () => void }) {
+/** A failed read inside a form or panel, with Retry next to its message. `focusAfter` as on RefsError. */
+export function InlineError({ error, message, onRetry, focusAfter }: { error: unknown; message?: string; onRetry: () => void; focusAfter?: () => HTMLElement | null | undefined }) {
   return (
     <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
       {message ?? (error instanceof Error ? error.message : "Could not load this.")}
-      <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          focusAfter?.()?.focus();
+          onRetry();
+        }}
+      >
         Retry
       </Button>
     </p>

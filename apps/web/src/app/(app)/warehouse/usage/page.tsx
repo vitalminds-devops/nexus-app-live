@@ -54,7 +54,7 @@ function UsageList() {
   const [selected, setSelected] = useState<Usage | null>(null);
   const [openJo, setOpenJo] = useState<string | null>(null);
   const large = useIsLarge();
-  const opener = useRowOpener();
+  const opener = useRowOpener(() => document.getElementById("usage-search"));
   const close = () => {
     setSelected(null);
     if (large) opener.restore();
@@ -92,6 +92,7 @@ function UsageList() {
           <div className="relative min-w-60 flex-1 sm:max-w-md">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <Input
+              id="usage-search"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -216,8 +217,7 @@ function UsageList() {
             showCloseButton={false}
             className="overflow-y-auto p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md"
             onCloseAutoFocus={(e) => {
-              e.preventDefault();
-              opener.restore();
+              if (opener.restore()) e.preventDefault();
             }}
           >
             <SheetTitle className="sr-only">Usage</SheetTitle>

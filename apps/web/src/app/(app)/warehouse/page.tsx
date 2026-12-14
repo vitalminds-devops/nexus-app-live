@@ -43,7 +43,7 @@ export default function StockPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [adjusting, setAdjusting] = useState(false);
   const large = useIsLarge();
-  const opener = useRowOpener();
+  const opener = useRowOpener(() => document.getElementById("stock-search"));
   const heading = useRef<HTMLHeadingElement>(null);
   // The aside keeps its place on large screens: move focus into it when a material is picked.
   useEffect(() => {
@@ -162,7 +162,7 @@ export default function StockPage() {
             <div className="mb-4 flex flex-wrap gap-3">
               <div className="relative min-w-60 flex-1 sm:max-w-md">
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by code or description" className="h-10 bg-background pl-9" aria-label="Search materials" />
+                <Input id="stock-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by code or description" className="h-10 bg-background pl-9" aria-label="Search materials" />
               </div>
               <NativeSelect aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)}>
                 <NativeSelectOption value="">All kinds</NativeSelectOption>
@@ -258,8 +258,7 @@ export default function StockPage() {
             showCloseButton={false}
             className="overflow-y-auto p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md"
             onCloseAutoFocus={(e) => {
-              e.preventDefault();
-              opener.restore();
+              if (opener.restore()) e.preventDefault();
             }}
           >
             <SheetTitle className="sr-only">Material stock</SheetTitle>
@@ -281,6 +280,7 @@ function StockPanel({ selected, onClose, unitOf, headingRef }: { selected: Summa
   // Below 1024 px "nothing selected" shows no panel, so skip the recent feed there.
   const movements = useWarehouseQuery<Movement[]>("/stock/movements", { materialId: id, limit: 10 }, !!id || large);
   const tz = me.tenant?.timezone;
+  const viewAll = useRef<HTMLAnchorElement>(null);
 
   if (!selected && !large) return null;
   const unit = id ? unitOf(id) : "";
@@ -324,7 +324,7 @@ function StockPanel({ selected, onClose, unitOf, headingRef }: { selected: Summa
           )}
           <Section title="Balances by location">
             {balances.isError ? (
-              <InlineError error={balances.error} message="Could not load balances." onRetry={() => void balances.refetch()} />
+              <InlineError error={balances.error} message="Could not load balances." onRetry={() => void balances.refetch()} focusAfter={() => headingRef.current} />
             ) : balances.isPending ? (
               <Skeleton className="h-16 w-full" />
             ) : balances.data?.length ? (
@@ -350,13 +350,13 @@ function StockPanel({ selected, onClose, unitOf, headingRef }: { selected: Summa
       <Section
         title={selected ? "Latest movements" : "Recent movements"}
         action={
-          <Link href={selected ? `/warehouse/movements?materialId=${selected.materialId}` : "/warehouse/movements"} className="inline-flex items-center gap-1 text-sm font-medium underline-offset-4 hover:underline">
+          <Link ref={viewAll} href={selected ? `/warehouse/movements?materialId=${selected.materialId}` : "/warehouse/movements"} className="inline-flex items-center gap-1 text-sm font-medium underline-offset-4 hover:underline">
             View all <ArrowRight className="size-4" aria-hidden />
           </Link>
         }
       >
         {movements.isError ? (
-          <InlineError error={movements.error} message="Could not load movements." onRetry={() => void movements.refetch()} />
+          <InlineError error={movements.error} message="Could not load movements." onRetry={() => void movements.refetch()} focusAfter={() => headingRef.current ?? viewAll.current} />
         ) : movements.isPending ? (
           <Skeleton className="h-24 w-full" />
         ) : movements.data?.length ? (

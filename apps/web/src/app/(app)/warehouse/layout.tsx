@@ -16,7 +16,8 @@ export default function WarehouseLayout({ children }: { children: ReactNode }) {
   const me = useMe();
   const { tenantId } = useSession();
   const pathname = usePathname();
-  const refs = useRefs();
+  // Only for roles that get past the access check below.
+  const refs = useRefs(can(me, "WAREHOUSE", "R"));
   // A tab the role can't read is hidden, and its URL gets the same answer as the whole module.
   const allTabs = [
     { href: "/warehouse/setup", label: "Setup", allowed: true },
@@ -59,7 +60,7 @@ export default function WarehouseLayout({ children }: { children: ReactNode }) {
         </Card>
       ) : (
         <>
-          <RefsError refs={refs} className="mb-6" />
+          <RefsError refs={refs} focusAfter={() => document.querySelector<HTMLElement>('nav[aria-label="Warehouse"] [aria-current="page"]')} className="mb-6" />
           {children}
         </>
       )}

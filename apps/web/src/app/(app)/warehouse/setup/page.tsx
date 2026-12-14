@@ -293,7 +293,7 @@ function SetupForm({ spec, row, onDone }: { spec: Spec; row: Row | null; onDone:
       <DialogHeader>
         <DialogTitle>{row ? `Edit ${spec.noun}` : `New ${spec.noun}`}</DialogTitle>
       </DialogHeader>
-      {refsFailed && <RefsError refs={refs} />}
+      {refsFailed && <RefsError refs={refs} focusAfter={() => document.getElementById(`setup-${spec.fields[0].key}`)} />}
       {spec.fields.map((f) => {
         const id = `setup-${f.key}`;
         let input: ReactNode;
