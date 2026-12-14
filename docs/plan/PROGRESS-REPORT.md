@@ -48,7 +48,7 @@ An independent reviewer's findings were fixed, and its follow-up run passed. Scr
 
 ## UI/UX modernization, Phase 04B
 
-**14 December 2026 · Customers and sales/pipeline, submitted for owner review.** Pipeline is now usable by keyboard and recovers from failed reads:
+**14 December 2026 · Customers and sales/pipeline, merged.** The owner merged [PR #30](https://github.com/vitalminds-devops/nexus-app-live/pull/30) as `a1e537b` after the standard check and all seven Compose rehearsals passed on the final head ([PR checks](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49173540030)). The post-merge check on `main` also passed ([main check](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49179998382)). Pipeline is now usable by keyboard and recovers from failed reads:
 - **Opening job orders.** Queue rows open their job order by keyboard.
 - **Focus.** The job order sheet and the lead dialogs return focus to whatever opened them.
 - **Failed reads.** Leads, queues, a customer's job orders and KYC documents show the error with Retry instead of an empty list.
@@ -64,7 +64,7 @@ Local verification on the disposable database:
 - 12 new browser regressions. 11 failed on baseline source; the menu-focus case is timing-dependent there and was observed interactively. A mutation run confirmed the duplicate-submit guard.
 - The full browser suite, 237 PostgreSQL API tests and 69 unit tests (see the report for the final revision).
 
-An independent reviewer found three regressions in shared components. All were fixed, and its follow-up run passed. The hosted checks and the owner's decision are pending on [PR #30](https://github.com/vitalminds-devops/nexus-app-live/pull/30). Slice 4C awaits owner direction. [Verification report](nexus-uiux-package/phase-4b/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4b/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4b/ACCEPTANCE-CHECKLIST.md)
+An independent reviewer found three regressions in shared components. All were fixed, and its follow-up run passed. Slice 4C awaits owner direction. [Verification report](nexus-uiux-package/phase-4b/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4b/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4b/ACCEPTANCE-CHECKLIST.md)
 
 ## Progress by phase
 
