@@ -14,7 +14,9 @@ Targeted verification and independent review are complete. Date 14 December 2026
 - **Code commits.**
   - `7d1a5f0`: implementation and the new spec.
   - `88c8e87`: independent-review fixes.
-  - `fce6897`: the menu error label. This is the tested code head; later commits change only documentation.
+  - `fce6897`: the menu error label.
+  - `a3f5319`: documentation, then the first hosted run.
+  - `ab6753a`: fixes the three review minors that were first deferred (§7). This is the tested code head; later commits change only documentation.
 - **Scope.** Slice 4C of the [Phase 4 module slices](../prompts/04-module-slices.md), with the [Phase 4 prompt](../prompts/04-module-refinement.md).
   - The [approved audit](../phase-0/AUDIT-AND-REMEDIATION.md#approved-remediation-sequence) assigns UX-06 and UX-09–11, and gap G11 applies.
   - The [4B handover](../phase-4b/VERIFICATION-REPORT.md#9-remaining-gaps) adds the New job order KYC count.
@@ -79,7 +81,7 @@ Targeted verification and independent review are complete. Date 14 December 2026
 **Changed files.**
 - `app/(app)/dispatch/page.tsx`
 - `components/crews-panel.tsx`, `dispatch-board.tsx`, `job-order-queue.tsx`, `transition-dialog.tsx`, `job-order-records.tsx`, `new-job-order.tsx`
-- New `e2e/job-orders-dispatch.spec.ts` (15 tests). `e2e/job-order-records.spec.ts` confirms the removal.
+- New `e2e/job-orders-dispatch.spec.ts` (19 tests). `e2e/job-order-records.spec.ts` confirms the removal.
 - `DESIGN-SYSTEM.md` §6 and §11, `WEB-UI.md` UI-3.
 
 There are no dependency, lockfile, `components/ui` or provenance changes.
@@ -109,6 +111,9 @@ All Playwright runs use `CI=1` (fresh API build and `next build`, no server reus
 | `pnpm lint && pnpm typecheck && pnpm test` | `7d1a5f0`, `88c8e87`, `fce6897` | Exit 0 on each. 8 Shared and 61 API unit tests. API lint warnings are in unchanged files. |
 | `pnpm test:e2e` on `nexus_test_phase04c_api` | `7d1a5f0` | 237 passed across 12 files in 260 s. Later commits change only web files. |
 | `NEXT_PUBLIC_API_URL=http://localhost:3000 pnpm build` (as CI) | `88c8e87` | Exit 0 |
+| Four follow-up tests (RED) | `a3f5319` | 3 failed: crew edit reset, reorder refusal focus, attachment refusal focus. The 409 retry test passed (the path already worked; it was untested). The crew test was re-checked RED after its waits were tightened. (`red-minors-a3f5319.log`, `m2-red-recheck.log`) |
+| `job-orders-dispatch` (19), `dispatch`, `job-order-records`, `pipeline`, `new-job-order`, `job-order-materials`, `technician` | `ab6753a` | 52 passed in 4.4 min (`green-minors2.log`). Lint, typecheck and unit tests exit 0. |
+| Hosted `check` (full suite) and seven Compose rehearsals | `a3f5319` | All eight jobs passed. Full browser suite 187 of 187 ([run 49194677671](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49194677671)). |
 | `pnpm test:browser --retries=0` | `7d1a5f0` | **Incomplete.** 110 of 110 passed. Claude Code then stopped the run because the host ran low on memory (about 1.4 of 8 GB free). The next 17 tests failed with a crashed worker (`exit code 3221225794`) before running any steps, and the rest did not run. It was not restarted automatically. The hosted `check` job runs the full suite. |
 
 ## 6. Interactive browser and visual evidence
@@ -170,13 +175,15 @@ Its first pass on `7d1a5f0` was static review plus web lint and typecheck. Verdi
 | M3: menu Retry drops focus. | Minor | Not reproduced. The test passed on `7d1a5f0` because Radix keeps focus in the menu. Kept as a guard. |
 | M5: the §11 wording was broader than the dialogs. | Minor | Wording narrowed. |
 | M7: the progress report was missing. | Minor | Updated in this PR. |
-| M2: the crew select key resets edits if a background refetch fails after a success. | Minor | Deferred |
-| M4: after a refused reorder, focus is not re-placed once the day reloads. | Minor | Deferred |
-| M6: the attachment confirmation does not focus its error, the same as the 4B KYC pattern. | Minor | Deferred |
+| M2: the crew select key resets edits if a background refetch fails after a success. | Minor | First deferred, then fixed in `ab6753a`. The selects depend on having the list. RED, then GREEN. |
+| M4: after a refused reorder, focus is not re-placed once the day reloads. | Minor | First deferred, then fixed in `ab6753a`. Focus is placed after the board settles. RED, then GREEN. |
+| M6: the attachment confirmation does not focus its error, and allows a same-frame double click. | Minor | First deferred, then fixed in `ab6753a`. A `saving` ref and a focused refusal. RED, then GREEN. |
 
 **Follow-up review (`88c8e87`).** The same reviewer, resumed, ran web lint and typecheck. It confirmed I1, I2, M1 and M5, and accepted M3 as not reproduced. Verdict: "ready to merge", with no Critical or Important findings.
 
 The later `fce6897` (menu label contrast) was found in the final visual pass. It is covered by the D3 test (30 of 30 on `fce6897`).
+
+**Deferred minors.** After the PR was submitted, the owner asked why issues remained. M2, M4 and M6, and the untested 409 retry, were then fixed or tested in `ab6753a` (§5). The 4B KYC removal has the same focus pattern as M6. It is outside this slice and is recorded for a later pass.
 
 ## 8. Governance and delivery
 
@@ -189,8 +196,6 @@ The later `fce6897` (menu label contrast) was found in the final visual pass. It
 | Item | Category | Next action |
 | --- | --- | --- |
 | Full local browser suite stopped by host memory pressure after 110 passing tests | Unverified locally | Hosted `check` job (full suite), or a local rerun on the owner's instruction |
-| M2, M4, M6 | Minor, deferred | Later forms pass |
-| A second submit after a 409 is untested (the code keeps the captured id) | Test gap | Optional |
 | Open Radix menu axe set (`aria-hidden-focus`, `page-has-heading-one`, `region`) | Pre-existing | Phase 5 |
 | Classic Windows scrollbars may show arrows on the Dispatch and Pipeline tab strip (seen in headed MCP only) | Candidate, P3 | Phase 5 responsive pass |
 | Board day in the URL | Not in scope (new behavior) | Owner decision if wanted |

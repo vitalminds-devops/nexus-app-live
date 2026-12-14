@@ -25,6 +25,10 @@ Before and after use the same synthetic fixture. See the [verification report](V
 | J13 | `?status` URL reload, keyset Next, Viewer read-only tabs, materials | Dispatch, Viewer | **MCP** (G11). `job-order-records` and `job-order-materials` |
 | J14 | Shared consumers: Pipeline, Today and phone, Business Center, usage, SAR, recoveries, roles and denied Dispatch, shell | Per their specs | 71 plus 41 targeted runs passed |
 | J15 | Visual matrix: board, crews, list, sheet | 1440 and 390 in Light and Dark, 320 Light | **Script**. Overflow 0 everywhere. |
+| J17 | Crew dialog keeps Leader edits when a background reload of the technicians fails | Dispatch 1440 | **Spec** (clock-driven stale reload), RED on `a3f5319` |
+| J18 | Refused reorder: focus on the remaining row's controls after the reload | Dispatch 1440 | **Spec**, RED on `a3f5319` |
+| J19 | Attachment removal refusal: focus in the confirmation, one DELETE, file kept | Dispatch 1440 | **Spec**, RED on `a3f5319` |
+| J20 | Stale outcome form refused again on retry, same captured attempt id, status unchanged | Dispatch 1440 | **Spec** |
 | J16 | Interaction timings | Dispatch, same host | **Script**, single samples, two after samples (report §6) |
 
 **Not covered.**

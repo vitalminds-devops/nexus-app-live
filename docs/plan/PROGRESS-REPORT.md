@@ -82,7 +82,7 @@ Local verification on the disposable database:
 - Targeted runs of the related and shared-consumer specs, 237 PostgreSQL API tests and 69 unit tests.
 - The full local browser suite stopped after 110 passing tests because the host ran low on memory; the hosted check runs it in full.
 
-An independent reviewer's two Important findings were fixed, and its follow-up found none remaining. Hosted checks and the owner's decision are pending on the pull request. Slice 4D awaits owner direction. [Verification report](nexus-uiux-package/phase-4c/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4c/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4c/ACCEPTANCE-CHECKLIST.md)
+An independent reviewer's findings were all fixed, including three minors first deferred. Its follow-up found nothing remaining. The hosted checks on the first submitted head passed, including the full browser suite of 187 tests. The final head and the owner's decision are pending on [PR #32](https://github.com/vitalminds-devops/nexus-app-live/pull/32). Slice 4D awaits owner direction. [Verification report](nexus-uiux-package/phase-4c/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4c/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4c/ACCEPTANCE-CHECKLIST.md)
 
 ## Progress by phase
 

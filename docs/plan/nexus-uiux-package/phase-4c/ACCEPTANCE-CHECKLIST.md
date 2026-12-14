@@ -4,7 +4,7 @@
 | --- | --- |
 | Phase / slice | 04C, job orders and dispatch |
 | Findings | UX-06 (re-verified), UX-07, UX-09–11, gap G11, and the 4B KYC handover. Baseline defects D1–D11 ([plan](../../../superpowers/plans/2026-12-14-uiux-phase-04c-job-orders-dispatch.md)) |
-| Baseline / tested code / PR | `a1e537b` / `fce6897` / pull request pending |
+| Baseline / tested code / PR | `a1e537b` / `ab6753a` / [PR #32](https://github.com/vitalminds-devops/nexus-app-live/pull/32) |
 | Reviewer / date | Fresh general-purpose reviewer (Opus), first pass and follow-up, 14 December 2026 |
 | Report | [Verification report](VERIFICATION-REPORT.md) · [Coverage](COVERAGE.md) |
 
@@ -48,7 +48,7 @@
 
 ## Review and delivery
 
-- [x] Independent review findings were resolved or recorded. The follow-up review found no Critical or Important issues.
+- [x] Independent review findings were resolved. The follow-up review found no Critical or Important issues. The three deferred minors (M2, M4, M6) were fixed with RED-then-GREEN tests in `ab6753a`.
 - [x] Docs and progress report updated in this PR.
 - [x] Focused commits. No merge, no push to `main`, and no 4D work.
 - [ ] Owner-authorized merge, then the post-merge closeout PR. Pending.
