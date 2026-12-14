@@ -1,6 +1,38 @@
+import type { VerifiUser } from './current-user.port.js';
+
 export const JOB_ORDERS_PORT = Symbol('JOB_ORDERS_PORT');
-/** Nexus job orders and dispatches. Grows with the milestones that need it (M4 dispatch list, M8 status). */
+
+export const DISPATCH_PAGE_SIZE = 15;
+
+/** One dispatch of the list (section 6.2), with the linked VeriFi job and Nexus SAR, if any. */
+export interface DispatchRow {
+  dispatchId: string;
+  /** Business day, YYYY-MM-DD. */
+  dispatchDate: string;
+  sequence: number | null;
+  /** The dispatch's outcome, or DISPATCHED while it is still open. */
+  dispatchStatus: string;
+  jobOrder: { id: string; joNumber: string; type: string; status: string; customerName: string; address: string };
+  leader: string | null;
+  members: string[];
+  verifiJob: { id: string; status: string } | null;
+  sar: { id: string; number: string } | null;
+}
+
+export interface DispatchPage {
+  date: string;
+  page: number;
+  pageSize: number;
+  total: number;
+  rows: DispatchRow[];
+}
+
+/** Nexus job orders and dispatches, always within the caller's tenant. Grows with M8 (dispatch status). */
 export interface JobOrdersPort {
+  /** Null when the job order doesn't exist in the caller's tenant (or is deleted). */
+  find(user: VerifiUser, jobOrderId: string): Promise<{ id: string; tenantId: string; type: string } | null>;
+  /** `technicianId` null lists every team's dispatches (admins). `date` defaults to today in the tenant's timezone. */
+  listDispatches(user: VerifiUser, technicianId: string | null, date: string | undefined, page: number): Promise<DispatchPage>;
   /** Leader of one of the job order's dispatches, or a member. A driver alone doesn't count. */
   isAssigned(jobOrderId: string, technicianId: string): Promise<boolean>;
 }

@@ -1,3 +1,4 @@
+import type { JobOrderStatus, JobOrderType } from '@nexus/shared';
 import { z } from 'zod';
 export const roles = ['ADMIN', 'TECHNICIAN'] as const;
 export type Role = (typeof roles)[number];
@@ -189,29 +190,30 @@ export function joinAddress(parts: (string | null | undefined)[]) {
   }
   return kept.join(', ');
 }
-// Inventory dispatch statuses. A technician sets a 'Dispatched' job order to one of
-// dispatchStatusOptions in VeriFi (FOC Installed or Resolved only once the photo evidence is
-// captured), and its SAR can be filled once the job order has reached one of sarReadyStatuses.
-export const DISPATCHED = 'Dispatched';
-export const FOC_INSTALLED = 'FOC Installed';
-export const RESOLVED = 'Resolved';
-export const sarReadyStatuses = [FOC_INSTALLED, 'Activated', RESOLVED] as const;
+// Dispatch statuses, mapped from Inventory onto Nexus job-order statuses and types (decision 0013 § 10).
+// A technician sets a DISPATCHED job order to one of dispatchStatusOptions in VeriFi (FOC_INSTALLED or
+// RESOLVED only once the photo evidence is captured), and its SAR can be filled once the job order has
+// reached one of sarReadyStatuses.
+export const DISPATCHED = 'DISPATCHED' satisfies JobOrderStatus;
+export const FOC_INSTALLED = 'FOC_INSTALLED' satisfies JobOrderStatus;
+export const RESOLVED = 'RESOLVED' satisfies JobOrderStatus;
+export const sarReadyStatuses = [FOC_INSTALLED, 'ACTIVATED', RESOLVED] as const satisfies readonly JobOrderStatus[];
+// Inventory's jo_description `Activation` / `Repair` is the Nexus job-order type ACTIVATION / REPAIR. VeriFi
+// verifies only these two, as the old app did.
+export const ACTIVATION = 'ACTIVATION' satisfies JobOrderType;
+export const REPAIR = 'REPAIR' satisfies JobOrderType;
+export const verifiJobTypes = [ACTIVATION, REPAIR] as const satisfies readonly JobOrderType[];
 /** As in Inventory: an Activation job order is FOC Installed, any other (Repair, ...) Resolved. */
-export const completedStatus = (joDescription?: string | null) =>
-  /activation/i.test(joDescription ?? '') ? FOC_INSTALLED : RESOLVED;
+export const completedStatus = (type?: string | null): JobOrderStatus => (type === ACTIVATION ? FOC_INSTALLED : RESOLVED);
 /** What a team can set a Dispatched job order to: an installation (Activation) or a repair (the rest). */
-export const dispatchStatusOptions = (joDescription?: string | null): string[] =>
-  completedStatus(joDescription) === FOC_INSTALLED
-    ? ['Cancelled', 'Full Nap', 'Overspan', 'Rescheduled', 'Pending', FOC_INSTALLED]
-    : ['Cancelled', 'Rescheduled', 'Pending', RESOLVED];
-// Inventory keeps a NAP, port and serials only on job orders with this description. In VeriFi the
-// technician enters them before the photo evidence: the modem serial and NAP photos are checked
-// against them, and they are written to Inventory when the job order is set to FOC Installed.
-export const ACTIVATION = 'Activation';
-export const needsActivationDetails = (job: {
-  inventoryJobId?: number | null;
-  installationType: string;
-}) => !!job.inventoryJobId && job.installationType === ACTIVATION;
+export const dispatchStatusOptions = (type?: string | null): JobOrderStatus[] =>
+  completedStatus(type) === FOC_INSTALLED
+    ? ['CANCELLED', 'FULL_NAP', 'OVERSPAN', 'RESCHEDULED', 'PENDING', FOC_INSTALLED]
+    : ['CANCELLED', 'RESCHEDULED', 'PENDING', RESOLVED];
+// Only Activation job orders keep a NAP, port and serials. In VeriFi the technician enters them before the
+// photo evidence: the modem serial and NAP photos are checked against them, and they are written to the
+// job order when it is set to FOC Installed.
+export const needsActivationDetails = (job: { installationType: string }) => job.installationType === ACTIVATION;
 const serialText = (message: string) => z.string().trim().min(1, message).max(100);
 export const activationDetailsSchema = z.object({
   // Optional until Nexus has NAP data (decision 0013 §3); the technician types the NAP code and port.

@@ -1,11 +1,102 @@
 import { Injectable } from '@nestjs/common';
+import { joinAddress, sarReadyStatuses, verifiJobTypes } from '@nexus/verifi-shared';
+import type { Prisma } from '../../generated/prisma/client.js';
 import { assignedDispatch } from '../../job-orders/dispatches.js';
+import { businessDay } from '../../job-orders/numbers.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import type { JobOrdersPort } from '../ports/job-orders.port.js';
+import type { VerifiUser } from '../ports/current-user.port.js';
+import { DISPATCH_PAGE_SIZE, type DispatchPage, type JobOrdersPort } from '../ports/job-orders.port.js';
+
+const person = (u: { firstName: string; lastName: string } | null) => (u ? `${u.firstName} ${u.lastName}`.trim() : null);
 
 @Injectable()
 export class CrmJobOrdersAdapter implements JobOrdersPort {
   constructor(private readonly prisma: PrismaService) {}
+
+  find(user: VerifiUser, jobOrderId: string) {
+    return this.prisma.jobOrder.findFirst({
+      where: { id: jobOrderId, deletedAt: null, ...(user.tenantId ? { tenantId: user.tenantId } : {}) },
+      select: { id: true, tenantId: true, type: true },
+    });
+  }
+
+  /**
+   * Section 6.2 mapped onto Nexus (0013 § 10): an open dispatch (still DISPATCHED) or one that ended FOC_INSTALLED,
+   * ACTIVATED or RESOLVED, of an ACTIVATION or REPAIR job order, in the dispatch board's order.
+   */
+  async listDispatches(user: VerifiUser, technicianId: string | null, date: string | undefined, page: number): Promise<DispatchPage> {
+    const day = date ?? businessDay(new Date(), await this.timezone(user));
+    const where: Prisma.JobOrderDispatchWhereInput = {
+      AND: [
+        user.tenantId ? { tenantId: user.tenantId } : {},
+        technicianId ? assignedDispatch(technicianId) : {},
+        { OR: [{ statusAtEnd: null }, { statusAtEnd: { in: [...sarReadyStatuses] } }] },
+      ],
+      dispatchDate: new Date(day),
+      jobOrder: { type: { in: [...verifiJobTypes] }, deletedAt: null },
+    };
+    const [total, rows] = await Promise.all([
+      this.prisma.jobOrderDispatch.count({ where }),
+      this.prisma.jobOrderDispatch.findMany({
+        where,
+        orderBy: [
+          { municipalityGroup: { sort: 'asc', nulls: 'last' } },
+          { sequence: { sort: 'asc', nulls: 'last' } },
+          { dispatchedAt: 'asc' },
+          { id: 'asc' },
+        ],
+        skip: (page - 1) * DISPATCH_PAGE_SIZE,
+        take: DISPATCH_PAGE_SIZE,
+        select: {
+          id: true,
+          dispatchDate: true,
+          sequence: true,
+          statusAtEnd: true,
+          leader: { select: { firstName: true, lastName: true } },
+          members: { select: { user: { select: { firstName: true, lastName: true } } }, orderBy: { user: { firstName: 'asc' } } },
+          jobOrder: {
+            select: {
+              id: true,
+              joNumber: true,
+              type: true,
+              status: true,
+              serviceStreet: true,
+              serviceBarangay: true,
+              serviceCity: true,
+              serviceProvince: true,
+              customer: { select: { firstName: true, lastName: true } },
+              verifiJob: { select: { id: true, status: true } },
+              sar: { select: { id: true, number: true } },
+            },
+          },
+        },
+      }),
+    ]);
+    return {
+      date: day,
+      page,
+      pageSize: DISPATCH_PAGE_SIZE,
+      total,
+      rows: rows.map((d) => ({
+        dispatchId: d.id,
+        dispatchDate: d.dispatchDate.toISOString().slice(0, 10),
+        sequence: d.sequence,
+        dispatchStatus: d.statusAtEnd ?? 'DISPATCHED',
+        jobOrder: {
+          id: d.jobOrder.id,
+          joNumber: d.jobOrder.joNumber,
+          type: d.jobOrder.type,
+          status: d.jobOrder.status,
+          customerName: person(d.jobOrder.customer) ?? '',
+          address: joinAddress([d.jobOrder.serviceStreet, d.jobOrder.serviceBarangay, d.jobOrder.serviceCity, d.jobOrder.serviceProvince]),
+        },
+        leader: person(d.leader),
+        members: d.members.map((m) => person(m.user)!),
+        verifiJob: d.jobOrder.verifiJob,
+        sar: d.jobOrder.sar,
+      })),
+    };
+  }
 
   // Same rule as Nexus's own field access (assignedDispatch), over every dispatch of the job order.
   async isAssigned(jobOrderId: string, technicianId: string) {
@@ -14,5 +105,11 @@ export class CrmJobOrdersAdapter implements JobOrdersPort {
       select: { id: true },
     });
     return !!dispatch;
+  }
+
+  // shortcut: a Super Administrator has no tenant, so their default day is UTC's; they can pass ?date.
+  private async timezone(user: VerifiUser) {
+    if (!user.tenantId) return 'UTC';
+    return (await this.prisma.tenant.findUniqueOrThrow({ where: { id: user.tenantId }, select: { timezone: true } })).timezone;
   }
 }

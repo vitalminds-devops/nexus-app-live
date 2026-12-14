@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   activationDetailsSchema,
+  completedStatus,
+  dispatchStatusOptions,
   isOptional,
   isRepairJob,
   joinAddress,
   minimumDownloadMbps,
+  needsActivationDetails,
   optionalRepairEvidence,
   photosNeeded,
   requiredCount,
   requirements,
+  sarReadyStatuses,
   scenariosSchema,
 } from './index.js';
 
@@ -68,6 +72,25 @@ describe('minimumDownloadMbps', () => {
   it('is 30% of the plan', () => {
     expect(minimumDownloadMbps(200)).toBe(60);
     expect(minimumDownloadMbps(35)).toBe(10.5);
+  });
+});
+
+describe('Nexus status mapping (decision 0013 § 10)', () => {
+  it('completes an ACTIVATION as FOC_INSTALLED and anything else as RESOLVED', () => {
+    expect(completedStatus('ACTIVATION')).toBe('FOC_INSTALLED');
+    expect(completedStatus('REPAIR')).toBe('RESOLVED');
+  });
+
+  it('offers the old dispatch statuses per job type', () => {
+    expect(dispatchStatusOptions('ACTIVATION')).toEqual(['CANCELLED', 'FULL_NAP', 'OVERSPAN', 'RESCHEDULED', 'PENDING', 'FOC_INSTALLED']);
+    expect(dispatchStatusOptions('REPAIR')).toEqual(['CANCELLED', 'RESCHEDULED', 'PENDING', 'RESOLVED']);
+  });
+
+  it('opens the SAR once the job order is FOC_INSTALLED, ACTIVATED or RESOLVED', () => {
+    expect(sarReadyStatuses).toEqual(['FOC_INSTALLED', 'ACTIVATED', 'RESOLVED']);
+    expect(isRepairJob('REPAIR')).toBe(true);
+    expect(needsActivationDetails({ installationType: 'ACTIVATION' })).toBe(true);
+    expect(needsActivationDetails({ installationType: 'REPAIR' })).toBe(false);
   });
 });
 

@@ -1,6 +1,6 @@
 # 0013: VeriFi module
 
-**Status:** ACCEPTED (2026-12-14). Open: Q0013-2, Q0013-3 (proposal below)
+**Status:** ACCEPTED (2026-12-14). Open: Q0013-2
 
 ## Context
 
@@ -35,6 +35,25 @@ VeriFi, the standalone installation photo verification app, is retired. It is re
    - Tests cover cross-tenant access on job, photo and SAR ids (`apps/api/test/verifi-access.e2e-spec.ts`).
 9. **File enums for photos (approved 2026-12-14, built in M6).** VeriFi values are added to the existing `FileKind` and `FileOwnerType` enums. PostgreSQL can add an enum value but can't drop one, so M6's `down.sql` handles them explicitly. It first refuses (raises an error) if any `files` row still uses a VeriFi value. Otherwise it rebuilds each type: it renames the type, creates it again without the VeriFi values, moves the `files` columns to the new type with a text cast, and drops the renamed type.
 
+10. **Old dispatch statuses on Nexus (M4).** Inventory kept a status on every dispatch row and a description on the job order. Nexus keeps the job order's `status` and `type`, and each dispatch attempt's outcome in `job_order_dispatches.status_at_end`, which is null while the attempt is open.
+
+    | Old (Inventory) | Nexus |
+    |---|---|
+    | `jo_description` `Activation` / `Repair` | `type` `ACTIVATION` / `REPAIR`. VeriFi still verifies only these two. 0002 maps `For Activation` to `ACTIVATION` too. |
+    | Dispatch `Dispatched` | An open attempt (`status_at_end` null) of a `DISPATCHED` job order |
+    | Dispatch `FOC Installed`, `Activated`, `Resolved` | `status_at_end` `FOC_INSTALLED`, `ACTIVATED`, `RESOLVED` |
+    | `Cancelled`, `Full Nap`, `Overspan`, `Rescheduled`, `Pending` | `CANCELLED`, `FULL_NAP`, `OVERSPAN`, `RESCHEDULED`, `PENDING` |
+    | `sarReadyStatuses` | `FOC_INSTALLED`, `ACTIVATED`, `RESOLVED` |
+    | `completedStatus` | `ACTIVATION` → `FOC_INSTALLED`, otherwise `RESOLVED` |
+    | `dispatchStatusOptions` | `ACTIVATION`: `CANCELLED`, `FULL_NAP`, `OVERSPAN`, `RESCHEDULED`, `PENDING`, `FOC_INSTALLED`. `REPAIR`: `CANCELLED`, `RESCHEDULED`, `PENDING`, `RESOLVED`. These are VeriFi's choices; Nexus's own transitions (M8) still decide what is allowed. |
+    | VeriFi job `installation_type` (was `jo_description`) | The job order's `type` when opened (`ACTIVATION` / `REPAIR`) |
+
+    - **Dropped as unreachable:** the old list left out "an Activated dispatch of a For Activation job with a FOC Installed dispatch on another date". The same query only took `jo_description` exactly `Activation` or `Repair`, so that rule never matched. In Nexus, activating after FOC Installed (`FOC_INSTALLED` → `ACTIVATED`) creates no new dispatch row, so there is nothing to leave out either.
+    - **Order:** the old list ordered by Inventory's board sequence (`sequence_dispatchedJO`, `sequence_forTomorrowJO`), then dispatch date and id. Nexus has one board order per dispatch day: municipality group, then sequence (both nulls last), then dispatch time. VeriFi uses that, then id. Nexus has no separate "for tomorrow" sequence: tomorrow's dispatches have tomorrow's date and their own board order.
+    - **Day:** "today" is the tenant's business day in its timezone (Nexus's `businessDay`), not fixed Asia/Manila. A Super Administrator has no tenant, so their default day is UTC; they can pass `?date`.
+    - **Opening:** an assigned technician opening a job order of another type (e.g. `VISIT`) gets 404 "Job not found.", as for an unknown job.
+    - **Audit:** Nexus namespaces actions, so `INVENTORY_JOB_LINKED` is written as `verifi.INVENTORY_JOB_LINKED` (entity `verifi_job`).
+
 ## Consequences
 
 - Ports kept: `CurrentUserPort`, `JobOrdersPort`, `SarRecordsPort` (narrowed in M9 to the SAR link and "completed and signed"), `FilesPort`, `AuditPort`, `VisionPort`.
@@ -52,7 +71,14 @@ Online-only SAR completion now, offline later:
 ## Questions for you
 
 - **Q0013-2: editing a SAR field clears both signatures.** `JobOrderSar` resets the engineer and customer signatures on every field change. This stays as it is (it is not changed by M12A) until you decide whether a signature must be redrawn after any edit.
-- **Q0013-3: staying signed in without signal.** Decided before M12. Nothing is implemented until then.
+- **Q0013-3: staying signed in without signal. Answered 2026-12-14: option A, built in M12.** Conditions:
+  - The phone stores only the user's id, name, VeriFi role, tenant and the refresh cookie's expiry, keyed by user + tenant. No token is stored.
+  - The cached profile stops working at that expiry (14 days). After that the technician signs in again.
+  - Only a real 401 or 403 from the server signs out. No signal or a network error keeps the profile.
+  - Signing out or switching user clears the cached profile, cached jobs and SAR drafts, after warning about unsent photos.
+  - The server still checks every request. The cached profile never grants access.
+
+  The options as proposed are kept below for the record.
 
   **Today (0005).** The access token lasts 15 minutes and lives only in memory. The refresh cookie (`nx_rt`) lasts 14 days. It is httpOnly and SameSite=strict, its path is `/auth`, it rotates on every use, and reusing an old one revokes the whole family. On page load the web app calls `/auth/refresh`, and any failure, including no signal, sets the session to anonymous and sends the user to `/login`. So a reload in the field signs the technician out, even though the cookie is still valid.
 
