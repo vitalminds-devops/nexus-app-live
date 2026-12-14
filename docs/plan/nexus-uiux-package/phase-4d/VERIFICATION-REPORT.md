@@ -1,6 +1,14 @@
 # Nexus UI/UX Phase 04D technician field interfaces and SAR verification
 
-**Status: PARTIALLY VERIFIED.** It is submitted for owner review. The independent review was started but stopped before it reported (§7). UX-05 keyboard signing stays **BLOCKED** under [Decision 01](../phase-0/OWNER-DECISIONS.md).
+**Status: Merged on 14 December 2026, Asia/Manila. PARTIALLY VERIFIED.** The owner-authorized merge records final approval. Two items stay outstanding:
+- The independent review was stopped before it reported (§7).
+- UX-05 keyboard signing stays **BLOCKED** under [Decision 01](../phase-0/OWNER-DECISIONS.md).
+
+Closeout:
+- **Merge.** `nodexmon` merged [PR #34](https://github.com/vitalminds-devops/nexus-app-live/pull/34), final head `b4f80d7`, as squash merge `2f56675`. Both have tree `a0478aa`, so the merged content equals the tested head.
+- **PR gates.** All eight jobs passed on the final head ([run 49224971698](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49224971698)). The full Chromium suite passed 203 of 203.
+- **Post-merge check.** The push check on `main` at `2f56675` passed, with the full Chromium suite at 203 of 203 ([run 49227136224](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49227136224)). The PR-only Compose matrix is skipped on push.
+- **Cleanup.** The disposable PostgreSQL cluster (port 55542), its data, the evidence root and this session's Playwright MCP logs were removed after the merge. Nothing listens on 55542.
 
 ## 1. Identity and scope
 
@@ -106,7 +114,8 @@ All Playwright runs use `CI=1` (fresh API build and `next build`, no server reus
 | `pnpm test:e2e` on `nexus_test_phase04d_api` | `070d263` | 237 passed across 12 files in 243 s |
 | `NEXT_PUBLIC_API_URL=http://localhost:3000 pnpm build` (as CI) | `070d263` | Exit 0 |
 | Full local browser suite | — | Not run because of host memory (see 4C). The hosted `check` job runs it. |
-| Hosted `check` and seven Compose rehearsals | PR head | Pending; see the PR |
+| Hosted `check` and seven Compose rehearsals | PR head `b4f80d7` | All eight passed. Full browser suite 203 of 203 ([run 49224971698](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49224971698)). |
+| `main` push check | `2f56675` | Passed. Full browser suite 203 of 203 ([run 49227136224](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49227136224)). |
 
 ## 6. Interactive browser and visual evidence
 
@@ -154,7 +163,9 @@ The protocol blocks VERIFIED without an independent review. It remains outstandi
   - [Web UI plan](../../WEB-UI.md#ui-3-dispatch-and-field-phase-3--cutover-a)
   - [Slice plan](../../../superpowers/plans/2026-12-14-uiux-phase-04d-field-sar.md)
 - **Provenance.** No primitive changed.
-- **Pull request and CI.** Pending; see the PR for the head and the hosted results.
+- **Pull request and CI.** [PR #34](https://github.com/vitalminds-devops/nexus-app-live/pull/34) and the [results comment](https://github.com/vitalminds-devops/nexus-app-live/pull/34#issuecomment-7689714057).
+  - On the final head `b4f80d7`, the standard `check` job (12m51s, 203 of 203) and all seven Compose rehearsals passed.
+  - It was merged as `2f56675`, and the `main` push check passed.
 
 ## 9. Remaining gaps
 
@@ -166,12 +177,12 @@ The protocol blocks VERIFIED without an independent review. It remains outstandi
 | Phone tab strip: Overview shows a ring next to the active tab (before and after) | Candidate, P3, pre-existing | Phase 5 |
 | Unassigned crew denial in the browser | Covered by API E2E | Browser replay in Phase 5 if wanted |
 | Screen readers, real devices, Firefox and Safari, tablet widths | Unverified | Phase 5 |
-| Local Compose and the full local browser suite | Blocked locally (no Docker, low memory) | Hosted jobs |
+| Local Compose and the full local browser suite | Blocked locally (no Docker, low memory) | Covered by the hosted runs: 203 of 203 on the PR and on `main` |
 
 ## 10. Recommendation
 
-Submit for owner review as PARTIALLY VERIFIED:
-- The independent review is outstanding.
+The owner-authorized merge of PR #34 records final approval, and every mandatory gate passed on the merged revision. The status stays PARTIALLY VERIFIED:
+- The independent review is outstanding. Run it on `2f56675` if the owner wants it.
 - UX-05 is blocked pending a business decision.
 
-Do not start another slice until the owner directs it.
+The remaining gaps carry forward to Phase 5 or an owner decision. Slice 4E waits for the owner's instruction.

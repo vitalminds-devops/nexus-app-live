@@ -79,5 +79,5 @@
 - [x] `explore.mjs` after-capture: matched states, 390 Light and Dark, 320 Light, staff 1440 Light and Dark. Axe on the SAR form, Tools and the dialogs in both themes.
 - [x] Lint, typecheck, unit tests, API E2E and the CI-equivalent build.
 - [x] Docs: DESIGN-SYSTEM §5.3 and §6 (the signature pad row), WEB-UI UI-3, the phase-4d report, checklist and coverage, and the progress report.
-- [ ] Independent review, then fixes and a follow-up.
-- [ ] Push, open the PR, and watch the eight hosted jobs.
+- [ ] Independent review, then fixes and a follow-up. It was stopped by the user before reporting and remains outstanding.
+- [x] Push, open the PR, and watch the eight hosted jobs: PR #34, all eight passed, merged as `2f56675`.

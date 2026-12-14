@@ -86,7 +86,7 @@ An independent reviewer's findings were all fixed, including three minors first 
 
 ## UI/UX modernization, Phase 04D
 
-**14 December 2026 · Technician field interfaces and SAR, submitted (partially verified).** Field screens send each submission once, recover from failed reads and meet the 44 px field target:
+**14 December 2026 · Technician field interfaces and SAR, merged (partially verified).** The owner merged [PR #34](https://github.com/vitalminds-devops/nexus-app-live/pull/34) as `2f56675` after the standard check (203 browser tests) and all seven Compose rehearsals passed on the final head ([PR checks](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49224971698)). The post-merge check on `main` also passed ([main check](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49227136224)). Field screens send each submission once, recover from failed reads and meet the 44 px field target:
 - **Tools.**
   - Three quick submits of Declare tools used to create three declarations. Now one request is sent.
   - A failed tools read shows the error with Retry instead of "Every tool is on the list".
@@ -106,7 +106,7 @@ Local verification on the disposable database:
 - 73 targeted and shared-consumer browser tests, 237 PostgreSQL API tests and 69 unit tests.
 - Axe found zero violations on 11 field states in both themes.
 
-The independent review was stopped before it reported and is outstanding. Hosted checks are pending on the PR. [Verification report](nexus-uiux-package/phase-4d/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4d/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4d/ACCEPTANCE-CHECKLIST.md)
+The independent review was stopped before it reported and is outstanding. Keyboard signing remains blocked pending a business decision. Slice 4E awaits owner direction. [Verification report](nexus-uiux-package/phase-4d/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4d/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4d/ACCEPTANCE-CHECKLIST.md)
 
 ## Progress by phase
 
