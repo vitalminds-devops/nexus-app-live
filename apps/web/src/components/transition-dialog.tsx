@@ -97,11 +97,15 @@ export function TransitionDialog({ jo, transition, onClose, fallbackFocus }: {
     onSuccess: async () => {
       toast.success(`${jo.joNumber}: ${JOB_ORDER_STATUS_LABEL[transition.to]}`);
       // Close once the lists are fresh: a row that left its list then has no button to return focus to, and the fallback finds its neighbour.
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["job-orders"] }),
-        qc.invalidateQueries({ queryKey: ["job-order", jo.id] }),
-        qc.invalidateQueries({ queryKey: ["leads"] }),
-        qc.invalidateQueries({ queryKey: ["dispatches"] }),
+      // shortcut: waits at most 2 s, then closes anyway (the move is saved); a slower refresh can still drop focus.
+      await Promise.race([
+        Promise.all([
+          qc.invalidateQueries({ queryKey: ["job-orders"] }),
+          qc.invalidateQueries({ queryKey: ["job-order", jo.id] }),
+          qc.invalidateQueries({ queryKey: ["leads"] }),
+          qc.invalidateQueries({ queryKey: ["dispatches"] }),
+        ]),
+        new Promise((resolve) => setTimeout(resolve, 2000)),
       ]);
       onClose();
     },
@@ -315,8 +319,8 @@ export function TransitionDialog({ jo, transition, onClose, fallbackFocus }: {
             Cancel
           </Button>
           {!unsupported.length && (
-            // A failed crews read would leave only "No crew yet": don't let that pass for a choice.
-            <Button type="submit" form="transition-form" variant={destructive ? "destructive" : "default"} disabled={save.isPending || (dispatching && crews.isError)}>
+            // Until the crews load (or when the read failed) only "No crew yet" is offered: don't let that pass for a choice.
+            <Button type="submit" form="transition-form" variant={destructive ? "destructive" : "default"} disabled={save.isPending || (dispatching && !crews.data)}>
               {save.isPending ? "Saving…" : `Move to ${JOB_ORDER_STATUS_LABEL[transition.to]}`}
             </Button>
           )}

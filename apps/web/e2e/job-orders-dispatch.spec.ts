@@ -261,3 +261,74 @@ test("New job order does not report KYC files missing when the KYC read failed",
   await expect(dialog.getByRole("button", { name: "Create job order" })).toBeDisabled();
   await page.keyboard.press("Escape");
 });
+
+test("a move dialog returns focus to the menu it came from", async () => {
+  const jo = await visit();
+  await page.goto("/job-orders");
+  const actions = page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true });
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Dispatched", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: `${jo.joNumber} → Dispatched` });
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  // The job order is still in the list: back to its own menu, not the first row.
+  await expect(actions).toBeFocused();
+
+  await page.getByRole("button", { name: `Open ${jo.joNumber}`, exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: jo.joNumber, exact: true });
+  const moveOrHold = sheet.getByRole("button", { name: "Move or hold", exact: true });
+  await moveOrHold.click();
+  await page.getByRole("menuitem", { name: "Dispatched", exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(moveOrHold).toBeFocused();
+  await page.keyboard.press("Escape");
+});
+
+test("a committed move closes the dialog even when the lists cannot refresh", async () => {
+  const jo = await visit();
+  await page.goto("/job-orders?status=FOR_DISPATCH");
+  await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
+  await page.getByRole("menuitem", { name: "Dispatched", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: `${jo.joNumber} → Dispatched` });
+  await dialog.getByLabel("Dispatch day and time").fill(`${future(8).day}T09:00`);
+  // Every list read after the move hangs.
+  await page.route((url) => url.origin === API && url.pathname.startsWith("/job-orders") && !url.pathname.endsWith("/transitions"), () => {});
+  await dialog.getByRole("button", { name: "Move to Dispatched" }).click();
+  await expect(dialog).toHaveCount(0, { timeout: 5_000 });
+  expect(await call<{ status: string }>("GET", `/job-orders/${jo.id}`, auth)).toMatchObject({ status: "DISPATCHED" });
+});
+
+test("the dispatch dialog waits for the crews before it can save", async () => {
+  const jo = await visit();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route((url) => url.origin === API && url.pathname === "/crews", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto("/job-orders?status=FOR_DISPATCH");
+  await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
+  await page.getByRole("menuitem", { name: "Dispatched", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: `${jo.joNumber} → Dispatched` });
+  await expect(dialog.getByRole("button", { name: "Move to Dispatched" })).toBeDisabled();
+  release();
+  await expect(dialog.getByRole("button", { name: "Move to Dispatched" })).toBeEnabled();
+  await page.keyboard.press("Escape");
+});
+
+test("Retry in a row menu keeps keyboard focus in the menu", async () => {
+  const jo = await visit();
+  await failReads((url) => url.pathname === `/job-orders/${jo.id}/transitions`);
+  await page.goto("/job-orders?status=FOR_DISPATCH");
+  await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
+  const retry = page.getByRole("menuitem", { name: "Retry" });
+  await expect(retry).toBeVisible({ timeout: 15_000 });
+  await page.unrouteAll();
+  await retry.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Dispatched", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => !!document.activeElement?.closest("[role=menu]"))).toBe(true);
+  await page.keyboard.press("Escape");
+});

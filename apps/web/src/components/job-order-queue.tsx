@@ -35,6 +35,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, ApiError } from "@/lib/api";
+import { useAfterMenuCloses } from "@/lib/focus";
 import { dateTime, fullName, qs } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
@@ -185,6 +186,8 @@ export function JobOrderActions({ jo, onMove, button }: { jo: JobOrderSummary; o
   const { role } = useMe();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  // The move dialog opens after the menu has given focus back to its trigger, so the dialog returns focus there.
+  const menu = useAfterMenuCloses();
   // Loaded when the menu opens: the server decides which moves this user may make (0002).
   const transitions = useQuery({
     queryKey: ["transitions", jo.id, jo.status],
@@ -218,7 +221,7 @@ export function JobOrderActions({ jo, onMove, button }: { jo: JobOrderSummary; o
           </Button>
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="end" className="w-56" onCloseAutoFocus={menu.onCloseAutoFocus}>
         <DropdownMenuLabel>Move to</DropdownMenuLabel>
         {transitions.isPending && <DropdownMenuItem disabled>Loading…</DropdownMenuItem>}
         {transitions.data?.length === 0 && <DropdownMenuItem disabled>No moves for your role</DropdownMenuItem>}
@@ -232,7 +235,7 @@ export function JobOrderActions({ jo, onMove, button }: { jo: JobOrderSummary; o
           </>
         )}
         {transitions.data?.map((t) => (
-          <DropdownMenuItem key={t.to} onSelect={() => onMove(t)}>
+          <DropdownMenuItem key={t.to} onSelect={menu.select(() => onMove(t))}>
             {JOB_ORDER_STATUS_LABEL[t.to]}
           </DropdownMenuItem>
         ))}
