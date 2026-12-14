@@ -110,7 +110,7 @@ The independent review was stopped before it reported and is outstanding. Keyboa
 
 ## UI/UX modernization, Phase 04E
 
-**14 December 2026 · Warehouse and inventory, submitted for owner review.**
+**14 December 2026 · Warehouse and inventory, merged.** The owner merged [PR #36](https://github.com/vitalminds-devops/nexus-app-live/pull/36) as `281bf98` after the standard check (220 browser tests) and all seven Compose rehearsals passed on the final head ([PR checks](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49241937271)). The post-merge check on `main` also passed ([main check](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49244091417)); one 4C browser test was flaky there and passed on retry.
 - **One request per save.** Three quick submits of Adjust stock, New delivery or New transfer used to record three times. One adjustment added 3 to stock instead of 1. Now each sends one request, as do Setup, Undo usage, Record recovery and document removal. A refused save can be corrected and saved again.
 - **Failed reads.** A failed read of materials, locations, units or categories used to leave the pickers silently empty. It now shows the error with Retry, and the dialogs that depend on it cannot save. The Stock panel and the technician filter also offer Retry.
 - **Phones.** Setup no longer widens the page at 320 px. Its tabs scroll inside their own strip.
@@ -123,7 +123,7 @@ Local verification on the disposable database:
 - 94 related and shared-consumer browser tests, 237 PostgreSQL API tests and 69 unit tests.
 - Axe found no new violations. Two pre-existing table and shell candidates are recorded for Phase 5.
 
-An independent reviewer's findings, mainly focus fallbacks, were fixed, and its follow-up rated the slice ready to merge. Hosted checks are pending on the PR. Slice 4F awaits owner direction. [Verification report](nexus-uiux-package/phase-4e/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4e/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4e/ACCEPTANCE-CHECKLIST.md)
+An independent reviewer's findings, mainly focus fallbacks, were fixed, and its follow-up rated the slice ready to merge. Slice 4F awaits owner direction. [Verification report](nexus-uiux-package/phase-4e/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4e/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4e/ACCEPTANCE-CHECKLIST.md)
 
 ## Progress by phase
 

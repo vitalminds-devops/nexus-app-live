@@ -1,6 +1,21 @@
 # Nexus UI/UX Phase 04E warehouse and inventory verification
 
-**Status: Submitted for owner review. PARTIALLY VERIFIED until the hosted checks pass on the final PR head.** The approved 4E findings (UX-04, UX-07, UX-11; UX-09 checked) were reproduced and fixed. The independent reviewer's findings were fixed, and its follow-up rated the branch ready to merge (§7). §9 lists the open items.
+**Status: Merged on 14 December 2026, Asia/Manila. VERIFIED.** The owner-authorized merge records final approval.
+- The approved 4E findings (UX-04, UX-07 and UX-11; UX-09 checked) were reproduced and fixed.
+- The independent review and its follow-up are complete (§7).
+- Every mandatory gate passed on the merged revision.
+- The open candidates in §9 are outside this slice.
+
+Closeout:
+- **Merge.** `nodexmon` merged [PR #36](https://github.com/vitalminds-devops/nexus-app-live/pull/36), final head `489b2f6`, as squash merge `281bf98`. Both have tree `cc43943`, so the merged content equals the tested head.
+- **PR gates.** All eight jobs passed on the final head ([run 49241937271](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49241937271)):
+  - the `check` job (13m19s), with 220 of 220 browser tests, 237 API E2E tests and 69 unit tests;
+  - all seven Compose rehearsals.
+- **Post-merge check.** The push check on `main` at `281bf98` passed ([run 49244091417](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49244091417)), with 237 API E2E tests and 69 unit tests. The PR-only Compose matrix is skipped on push.
+  - The browser suite reported 219 passed and 1 flaky.
+  - The flaky test, `job-orders-dispatch.spec.ts:381` ("a failed attachment removal keeps focus in the confirmation and sends one request"), failed once and passed on its CI retry.
+  - That 4C test passed on the PR run of the same tree, and this slice did not change its component (`job-order-records.tsx`) or the focus helper it uses (`useReturnFocus`). It is recorded in §9.
+- **Cleanup.** After the merge, the disposable PostgreSQL cluster (port 55543), its data, the evidence root and this session's Playwright MCP files were removed. Nothing listens on 55543, 3100 or 3101, and the shared server on 5432 was not touched.
 
 ## 1. Identity and scope
 
@@ -113,7 +128,8 @@ All Playwright runs use `CI=1` (fresh API build and `next build`, no server reus
 | `pnpm lint && pnpm typecheck && pnpm test`; CI-equivalent build | `c06b8b2` | Exit 0 and exit 0 (`gates3.log`, `build3.log`) |
 | API E2E | `c06b8b2` | Not rerun: no API or shared source changed after `24f4ec5` |
 | Full local browser suite | — | Not run because of host memory (as in 4C/4D). The hosted `check` job runs it. |
-| Hosted `check` and seven Compose rehearsals | PR head | Pending |
+| Hosted `check` and seven Compose rehearsals | PR head `489b2f6` | All eight passed. Full browser suite 220 of 220 ([run 49241937271](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49241937271)). |
+| `main` push check | `281bf98` | Passed: 219 passed and 1 flaky (passed on retry), 237 API E2E and 69 unit tests ([run 49244091417](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49244091417)) |
 
 ## 6. Interactive browser and visual evidence
 
@@ -192,7 +208,7 @@ The reviewer declined to judge the axe candidates, the shell `region` finding, t
   - [Web UI plan](../../WEB-UI.md#ui-4-warehouse-phase-4)
   - [Slice plan](../../../superpowers/plans/2026-12-14-uiux-phase-04e-warehouse.md)
 - **Provenance.** No primitive changed. Alert, Alert Dialog, Button and Tabs are used as generated.
-- **Pull request and CI.** Pending.
+- **Pull request and CI.** [PR #36](https://github.com/vitalminds-devops/nexus-app-live/pull/36). All eight jobs passed on the final head `489b2f6`. It was merged as `281bf98`, and the `main` push check passed.
 
 ## 9. Remaining gaps
 
@@ -202,8 +218,9 @@ The reviewer declined to judge the axe candidates, the shell `region` finding, t
 | Axe `region` on shell elements at 1440 Dark | Candidate, pre-existing shell | Phase 5 |
 | Setup and Adjust number errors are not referenced by `aria-describedby` | Candidate, P3 | Phase 5 |
 | Screen readers, real devices, Firefox and Safari, tablet widths | Unverified | Phase 5 |
-| Local Compose and the full local browser suite | Blocked locally (no Docker, low memory) | Hosted `check` and the Compose rehearsals |
+| Local Compose and the full local browser suite | Blocked locally (no Docker, low memory) | Covered by the hosted runs: 220 of 220 on the PR, and 219 plus 1 flaky on `main` |
+| `job-orders-dispatch.spec.ts:381` flaky on the `main` push run (failed once, passed on retry) | Pre-existing area (4C), timing-sensitive test | Watch on later runs. Harden the test if it recurs. |
 
 ## 10. Recommendation
 
-Every finding in scope is fixed. The independent review and its follow-up are complete, and the local gates pass. Merge once the hosted `check` job and the seven Compose rehearsals pass on the final PR head. The table and shell axe candidates (§9) need an owner decision or Phase 5. Slice 4F waits for the owner's instruction.
+The owner-authorized merge of PR #36 records final approval, and every mandatory gate passed on the merged revision. The slice is VERIFIED. The table and shell axe candidates and the flaky 4C test (§9) carry forward to an owner decision or Phase 5. Slice 4F waits for the owner's instruction.
