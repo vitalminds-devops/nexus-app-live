@@ -227,9 +227,8 @@ export function JobOrderActions({ jo, onMove, button }: { jo: JobOrderSummary; o
         {transitions.data?.length === 0 && <DropdownMenuItem disabled>No moves for your role</DropdownMenuItem>}
         {transitions.isError && (
           <>
-            <DropdownMenuItem disabled className="whitespace-normal">
-              {transitions.error.message}
-            </DropdownMenuItem>
+            {/* A label, not a disabled item: the message stays at full contrast. */}
+            <DropdownMenuLabel className="font-normal whitespace-normal text-destructive">{transitions.error.message}</DropdownMenuLabel>
             {/* preventDefault keeps the menu open for the moves that load. */}
             <DropdownMenuItem onSelect={(e) => { e.preventDefault(); void transitions.refetch(); }}>Retry</DropdownMenuItem>
           </>
