@@ -3,7 +3,7 @@
 import { LOCATION_TYPES, LOCATION_TYPE_LABEL, MATERIAL_KINDS, MATERIAL_KIND_LABEL } from "@nexus/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Pencil, Plus } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { LoadError } from "@/components/warehouse/list-parts";
+import { LoadError, RefsError } from "@/components/warehouse/list-parts";
 import { api, ApiError } from "@/lib/api";
 import { can } from "@/lib/nav";
 import { useMe, useSession } from "@/lib/session";
@@ -103,13 +103,16 @@ export default function SetupPage() {
     <div>
       <PageHeader title="Setup" description="Materials, units, categories, locations and tools. Deactivated rows leave the pickers but old records keep their names." />
       <Tabs defaultValue="materials">
-        <TabsList>
-          {tabs.map(([k, label]) => (
-            <TabsTrigger key={k} value={k}>
-              {label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        {/* Phones: the tab strip scrolls sideways inside its own region instead of widening the page (UX-04). */}
+        <div className="overflow-x-auto p-0.5 [scrollbar-width:none]">
+          <TabsList>
+            {tabs.map(([k, label]) => (
+              <TabsTrigger key={k} value={k}>
+                {label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
         {tabs.map(([k]) => (
           <TabsContent key={k} value={k}>
             <SetupList spec={SPECS[k]} />
@@ -241,13 +244,16 @@ function SetupForm({ spec, row, onDone }: { spec: Spec; row: Row | null; onDone:
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(spec.fields.map((f) => [f.key, row?.[f.key] == null ? "" : String(row[f.key])])));
   const [active, setActive] = useState(row?.isActive ?? true);
   const [error, setError] = useState<string | null>(null);
+  const saving = useRef(false);
 
   const bad = (f: FieldSpec) => {
     const v = values[f.key].trim();
     if (f.kind === "number") return v !== "" && !/^\d{1,9}$/.test(v);
     return !f.optional && v === "";
   };
-  const valid = !spec.fields.some(bad);
+  // Unit and category choices come from the reference lists.
+  const refsFailed = !!refs.error && spec.fields.some((f) => f.kind === "unit" || f.kind === "category");
+  const valid = !spec.fields.some(bad) && !refsFailed;
 
   const save = useMutation({
     mutationFn: () => {
@@ -269,11 +275,16 @@ function SetupForm({ spec, row, onDone }: { spec: Spec; row: Row | null; onDone:
       onDone();
     },
     onError: (e) => setError(e instanceof ApiError ? e.message : `Could not save the ${spec.noun}`),
+    onSettled: () => {
+      saving.current = false;
+    },
   });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (valid && !save.isPending) save.mutate();
+    if (!valid || saving.current) return;
+    saving.current = true;
+    save.mutate();
   };
   const set = (k: string) => (e: { target: { value: string } }) => setValues((v) => ({ ...v, [k]: e.target.value }));
 
@@ -282,6 +293,7 @@ function SetupForm({ spec, row, onDone }: { spec: Spec; row: Row | null; onDone:
       <DialogHeader>
         <DialogTitle>{row ? `Edit ${spec.noun}` : `New ${spec.noun}`}</DialogTitle>
       </DialogHeader>
+      {refsFailed && <RefsError refs={refs} />}
       {spec.fields.map((f) => {
         const id = `setup-${f.key}`;
         let input: ReactNode;

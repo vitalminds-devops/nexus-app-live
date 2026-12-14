@@ -3,7 +3,7 @@
 import { LOCATION_TYPE_LABEL, MATERIAL_KIND_LABEL, MATERIAL_KINDS, MOVEMENT_TYPE_LABEL } from "@nexus/shared";
 import { ArrowDownLeft, ArrowRight, ArrowUpRight, CircleAlert, Minus, Package, Plus, Search, Truck, Undo2, Warehouse, X } from "lucide-react";
 import Link from "next/link";
-import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -14,8 +14,9 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AdjustDialog } from "@/components/warehouse/adjust-dialog";
-import { Qty } from "@/components/warehouse/list-parts";
+import { InlineError, Qty } from "@/components/warehouse/list-parts";
 import { useIsLarge } from "@/hooks/use-mobile";
+import { useRowOpener } from "@/lib/focus";
 import { dateTime } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
@@ -42,6 +43,16 @@ export default function StockPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [adjusting, setAdjusting] = useState(false);
   const large = useIsLarge();
+  const opener = useRowOpener();
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The aside keeps its place on large screens: move focus into it when a material is picked.
+  useEffect(() => {
+    if (large && selectedId) heading.current?.focus();
+  }, [large, selectedId]);
+  const close = () => {
+    setSelectedId(null);
+    if (large) opener.restore();
+  };
 
   const unitOf = (materialId: string) => refs.units.get(refs.materials.get(materialId)?.unitId ?? "")?.name ?? "";
   const rows = summary.data;
@@ -68,7 +79,7 @@ export default function StockPage() {
       (!q || r.code.toLowerCase().includes(q) || r.description.toLowerCase().includes(q)),
   );
 
-  const panel = <StockPanel selected={selected} onClose={() => setSelectedId(null)} unitOf={unitOf} />;
+  const panel = <StockPanel selected={selected} onClose={close} unitOf={unitOf} headingRef={heading} />;
 
   return (
     <div className="flex gap-6">
@@ -195,7 +206,10 @@ export default function StockPage() {
                       </TableRow>
                     ))}
                   {filtered.map((r) => (
-                    <TableRow key={r.materialId} data-state={selectedId === r.materialId ? "selected" : undefined} aria-current={selectedId === r.materialId ? "true" : undefined} className="cursor-pointer" onClick={() => setSelectedId(r.materialId)}>
+                    <TableRow key={r.materialId} data-state={selectedId === r.materialId ? "selected" : undefined} aria-current={selectedId === r.materialId ? "true" : undefined} className="cursor-pointer" onClick={(e) => {
+                      opener.remember(e.currentTarget);
+                      setSelectedId(r.materialId);
+                    }}>
                       <TableCell className="pl-4">
                         <div className="flex items-center gap-3">
                           <div className={`${tile} size-8 text-xs`}>{r.code.slice(0, 2).toUpperCase()}</div>
@@ -240,7 +254,14 @@ export default function StockPage() {
         <aside className="w-90 shrink-0">{panel}</aside>
       ) : (
         <Sheet open={!!selected} onOpenChange={(o) => !o && setSelectedId(null)}>
-          <SheetContent showCloseButton={false} className="overflow-y-auto p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
+          <SheetContent
+            showCloseButton={false}
+            className="overflow-y-auto p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+            onCloseAutoFocus={(e) => {
+              e.preventDefault();
+              opener.restore();
+            }}
+          >
             <SheetTitle className="sr-only">Material stock</SheetTitle>
             {panel}
           </SheetContent>
@@ -251,7 +272,7 @@ export default function StockPage() {
   );
 }
 
-function StockPanel({ selected, onClose, unitOf }: { selected: SummaryRow | null; onClose: () => void; unitOf: (materialId: string) => string }) {
+function StockPanel({ selected, onClose, unitOf, headingRef }: { selected: SummaryRow | null; onClose: () => void; unitOf: (materialId: string) => string; headingRef: RefObject<HTMLHeadingElement | null> }) {
   const large = useIsLarge();
   const me = useMe();
   const refs = useRefs();
@@ -271,7 +292,9 @@ function StockPanel({ selected, onClose, unitOf }: { selected: SummaryRow | null
           <div className="flex items-start gap-3 p-5">
             <div className={`${tile} size-10`}>{selected.code.slice(0, 2).toUpperCase()}</div>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-lg font-semibold">{selected.code}</div>
+              <h2 ref={headingRef} tabIndex={-1} className="truncate text-lg font-semibold outline-none">
+                {selected.code}
+              </h2>
               <div className="truncate text-sm text-muted-foreground">{selected.description}</div>
               <div className="mt-1">
                 <StatusBadge tone="neutral">{MATERIAL_KIND_LABEL[selected.kind]}</StatusBadge>
@@ -301,9 +324,7 @@ function StockPanel({ selected, onClose, unitOf }: { selected: SummaryRow | null
           )}
           <Section title="Balances by location">
             {balances.isError ? (
-              <p role="alert" className="text-sm text-destructive">
-                Could not load balances.
-              </p>
+              <InlineError error={balances.error} message="Could not load balances." onRetry={() => void balances.refetch()} />
             ) : balances.isPending ? (
               <Skeleton className="h-16 w-full" />
             ) : balances.data?.length ? (
@@ -335,9 +356,7 @@ function StockPanel({ selected, onClose, unitOf }: { selected: SummaryRow | null
         }
       >
         {movements.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            Could not load movements.
-          </p>
+          <InlineError error={movements.error} message="Could not load movements." onRetry={() => void movements.refetch()} />
         ) : movements.isPending ? (
           <Skeleton className="h-24 w-full" />
         ) : movements.data?.length ? (

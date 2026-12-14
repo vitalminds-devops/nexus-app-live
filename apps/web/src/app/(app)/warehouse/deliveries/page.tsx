@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DeliverySheet } from "@/components/warehouse/delivery-sheet";
 import { LoadError } from "@/components/warehouse/list-parts";
+import { useRowOpener } from "@/lib/focus";
 import { date, fullName } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
@@ -37,6 +38,7 @@ function Deliveries() {
   const openId = params.get("open");
   const [locationId, setLocationId] = useState("");
   const cursor = useCursor();
+  const opener = useRowOpener();
   const list = useWarehouseQuery<Delivery[]>("/deliveries", { locationId: locationId || undefined, after: cursor.after, limit: PAGE_SIZE });
 
   const open = (id: string | null) => router.replace(id ? `${pathname}?open=${id}` : pathname, { scroll: false });
@@ -99,7 +101,10 @@ function Deliveries() {
                     </TableRow>
                   ))}
                 {list.data?.map((d) => (
-                  <TableRow key={d.id} data-state={openId === d.id ? "selected" : undefined} aria-current={openId === d.id ? "true" : undefined} className="cursor-pointer" onClick={() => open(d.id)}>
+                  <TableRow key={d.id} data-state={openId === d.id ? "selected" : undefined} aria-current={openId === d.id ? "true" : undefined} className="cursor-pointer" onClick={(e) => {
+                    opener.remember(e.currentTarget);
+                    open(d.id);
+                  }}>
                     <TableCell className="pl-4 whitespace-nowrap">
                       <button type="button" aria-pressed={openId === d.id} onClick={() => open(d.id)} className="rounded-sm text-left font-medium focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
                         {/* a calendar day, stored at UTC midnight */}
@@ -125,7 +130,7 @@ function Deliveries() {
           <CursorPager cursor={cursor} rows={list.data} />
         </>
       )}
-      <DeliverySheet id={openId} onClose={() => open(null)} />
+      <DeliverySheet id={openId} onClose={() => open(null)} returnFocus={opener.restore} />
     </div>
   );
 }

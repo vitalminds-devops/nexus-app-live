@@ -3,7 +3,7 @@
 import { JOB_ORDER_TYPE_LABEL } from "@nexus/shared";
 import { Search, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useDeferredValue, useRef, useState, type ReactNode } from "react";
+import { Suspense, useDeferredValue, useEffect, useRef, useState, type ReactNode } from "react";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { JobOrderSheet } from "@/components/job-order-sheet";
 import { PageHeader } from "@/components/page-header";
@@ -19,6 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { LoadError, MaterialLocationFilters, Qty } from "@/components/warehouse/list-parts";
 import { materialCount, plural, UndoUsageDialog } from "@/components/warehouse/undo-usage";
 import { useIsLarge } from "@/hooks/use-mobile";
+import { useRowOpener } from "@/lib/focus";
 import { dateTime, fullName } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
@@ -53,6 +54,11 @@ function UsageList() {
   const [selected, setSelected] = useState<Usage | null>(null);
   const [openJo, setOpenJo] = useState<string | null>(null);
   const large = useIsLarge();
+  const opener = useRowOpener();
+  const close = () => {
+    setSelected(null);
+    if (large) opener.restore();
+  };
   const tz = me.tenant?.timezone;
   const list = useWarehouseQuery<Usage[]>("/usages", {
     materialId: materialId || undefined,
@@ -76,7 +82,7 @@ function UsageList() {
   const filtered = !!(materialId || locationId || from || to || q || reversed);
   const cols = 6 + (material ? 1 : 0) + (reversed ? 1 : 0);
 
-  const panel = selected && <UsagePanel usage={selected} onClose={() => setSelected(null)} onReversed={setSelected} />;
+  const panel = selected && <UsagePanel usage={selected} onClose={close} onReversed={setSelected} />;
 
   return (
     <div className="flex gap-6">
@@ -137,7 +143,10 @@ function UsageList() {
                     const picked = u.lines.filter((l) => l.type === "USAGE" && material && l.material.code === material.code);
                     const numbers = picked.map((l) => l.serial?.serialNo ?? l.reel?.reelNo).filter(Boolean);
                     return (
-                      <TableRow key={u.id} data-state={on ? "selected" : undefined} aria-current={on ? "true" : undefined} className="cursor-pointer" onClick={() => setSelected(u)}>
+                      <TableRow key={u.id} data-state={on ? "selected" : undefined} aria-current={on ? "true" : undefined} className="cursor-pointer" onClick={(e) => {
+                        opener.remember(e.currentTarget);
+                        setSelected(u);
+                      }}>
                         <TableCell className="pl-4 whitespace-nowrap">
                           <button type="button" onClick={() => setSelected(u)} className="rounded-sm text-left focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
                             {dateTime(u.createdAt, tz)}
@@ -203,7 +212,14 @@ function UsageList() {
         panel && <aside className="w-90 shrink-0">{panel}</aside>
       ) : (
         <Sheet open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
-          <SheetContent showCloseButton={false} className="overflow-y-auto p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
+          <SheetContent
+            showCloseButton={false}
+            className="overflow-y-auto p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+            onCloseAutoFocus={(e) => {
+              e.preventDefault();
+              opener.restore();
+            }}
+          >
             <SheetTitle className="sr-only">Usage</SheetTitle>
             {panel}
           </SheetContent>
@@ -217,13 +233,18 @@ function UsageList() {
 function UsagePanel({ usage: u, onClose, onReversed }: { usage: Usage; onClose: () => void; onReversed: (u: Usage) => void }) {
   const me = useMe();
   const heading = useRef<HTMLHeadingElement>(null);
+  const large = useIsLarge();
   const tz = me.tenant?.timezone;
+  // The aside keeps its place on large screens: move focus into it when a usage is picked.
+  useEffect(() => {
+    if (large) heading.current?.focus();
+  }, [large, u.id]);
 
   return (
     <Card className="gap-0 p-0 lg:sticky lg:top-8">
       <div className="flex items-start gap-3 p-5">
         <div className="min-w-0 flex-1">
-          <h2 ref={heading} tabIndex={-1} className="truncate text-lg font-semibold">{u.jobOrder.joNumber}</h2>
+          <h2 ref={heading} tabIndex={-1} className="truncate text-lg font-semibold outline-none">{u.jobOrder.joNumber}</h2>
           <div className="truncate text-sm text-muted-foreground">
             {JOB_ORDER_TYPE_LABEL[u.jobOrder.type]} · {fullName(u.jobOrder.customer)}
           </div>

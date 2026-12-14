@@ -2,14 +2,17 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Download, Trash2, Upload } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { LoadError } from "@/components/warehouse/list-parts";
 import { api, ApiError, downloadFile } from "@/lib/api";
+import { useReturnFocus } from "@/lib/focus";
 import { date, dateTime } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
@@ -20,7 +23,7 @@ const SECTION = "mb-3 text-[13px] font-semibold tracking-[0.04em] text-muted-for
 const ACCEPT = ".jpg,.jpeg,.png,.pdf,.xlsx,.xls,.docx,.csv";
 
 /** One delivery: its header, the lines it posted, and its documents. Deliveries are never edited. */
-export function DeliverySheet({ id, onClose }: { id: string | null; onClose: () => void }) {
+export function DeliverySheet({ id, onClose, returnFocus }: { id: string | null; onClose: () => void; returnFocus?: () => void }) {
   const me = useMe();
   const refs = useRefs();
   const qc = useQueryClient();
@@ -30,10 +33,10 @@ export function DeliverySheet({ id, onClose }: { id: string | null; onClose: () 
   const d = detail.data;
   const input = useRef<HTMLInputElement>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
-  const confirmText = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    if (confirmId) confirmText.current?.focus();
-  }, [confirmId]);
+  const documents = useRef<HTMLHeadingElement>(null);
+  // Back to the file's Remove button on Cancel; once the file is gone, to the Documents heading.
+  const confirmFocus = useReturnFocus(() => documents.current);
+  const removing = useRef(false);
 
   const refresh = () => void qc.invalidateQueries({ queryKey: [path] });
   const upload = useMutation({
@@ -54,8 +57,11 @@ export function DeliverySheet({ id, onClose }: { id: string | null; onClose: () 
       setConfirmId(null);
       refresh();
     },
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Could not remove the file"),
+    onSettled: () => {
+      removing.current = false;
+    },
   });
+  const confirming = d?.files.find((f) => f.id === confirmId);
 
   const unitOf = (materialId: string) => refs.units.get(refs.materials.get(materialId)?.unitId ?? "")?.name ?? "";
   const details: [string, string][] = d
@@ -71,7 +77,14 @@ export function DeliverySheet({ id, onClose }: { id: string | null; onClose: () 
 
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="gap-0 overflow-y-auto p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
+      <SheetContent
+        className="gap-0 overflow-y-auto p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
+        onCloseAutoFocus={(e) => {
+          if (!returnFocus) return;
+          e.preventDefault();
+          returnFocus();
+        }}
+      >
         <SheetHeader className="gap-1 border-b p-5 pr-12">
           <SheetTitle className="text-xl font-semibold tracking-tight">{d ? (d.mrfNumber ? `MRF ${d.mrfNumber}` : "Delivery") : "Delivery"}</SheetTitle>
           <SheetDescription>{d ? `${date(d.deliveryDate, "UTC")} · ${d.location.name}` : detail.isError ? "Could not load" : "Loading…"}</SheetDescription>
@@ -131,7 +144,9 @@ export function DeliverySheet({ id, onClose }: { id: string | null; onClose: () 
 
             <section>
               <div className="mb-3 flex items-center justify-between gap-3">
-                <h3 className={`${SECTION} mb-0`}>Documents</h3>
+                <h3 ref={documents} tabIndex={-1} className={`${SECTION} mb-0 outline-none`}>
+                  Documents
+                </h3>
                 {can(me, "WAREHOUSE", "C") && (
                   <Button variant="outline" size="sm" onClick={() => input.current?.click()} disabled={upload.isPending}>
                     <Upload /> {upload.isPending ? "Uploading…" : "Upload"}
@@ -153,20 +168,7 @@ export function DeliverySheet({ id, onClose }: { id: string | null; onClose: () 
                 <p className="text-sm text-muted-foreground">No documents attached.</p>
               ) : (
                 <ul className="divide-y rounded-lg border">
-                  {d.files.map((f) =>
-                    confirmId === f.id ? (
-                      <li key={`confirm-${f.id}`} className="flex flex-wrap items-center gap-2 p-3 text-sm">
-                        <p ref={confirmText} tabIndex={-1} className="min-w-0 flex-1 outline-none">
-                          Remove {f.originalName}?
-                        </p>
-                        <Button key="cancel" variant="outline" size="sm" onClick={() => setConfirmId(null)}>
-                          Cancel
-                        </Button>
-                        <Button key="confirm" variant="destructive" size="sm" disabled={remove.isPending} onClick={() => remove.mutate(f.id)}>
-                          Remove
-                        </Button>
-                      </li>
-                    ) : (
+                  {d.files.map((f) => (
                       <li key={f.id} className="flex items-center gap-2 p-3 text-sm">
                         <span className="min-w-0 flex-1 truncate">{f.originalName}</span>
                         <span className="shrink-0 text-xs text-muted-foreground">{date(f.createdAt, tz)}</span>
@@ -180,19 +182,60 @@ export function DeliverySheet({ id, onClose }: { id: string | null; onClose: () 
                           <Download />
                         </Button>
                         {can(me, "WAREHOUSE", "U") && (
-                          <Button variant="ghost" size="icon" className="size-8" aria-label={`Remove ${f.originalName}`} onClick={() => setConfirmId(f.id)}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8"
+                            aria-label={`Remove ${f.originalName}`}
+                            onClick={() => {
+                              remove.reset();
+                              setConfirmId(f.id);
+                            }}
+                          >
                             <Trash2 />
                           </Button>
                         )}
                       </li>
-                    ),
-                  )}
+                  ))}
                 </ul>
               )}
             </section>
           </div>
         )}
       </SheetContent>
+      <AlertDialog
+        open={!!confirming}
+        onOpenChange={(open) => {
+          if (!open && !remove.isPending) setConfirmId(null);
+        }}
+      >
+        <AlertDialogContent {...confirmFocus}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {confirming?.originalName}?</AlertDialogTitle>
+            <AlertDialogDescription>The document is removed from this delivery. The delivery and its stock stay as they are.</AlertDialogDescription>
+          </AlertDialogHeader>
+          {remove.isError && (
+            <Alert variant="destructive">
+              <AlertDescription>{remove.error instanceof ApiError ? remove.error.message : "Could not remove the file."}</AlertDescription>
+            </Alert>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={remove.isPending}>Cancel</AlertDialogCancel>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={remove.isPending}
+              onClick={() => {
+                if (!confirming || removing.current) return;
+                removing.current = true;
+                remove.mutate(confirming.id);
+              }}
+            >
+              Remove
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Sheet>
   );
 }

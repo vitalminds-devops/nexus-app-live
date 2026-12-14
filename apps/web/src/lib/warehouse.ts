@@ -215,8 +215,18 @@ export function useRefs(enabled = true) {
       unitList: units.data ?? [],
       categoryList: categories.data ?? [],
       isPending: materials.isPending || locations.isPending || units.isPending || categories.isPending,
+      // A failed list leaves its pickers empty and its names unresolved: callers show RefsError.
+      error: materials.error ?? locations.error ?? units.error ?? categories.error,
+      refetch: () => {
+        for (const refetch of [materials.refetch, locations.refetch, units.refetch, categories.refetch]) void refetch();
+      },
     }),
-    [materials.data, locations.data, units.data, categories.data, materials.isPending, locations.isPending, units.isPending, categories.isPending],
+    [
+      materials.data, locations.data, units.data, categories.data,
+      materials.isPending, locations.isPending, units.isPending, categories.isPending,
+      materials.error, locations.error, units.error, categories.error,
+      materials.refetch, locations.refetch, units.refetch, categories.refetch,
+    ],
   );
 }
 
