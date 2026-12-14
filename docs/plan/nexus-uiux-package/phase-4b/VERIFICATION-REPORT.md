@@ -1,6 +1,11 @@
 # Nexus UI/UX Phase 04B customers and sales/pipeline verification
 
-**Status** PARTIALLY VERIFIED until the hosted PR checks pass and the owner merges. Local verification and independent review are complete. Date 14 December 2026, Asia/Manila.
+**Status** Merged on 14 December 2026, Asia/Manila.
+
+- **Merge.** `nodexmon` merged [PR #30](https://github.com/vitalminds-devops/nexus-app-live/pull/30), with final head `874cbaa`, as squash merge `a1e537b`. Both commits have tree `26165e4`.
+- **PR gates.** All eight jobs passed on the final head ([run 49173540030](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49173540030)).
+- **Post-merge check.** The push check on `main` passed ([run 49179998382](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49179998382)). The PR-only Compose matrix is skipped on push.
+- **Cleanup.** The disposable PostgreSQL cluster on port 55531 is no longer running, and the evidence root under `%TEMP%` no longer exists. See the [coverage ledger](COVERAGE.md) and [acceptance checklist](ACCEPTANCE-CHECKLIST.md).
 
 ## 1. Identity and scope
 
@@ -180,7 +185,7 @@ A fresh general-purpose agent received the requirements, file pointers and git r
 
 - **Docs.** [Progress report](../../PROGRESS-REPORT.md) · [Design system](../../../design/DESIGN-SYSTEM.md) (§6 segmented control, detail panel, read failure, confirm dialog) · [Web UI plan](../../WEB-UI.md#ui-2-sales-phase-2) · [Slice plan](../../../superpowers/plans/2026-12-14-uiux-phase-04b-customers-sales.md)
 - **Provenance.** No primitive changed.
-- **Pull request and CI.** [PR #30](https://github.com/vitalminds-devops/nexus-app-live/pull/30). Hosted checks are pending at submission: see the [live checks](https://github.com/vitalminds-devops/nexus-app-live/pull/30/checks). A docs-only closeout PR records the results after the merge.
+- **Pull request and CI.** [PR #30](https://github.com/vitalminds-devops/nexus-app-live/pull/30). On head `874cbaa`, the standard `check` job (11m00s) and all seven Compose rehearsals passed ([run 49173540030](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49173540030)). The results were [posted on the PR](https://github.com/vitalminds-devops/nexus-app-live/pull/30#issuecomment-7682006802). After the merge, the `main` push check on `a1e537b` passed ([run 49179998382](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49179998382)).
 
 ## 9. Remaining gaps
 
@@ -197,4 +202,4 @@ A fresh general-purpose agent received the requirements, file pointers and git r
 
 ## 10. Recommendation
 
-Once the hosted standard check and all seven Compose rehearsals pass on the final PR head, the slice is ready for the owner's decision. The owner-authorized merge records final approval. A docs-only closeout PR then records the merge and the post-merge `main` check. Slice 4C waits for the owner's instruction.
+The owner-authorized merge of PR #30 records final approval, and every mandatory gate passed on the merged revision. The recorded gaps carry forward: the New job order KYC count to 4C, the rest to Phase 5 or later. Slice 4C waits for the owner's instruction.

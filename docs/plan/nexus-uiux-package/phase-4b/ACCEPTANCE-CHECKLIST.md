@@ -4,7 +4,7 @@
 | --- | --- |
 | Phase / slice | 04B, customers and sales/pipeline |
 | Findings | UX-01, UX-07, UX-09–11 (gaps G08, G11, G18, G24). Baseline defects B1–B9 ([plan](../../../superpowers/plans/2026-12-14-uiux-phase-04b-customers-sales.md)) |
-| Baseline / tested code / PR | `e7083c4` / `cbd0eff` / [PR #30](https://github.com/vitalminds-devops/nexus-app-live/pull/30) |
+| Baseline / tested code / PR | `e7083c4` / `cbd0eff` / [PR #30](https://github.com/vitalminds-devops/nexus-app-live/pull/30), head `874cbaa`, squash merge `a1e537b` (same tree) |
 | Reviewer / date | Fresh general-purpose reviewer, first pass and follow-up, 14 December 2026 |
 | Report | [Verification report](VERIFICATION-REPORT.md) · [Coverage](COVERAGE.md) |
 
@@ -42,13 +42,13 @@
 - [x] Console and network checked: only expected 401, 503, 409 and the deliberate abort. No page exceptions.
 - [x] Like-for-like interaction timings recorded (G24).
 - [ ] Not covered: screen readers, real devices, Firefox and Safari, and zoom beyond 320 CSS px. These are assigned to Phase 5.
-- [ ] The hosted standard job and all seven Compose rehearsals pass on the final PR head. Pending.
+- [x] The hosted standard job and all seven Compose rehearsals passed on the final PR head `874cbaa` ([run 49173540030](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49173540030)). The post-merge push check on `main` passed ([run 49179998382](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49179998382)).
 
 ## Review and delivery
 
 - [x] Independent review findings were resolved or recorded. The follow-up review ran the spec (11 of 11) and found no Critical or Important issues.
 - [x] Docs and progress report updated in this PR.
 - [x] Focused commits. No merge, no push to `main`, and no 4C work.
-- [ ] Owner-authorized merge, then the post-merge closeout PR. Pending.
+- [x] The owner-authorized merge by `nodexmon` records final approval. This closeout PR records the merge and the post-merge check.
 
-**Final status: PARTIALLY VERIFIED until hosted checks pass and the owner decides.**
+**Final status: Merged with owner approval. All mandatory gates passed.** The one unchecked item is a recorded gap, not a failed gate: screen readers, real devices and other browsers are assigned to Phase 5.
