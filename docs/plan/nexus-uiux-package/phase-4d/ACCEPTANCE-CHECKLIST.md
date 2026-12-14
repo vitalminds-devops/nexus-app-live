@@ -4,7 +4,7 @@
 | --- | --- |
 | Phase / slice | 04D, technician field interfaces and SAR |
 | Findings | UX-05 (BLOCKED, owner choice), UX-07, UX-09–11, the field 44 px rule and gap G17. Baseline defects F1–F11 ([plan](../../../superpowers/plans/2026-12-14-uiux-phase-04d-field-sar.md)) |
-| Baseline / tested code / PR | `035184f` / `070d263` / see the PR |
+| Baseline / tested code / PR | `035184f` / `070d263` / [PR #34](https://github.com/vitalminds-devops/nexus-app-live/pull/34), head `b4f80d7`, squash merge `2f56675` (same tree) |
 | Reviewer / date | A fresh general-purpose reviewer (Opus) was dispatched on 14 December 2026 and stopped by the user before reporting |
 | Report | [Verification report](VERIFICATION-REPORT.md) · [Coverage](COVERAGE.md) |
 
@@ -37,24 +37,23 @@
 - [x] Lint, typecheck and 69 unit tests passed. 237 API E2E tests passed, and the CI-equivalent build exited 0, all on `070d263`.
 - [x] RED on baseline source (12 of 12), then GREEN. A mutation run proves both submit guards.
 - [x] Targeted suites passed: 73 on the new and shared-consumer specs.
-- [ ] The full browser suite was not run locally (host memory). It is pending on the hosted `check` job.
+- [x] The full browser suite passed on the hosted `check` job: 203 of 203 on the PR head and on `main`. It was not run locally because of host memory.
 - [x] Interactive MCP on the baseline and final builds. Scripted matrix at 390 and 320 (Light and Dark) plus staff 1440. Screenshots were inspected.
 - [x] Allowed and restricted roles exercised: technician, Dispatch, Inventory and Viewer, with the API E2E crew and tenant denials. Mutations were read back through the API.
 - [x] Axe: zero violations on 11 scans in both themes, plus manual keyboard and focus checks.
 - [x] Console and network checked: only the expected 401 and 503. No page exceptions.
 - [ ] Not covered: screen readers, real devices, Firefox and Safari, and tablet widths. These are assigned to Phase 5.
-- [ ] The hosted standard job and seven Compose rehearsals are pending.
+- [x] The hosted standard job and all seven Compose rehearsals passed on the final PR head `b4f80d7` ([run 49224971698](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49224971698)). The post-merge push check on `main` passed ([run 49227136224](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49227136224)).
 
 ## Review and delivery
 
 - [ ] Independent review: stopped before reporting. It must be rerun before this slice can be VERIFIED.
 - [x] Docs and progress report updated in this PR.
 - [x] Focused commits. No merge, no push to `main`, and no 4E work.
-- [ ] Post-merge closeout: after the owner merges.
+- [x] The owner-authorized merge by `nodexmon` records final approval. This closeout PR records the merge, the hosted results, the post-merge check and the cleanup.
 
-**Final status: PARTIALLY VERIFIED.**
-- The independent review was stopped before reporting.
-- The hosted checks are pending.
+**Final status: Merged with owner approval. All mandatory gates passed. PARTIALLY VERIFIED.**
+- The independent review was stopped before reporting and remains outstanding.
 - UX-05 keyboard signing is BLOCKED pending a business decision under Decision 01.
 
-**Owner decision:** pending.
+**Owner decision:** approved by merge (PR #34).
