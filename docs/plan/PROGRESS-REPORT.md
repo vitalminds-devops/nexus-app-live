@@ -15,7 +15,7 @@ Nexus is launching as a new system. The first tenant starts with a clean databas
 
 ## VeriFi module
 
-**14 December 2026 · Brought into scope, M0 complete.** VeriFi installation photo verification is rebuilt inside Nexus, one milestone at a time, following the [rebuild guide](../verifi/verifi-rebuild.md) as adjusted by [decision 0013](../decisions/0013-verifi-module.md). M0 surveyed Nexus against the guide and added the empty API module, the import-boundary lint rules and a placeholder `/verifi` page. Lint, type checking and 69 unit tests passed locally; API end-to-end and browser tests were not run because M0 adds no behaviour. The SAR offline gap (Q0013-1) needs an owner answer before M9 and M14. Next: M1, the shared package and configuration.
+**14 December 2026 · Brought into scope, M0 complete.** VeriFi installation photo verification is rebuilt inside Nexus, one milestone at a time, following the [rebuild guide](../verifi/verifi-rebuild.md) as adjusted by [decision 0013](../decisions/0013-verifi-module.md). M0 surveyed Nexus against the guide and added the empty API module, the import-boundary lint rules and a placeholder `/verifi` page. Lint, type checking and 69 unit tests passed locally; API end-to-end and browser tests were not run because M0 adds no behaviour. The owner chose online-only SAR completion for now: VeriFi reuses the Nexus SAR, and a new milestone after M12 adds offline drafts, a cached open and a queued save to the Nexus SAR for every technician. Staying signed in without signal is a recorded blocker for VeriFi offline, to be decided before M12. Next: M1, the shared package and configuration.
 
 ## UI/UX modernization, Phase 0
 
