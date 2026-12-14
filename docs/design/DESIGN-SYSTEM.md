@@ -131,6 +131,15 @@ Two columns: the form on the left (white, max-width 584 px, vertically centred),
 
 Technicians work on phones in the field. Their screens (today's job orders, job detail, tool declarations) use a single column, a bottom action bar, and 44 px minimum touch targets. They keep the same tokens and components. The compact navigation offers the technician’s Today and Tools destinations.
 
+- **Touch targets.** Every field action and field control is 44 px tall:
+  - buttons, selects and inputs on Today, Tools, the job sheet's SAR form and their dialogs;
+  - set at the call site with `h-11` (`[&>select]:min-h-11` on Native Select, `[&_input]:h-11` on Combobox). `components/ui` stays as generated.
+- **Job sheet.** It is the full width of a phone.
+- **Signature pad.** A specialized canvas, kept for handwritten engineer and customer signatures ([owner decision 01](../plan/nexus-uiux-package/phase-0/OWNER-DECISIONS.md)):
+  - It takes keyboard focus and tells the user to sign with a finger, stylus or mouse.
+  - There is no keyboard signing until the business approves an accessible method.
+  - The white substrate and dark stroke are part of the signed PNG, so they don't follow the theme.
+
 ## 6. Components
 
 Use official shadcn/ui primitives and compose them around Nexus workflows. Names in `code` identify the shadcn components. The [Radix Nova provenance manifest](../../apps/web/components.provenance.json) records the generated Phase 02 sources.
@@ -161,7 +170,7 @@ Use official shadcn/ui primitives and compose them around Nexus workflows. Names
 | **Read failure** | `alert`, `button` | Announce the error and let the user retry the same read without losing filters. Replace only the list: sheets and dialogs opened from it stay open. Before Retry disappears, move focus to a stable control or region. Never derive "missing" or "empty" from a failed read. A form whose choices come from a failed or pending read (crew members, a dispatch leader) shows the error with Retry and keeps submit disabled, so it cannot save an empty choice. A failed menu read shows the message and a Retry item. |
 | **Loading** | `skeleton` | Skeleton rows and cards in the layout's shape; no spinners on whole pages. |
 | **Toast** | `sonner` | Result of a save or a transition; errors show the API's message. |
-| **Confirm dialog** | `alert-dialog` | Every destructive or irreversible action (cancel a job order, delete a payment, approve a collection day, remove a KYC file or a job order attachment). |
+| **Confirm dialog** | `alert-dialog` | Every destructive or irreversible action (cancel a job order, delete a payment, approve a collection day, remove a KYC file or a job order attachment, withdraw a tool declaration). |
 
 ## 7. Status vocabulary → badge
 

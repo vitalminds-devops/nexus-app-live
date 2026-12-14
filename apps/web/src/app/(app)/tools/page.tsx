@@ -3,13 +3,22 @@
 import { DECLARATION_CATEGORIES, DECLARATION_CATEGORY_LABEL, type DeclarationCategory } from "@nexus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, Plus, Trash2, X } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type RefObject } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
 import { COUNT_LABEL, COUNTS, DeclarationFiles, DeclarationItems, DECLARATIONS_KEY, type Count } from "@/components/tool-declaration";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -17,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError } from "@/lib/api";
+import { useReturnFocus } from "@/lib/focus";
 import { date, dateTime } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
@@ -36,6 +46,10 @@ export default function ToolsPage() {
   const me = useMe();
   const tz = me.tenant?.timezone;
   const [declaring, setDeclaring] = useState(false);
+  const declareButton = useRef<HTMLButtonElement>(null);
+  // Set by the form while its POST is in flight: the dialog can't be dismissed then.
+  const saving = useRef(false);
+  const returnFocus = useReturnFocus(() => declareButton.current);
   const list = useQuery({ queryKey: KEY, queryFn: () => api<ToolDeclaration[]>("GET", "/tool-declarations?limit=50") });
   const canDeclare = me.role === "TECHNICIAN" && can(me, "TECHNICIAN_PORTAL", "C");
 
@@ -46,7 +60,7 @@ export default function ToolsPage() {
         description="Declare the tools you hold. Each declaration needs at least one photo or PDF."
         actions={
           canDeclare && (
-            <Button onClick={() => setDeclaring(true)}>
+            <Button ref={declareButton} className="h-11" onClick={() => setDeclaring(true)}>
               <Plus /> Declare tools
             </Button>
           )
@@ -67,28 +81,46 @@ export default function ToolsPage() {
         <ul className="space-y-3">
           {list.data.map((d) => (
             <li key={d.id}>
-              <DeclarationCard declaration={d} withdrawable={d.technician.id === me.id && month(d.createdAt, tz) === month(new Date(), tz)} tz={tz} />
+              <DeclarationCard declaration={d} withdrawable={d.technician.id === me.id && month(d.createdAt, tz) === month(new Date(), tz)} tz={tz} declareButton={declareButton} />
             </li>
           ))}
         </ul>
       )}
-      <Dialog open={declaring} onOpenChange={setDeclaring}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">{declaring && <DeclareForm onDone={() => setDeclaring(false)} />}</DialogContent>
+      <Dialog open={declaring} onOpenChange={(open) => !saving.current && setDeclaring(open)}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" {...returnFocus}>
+          {declaring && <DeclareForm savingRef={saving} onDone={() => setDeclaring(false)} />}
+        </DialogContent>
       </Dialog>
     </div>
   );
 }
 
-function DeclarationCard({ declaration: d, withdrawable, tz }: { declaration: ToolDeclaration; withdrawable: boolean; tz?: string }) {
+function DeclarationCard({ declaration: d, withdrawable, tz, declareButton }: {
+  declaration: ToolDeclaration;
+  withdrawable: boolean;
+  tz?: string;
+  declareButton: RefObject<HTMLButtonElement | null>;
+}) {
   const qc = useQueryClient();
   const [showFiles, setShowFiles] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const refusal = useRef<HTMLDivElement>(null);
+  // Set synchronously: a second click in the same frame would see isPending false.
+  const withdrawing = useRef(false);
+  // Back to Withdraw on Cancel; to Declare tools once this card is gone.
+  const returnFocus = useReturnFocus(() => declareButton.current);
   const withdraw = useMutation({
     mutationFn: () => api("DELETE", `/tool-declarations/${d.id}`),
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success("Declaration withdrawn");
-      void qc.invalidateQueries({ queryKey: KEY });
+      await qc.invalidateQueries({ queryKey: KEY });
+      setConfirming(false);
     },
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Could not withdraw the declaration"),
+    // Withdraw was disabled while saving, which drops focus: put it on the refusal, inside the dialog.
+    onError: () => requestAnimationFrame(() => refusal.current?.focus()),
+    onSettled: () => {
+      withdrawing.current = false;
+    },
   });
 
   return (
@@ -103,7 +135,14 @@ function DeclarationCard({ declaration: d, withdrawable, tz }: { declaration: To
           </div>
         </div>
         {withdrawable && (
-          <Button variant="ghost" size="sm" disabled={withdraw.isPending} onClick={() => withdraw.mutate()}>
+          <Button
+            variant="ghost"
+            className="h-11"
+            onClick={() => {
+              withdraw.reset();
+              setConfirming(true);
+            }}
+          >
             <Trash2 /> Withdraw
           </Button>
         )}
@@ -113,10 +152,43 @@ function DeclarationCard({ declaration: d, withdrawable, tz }: { declaration: To
       {showFiles ? (
         <DeclarationFiles id={d.id} />
       ) : (
-        <Button variant="link" size="sm" className="h-auto self-start p-0" onClick={() => setShowFiles(true)}>
+        <Button variant="outline" className="h-11 self-start" onClick={() => setShowFiles(true)}>
           Show files
         </Button>
       )}
+      {/* Withdrawing hides the declaration (soft delete) and there is no restore screen, so it is confirmed. */}
+      <AlertDialog open={confirming} onOpenChange={(open) => !open && !withdraw.isPending && setConfirming(false)}>
+        <AlertDialogContent {...returnFocus}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Withdraw this declaration?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The {DECLARATION_CATEGORY_LABEL[d.category]} declaration of {dateTime(d.createdAt, tz)} is removed from your list. Declare the tools again if it is still needed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {withdraw.isError && (
+            <Alert ref={refusal} tabIndex={-1} variant="destructive">
+              <AlertDescription>{withdraw.error instanceof ApiError ? withdraw.error.message : "Could not withdraw the declaration."}</AlertDescription>
+            </Alert>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel className="h-11" disabled={withdraw.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <Button
+              variant="destructive"
+              className="h-11"
+              disabled={withdraw.isPending}
+              onClick={() => {
+                if (withdrawing.current) return;
+                withdrawing.current = true;
+                withdraw.mutate();
+              }}
+            >
+              {withdraw.isPending ? "Withdrawing…" : "Withdraw"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }
@@ -129,7 +201,7 @@ interface Line {
 const count = (v: string) => (v === "" ? 0 : Number(v));
 const validCount = (v: string) => v === "" || (/^\d+$/.test(v) && Number(v) <= 1_000_000);
 
-function DeclareForm({ onDone }: { onDone: () => void }) {
+function DeclareForm({ savingRef, onDone }: { savingRef: RefObject<boolean>; onDone: () => void }) {
   const qc = useQueryClient();
   const tools = useQuery({ queryKey: ["tools"], queryFn: () => api<Tool[]>("GET", "/tools") });
   const input = useRef<HTMLInputElement>(null);
@@ -152,7 +224,11 @@ function DeclareForm({ onDone }: { onDone: () => void }) {
     onSuccess: () => {
       toast.success("Tools declared");
       void qc.invalidateQueries({ queryKey: KEY });
+      savingRef.current = false;
       onDone();
+    },
+    onError: () => {
+      savingRef.current = false;
     },
   });
 
@@ -178,7 +254,10 @@ function DeclareForm({ onDone }: { onDone: () => void }) {
           : null;
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!blocker) save.mutate();
+    // A ref, not isPending: submits in the same frame would all see isPending false (the POST has no idempotency key).
+    if (blocker || savingRef.current) return;
+    savingRef.current = true;
+    save.mutate();
   };
 
   return (
@@ -192,9 +271,19 @@ function DeclareForm({ onDone }: { onDone: () => void }) {
           <AlertDescription>{save.error instanceof ApiError ? save.error.message : "Could not save the declaration."}</AlertDescription>
         </Alert>
       )}
+      {tools.isError && (
+        <Alert variant="destructive">
+          <AlertDescription className="flex flex-wrap items-center gap-2">
+            {tools.error.message}
+            <Button type="button" variant="outline" className="h-11" onClick={() => void tools.refetch()}>
+              Retry
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Category" htmlFor="decl-category">
-          <NativeSelect id="decl-category" required value={category} onChange={(e) => setCategory(e.target.value as DeclarationCategory)} className="w-full!">
+          <NativeSelect id="decl-category" required value={category} onChange={(e) => setCategory(e.target.value as DeclarationCategory)} className="w-full! [&>select]:min-h-11">
             <NativeSelectOption value="">Choose…</NativeSelectOption>
             {DECLARATION_CATEGORIES.map((c) => (
               <NativeSelectOption key={c} value={c}>
@@ -204,7 +293,7 @@ function DeclareForm({ onDone }: { onDone: () => void }) {
           </NativeSelect>
         </Field>
         <Field label="Issue date (optional)" htmlFor="decl-issue">
-          <Input id="decl-issue" type="date" value={issueDate} onChange={(e) => setIssueDate(e.target.value)} />
+          <Input id="decl-issue" type="date" className="h-11" value={issueDate} onChange={(e) => setIssueDate(e.target.value)} />
         </Field>
       </div>
 
@@ -213,7 +302,7 @@ function DeclareForm({ onDone }: { onDone: () => void }) {
           <fieldset key={l.toolId} aria-label={name(l.toolId)} className="rounded-lg border p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="font-medium">{name(l.toolId)}</span>
-              <Button type="button" variant="ghost" size="icon" className="size-8" aria-label={`Remove ${name(l.toolId)}`} onClick={() => setLines((ls) => ls.filter((x) => x.toolId !== l.toolId))}>
+              <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={`Remove ${name(l.toolId)}`} onClick={() => setLines((ls) => ls.filter((x) => x.toolId !== l.toolId))}>
                 <X />
               </Button>
             </div>
@@ -236,11 +325,11 @@ function DeclareForm({ onDone }: { onDone: () => void }) {
         <NativeSelect
           aria-label="Add tool"
           value=""
-          disabled={!unused.length}
+          disabled={!tools.data || !unused.length}
           onChange={(e) => e.target.value && setLines((ls) => [...ls, { toolId: e.target.value, counts: { good: "", defective: "", missing: "", returned: "" } }])}
           className="w-full! [&>select]:min-h-11"
         >
-          <NativeSelectOption value="">{tools.isPending ? "Loading tools…" : unused.length ? "Add a tool…" : "Every tool is on the list"}</NativeSelectOption>
+          <NativeSelectOption value="">{tools.isError ? "Tools unavailable" : tools.isPending ? "Loading tools…" : unused.length ? "Add a tool…" : "Every tool is on the list"}</NativeSelectOption>
           {unused.map((t) => (
             <NativeSelectOption key={t.id} value={t.id}>
               {t.name}
@@ -270,7 +359,7 @@ function DeclareForm({ onDone }: { onDone: () => void }) {
             {files.map((f, i) => (
               <li key={`${f.name}-${i}`} className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate">{f.name}</span>
-                <Button type="button" variant="ghost" size="icon" className="size-8" aria-label={`Remove ${f.name}`} onClick={() => setFiles((fs) => fs.filter((_, j) => j !== i))}>
+                <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={`Remove ${f.name}`} onClick={() => setFiles((fs) => fs.filter((_, j) => j !== i))}>
                   <X />
                 </Button>
               </li>
@@ -285,10 +374,10 @@ function DeclareForm({ onDone }: { onDone: () => void }) {
       </Field>
       <DialogFooter className="items-center">
         {blocker && <p className="mr-auto text-xs text-muted-foreground">{blocker}</p>}
-        <Button type="button" variant="outline" onClick={onDone}>
+        <Button type="button" variant="outline" className="h-11" disabled={save.isPending} onClick={onDone}>
           Cancel
         </Button>
-        <Button type="submit" disabled={!!blocker || save.isPending}>
+        <Button type="submit" className="h-11" disabled={!!blocker || save.isPending}>
           Declare
         </Button>
       </DialogFooter>

@@ -78,5 +78,6 @@ test("declare tools with a photo, then withdraw the declaration", async () => {
   await expect(card.getByRole("button", { name: "Download cleaver.png" })).toBeVisible();
 
   await card.getByRole("button", { name: "Withdraw" }).click();
+  await tech.getByRole("alertdialog").getByRole("button", { name: "Withdraw" }).click();
   await expect(tech.getByText("No declarations yet.", { exact: true })).toBeVisible();
 });

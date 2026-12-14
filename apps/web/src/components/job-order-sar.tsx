@@ -1,13 +1,14 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
   requiredSarFields, SAR_ACKNOWLEDGMENT, SAR_DATE_FIELDS, SAR_LONG_FIELDS, SAR_OPTIONS, SAR_SECTIONS, SAR_TIME_FIELDS, sarLabel,
   type SarField, type SarFields, type SarReport, type SarView,
 } from "@nexus/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { materialDraft, materialInput, SarMaterialsEditor, type SarMaterialDraft } from "@/components/sar-materials-editor";
 import { SarSignaturePad } from "@/components/sar-signature-pad";
@@ -21,15 +22,26 @@ export function JobOrderSar({ jobOrderId }: { jobOrderId: string }) {
   const cache = useQueryClient();
   const query = useQuery({ queryKey, queryFn: () => api<SarView>("GET", path), retry: false, staleTime: 0, refetchOnMount: "always" });
   const [edit, setEdit] = useState<SarView>();
+  // Where focus goes when the form closes or Retry succeeds: the Create, Correct or Download button that replaces it.
+  const focusAction = useRef(false);
+  const actionRef = (button: HTMLButtonElement | null) => {
+    if (button && focusAction.current) {
+      focusAction.current = false;
+      button.focus();
+    }
+  };
   const download = useMutation({ mutationFn: (number: string) => downloadFile(`${path}/pdf`, `${number}.pdf`) });
 
   const accessLost = query.error instanceof ApiError && [401, 403, 404].includes(query.error.status);
   if (accessLost) return <p role="alert" className="text-sm text-destructive">The SAR is unavailable for this assignment.</p>;
   if (edit) return <SarForm
-    path={path} view={edit} onCancel={() => { setEdit(undefined); void query.refetch(); }}
-    onSaved={(report) => { cache.setQueryData<SarView>(queryKey, { ...edit, report }); setEdit(undefined); }}
+    path={path} view={edit} onCancel={() => { focusAction.current = true; setEdit(undefined); void query.refetch(); }}
+    onSaved={(report) => { focusAction.current = true; cache.setQueryData<SarView>(queryKey, { ...edit, report }); setEdit(undefined); }}
   />;
-  if (query.isError) return <p role="alert" className="text-sm text-destructive">The SAR could not be loaded.</p>;
+  if (query.isError) return <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+    The SAR could not be loaded.
+    <Button type="button" variant="outline" className="h-11" disabled={query.isFetching} onClick={() => { focusAction.current = true; void query.refetch(); }}>Retry</Button>
+  </div>;
   if (query.isPending || !query.isFetchedAfterMount) return <p role="status" className="text-sm text-muted-foreground">Loading SAR…</p>;
   const view = query.data;
   const { report, canSubmit } = view;
@@ -44,8 +56,8 @@ export function JobOrderSar({ jobOrderId }: { jobOrderId: string }) {
           </div> : <p className="text-sm text-muted-foreground">No SAR has been submitted.</p>}
         </div>
         <div className="flex flex-wrap gap-2">
-          {report && <Button type="button" variant="outline" disabled={download.isPending} onClick={() => download.mutate(report.number)}>Download PDF</Button>}
-          {canSubmit && <Button type="button" onClick={() => setEdit(view)}>{report ? "Correct SAR" : "Create SAR"}</Button>}
+          {report && <Button type="button" variant="outline" className="h-11" ref={canSubmit ? undefined : actionRef} disabled={download.isPending} onClick={() => download.mutate(report.number)}>Download PDF</Button>}
+          {canSubmit && <Button type="button" className="h-11" ref={actionRef} onClick={() => setEdit(view)}>{report ? "Correct SAR" : "Create SAR"}</Button>}
         </div>
       </div>
       {download.isError && <p role="alert" className="text-sm text-destructive">{download.error.message}</p>}
@@ -88,10 +100,18 @@ function SarForm({ path, view, onCancel, onSaved }: { path: string; view: SarVie
   const [issues, setIssues] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const prefix = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  // A ref, not isPending: submits in the same frame would all see isPending false.
+  const saving = useRef(false);
   const required = requiredSarFields(fields);
+  // The form replaces the button that opened it: start the user at its heading.
+  useEffect(() => heading.current?.focus(), []);
   const save = useMutation({
     mutationFn: (data: object) => api<SarReport>("PUT", path, data),
     onSuccess: onSaved,
+    onSettled: () => {
+      saving.current = false;
+    },
     onError: (error) => {
       const body = error instanceof ApiError ? error.body as { fields?: Record<string, string> } | undefined : undefined;
       setIssues(body?.fields ?? {});
@@ -106,6 +126,7 @@ function SarForm({ path, view, onCancel, onSaved }: { path: string; view: SarVie
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving.current) return;
     const errors: Record<string, string> = {};
     for (const key of required) if (!fields[key]?.trim()) errors[key] = "This field is required.";
     if (!signatures.engineerSignature) errors.engineerSignature = "Draw the engineer signature.";
@@ -118,12 +139,13 @@ function SarForm({ path, view, onCancel, onSaved }: { path: string; view: SarVie
       return;
     }
     setMessage("");
+    saving.current = true;
     save.mutate({ expectedRevision: view.report?.revision ?? 0, fields, materials: lines, ...signatures });
   }
 
   return (
     <form noValidate onSubmit={submit} className="grid min-w-0 gap-4">
-      <h3 className="text-base font-semibold">{view.report ? "Correct Service Acceptance Report" : "Service Acceptance Report"}</h3>
+      <h3 ref={heading} tabIndex={-1} className="text-base font-semibold outline-none">{view.report ? "Correct Service Acceptance Report" : "Service Acceptance Report"}</h3>
       <fieldset disabled={save.isPending} className="grid min-w-0 gap-5">
         {Object.entries(SAR_SECTIONS).map(([title, keys]) => <fieldset key={title} className="grid min-w-0 gap-3 rounded-md border px-3 pb-3 sm:grid-cols-2">
           <legend className="px-1 text-sm font-semibold">{title}</legend>
@@ -139,10 +161,10 @@ function SarForm({ path, view, onCancel, onSaved }: { path: string; view: SarVie
             };
             return <div key={key} className={`grid min-w-0 content-start gap-1 ${long ? "sm:col-span-2" : ""}`}>
               <label htmlFor={id} className="text-sm font-medium">{sarLabel(key)}</label>
-              {options ? <select {...input} className="h-9 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-base aria-invalid:border-destructive md:text-sm">
-                <option value="">Choose an option</option>
-                {options.map((option) => <option key={option}>{option}</option>)}
-              </select> : long ? <Textarea {...input} rows={3} maxLength={10000} /> : <Input {...input} type={type} maxLength={255} step={type === "time" ? "1" : undefined} />}
+              {options ? <NativeSelect {...input} className="w-full! [&>select]:min-h-11">
+                <NativeSelectOption value="">Choose an option</NativeSelectOption>
+                {options.map((option) => <NativeSelectOption key={option} value={option}>{option}</NativeSelectOption>)}
+              </NativeSelect> : long ? <Textarea {...input} rows={3} maxLength={10000} /> : <Input {...input} type={type} className="h-11" maxLength={255} step={type === "time" ? "1" : undefined} />}
               {issues[key] && <p id={`${id}-error`} className="text-sm text-destructive">{issues[key]}</p>}
             </div>;
           })}
@@ -156,8 +178,8 @@ function SarForm({ path, view, onCancel, onSaved }: { path: string; view: SarVie
         <p className="text-sm text-muted-foreground">Changing report details clears both signatures.</p>
         {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" size="lg">{save.isPending ? "Submitting…" : "Submit signed SAR"}</Button>
-          <Button type="button" variant="outline" size="lg" onClick={onCancel}>Cancel</Button>
+          <Button type="submit" className="h-11">{save.isPending ? "Submitting…" : "Submit signed SAR"}</Button>
+          <Button type="button" variant="outline" className="h-11" onClick={onCancel}>Cancel</Button>
         </div>
       </fieldset>
     </form>

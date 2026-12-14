@@ -1,10 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { SarMaterialInput, SarMaterialOption, SarMaterialSnapshot } from "@nexus/shared";
 import { Button } from "@/components/ui/button";
+import { Combobox, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { api } from "@/lib/api";
 
 export interface SarMaterialDraft {
@@ -58,49 +60,56 @@ export function SarMaterialsEditor({ path, rows, onChange }: { path: string; row
           <legend className="px-1 text-sm font-medium">Material {index + 1}</legend>
           <MaterialPicker path={path} label="Material" selected={row.material} onSelect={(material) => update(row.key, { ...materialDraft(row.key), material })} />
           {row.material?.kind === "BULK" && <label className="grid gap-1 text-sm">Quantity ({row.material.unit})
-            <Input type="number" min="0.01" step="0.01" value={row.quantity} onChange={(event) => update(row.key, { quantity: event.target.value })} />
+            <Input type="number" className="h-11" min="0.01" step="0.01" value={row.quantity} onChange={(event) => update(row.key, { quantity: event.target.value })} />
           </label>}
           {row.material?.kind === "SERIALIZED" && <>
             <label className="grid gap-1 text-sm">New serial
-              <Input value={row.newSerial} onChange={(event) => update(row.key, { newSerial: event.target.value })} />
+              <Input className="h-11" value={row.newSerial} onChange={(event) => update(row.key, { newSerial: event.target.value })} />
             </label>
             <label className="grid gap-1 text-sm">Equipment type
-              <select value={row.modem === undefined ? "" : String(row.modem)} onChange={(event) => update(row.key, { modem: event.target.value === "" ? undefined : event.target.value === "true" })} className="h-9 w-full rounded-lg border border-input bg-background px-2">
-                <option value="">Choose equipment type</option><option value="true">Modem</option><option value="false">Other serialized equipment</option>
-              </select>
+              <NativeSelect value={row.modem === undefined ? "" : String(row.modem)} onChange={(event) => update(row.key, { modem: event.target.value === "" ? undefined : event.target.value === "true" })} className="w-full! [&>select]:min-h-11">
+                <NativeSelectOption value="">Choose equipment type</NativeSelectOption>
+                <NativeSelectOption value="true">Modem</NativeSelectOption>
+                <NativeSelectOption value="false">Other serialized equipment</NativeSelectOption>
+              </NativeSelect>
             </label>
             {row.modem && <>
               <MaterialPicker path={path} label="Old modem material" selected={row.oldMaterial} onSelect={(oldMaterial) => update(row.key, { oldMaterial })} />
               <label className="grid gap-1 text-sm">Old modem serial
-                <Input value={row.oldSerial} onChange={(event) => update(row.key, { oldSerial: event.target.value })} />
+                <Input className="h-11" value={row.oldSerial} onChange={(event) => update(row.key, { oldSerial: event.target.value })} />
               </label>
             </>}
           </>}
           {row.material?.kind === "REEL" && <>
             <label className="grid gap-1 text-sm">Reel number
-              <Input value={row.reelNumber} onChange={(event) => update(row.key, { reelNumber: event.target.value })} />
+              <Input className="h-11" value={row.reelNumber} onChange={(event) => update(row.key, { reelNumber: event.target.value })} />
             </label>
             <div className="grid min-w-0 grid-cols-2 gap-2">
               <label className="grid min-w-0 gap-1 text-sm">Start meter
-                <Input type="number" min="0" step="0.01" value={row.startMeter} onChange={(event) => update(row.key, { startMeter: event.target.value })} />
+                <Input type="number" className="h-11" min="0" step="0.01" value={row.startMeter} onChange={(event) => update(row.key, { startMeter: event.target.value })} />
               </label>
               <label className="grid min-w-0 gap-1 text-sm">End meter
-                <Input type="number" min="0" step="0.01" value={row.endMeter} onChange={(event) => update(row.key, { endMeter: event.target.value })} />
+                <Input type="number" className="h-11" min="0" step="0.01" value={row.endMeter} onChange={(event) => update(row.key, { endMeter: event.target.value })} />
               </label>
             </div>
           </>}
-          <Button type="button" variant="outline" className="justify-self-start" onClick={() => onChange(rows.filter((entry) => entry.key !== row.key))}>Remove material</Button>
+          <Button type="button" variant="outline" className="h-11 justify-self-start" onClick={() => onChange(rows.filter((entry) => entry.key !== row.key))}>Remove material</Button>
         </fieldset>
       ))}
-      <Button type="button" variant="outline" className="justify-self-start" disabled={rows.length >= 100}
+      <Button type="button" variant="outline" className="h-11 justify-self-start" disabled={rows.length >= 100}
         onClick={() => onChange([...rows, materialDraft((rows.at(-1)?.key ?? 0) + 1)])}>Add material</Button>
     </div>
   );
 }
 
+const noMaterials: SarMaterialOption[] = [];
+
+/** Catalog search for one material line, as the customer lookup (Combobox with an inline list). */
 function MaterialPicker({ path, label, selected, onSelect }: { path: string; label: string; selected?: SarMaterialOption; onSelect: (material?: SarMaterialOption) => void }) {
   const [search, setSearch] = useState("");
   const id = useId();
+  // After a pick focus goes to Change; after Change, back to the search.
+  const focusNext = useRef<"search" | "change" | null>(null);
   const query = search.trim();
   const catalog = useQuery({
     queryKey: [path, "materials", query],
@@ -110,21 +119,49 @@ function MaterialPicker({ path, label, selected, onSelect }: { path: string; lab
   if (selected) return (
     <div className="flex min-w-0 items-center justify-between gap-2">
       <p className="min-w-0 text-sm break-words">{label} · {selected.code} · {selected.name}</p>
-      <Button type="button" variant="outline" size="sm" onClick={() => { setSearch(""); onSelect(undefined); }} aria-label={`Change ${label.toLowerCase()}`}>Change</Button>
+      <Button
+        type="button" variant="outline" className="h-11" aria-label={`Change ${label.toLowerCase()}`}
+        ref={(button) => {
+          if (button && focusNext.current === "change") {
+            focusNext.current = null;
+            button.focus();
+          }
+        }}
+        onClick={() => { focusNext.current = "search"; setSearch(""); onSelect(undefined); }}
+      >Change</Button>
     </div>
   );
+  const results = query && catalog.data ? catalog.data : noMaterials;
   return (
     <div className="grid min-w-0 gap-1 text-sm">
       <label htmlFor={id}>{label}</label>
-      <Input id={id} type="search" maxLength={100} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by code or name" onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} />
-      {query && catalog.isFetching && <p role="status">Searching…</p>}
-      {query && catalog.isError && <p role="alert" className="text-destructive">Could not load the material catalog.</p>}
-      {query && catalog.data?.length === 0 && <p className="text-muted-foreground">No matching materials.</p>}
-      {query && !!catalog.data?.length && <ul className="max-h-40 divide-y overflow-auto rounded-md border">
-        {catalog.data.map((material) => <li key={material.id}>
-          <button className="w-full px-2 py-2 text-left break-words hover:bg-muted" type="button" onClick={() => onSelect(material)}>{material.code} · {material.name}</button>
-        </li>)}
-      </ul>}
+      <Combobox<SarMaterialOption>
+        items={results} filter={null} value={null} inputValue={search} inline open
+        itemToStringLabel={(material) => `${material.code} · ${material.name}`} itemToStringValue={(material) => material.id}
+        onInputValueChange={(text, details) => { if (details.reason === "input-change") setSearch(text); }}
+        onValueChange={(material) => { if (!material) return; focusNext.current = "change"; onSelect(material); }}
+      >
+        <ComboboxInput
+          id={id} maxLength={100} placeholder="Search by code or name" autoComplete="off" showTrigger={false} className="h-auto [&_input]:h-11"
+          ref={(input) => {
+            if (input && focusNext.current === "search") {
+              focusNext.current = null;
+              input.focus();
+            }
+          }}
+          onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}
+        />
+        <ComboboxEmpty className="block! p-0!">
+          {query && !catalog.isError && <p className="px-2 py-1.5">{catalog.isFetching ? "Searching…" : "No matching materials."}</p>}
+        </ComboboxEmpty>
+        {query && catalog.isError && <div role="alert" className="flex flex-wrap items-center gap-2 text-destructive">
+          Could not load the material catalog.
+          <Button type="button" variant="outline" className="h-11" disabled={catalog.isFetching} onClick={() => void catalog.refetch()}>Retry</Button>
+        </div>}
+        <ComboboxList className={results.length > 0 ? "max-h-40! rounded-md border" : undefined}>
+          {(material: SarMaterialOption) => <ComboboxItem key={material.id} value={material} className="min-h-11 break-words">{material.code} · {material.name}</ComboboxItem>}
+        </ComboboxList>
+      </Combobox>
     </div>
   );
 }

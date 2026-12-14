@@ -111,6 +111,15 @@ Queue rows open the job order through a named button. The sheet, and the dialogs
 
 **Interaction states (UI/UX 04C).** A failed read of the crews, the board, a row's moves or the technicians shows the error with Retry and never an empty choice; Edit crew saves only once the technicians are loaded. Keyboard reordering keeps focus on the moved row, and a refused reorder reloads the day. Transition, group and crew dialogs return focus to their opener, or to a nearby row when the row left the list. Removing a job order attachment is confirmed.
 
+**Field and SAR interaction states (UI/UX 04D).**
+- **Failed reads.** A failed read of the SAR, the material catalog, the tools list or a declaration's files shows the error with Retry. A failed tools read never offers "Every tool is on the list".
+- **Duplicate submits.** Declare tools and Submit signed SAR send one request however often they are submitted. The declaration dialog cannot be dismissed while saving.
+- **Withdraw.** Withdrawing a declaration is confirmed.
+- **Focus.**
+  - Opening the SAR form focuses its heading. Cancel or a save returns focus to the SAR action.
+  - Declare tools gets focus back after a declaration or a withdrawal.
+- **Signing.** Signatures stay handwritten. See DESIGN-SYSTEM §5.3.
+
 **Recording a field outcome.** The dialog captures the displayed job order's `openDispatchId` when it opens and submits it as `expectedDispatchId`. If the attempt was replaced, keep the entered form visible with the conflict message so staff can review the new attempt before entering an outcome.
 
 ### UI-4 Warehouse (Phase 4)

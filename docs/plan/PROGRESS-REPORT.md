@@ -84,6 +84,30 @@ Local verification on the disposable database:
 
 An independent reviewer's findings were all fixed, including three minors first deferred. Its follow-up found nothing remaining. The hosted full browser suite passed on both submitted heads (187, then 191 tests). Slice 4D awaits owner direction. [Verification report](nexus-uiux-package/phase-4c/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4c/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4c/ACCEPTANCE-CHECKLIST.md)
 
+## UI/UX modernization, Phase 04D
+
+**14 December 2026 · Technician field interfaces and SAR, submitted (partially verified).** Field screens send each submission once, recover from failed reads and meet the 44 px field target:
+- **Tools.**
+  - Three quick submits of Declare tools used to create three declarations. Now one request is sent.
+  - A failed tools read shows the error with Retry instead of "Every tool is on the list".
+  - Withdrawing a declaration is confirmed.
+  - Focus returns to Declare tools.
+- **SAR.**
+  - A failed SAR or material catalog read offers Retry, and a submit sends one request.
+  - The form starts at its heading.
+  - Choices use Native Select and the material search uses Combobox.
+  - The job sheet is the full width of a phone.
+- **Touch targets.** Show files (20 px) and the other field controls are 44 px tall.
+- **Signatures.** The canvas is still handwritten only (owner decision 01). It takes keyboard focus and says it needs a finger, stylus or mouse. Keyboard signing stays **blocked** pending a business decision.
+- **Unchanged.** Signature output, payloads, permissions and API contracts are unchanged.
+
+Local verification on the disposable database:
+- 12 new browser regressions, RED on baseline source. A mutation run confirmed both duplicate-submit guards.
+- 73 targeted and shared-consumer browser tests, 237 PostgreSQL API tests and 69 unit tests.
+- Axe found zero violations on 11 field states in both themes.
+
+The independent review was stopped before it reported and is outstanding. Hosted checks are pending on the PR. [Verification report](nexus-uiux-package/phase-4d/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4d/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4d/ACCEPTANCE-CHECKLIST.md)
+
 ## Progress by phase
 
 | Phase | Delivered | Remaining before operational use |

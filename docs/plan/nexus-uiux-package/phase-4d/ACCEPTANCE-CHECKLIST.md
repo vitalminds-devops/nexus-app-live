@@ -1,0 +1,60 @@
+# Nexus UI/UX Phase 04D acceptance checklist
+
+| Field | Value |
+| --- | --- |
+| Phase / slice | 04D, technician field interfaces and SAR |
+| Findings | UX-05 (BLOCKED, owner choice), UX-07, UX-09–11, the field 44 px rule and gap G17. Baseline defects F1–F11 ([plan](../../../superpowers/plans/2026-12-14-uiux-phase-04d-field-sar.md)) |
+| Baseline / tested code / PR | `035184f` / `070d263` / see the PR |
+| Reviewer / date | A fresh general-purpose reviewer (Opus) was dispatched on 14 December 2026 and stopped by the user before reporting |
+| Report | [Verification report](VERIFICATION-REPORT.md) · [Coverage](COVERAGE.md) |
+
+## Entry
+
+- [x] Repository rules, specification, protocol, owner decisions, previous phase evidence and templates read.
+- [x] Prerequisites verified:
+  - PR #32 and its closeout PR #33 were merged by `nodexmon`.
+  - All eight PR #33 jobs passed.
+  - The `3a72501` and `035184f` push checks passed.
+  - No closeout was pending.
+- [x] UX-05 put to the owner, who chose to keep it blocked with a focusable, explained canvas.
+- [x] Short-lived branch from `origin/main`. The checkout was clean.
+- [x] Superpowers 7.1.0: `brainstorming`, `writing-plans`, `test-driven-development` and `requesting-code-review` were loaded through the Skill tool. Advisor review came before any code.
+- [x] Isolated environment: a disposable PostgreSQL 19 cluster with a database guard, a random secret that was never printed, and the synthetic seed.
+- [x] Baseline recorded:
+  - 19 of 19 related specs passed, with no pre-existing failures.
+  - Before screenshots, measurements and an MCP replay.
+
+## Implementation
+
+- [x] Every change maps to UX-05 (owner choice), UX-07 or UX-09–11. No new feature, dependency, API or permission change.
+- [x] Official Alert, Alert Dialog, Button, Combobox and Native Select are used. `components/ui` is unchanged.
+- [x] The specialized signature canvas, its PNG, clearing on change and fresh signatures on correction are preserved. There is no keyboard or typed substitute.
+- [x] Loading, empty, error, pending, refusal and destructive states are handled, with duplicate-submit protection.
+
+## Verification
+
+- [x] Commands, counts and environment are recorded in the report.
+- [x] Lint, typecheck and 69 unit tests passed. 237 API E2E tests passed, and the CI-equivalent build exited 0, all on `070d263`.
+- [x] RED on baseline source (12 of 12), then GREEN. A mutation run proves both submit guards.
+- [x] Targeted suites passed: 73 on the new and shared-consumer specs.
+- [ ] The full browser suite was not run locally (host memory). It is pending on the hosted `check` job.
+- [x] Interactive MCP on the baseline and final builds. Scripted matrix at 390 and 320 (Light and Dark) plus staff 1440. Screenshots were inspected.
+- [x] Allowed and restricted roles exercised: technician, Dispatch, Inventory and Viewer, with the API E2E crew and tenant denials. Mutations were read back through the API.
+- [x] Axe: zero violations on 11 scans in both themes, plus manual keyboard and focus checks.
+- [x] Console and network checked: only the expected 401 and 503. No page exceptions.
+- [ ] Not covered: screen readers, real devices, Firefox and Safari, and tablet widths. These are assigned to Phase 5.
+- [ ] The hosted standard job and seven Compose rehearsals are pending.
+
+## Review and delivery
+
+- [ ] Independent review: stopped before reporting. It must be rerun before this slice can be VERIFIED.
+- [x] Docs and progress report updated in this PR.
+- [x] Focused commits. No merge, no push to `main`, and no 4E work.
+- [ ] Post-merge closeout: after the owner merges.
+
+**Final status: PARTIALLY VERIFIED.**
+- The independent review was stopped before reporting.
+- The hosted checks are pending.
+- UX-05 keyboard signing is BLOCKED pending a business decision under Decision 01.
+
+**Owner decision:** pending.

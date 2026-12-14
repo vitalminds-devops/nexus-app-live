@@ -40,18 +40,18 @@ test("a technician signs and corrects a SAR on a phone and Dispatch downloads th
     await sheet.getByLabel("Service provider type", { exact: true }).selectOption("MSP");
     await sheet.getByLabel("Location area", { exact: true }).fill("Oriental Mindoro");
     await sheet.getByRole("button", { name: "Add material" }).click();
-    await sheet.getByRole("searchbox", { name: "Material", exact: true }).fill("FC-SC-APC");
-    await sheet.getByRole("button", { name: /FC-SC-APC.*Fast connector/ }).click();
+    await sheet.getByRole("combobox", { name: "Material", exact: true }).fill("FC-SC-APC");
+    await sheet.getByRole("option", { name: /FC-SC-APC.*Fast connector/ }).click();
     await sheet.getByLabel(/^Quantity/).fill("2");
     for (const code of ["ONU-HG8145", "FDC-1C"]) {
       await sheet.getByRole("button", { name: "Add material" }).click();
-      await sheet.getByRole("searchbox", { name: "Material", exact: true }).fill(code);
-      await sheet.getByRole("button", { name: new RegExp(`^${code}`) }).click();
+      await sheet.getByRole("combobox", { name: "Material", exact: true }).fill(code);
+      await sheet.getByRole("option", { name: new RegExp(`^${code}`) }).click();
     }
     await sheet.getByLabel("New serial", { exact: true }).fill("HWTC5A3C1005");
     await sheet.getByRole("combobox", { name: "Equipment type" }).selectOption("true", { timeout: 5_000 });
-    await sheet.getByRole("searchbox", { name: "Old modem material", exact: true }).fill("ONU-HG8145");
-    await sheet.getByRole("button", { name: /^ONU-HG8145/ }).click();
+    await sheet.getByRole("combobox", { name: "Old modem material", exact: true }).fill("ONU-HG8145");
+    await sheet.getByRole("option", { name: /^ONU-HG8145/ }).click();
     await sheet.getByLabel("Old modem serial", { exact: true }).fill("HWTC5A3C1001");
     await sheet.getByLabel("Reel number", { exact: true }).fill("R-0001");
     await sheet.getByLabel("Start meter", { exact: true }).fill("2000");
