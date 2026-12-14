@@ -6,5 +6,40 @@
   },
   "env": {
     "node": true
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "group": ["**/verifi/**", "!**/verifi/verifi.module.js"], "message": "Use VerifiModule, not its internals." }
+        ] }]
+      }
+    },
+    {
+      "files": ["src/verifi/domain/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "group": ["@nestjs/*", "@prisma/*", "**/generated/**", "**/ports/*", "**/adapters/*", "**/integrations/*", "**/*.repository.js"], "message": "domain/ is pure: no framework, ORM or I/O." }
+        ] }]
+      }
+    },
+    {
+      "files": ["src/verifi/**/*.controller.ts"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "group": ["**/*.repository.js", "**/adapters/*", "**/integrations/*", "@prisma/*", "**/generated/**"], "message": "Controllers call services only." }
+        ] }]
+      }
+    },
+    {
+      "files": ["src/verifi/**/*.service.ts", "src/verifi/**/*.processor.ts"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [
+          { "group": ["**/adapters/*", "**/integrations/*"], "message": "Depend on a port, not an adapter." },
+          { "group": ["../../**"], "message": "Reach Nexus code through a port." }
+        ] }]
+      }
+    }
+  ]
 }

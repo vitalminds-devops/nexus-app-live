@@ -20,6 +20,7 @@ import { ReferenceDataModule } from './reference-data/reference-data.module.js';
 import { TenantsModule } from './tenants/tenants.module.js';
 import { ToolDeclarationsModule } from './tool-declarations/tool-declarations.module.js';
 import { UsersModule } from './users/users.module.js';
+import { VerifiModule } from './verifi/verifi.module.js';
 import { WarehouseModule } from './warehouse/warehouse.module.js';
 
 @Global()
@@ -71,6 +72,7 @@ export class AppModule {
         NetworkModule,
         CollectionsModule,
         ReportsModule,
+        VerifiModule,
       ],
     };
   }
