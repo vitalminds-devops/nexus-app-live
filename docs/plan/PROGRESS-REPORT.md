@@ -68,7 +68,7 @@ An independent reviewer found three regressions in shared components. All were f
 
 ## UI/UX modernization, Phase 04C
 
-**14 December 2026 · Job orders and dispatch, submitted for owner review.** Dispatch and job orders recover from failed reads and keep keyboard focus:
+**14 December 2026 · Job orders and dispatch, merged.** The owner merged [PR #32](https://github.com/vitalminds-devops/nexus-app-live/pull/32) as `3a72501` after the standard check and all seven Compose rehearsals passed on the final head ([PR checks](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49201387830)). The post-merge check on `main` also passed ([main check](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49203585700)). Dispatch and job orders recover from failed reads and keep keyboard focus:
 - **Crews.** A failed read of the crews or the technicians shows the error with Retry. Edit crew can no longer save while the technicians are unloaded, which previously cleared the crew's leader and driver.
 - **Moves.** A failed read of a row's moves shows the error with Retry. The dispatch dialog waits for the crews. A move sends one request, cannot be dismissed while saving and shows a refusal inside the dialog.
 - **Board.** Moving a row by keyboard keeps focus on it, and a refused reorder reloads the day.
@@ -82,7 +82,7 @@ Local verification on the disposable database:
 - Targeted runs of the related and shared-consumer specs, 237 PostgreSQL API tests and 69 unit tests.
 - The full local browser suite stopped after 110 passing tests because the host ran low on memory; the hosted check runs it in full.
 
-An independent reviewer's findings were all fixed, including three minors first deferred. Its follow-up found nothing remaining. The hosted checks on the first submitted head passed, including the full browser suite of 187 tests. The final head and the owner's decision are pending on [PR #32](https://github.com/vitalminds-devops/nexus-app-live/pull/32). Slice 4D awaits owner direction. [Verification report](nexus-uiux-package/phase-4c/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4c/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4c/ACCEPTANCE-CHECKLIST.md)
+An independent reviewer's findings were all fixed, including three minors first deferred. Its follow-up found nothing remaining. The hosted full browser suite passed on both submitted heads (187, then 191 tests). Slice 4D awaits owner direction. [Verification report](nexus-uiux-package/phase-4c/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4c/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4c/ACCEPTANCE-CHECKLIST.md)
 
 ## Progress by phase
 

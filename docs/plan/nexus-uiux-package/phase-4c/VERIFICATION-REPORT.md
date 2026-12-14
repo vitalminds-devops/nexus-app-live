@@ -1,11 +1,13 @@
 # Nexus UI/UX Phase 04C job orders and dispatch verification
 
-**Status** PARTIALLY VERIFIED. Three things are outstanding:
-- the hosted PR checks;
-- a complete full browser suite run (the local run was stopped by memory pressure; see §5);
-- the owner's merge.
+**Status** Merged on 14 December 2026, Asia/Manila.
 
-Targeted verification and independent review are complete. Date 14 December 2026, Asia/Manila.
+- **Merge.** `nodexmon` merged [PR #32](https://github.com/vitalminds-devops/nexus-app-live/pull/32), final head `8e61148`, as squash merge `3a72501`.
+  - The trees differ because the 04B closeout ([PR #31](https://github.com/vitalminds-devops/nexus-app-live/pull/31), `b511fc5`) merged into `main` first.
+  - The merge commit's tree is the PR head plus #31's change, and nothing else. `git diff 8e61148 3a72501` and `git diff a1e537b b511fc5` make the same changes to the same three 04B docs files; only one context line differs, because the 04C section was added to the progress report.
+- **PR gates.** All eight jobs passed on the final head ([run 49201387830](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49201387830)). The full Chromium suite passed 191 of 191.
+- **Post-merge check.** The push check on `main` at `3a72501` passed ([run 49203585700](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49203585700)). The PR-only Compose matrix is skipped on push.
+- **Cleanup.** The disposable PostgreSQL cluster, its secret, the evidence root and this session's Playwright MCP logs were removed after the merge. See the [coverage ledger](COVERAGE.md) and [acceptance checklist](ACCEPTANCE-CHECKLIST.md).
 
 ## 1. Identity and scope
 
@@ -189,13 +191,13 @@ The later `fce6897` (menu label contrast) was found in the final visual pass. It
 
 - **Docs.** [Progress report](../../PROGRESS-REPORT.md) · [Design system](../../../design/DESIGN-SYSTEM.md) (§6 read failure and confirm dialog, §11 accessibility) · [Web UI plan](../../WEB-UI.md#ui-3-dispatch-and-field-phase-3--cutover-a) · [Slice plan](../../../superpowers/plans/2026-12-14-uiux-phase-04c-job-orders-dispatch.md)
 - **Provenance.** No primitive changed.
-- **Pull request and CI.** Hosted checks are pending at submission and are tracked on the pull request. A docs-only closeout PR records the results after the merge.
+- **Pull request and CI.** [PR #32](https://github.com/vitalminds-devops/nexus-app-live/pull/32). On the final head `8e61148`, the standard `check` job (10m58s, full browser suite 191 of 191) and all seven Compose rehearsals passed ([run 49201387830](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49201387830)). The results were [posted on the PR](https://github.com/vitalminds-devops/nexus-app-live/pull/32#issuecomment-7686171015). The first submitted head `a3f5319` had also passed all eight jobs (187 of 187, [run 49194677671](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49194677671)). After the merge, the `main` push check on `3a72501` passed ([run 49203585700](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49203585700)).
 
 ## 9. Remaining gaps
 
 | Item | Category | Next action |
 | --- | --- | --- |
-| Full local browser suite stopped by host memory pressure after 110 passing tests | Unverified locally | Hosted `check` job (full suite), or a local rerun on the owner's instruction |
+| Full local browser suite stopped by host memory pressure after 110 passing tests | Covered by the hosted runs | The hosted `check` job ran the full suite on both PR heads (187 and 191 passed) |
 | Open Radix menu axe set (`aria-hidden-focus`, `page-has-heading-one`, `region`) | Pre-existing | Phase 5 |
 | Classic Windows scrollbars may show arrows on the Dispatch and Pipeline tab strip (seen in headed MCP only) | Candidate, P3 | Phase 5 responsive pass |
 | Board day in the URL | Not in scope (new behavior) | Owner decision if wanted |
@@ -204,4 +206,4 @@ The later `fce6897` (menu label contrast) was found in the final visual pass. It
 
 ## 10. Recommendation
 
-Once the hosted standard check (including the full browser suite) and all seven Compose rehearsals pass on the final PR head, the slice is ready for the owner's decision. The owner-authorized merge records final approval. Slice 4D waits for the owner's instruction.
+The owner-authorized merge of PR #32 records final approval, and every mandatory gate passed on the merged revision. The recorded gaps carry forward to Phase 5 or an owner decision. Slice 4D waits for the owner's instruction.

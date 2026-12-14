@@ -4,7 +4,7 @@
 | --- | --- |
 | Phase / slice | 04C, job orders and dispatch |
 | Findings | UX-06 (re-verified), UX-07, UX-09–11, gap G11, and the 4B KYC handover. Baseline defects D1–D11 ([plan](../../../superpowers/plans/2026-12-14-uiux-phase-04c-job-orders-dispatch.md)) |
-| Baseline / tested code / PR | `a1e537b` / `ab6753a` / [PR #32](https://github.com/vitalminds-devops/nexus-app-live/pull/32) |
+| Baseline / tested code / PR | `a1e537b` / `ab6753a` / [PR #32](https://github.com/vitalminds-devops/nexus-app-live/pull/32), head `8e61148`, squash merge `3a72501` (on top of the 04B closeout `b511fc5`) |
 | Reviewer / date | Fresh general-purpose reviewer (Opus), first pass and follow-up, 14 December 2026 |
 | Report | [Verification report](VERIFICATION-REPORT.md) · [Coverage](COVERAGE.md) |
 
@@ -37,20 +37,20 @@
 - [x] Lint, typecheck and 69 unit tests passed on `7d1a5f0`, `88c8e87` and `fce6897`. 237 API E2E tests passed on `7d1a5f0`, and the CI-equivalent build on `88c8e87`.
 - [x] RED on baseline source (11 of 11), then GREEN. Three review-driven tests were RED on `7d1a5f0`, then GREEN. A mutation run proves two guards.
 - [x] Targeted suites passed: 41 and 30 on the new and related specs, and 71 on the shared consumers.
-- [ ] The full local browser suite is incomplete: 110 of 110 passed before host memory pressure stopped it. The full suite runs on the hosted `check` job.
+- [x] The full browser suite passed on the hosted `check` job: 187 of 187 on `a3f5319` and 191 of 191 on the final head. Locally it stopped after 110 of 110 because of host memory pressure.
 - [x] Interactive MCP plus scripted exploration at 1440, 390 and 320 in Light and Dark. Screenshots were inspected before and after.
 - [x] Allowed and restricted roles exercised: Dispatch and Viewer, plus `roles` and `shell-navigation` for denied Dispatch. Mutations were read back through the API.
 - [x] Axe on the pages and new states in both themes, plus manual keyboard and focus checks.
 - [x] Console and network checked: only the expected 401, 503, 400 and 409 and the deliberate held requests. No page exceptions.
 - [x] Interaction timings recorded (two after samples).
 - [ ] Not covered: screen readers, real devices, Firefox and Safari, and tablet widths. These are assigned to Phase 5.
-- [ ] The hosted standard job and all seven Compose rehearsals pass on the final PR head. Pending.
+- [x] The hosted standard job and all seven Compose rehearsals passed on the final PR head `8e61148` ([run 49201387830](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49201387830)). The post-merge push check on `main` passed ([run 49203585700](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49203585700)).
 
 ## Review and delivery
 
 - [x] Independent review findings were resolved. The follow-up review found no Critical or Important issues. The three deferred minors (M2, M4, M6) were fixed with RED-then-GREEN tests in `ab6753a`.
 - [x] Docs and progress report updated in this PR.
 - [x] Focused commits. No merge, no push to `main`, and no 4D work.
-- [ ] Owner-authorized merge, then the post-merge closeout PR. Pending.
+- [x] The owner-authorized merge by `nodexmon` records final approval. This closeout PR records the merge and the post-merge check.
 
-**Final status: PARTIALLY VERIFIED until the hosted checks pass and the owner decides.**
+**Final status: Merged with owner approval. All mandatory gates passed.** The one unchecked item is a recorded gap, not a failed gate: screen readers, real devices, other browsers and tablet widths are assigned to Phase 5.
