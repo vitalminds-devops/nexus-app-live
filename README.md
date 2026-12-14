@@ -49,7 +49,7 @@ The MinIO console is at http://localhost:9001.
 
    ```bash
    pnpm install
-   pnpm --filter @nexus/shared build
+   pnpm --filter @nexus/shared --filter @nexus/verifi-shared build
    ```
 
 2. Start PostgreSQL and MinIO. To use Docker for them, create the root `.env` from Option A and run:

@@ -189,6 +189,9 @@ importers:
       '@nexus/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@nexus/verifi-shared':
+        specifier: workspace:*
+        version: link:../../packages/verifi-shared
       '@prisma/adapter-pg':
         specifier: 7.10.1
         version: 7.10.1
@@ -295,6 +298,9 @@ importers:
       '@nexus/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@nexus/verifi-shared':
+        specifier: workspace:*
+        version: link:../../packages/verifi-shared
       '@tanstack/react-query':
         specifier: ^5.108.2
         version: 5.108.2(@types/react@19.3.0)(react@19.3.0)
@@ -361,6 +367,19 @@ importers:
         version: 5.9.3
 
   packages/shared:
+    devDependencies:
+      typescript:
+        specifier: ^6.0.2
+        version: 6.0.3
+      vitest:
+        specifier: ^4.1.2
+        version: 4.1.12(@types/node@24.19.2)(@vitest/coverage-v8@4.1.12)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0))
+
+  packages/verifi-shared:
+    dependencies:
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       typescript:
         specifier: ^6.0.2

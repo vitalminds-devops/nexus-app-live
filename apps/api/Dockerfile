@@ -9,7 +9,7 @@ RUN corepack enable
 WORKDIR /repo
 COPY . .
 RUN pnpm install --frozen-lockfile \
- && pnpm --filter @nexus/shared build \
+ && pnpm --filter @nexus/shared --filter @nexus/verifi-shared build \
  && pnpm --filter @nexus/api build \
  && pnpm --filter @nexus/api deploy --prod /out
 
