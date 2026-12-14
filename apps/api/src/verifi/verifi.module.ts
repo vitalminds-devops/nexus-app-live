@@ -5,12 +5,13 @@ import { VerifiJobsModule } from './jobs/jobs.module.js';
 import { VerifiManagementModule } from './management/management.module.js';
 import { VerifiPhotosModule } from './photos/photos.module.js';
 import { VerifiSarModule } from './sar/sar.module.js';
-import { loadVerifiConfig, VERIFI_CONFIG } from './verifi.config.js';
+import { VerifiConfigModule } from './verifi-config.module.js';
 import { VerifiVerificationModule } from './verification/verification.module.js';
 
-/** VeriFi photo verification (docs/verifi/verifi-rebuild.md). Ports are bound to adapters as each milestone adds one. */
+/** VeriFi photo verification (docs/verifi/verifi-rebuild.md, decision 0013). */
 @Module({
   imports: [
+    VerifiConfigModule,
     VerifiAccessModule,
     VerifiJobsModule,
     VerifiPhotosModule,
@@ -19,8 +20,6 @@ import { VerifiVerificationModule } from './verification/verification.module.js'
     VerifiSarModule,
     VerifiManagementModule,
   ],
-  // Built while the app starts, so an invalid VERIFI_* value stops the API before it listens.
-  providers: [{ provide: VERIFI_CONFIG, useFactory: () => loadVerifiConfig() }],
-  exports: [VERIFI_CONFIG],
+  exports: [VerifiConfigModule],
 })
 export class VerifiModule {}
