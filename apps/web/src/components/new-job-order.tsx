@@ -82,7 +82,8 @@ function NewJobOrderForm({ fixed, onDone, onCreated }: { fixed?: Customer; onDon
   const [customer, setCustomer] = useState<Customer | null>(fixed ?? null);
   const [type, setType] = useState<JobOrderType | "">("");
   const [source, setSource] = useState<JobOrderSource>("INTERNAL");
-  const [kycMissing, setKycMissing] = useState(0);
+  // null: unknown, the KYC read has not succeeded.
+  const [kycMissing, setKycMissing] = useState<number | null>(0);
   const [elsewhere, setElsewhere] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Plans and sales sources are Sales reference data: offer the instant install only to roles that can read them.
@@ -213,8 +214,8 @@ function NewJobOrderForm({ fixed, onDone, onCreated }: { fixed?: Customer; onDon
         <Button type="button" variant="outline" onClick={onDone}>
           Cancel
         </Button>
-        <Button type="submit" disabled={!customer || !type || (instant && kycMissing > 0) || save.isPending}>
-          {instant && kycMissing > 0 ? `${kycMissing} KYC file${kycMissing > 1 ? "s" : ""} missing` : "Create job order"}
+        <Button type="submit" disabled={!customer || !type || (instant && kycMissing !== 0) || save.isPending}>
+          {instant && kycMissing ? `${kycMissing} KYC file${kycMissing > 1 ? "s" : ""} missing` : "Create job order"}
         </Button>
       </DialogFooter>
     </form>
@@ -225,14 +226,15 @@ function NewJobOrderForm({ fixed, onDone, onCreated }: { fixed?: Customer; onDon
  * Plan, sales source, installation type and the plan's KYC checklist for an instant install (the server checks them too).
  * The form reads the fields by name; the plan is state because it drives the checklist, reported up as `onKycMissing`.
  */
-function InstantInstallFields({ customer, onKycMissing }: { customer: Customer | null; onKycMissing: (n: number) => void }) {
+function InstantInstallFields({ customer, onKycMissing }: { customer: Customer | null; onKycMissing: (n: number | null) => void }) {
   const me = useMe();
   const [planId, setPlanId] = useState("");
   const plans = useQuery({ queryKey: ["plans"], queryFn: () => api<Plan[]>("GET", "/plans") });
   const sources = useQuery({ queryKey: ["sales-sources"], queryFn: () => api<SalesSource[]>("GET", "/sales-sources") });
   const files = useKycFiles(customer?.id ?? "", !!customer);
   const plan = plans.data?.find((p) => p.id === planId);
-  const missing = plan?.requiredKycKinds.filter((k) => !files.data?.some((f) => f.kind === k)).length ?? 0;
+  // Without a successful read the count is unknown, not "everything missing" (KycFiles shows the error).
+  const missing = !plan?.requiredKycKinds.length ? 0 : files.isSuccess ? plan.requiredKycKinds.filter((k) => !files.data.some((f) => f.kind === k)).length : null;
   useEffect(() => {
     onKycMissing(missing);
     return () => onKycMissing(0);

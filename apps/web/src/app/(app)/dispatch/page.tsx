@@ -9,6 +9,7 @@ import { CrewsPanel } from "@/components/crews-panel";
 import { DispatchBoard } from "@/components/dispatch-board";
 import { useJobOrderCounts } from "@/components/job-order-queue";
 import { PageHeader } from "@/components/page-header";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -52,7 +53,7 @@ function Dispatch() {
           <Button variant="outline" asChild>
             <Link href="/job-orders?status=FOR_DISPATCH">
               <ListTodo /> For dispatch
-              {waiting !== undefined && <span className="rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground tabular-nums">{waiting}</span>}
+              {waiting !== undefined && <Badge className="tabular-nums">{waiting}</Badge>}
             </Link>
           </Button>
         }

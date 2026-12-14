@@ -158,10 +158,10 @@ Use official shadcn/ui primitives and compose them around Nexus workflows. Names
 | **Activity list** | custom | Icon in a gray-100 circle, title (bold), secondary line (muted), relative time on the right ("2 min ago"). |
 | **Alert list** | custom | Item thumbnail or icon, name, red soft badge on the right ("5 left"). |
 | **Empty state** | `empty` | Describe a successful empty result. Offer a relevant action when available. |
-| **Read failure** | `alert`, `button` | Announce the error and let the user retry the same read without losing filters. Replace only the list: sheets and dialogs opened from it stay open. Before Retry disappears, move focus to a stable control or region. Never derive "missing" or "empty" from a failed read. |
+| **Read failure** | `alert`, `button` | Announce the error and let the user retry the same read without losing filters. Replace only the list: sheets and dialogs opened from it stay open. Before Retry disappears, move focus to a stable control or region. Never derive "missing" or "empty" from a failed read. A form whose choices come from a failed or pending read (crew members, a dispatch leader) shows the error with Retry and keeps submit disabled, so it cannot save an empty choice. A failed menu read shows the message and a Retry item. |
 | **Loading** | `skeleton` | Skeleton rows and cards in the layout's shape; no spinners on whole pages. |
 | **Toast** | `sonner` | Result of a save or a transition; errors show the API's message. |
-| **Confirm dialog** | `alert-dialog` | Every destructive or irreversible action (cancel a job order, delete a payment, approve a collection day, remove a KYC file). |
+| **Confirm dialog** | `alert-dialog` | Every destructive or irreversible action (cancel a job order, delete a payment, approve a collection day, remove a KYC file or a job order attachment). |
 
 ## 7. Status vocabulary → badge
 
@@ -221,7 +221,8 @@ Copy the files into `apps/web/public/brand/` when the shell is built. Tenant log
 ## 11. Accessibility
 
 - WCAG 2.1 AA contrast for all text, including muted text on white (gray-500 on white passes at 14 px) and badge text on its soft background.
-- Visible focus ring on every interactive element; the full app works by keyboard (tables: arrow keys move rows, space selects).
+- Visible focus ring on every interactive element; the full app works by keyboard (tables: arrow keys move rows, space selects). Sequence controls (Move up and down on the dispatch board) keep focus on the moved row; at the group edge it moves to the row's other direction.
+- A consequential save dialog (close deal, job order move) cannot be dismissed while saving, guards against repeated submits before the next render, and after a refusal keeps focus inside the dialog. A dialog whose save moves its row closes after the list refreshes (a move waits at most 2 seconds) and returns focus to the row in its new place or a nearby row. A dialog opened from a menu item returns focus to that menu's button.
 - Icon-only buttons (`⋯`, `⇤`, the eye toggle) have an `aria-label`.
 - Charts have a text alternative: the legend values or a data table.
 - Form errors appear next to the field and are announced; the API's message is shown as is. Compose fields with Field, FieldLabel and FieldError, mark the input `aria-invalid` and reference the error with `aria-describedby`. Client checks cover only what the server refuses outright (an empty value) or never sees (a confirmation). A server refusal without a field code stays in the form Alert, and the field that receives focus references it. After a refused submit, focus returns to the form.

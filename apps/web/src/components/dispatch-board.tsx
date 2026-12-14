@@ -3,7 +3,7 @@
 import { JOB_ORDER_STATUS_LABEL, JOB_ORDER_STATUS_TONE, JOB_ORDER_TYPE_LABEL } from "@nexus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, MapPin, Tag } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/customer-form";
 import { JobOrderSheet } from "@/components/job-order-sheet";
@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadError } from "@/components/warehouse/list-parts";
 import { api, ApiError } from "@/lib/api";
+import { useReturnFocus } from "@/lib/focus";
 import { dateTime, fullName } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
@@ -50,13 +51,34 @@ export function DispatchBoard() {
   const reorder = useMutation({
     mutationFn: (dispatchIds: string[]) => api<DispatchRow[]>("PUT", "/dispatches/sequence", { date: day, dispatchIds }),
     onSuccess: (rows) => qc.setQueryData(["dispatches", day], rows),
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Could not reorder"),
+    onError: (e) => {
+      toast.error(e instanceof ApiError ? e.message : "Could not reorder");
+      // A refusal usually means the day changed under us (a row moved to another day): show what the server has.
+      void qc.invalidateQueries({ queryKey: ["dispatches", day] });
+    },
   });
+  // The Move button pressed last: its row changes place, so focus follows it once the new order renders.
+  const moved = useRef<{ joNumber: string; by: -1 | 1 } | null>(null);
+  useEffect(() => {
+    const m = moved.current;
+    // Wait for the board to settle: a refused save reloads the day first.
+    if (!m || reorder.isPending || board.isFetching) return;
+    moved.current = null;
+    const move = (by: -1 | 1) => document.querySelector<HTMLButtonElement>(`button[aria-label="Move ${m.joNumber} ${by < 0 ? "up" : "down"}"]`);
+    // The same direction, else the other (at the group's edge), else the row's group button (alone on the day), else the day picker.
+    const target = [move(m.by), move(m.by === -1 ? 1 : -1)].find((b) => b && !b.disabled)
+      ?? document.querySelector<HTMLButtonElement>(`button[aria-label="Set group for ${m.joNumber}"]`)
+      ?? document.querySelector<HTMLInputElement>('input[aria-label="Dispatch day"]');
+    target?.focus();
+  }, [board.data, board.isFetching, reorder.isPending]);
 
   // The API returns board order (group, then sequence); groups keep that order.
   const rows = board.isError ? [] : board.data ?? [];
   const groups = [...new Set(rows.map((r) => r.municipalityGroup ?? UNGROUPED))];
   const move = (row: DispatchRow, by: -1 | 1) => {
+    // Not `disabled` while saving: a focused button that becomes disabled drops keyboard focus.
+    if (reorder.isPending) return;
+    moved.current = { joNumber: row.jobOrder.joNumber, by };
     const ids = rows.map((r) => r.id);
     const i = ids.indexOf(row.id);
     [ids[i], ids[i + by]] = [ids[i + by], ids[i]];
@@ -138,7 +160,7 @@ export function DispatchBoard() {
                           variant="ghost"
                           size="icon"
                           aria-label={`Move ${r.jobOrder.joNumber} up`}
-                          disabled={!sameGroup(rows[i - 1], r) || reorder.isPending}
+                          disabled={!sameGroup(rows[i - 1], r)}
                           onClick={() => move(r, -1)}
                         >
                           <ArrowUp />
@@ -147,7 +169,7 @@ export function DispatchBoard() {
                           variant="ghost"
                           size="icon"
                           aria-label={`Move ${r.jobOrder.joNumber} down`}
-                          disabled={!sameGroup(rows[i + 1], r) || reorder.isPending}
+                          disabled={!sameGroup(rows[i + 1], r)}
                           onClick={() => move(r, 1)}
                         >
                           <ArrowDown />
@@ -170,12 +192,12 @@ export function DispatchBoard() {
 /** Puts a dispatch in a municipality group for the day's board (PATCH /dispatches/:id). Empty clears it. */
 function GroupDialog({ row, day, groups, onClose }: { row: DispatchRow; day: string; groups: string[]; onClose: () => void }) {
   const qc = useQueryClient();
+  // A new group moves the row to another section, so its button is new: find it by name.
+  const returnFocus = useReturnFocus(() => document.querySelector<HTMLElement>(`button[aria-label="Set group for ${row.jobOrder.joNumber}"]`));
   const save = useMutation({
     mutationFn: (municipalityGroup: string | null) => api("PATCH", `/dispatches/${row.id}`, { municipalityGroup }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["dispatches", day] });
-      onClose();
-    },
+    // Close once the board shows the new group, so focus can go to the row in its new place.
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["dispatches", day] }).then(onClose),
     onError: (e) => toast.error(e instanceof ApiError ? e.message : "Could not set the group"),
   });
 
@@ -186,7 +208,7 @@ function GroupDialog({ row, day, groups, onClose }: { row: DispatchRow; day: str
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <DialogContent {...returnFocus}>
         <DialogHeader>
           <DialogTitle>Municipality group</DialogTitle>
           <DialogDescription>

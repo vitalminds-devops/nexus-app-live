@@ -109,6 +109,8 @@ Queue rows open the job order through a named button. The sheet, and the dialogs
 
 **Changing a dispatch crew or date.** A crew-only edit keeps the open attempt's saved board day. Dispatch validates the roster against the date that will be saved. Today and earlier require a crew, a leader and at least one member. If another dispatcher moves the attempt to today first, an incomplete roster is rejected. The dialog targets the attempt it opened on and shows the API error if that attempt has been replaced. A field result needs a fresh submission if the attempt is rescheduled while the result is being saved. Board reordering rejects the entire save if a requested row has moved to a different day.
 
+**Interaction states (UI/UX 04C).** A failed read of the crews, the board, a row's moves or the technicians shows the error with Retry and never an empty choice; Edit crew saves only once the technicians are loaded. Keyboard reordering keeps focus on the moved row, and a refused reorder reloads the day. Transition, group and crew dialogs return focus to their opener, or to a nearby row when the row left the list. Removing a job order attachment is confirmed.
+
 **Recording a field outcome.** The dialog captures the displayed job order's `openDispatchId` when it opens and submits it as `expectedDispatchId`. If the attempt was replaced, keep the entered form visible with the conflict message so staff can review the new attempt before entering an outcome.
 
 ### UI-4 Warehouse (Phase 4)

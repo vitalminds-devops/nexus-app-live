@@ -1,0 +1,430 @@
+import { expect, test, type Page } from "@playwright/test";
+import { API, PASSWORD, WEB, captureFailures, resetAndSeedDispatch, signIn } from "./support";
+
+// UI/UX Phase 04C: read recovery, focus and duplicate-submit protection in job orders and Dispatch.
+captureFailures();
+test.use({ actionTimeout: 10_000 });
+
+async function token(login: string) {
+  const r = await fetch(`${API}/auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ login, password: PASSWORD }) });
+  return ((await r.json()) as { accessToken: string }).accessToken;
+}
+async function call<T>(method: string, path: string, auth: string, body?: unknown): Promise<T> {
+  const r = await fetch(`${API}${path}`, { method, headers: { "content-type": "application/json", authorization: `Bearer ${auth}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${await r.text()}`);
+  return (await r.json()) as T;
+}
+
+type Jo = { id: string; joNumber: string };
+type Crew = { id: string; name: string; leaderId: string | null; driverId: string | null; members: unknown[] };
+let auth: string;
+let page: Page;
+let customerId: string;
+
+const failReads = (match: (url: URL) => boolean) =>
+  page.route((url) => url.origin === API && match(url), (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ status: 503, headers: { "Access-Control-Allow-Origin": WEB, "Access-Control-Allow-Credentials": "true" }, json: { message: "Controlled read failure" } })
+      : route.fallback());
+
+/** A business day `days` ahead in the tenant's timezone, and a dispatch time on it. */
+function future(days: number, i = 0) {
+  const at = new Date(Date.now() + days * 86400_000 + i);
+  return { at: at.toISOString(), day: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(at) };
+}
+const visit = () => call<Jo>("POST", "/job-orders", auth, { type: "VISIT", customerId });
+async function dispatched(days: number, n: number) {
+  const [crew] = await call<Crew[]>("GET", "/crews", auth);
+  const out: Jo[] = [];
+  for (let i = 0; i < n; i++) {
+    const jo = await visit();
+    await call("POST", `/job-orders/${jo.id}/transitions`, auth, { to: "DISPATCHED", crewId: crew.id, dispatchedAt: future(days, i).at });
+    out.push(jo);
+  }
+  return out;
+}
+
+test.beforeAll(async ({ browser }) => {
+  await resetAndSeedDispatch();
+  auth = await token("dispatch");
+  customerId = (await call<{ id: string }[]>("GET", "/customers", auth))[0].id;
+  page = await signIn(browser, "dispatch");
+});
+test.afterEach(async () => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
+test("Edit crew with a failed technicians read cannot clear the leader", async () => {
+  const before = (await call<Crew[]>("GET", "/crews", auth)).find((c) => c.name === "Crew Bravo")!;
+  await failReads((url) => url.pathname === "/users/lookup");
+  await page.goto("/dispatch?tab=crews");
+  const actions = page.getByRole("button", { name: "Actions for Crew Bravo" });
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit Crew Bravo" });
+  const alert = dialog.getByRole("alert").filter({ hasText: "Controlled read failure" });
+  await expect(alert).toBeVisible({ timeout: 15_000 });
+  await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+  await page.unrouteAll();
+  await alert.getByRole("button", { name: "Retry" }).click();
+  await expect(dialog.getByLabel("Leader")).toHaveValue(before.leaderId!);
+  await expect(dialog.getByRole("button", { name: "Save" })).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  // Opened from its row menu: focus goes back to that menu's button.
+  await expect(actions).toBeFocused();
+  const after = (await call<Crew[]>("GET", "/crews", auth)).find((c) => c.name === "Crew Bravo")!;
+  expect(after).toMatchObject({ leaderId: before.leaderId, driverId: before.driverId });
+});
+
+test("Crews report a failed read and recover with Retry", async () => {
+  await failReads((url) => url.pathname === "/crews");
+  await page.goto("/dispatch?tab=crews");
+  const alert = page.getByRole("alert").filter({ hasText: "Controlled read failure" });
+  await expect(alert).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("No crews yet.")).toHaveCount(0);
+  await page.unrouteAll();
+  await alert.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByText("Crew Alpha", { exact: true })).toBeVisible();
+});
+
+test("a row menu reports a failed transitions read and retries it", async () => {
+  const jo = await visit();
+  await failReads((url) => url.pathname === `/job-orders/${jo.id}/transitions`);
+  await page.goto("/job-orders?status=FOR_DISPATCH");
+  await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
+  const retry = page.getByRole("menuitem", { name: "Retry" });
+  await expect(retry).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("menu")).toContainText("Controlled read failure");
+  await page.unrouteAll();
+  await retry.click();
+  await expect(page.getByRole("menuitem", { name: "Dispatched", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+});
+
+test("the dispatch dialog reports a failed crews read and recovers", async () => {
+  const jo = await visit();
+  await failReads((url) => url.pathname === "/crews");
+  await page.goto("/job-orders?status=FOR_DISPATCH");
+  await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
+  await page.getByRole("menuitem", { name: "Dispatched", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: `${jo.joNumber} → Dispatched` });
+  const alert = dialog.getByRole("alert").filter({ hasText: "Controlled read failure" });
+  await expect(alert).toBeVisible({ timeout: 15_000 });
+  await expect(dialog.getByRole("button", { name: "Move to Dispatched" })).toBeDisabled();
+  await page.unrouteAll();
+  await alert.getByRole("button", { name: "Retry" }).click();
+  await expect(dialog.getByLabel("Leader", { exact: true }).locator("option", { hasText: "Teo Ramos · Crew Alpha" })).toHaveCount(1);
+  await expect(dialog.getByRole("button", { name: "Move to Dispatched" })).toBeEnabled();
+  await page.keyboard.press("Escape");
+});
+
+test("keyboard reordering keeps focus on the moved row", async () => {
+  const [a, b] = await dispatched(3, 2);
+  await page.goto("/dispatch");
+  await page.getByLabel("Dispatch day").fill(future(3).day);
+  const up = page.getByRole("button", { name: `Move ${b.joNumber} up` });
+  await up.focus();
+  const saved = page.waitForResponse((r) => r.request().method() === "PUT" && new URL(r.url()).pathname === "/dispatches/sequence");
+  await page.keyboard.press("Enter");
+  expect((await saved).ok()).toBe(true);
+  // b is now first: its Move up is disabled, so focus moves to its Move down.
+  await expect(page.getByRole("button", { name: `Move ${b.joNumber} up` })).toBeDisabled();
+  await expect(page.getByRole("button", { name: `Move ${b.joNumber} down` })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: `Move ${a.joNumber} up` })).toBeDisabled();
+  await expect(page.getByRole("button", { name: `Move ${b.joNumber} down` })).toBeDisabled();
+  await expect(page.getByRole("button", { name: `Move ${b.joNumber} up` })).toBeFocused();
+});
+
+test("the group dialog returns focus to its button", async () => {
+  const [jo] = await dispatched(5, 1);
+  await page.goto("/dispatch");
+  await page.getByLabel("Dispatch day").fill(future(5).day);
+  const button = page.getByRole("button", { name: `Set group for ${jo.joNumber}` });
+  const dialog = page.getByRole("dialog", { name: "Municipality group" });
+  await button.click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(button).toBeFocused();
+  await button.click();
+  await dialog.getByLabel("Group (leave empty to clear)").fill("Calapan");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Calapan" })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Set group for ${jo.joNumber}` })).toBeFocused();
+});
+
+test("a refused reorder reloads the board", async () => {
+  const [a, b] = await dispatched(4, 2);
+  await page.goto("/dispatch");
+  await page.getByLabel("Dispatch day").fill(future(4).day);
+  await expect(page.getByRole("button", { name: `Move ${b.joNumber} up` })).toBeEnabled();
+  // Another dispatcher moves a to the next day.
+  const [attempt] = await call<{ id: string; crew: { id: string } }[]>("GET", `/job-orders/${a.id}/dispatches`, auth);
+  await call("PUT", `/job-orders/${a.id}/dispatch`, auth, { crewId: attempt.crew.id, expectedDispatchId: attempt.id, dispatchedAt: future(5).at });
+  const refused = page.waitForResponse((r) => r.request().method() === "PUT" && new URL(r.url()).pathname === "/dispatches/sequence");
+  await page.getByRole("button", { name: `Move ${b.joNumber} up` }).click();
+  expect((await refused).status()).toBe(400);
+  await expect(page.getByRole("button", { name: `Set group for ${a.joNumber}` })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: `Set group for ${b.joNumber}` })).toBeVisible();
+});
+
+test("a move that takes the row out of the list returns focus to the list", async () => {
+  await visit();
+  const jo = await visit();
+  await page.goto("/job-orders?status=FOR_DISPATCH");
+  await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
+  await page.getByRole("menuitem", { name: "Dispatched", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: `${jo.joNumber} → Dispatched` });
+  await dialog.getByLabel("Dispatch day and time").fill(`${future(6).day}T09:00`);
+  await dialog.getByRole("button", { name: "Move to Dispatched" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: `Open ${jo.joNumber}` })).toHaveCount(0);
+  await expect(page.locator("button[data-open-row]").first()).toBeFocused();
+});
+
+test("the transition dialog sends one request, stays open while saving and focuses a refusal", async () => {
+  const jo = await visit();
+  await page.goto("/job-orders?status=FOR_DISPATCH");
+  await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
+  await page.getByRole("menuitem", { name: "Dispatched", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: `${jo.joNumber} → Dispatched` });
+  // Today without a crew: the server refuses.
+  await dialog.getByRole("button", { name: "Move to Dispatched" }).click();
+  const refusal = dialog.getByRole("alert").filter({ hasText: /crew with a leader/ });
+  await expect(refusal).toBeFocused();
+
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let posts = 0;
+  await page.route((url) => url.pathname === `/job-orders/${jo.id}/transitions`, async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    posts++;
+    await held;
+    await route.continue();
+  });
+  await dialog.getByLabel("Dispatch day and time").fill(`${future(7).day}T09:00`);
+  await dialog.evaluate((el) => {
+    const form = el.querySelector("form")!;
+    form.requestSubmit();
+    form.requestSubmit();
+    form.requestSubmit();
+  });
+  await expect.poll(() => posts).toBe(1);
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  release();
+  await expect(dialog).toHaveCount(0);
+  expect(posts).toBe(1);
+  const history = await call<{ toStatus: string }[]>("GET", `/job-orders/${jo.id}/history`, auth);
+  expect(history.filter((h) => h.toStatus === "DISPATCHED")).toHaveLength(1);
+});
+
+test("removing an attachment asks first", async () => {
+  const jo = await visit();
+  await page.goto("/job-orders?status=FOR_DISPATCH");
+  await page.getByRole("button", { name: `Open ${jo.joNumber}`, exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: jo.joNumber, exact: true });
+  await sheet.getByRole("tab", { name: "Files" }).click();
+  await sheet.getByLabel("Attachment file").setInputFiles("e2e/fixtures/sample.pdf");
+  const remove = sheet.getByRole("button", { name: "Remove sample.pdf" });
+  await remove.click();
+  const confirm = page.getByRole("alertdialog", { name: /Remove sample\.pdf/ });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(remove).toBeFocused();
+  expect(await call<unknown[]>("GET", `/job-orders/${jo.id}/attachments`, auth)).toHaveLength(1);
+  await remove.click();
+  await confirm.getByRole("button", { name: "Remove" }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(remove).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: "Upload" })).toBeFocused();
+  expect(await call<unknown[]>("GET", `/job-orders/${jo.id}/attachments`, auth)).toHaveLength(0);
+  await page.keyboard.press("Escape");
+});
+
+test("New job order does not report KYC files missing when the KYC read failed", async () => {
+  await call("POST", "/plans", await token("admin"), { family: "Fiber", name: "Fiber ID", requiredKycKinds: ["ID_FRONT"] });
+  await failReads((url) => url.pathname.endsWith("/kyc-files"));
+  await page.goto("/job-orders");
+  await page.getByRole("button", { name: "New job order" }).click();
+  const dialog = page.getByRole("dialog", { name: "New job order" });
+  await dialog.getByLabel("Customer", { exact: true }).fill("Jose");
+  await dialog.getByRole("option", { name: /^Jose Rizal/ }).click();
+  await dialog.getByLabel("Type").selectOption({ label: "Activation (instant install)" });
+  await dialog.getByLabel("Plan").selectOption({ label: "Fiber · Fiber ID" });
+  await expect(dialog.getByRole("alert").filter({ hasText: "Controlled read failure" })).toBeVisible({ timeout: 15_000 });
+  await expect(dialog.getByText(/KYC files? missing/)).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Create job order" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+});
+
+test("a move dialog returns focus to the menu it came from", async () => {
+  const jo = await visit();
+  await page.goto("/job-orders");
+  const actions = page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true });
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Dispatched", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: `${jo.joNumber} → Dispatched` });
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  // The job order is still in the list: back to its own menu, not the first row.
+  await expect(actions).toBeFocused();
+
+  await page.getByRole("button", { name: `Open ${jo.joNumber}`, exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: jo.joNumber, exact: true });
+  const moveOrHold = sheet.getByRole("button", { name: "Move or hold", exact: true });
+  await moveOrHold.click();
+  await page.getByRole("menuitem", { name: "Dispatched", exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(moveOrHold).toBeFocused();
+  await page.keyboard.press("Escape");
+});
+
+test("a committed move closes the dialog even when the lists cannot refresh", async () => {
+  const jo = await visit();
+  await page.goto("/job-orders?status=FOR_DISPATCH");
+  await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
+  await page.getByRole("menuitem", { name: "Dispatched", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: `${jo.joNumber} → Dispatched` });
+  await dialog.getByLabel("Dispatch day and time").fill(`${future(8).day}T09:00`);
+  // Every list read after the move hangs.
+  await page.route((url) => url.origin === API && url.pathname.startsWith("/job-orders") && !url.pathname.endsWith("/transitions"), () => {});
+  await dialog.getByRole("button", { name: "Move to Dispatched" }).click();
+  await expect(dialog).toHaveCount(0, { timeout: 5_000 });
+  expect(await call<{ status: string }>("GET", `/job-orders/${jo.id}`, auth)).toMatchObject({ status: "DISPATCHED" });
+});
+
+test("the dispatch dialog waits for the crews before it can save", async () => {
+  const jo = await visit();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route((url) => url.origin === API && url.pathname === "/crews", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto("/job-orders?status=FOR_DISPATCH");
+  await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
+  await page.getByRole("menuitem", { name: "Dispatched", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: `${jo.joNumber} → Dispatched` });
+  await expect(dialog.getByRole("button", { name: "Move to Dispatched" })).toBeDisabled();
+  release();
+  await expect(dialog.getByRole("button", { name: "Move to Dispatched" })).toBeEnabled();
+  await page.keyboard.press("Escape");
+});
+
+test("Retry in a row menu keeps keyboard focus in the menu", async () => {
+  const jo = await visit();
+  await failReads((url) => url.pathname === `/job-orders/${jo.id}/transitions`);
+  await page.goto("/job-orders?status=FOR_DISPATCH");
+  await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
+  const retry = page.getByRole("menuitem", { name: "Retry" });
+  await expect(retry).toBeVisible({ timeout: 15_000 });
+  await page.unrouteAll();
+  await retry.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Dispatched", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => !!document.activeElement?.closest("[role=menu]"))).toBe(true);
+  await page.keyboard.press("Escape");
+});
+
+test("a failed background reload keeps the crew dialog's edits", async ({ browser }) => {
+  const own = await signIn(browser, "dispatch");
+  try {
+    await own.clock.install();
+    await own.goto("/dispatch?tab=crews");
+    const open = async () => {
+      await own.getByRole("button", { name: "Actions for Crew Bravo" }).click();
+      await own.getByRole("menuitem", { name: "Edit" }).click();
+      return own.getByRole("dialog", { name: "Edit Crew Bravo" });
+    };
+    let dialog = await open();
+    // Crew Bravo has a leader: a value means the technicians list is in.
+    await expect(dialog.getByLabel("Leader")).not.toHaveValue("");
+    await own.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    // The technicians list is stale now, so reopening reloads it in the background; that reload fails.
+    await own.clock.fastForward(31_000);
+    await own.route((url) => url.origin === API && url.pathname === "/users/lookup", (route) =>
+      route.fulfill({ status: 503, headers: { "Access-Control-Allow-Origin": WEB, "Access-Control-Allow-Credentials": "true" }, json: { message: "Controlled read failure" } }));
+    dialog = await open();
+    const leader = dialog.getByLabel("Leader");
+    const other = await leader.locator("option").nth(1).getAttribute("value");
+    await leader.selectOption(other!);
+    await own.clock.fastForward(10_000);
+    await expect(dialog.getByRole("alert").filter({ hasText: "Controlled read failure" })).toBeVisible();
+    await expect(leader).toHaveValue(other!);
+    await expect(dialog.getByRole("button", { name: "Save" })).toBeEnabled();
+  } finally {
+    await own.context().close();
+  }
+});
+
+test("after a refused reorder focus stays on the row's controls", async () => {
+  const [a, b] = await dispatched(9, 2);
+  await page.goto("/dispatch");
+  await page.getByLabel("Dispatch day").fill(future(9).day);
+  const [attempt] = await call<{ id: string; crew: { id: string } }[]>("GET", `/job-orders/${a.id}/dispatches`, auth);
+  await call("PUT", `/job-orders/${a.id}/dispatch`, auth, { crewId: attempt.crew.id, expectedDispatchId: attempt.id, dispatchedAt: future(10).at });
+  await page.getByRole("button", { name: `Move ${b.joNumber} up` }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: `Set group for ${a.joNumber}` })).toHaveCount(0);
+  // b is alone on the day: both Move buttons are disabled, so focus goes to its group button.
+  await expect(page.getByRole("button", { name: `Set group for ${b.joNumber}` })).toBeFocused();
+});
+
+test("a failed attachment removal keeps focus in the confirmation and sends one request", async () => {
+  const jo = await visit();
+  await page.goto("/job-orders?status=FOR_DISPATCH");
+  await page.getByRole("button", { name: `Open ${jo.joNumber}`, exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: jo.joNumber, exact: true });
+  await sheet.getByRole("tab", { name: "Files" }).click();
+  await sheet.getByLabel("Attachment file").setInputFiles("e2e/fixtures/sample.pdf");
+  await sheet.getByRole("button", { name: "Remove sample.pdf" }).click();
+  const confirm = page.getByRole("alertdialog", { name: /Remove sample\.pdf/ });
+  let deletes = 0;
+  await page.route((url) => url.origin === API && url.pathname.startsWith(`/job-orders/${jo.id}/attachments/`), (route) => {
+    if (route.request().method() !== "DELETE") return route.fallback();
+    deletes++;
+    return route.fulfill({ status: 409, headers: { "Access-Control-Allow-Origin": WEB, "Access-Control-Allow-Credentials": "true" }, json: { message: "Controlled refusal" } });
+  });
+  await confirm.getByRole("button", { name: "Remove" }).evaluate((button: HTMLButtonElement) => {
+    button.click();
+    button.click();
+  });
+  const refusal = confirm.getByRole("alert").filter({ hasText: "Controlled refusal" });
+  await expect(refusal).toBeFocused();
+  expect(deletes).toBe(1);
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  expect(await call<unknown[]>("GET", `/job-orders/${jo.id}/attachments`, auth)).toHaveLength(1);
+  await page.keyboard.press("Escape");
+});
+
+test("a stale outcome form is refused again on retry", async () => {
+  const jo = await visit();
+  const [crew] = await call<Crew[]>("GET", "/crews", auth);
+  const original = await call<{ openDispatchId: string; dispatchedAt: string }>("POST", `/job-orders/${jo.id}/transitions`, auth, { to: "DISPATCHED", crewId: crew.id });
+  await page.goto("/job-orders?status=DISPATCHED");
+  await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
+  await page.getByRole("menuitem", { name: "Resolved", exact: true }).click();
+  const form = page.getByRole("dialog", { name: `${jo.joNumber} → Resolved` });
+  await form.getByLabel("Customer account number").fill("ACC-STALE-RETRY");
+  await call("POST", `/job-orders/${jo.id}/transitions`, auth, { to: "RESCHEDULED", note: "Reassign", expectedDispatchId: original.openDispatchId });
+  await call("POST", `/job-orders/${jo.id}/transitions`, auth, { to: "FOR_DISPATCH", installationSchedule: new Date(Date.now() + 60_000).toISOString() });
+  await call("POST", `/job-orders/${jo.id}/transitions`, auth, { to: "DISPATCHED", crewId: crew.id });
+  for (let i = 0; i < 2; i++) {
+    const sent = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === `/job-orders/${jo.id}/transitions`);
+    await form.getByRole("button", { name: "Move to Resolved" }).click();
+    const response = await sent;
+    expect(response.status()).toBe(409);
+    expect(response.request().postDataJSON()).toMatchObject({ expectedDispatchId: original.openDispatchId });
+    await expect(form.getByLabel("Customer account number")).toHaveValue("ACC-STALE-RETRY");
+  }
+  expect(await call<{ status: string }>("GET", `/job-orders/${jo.id}`, auth)).toMatchObject({ status: "DISPATCHED" });
+  await page.keyboard.press("Escape");
+});

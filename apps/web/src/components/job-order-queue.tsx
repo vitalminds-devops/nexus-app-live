@@ -35,6 +35,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, ApiError } from "@/lib/api";
+import { useAfterMenuCloses } from "@/lib/focus";
 import { dateTime, fullName, qs } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
@@ -78,6 +79,8 @@ export function JobOrderTable({ filters, empty }: { filters: JobOrderFilters; em
   // Focus target when the control that had focus is gone: the queue's tab panel (Pipeline) or this list region.
   const region = useRef<HTMLDivElement>(null);
   const regionFocus = () => region.current?.closest<HTMLElement>("[role=tabpanel]") ?? region.current;
+  // A move can take the row out of this list; then the first remaining row, else the region.
+  const rowFocus = () => region.current?.querySelector<HTMLElement>("button[data-open-row]") ?? regionFocus();
 
   return (
     <>
@@ -168,12 +171,11 @@ export function JobOrderTable({ filters, empty }: { filters: JobOrderFilters; em
       </>
       )}
       </div>
-      {move && <TransitionDialog jo={move.jo} transition={move.t} onClose={() => setMove(null)} />}
+      {move && <TransitionDialog jo={move.jo} transition={move.t} onClose={() => setMove(null)} fallbackFocus={rowFocus} />}
       <JobOrderSheet
         id={open}
         onClose={() => setOpen(null)}
-        // A move can take the row out of this list; then the first remaining row, else the region.
-        fallbackFocus={() => region.current?.querySelector<HTMLElement>("button[data-open-row]") ?? regionFocus()}
+        fallbackFocus={rowFocus}
       />
     </>
   );
@@ -184,6 +186,8 @@ export function JobOrderActions({ jo, onMove, button }: { jo: JobOrderSummary; o
   const { role } = useMe();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  // The move dialog opens after the menu has given focus back to its trigger, so the dialog returns focus there.
+  const menu = useAfterMenuCloses();
   // Loaded when the menu opens: the server decides which moves this user may make (0002).
   const transitions = useQuery({
     queryKey: ["transitions", jo.id, jo.status],
@@ -217,12 +221,20 @@ export function JobOrderActions({ jo, onMove, button }: { jo: JobOrderSummary; o
           </Button>
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="end" className="w-56" onCloseAutoFocus={menu.onCloseAutoFocus}>
         <DropdownMenuLabel>Move to</DropdownMenuLabel>
         {transitions.isPending && <DropdownMenuItem disabled>Loading…</DropdownMenuItem>}
         {transitions.data?.length === 0 && <DropdownMenuItem disabled>No moves for your role</DropdownMenuItem>}
+        {transitions.isError && (
+          <>
+            {/* A label, not a disabled item: the message stays at full contrast. */}
+            <DropdownMenuLabel className="font-normal whitespace-normal text-destructive">{transitions.error.message}</DropdownMenuLabel>
+            {/* preventDefault keeps the menu open for the moves that load. */}
+            <DropdownMenuItem onSelect={(e) => { e.preventDefault(); void transitions.refetch(); }}>Retry</DropdownMenuItem>
+          </>
+        )}
         {transitions.data?.map((t) => (
-          <DropdownMenuItem key={t.to} onSelect={() => onMove(t)}>
+          <DropdownMenuItem key={t.to} onSelect={menu.select(() => onMove(t))}>
             {JOB_ORDER_STATUS_LABEL[t.to]}
           </DropdownMenuItem>
         ))}
