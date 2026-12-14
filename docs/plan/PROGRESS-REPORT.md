@@ -108,6 +108,23 @@ Local verification on the disposable database:
 
 The independent review was stopped before it reported and is outstanding. Keyboard signing remains blocked pending a business decision. Slice 4E awaits owner direction. [Verification report](nexus-uiux-package/phase-4d/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4d/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4d/ACCEPTANCE-CHECKLIST.md)
 
+## UI/UX modernization, Phase 04E
+
+**14 December 2026 · Warehouse and inventory, submitted for owner review.**
+- **One request per save.** Three quick submits of Adjust stock, New delivery or New transfer used to record three times. One adjustment added 3 to stock instead of 1. Now each sends one request, as do Setup, Undo usage, Record recovery and document removal. A refused save can be corrected and saved again.
+- **Failed reads.** A failed read of materials, locations, units or categories used to leave the pickers silently empty. It now shows the error with Retry, and the dialogs that depend on it cannot save. The Stock panel and the technician filter also offer Retry.
+- **Phones.** Setup no longer widens the page at 320 px. Its tabs scroll inside their own strip.
+- **Focus.** Closing a Stock, Usage, Tool declarations or delivery detail returns focus to its row.
+- **Documents.** Removing a delivery document is confirmed in a dialog.
+- **Unchanged.** Stock rules, payloads, permissions and API contracts are unchanged.
+
+Local verification on the disposable database:
+- 15 new browser regressions, RED on baseline source. A mutation run confirmed the three stock guards.
+- 94 related and shared-consumer browser tests, 237 PostgreSQL API tests and 69 unit tests.
+- Axe found no new violations. Two pre-existing table and shell candidates are recorded for Phase 5.
+
+The hosted checks and the independent review are recorded in the report. Slice 4F awaits owner direction. [Verification report](nexus-uiux-package/phase-4e/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4e/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4e/ACCEPTANCE-CHECKLIST.md)
+
 ## Progress by phase
 
 | Phase | Delivered | Remaining before operational use |
