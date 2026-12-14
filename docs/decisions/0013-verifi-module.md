@@ -1,6 +1,6 @@
 # 0013: VeriFi module
 
-**Status:** ACCEPTED (2026-12-14). Open: Q0013-2, Q0013-3
+**Status:** ACCEPTED (2026-12-14). Open: Q0013-2, Q0013-3 (proposal below)
 
 ## Context
 
@@ -26,6 +26,14 @@ VeriFi, the standalone installation photo verification app, is retired. It is re
 7. **Permissions.** A `VERIFI` module is added to the shared role × module matrix (`packages/shared/src/permissions.ts`), following its convention, and so is narrowable per tenant through `RoleModuleRestriction`.
    - VeriFi admin: `SUPER_ADMIN`, `ADMIN`, `DISPATCH`.
    - VeriFi technician: `TECHNICIAN`, with `own` scope (job orders they lead or are a member of; a driver alone doesn't count). `technicianId` is the user's id.
+   - Matrix cell: `SUPER_ADMIN`, `ADMIN`, `DISPATCH` = `RA` (read, and approve = send a photo back); `TECHNICIAN` = `R:own C:own U:own`.
+   - VeriFi handlers use Nexus's `@Permission('VERIFI', …)` instead of the guide's `@VerifiRoles`, so the per-tenant restriction applies too. `VerifiAuthGuard` then resolves the `VerifiUser`.
+8. **Tenancy (added 2026-12-14).** The guide assumed one tenant; Nexus has many.
+   - `VerifiUser` carries `tenantId` (null only for a Super Administrator, who works across tenants).
+   - Every VeriFi query is scoped through `verifi_jobs.tenant_id`. Child tables without a tenant column (requirements, verification runs) are never looked up by id alone. Photos, decisions and SAR ids are resolved to their job inside the caller's tenant.
+   - `VerifiJobAccessService` answers 404 "Job not found." to another tenant's job, photo or SAR id, the same as an unknown id or another team's job, so ids don't leak.
+   - Tests cover cross-tenant access on job, photo and SAR ids (`apps/api/test/verifi-access.e2e-spec.ts`).
+9. **File enums for photos (approved 2026-12-14, built in M6).** VeriFi values are added to the existing `FileKind` and `FileOwnerType` enums. PostgreSQL can add an enum value but can't drop one, so M6's `down.sql` handles them explicitly. It first refuses (raises an error) if any `files` row still uses a VeriFi value. Otherwise it rebuilds each type: it renames the type, creates it again without the VeriFi values, moves the `files` columns to the new type with a text cast, and drops the renamed type.
 
 ## Consequences
 
@@ -44,7 +52,24 @@ Online-only SAR completion now, offline later:
 ## Questions for you
 
 - **Q0013-2: editing a SAR field clears both signatures.** `JobOrderSar` resets the engineer and customer signatures on every field change. This stays as it is (it is not changed by M12A) until you decide whether a signature must be redrawn after any edit.
-- **Q0013-3: staying signed in without signal.** Options proposed in M3, decided before M12.
+- **Q0013-3: staying signed in without signal.** Decided before M12. Nothing is implemented until then.
+
+  **Today (0005).** The access token lasts 15 minutes and lives only in memory. The refresh cookie (`nx_rt`) lasts 14 days. It is httpOnly and SameSite=strict, its path is `/auth`, it rotates on every use, and reusing an old one revokes the whole family. On page load the web app calls `/auth/refresh`, and any failure, including no signal, sets the session to anonymous and sends the user to `/login`. So a reload in the field signs the technician out, even though the cookie is still valid.
+
+  Offline, no API call can succeed anyway, so the technician needs an identity on the phone, not a token. The token only matters again when signal returns, and the cookie covers that.
+
+  **Option A: a cached profile, no stored token (recommended).** At sign-in the VeriFi area saves the user's profile (id, name, VeriFi role, tenant) in IndexedDB, next to the job snapshots and queued photos (M12). If a refresh fails because of the network, the area opens with that profile in an "offline" state. A 401 or 403 from the server still signs out. On reconnect it calls `/auth/refresh` with the cookie, then syncs. Only Nexus's existing `refreshSession` and session state need to tell "no network" apart from "refused".
+  - Security: no bearer credential is ever stored at rest, and the server stays the only authority (every upload is checked online). An XSS bug can't steal a long-lived token from storage.
+  - Trade-off: a deactivated technician can still view the jobs already cached on that phone until it reconnects; they can't send anything. Anyone holding the unlocked phone sees the cached jobs, as with any offline app. Sign-out must clear the cache, after warning about unsent photos (guide 9.6).
+  - Limit: a technician offline for more than 14 days must sign in again.
+
+  **Option B: store the access token on the device.** Keep the token in IndexedDB or localStorage, possibly with a longer lifetime, so a reload can call the API directly once signal returns.
+  - Security: a bearer token at rest can be stolen by any XSS bug or by anyone who copies the browser profile, and it stays valid until it expires (revocation only bites on refresh). A longer lifetime widens that window. This goes against 0005's in-memory design.
+  - Benefit over A: none for offline use. The refresh cookie already re-authenticates on reconnect.
+
+  **Option C: a longer or device-bound grant for field users.** For example, a 30-day refresh lifetime for `TECHNICIAN`, or a separate device credential scoped to VeriFi uploads.
+  - Security: a lost or stolen phone stays usable for longer. A device credential needs new issuance, listing and revocation, so it means a change to 0005 and new server code.
+  - Benefit: covers technicians who are offline for more than 14 days. It can be added on top of A later if that turns out to happen.
 
 ## Q0013-1 as asked (kept for the record)
 

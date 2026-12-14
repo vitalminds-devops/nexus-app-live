@@ -37,6 +37,7 @@ export const MODULE_LABEL: Record<Module, string> = {
   NETWORK: 'Network and outages',
   REPORTS: 'Dashboards and reports',
   SETTINGS: 'Settings and reference data',
+  VERIFI: 'VeriFi photo verification',
 };
 
 export const JOB_ORDER_STATUS_LABEL: Record<JobOrderStatus, string> = {
