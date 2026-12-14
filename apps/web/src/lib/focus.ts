@@ -41,3 +41,24 @@ export function useAfterMenuCloses() {
     },
   };
 }
+
+/**
+ * A list row that opens a detail panel (an aside on large screens, a Sheet below): remember the row's button when it
+ * opens, and give it focus back when the panel closes. `fallback`: where to go when the row has left the list or the
+ * panel was opened from a link. `restore` returns whether it moved focus; call it on Close for the aside, and from the
+ * Sheet's `onCloseAutoFocus`, preventing the default only when it did.
+ */
+export function useRowOpener(fallback?: () => HTMLElement | null | undefined) {
+  const opener = useRef<HTMLElement | null>(null);
+  return {
+    remember: (row: HTMLElement) => {
+      opener.current = row.querySelector("button");
+    },
+    restore: () => {
+      const target = opener.current?.isConnected ? opener.current : fallback?.();
+      opener.current = null; // a later panel opened from a link must not return to this row
+      target?.focus();
+      return !!target;
+    },
+  };
+}

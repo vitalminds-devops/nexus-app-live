@@ -136,6 +136,13 @@ Queue rows open the job order through a named button. The sheet, and the dialogs
 | Terminated-subscriber recoveries | `/terminated-subscriber-recoveries` |
 | Tools (Setup) | `/tools` |
 
+**Interaction states (UI/UX 04E).**
+- **One request per submit.** Adjust stock, New delivery, New transfer, Setup, Undo usage and Record recovery send one request however often they are submitted. A refused save can be corrected and saved again.
+- **Failed reads.** A failed reference read (materials, locations, units, categories) shows the error with Retry above the page and inside the Adjust, Setup and Record recovery dialogs, which cannot save until it loads. The Stock panel's balances and movements and the Tool declarations technician filter offer Retry.
+- **Focus.** On large screens the Stock, Usage and Tool declarations panels take focus at their heading. Closing any of them, or the delivery sheet, returns focus to the row; when the row has left the list, or the sheet was opened from a link, focus goes to the row it named or to the search or filter. Retry moves focus to a stable control before its alert disappears.
+- **Documents.** Removing a delivery document is confirmed in a dialog.
+- **Phones.** Setup's tabs scroll inside their own strip at 320 CSS px.
+
 **Decided 2026-11-23.** BC officers have no Warehouse access. They hold TERMINATED_SUBSCRIBERS RC and record recoveries in **Business center → Recoveries**. Admins and Inventory Staff can record them in **Warehouse → Recoveries**. **Open:** Rate limits: `POST /serials/lookup` has its own 600/min limit (global default 120/min). Signed-in callers are tracked per user, so a proxy does not merge them; login is tracked per `req.ip` + login name, and `trust proxy` is not set, so behind a reverse proxy every login shares the proxy's IP part. Decide the proxy setting at deployment.
 
 ### UI-5 Business center (Phase 5)

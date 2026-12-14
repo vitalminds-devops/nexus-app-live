@@ -2,7 +2,7 @@
 
 import { SERIAL_STATUS_LABEL, type SerialStatus } from "@nexus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { CustomerPicker } from "@/components/customer-picker";
 import { Field } from "@/components/customer-form";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { RefsError } from "@/components/warehouse/list-parts";
 import { api, ApiError } from "@/lib/api";
 import { fromLocalInput, nowLocalInput } from "@/lib/format";
 import { useSession } from "@/lib/session";
@@ -59,6 +60,7 @@ function RecordForm({ source, onDone }: { source: Source; onDone: () => void }) 
   const [crewName, setCrewName] = useState("");
   const [napCode, setNapCode] = useState("");
   const [remarks, setRemarks] = useState("");
+  const saving = useRef(false);
 
   const no = useDebounced(serialNo.trim());
   const currentNumber = no === serialNo.trim() && !!no;
@@ -129,16 +131,22 @@ function RecordForm({ source, onDone }: { source: Source; onDone: () => void }) 
       if (error instanceof ApiError && error.status === 404) void receiving.refetch();
       if (error instanceof ApiError && error.status === 409) void recoveryLookup.refetch();
     },
+    onSettled: () => {
+      saving.current = false;
+    },
   });
 
   const locationReady = businessCenter
     ? receiving.isSuccess && !receiving.isFetching && locations.some((location) => location.id === locationId)
     : !!locationId;
   const serialReady = !!serial && (!businessCenter || !recoveryLookup.isFetching);
-  const valid = !!customer && serialReady && locationReady && !!fromLocalInput(pulledOutAt);
+  // Warehouse locations come from the reference lists; never save while they failed.
+  const valid = !!customer && serialReady && locationReady && !!fromLocalInput(pulledOutAt) && (businessCenter || !refs.error);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (valid && !save.isPending) save.mutate();
+    if (!valid || saving.current) return;
+    saving.current = true;
+    save.mutate();
   };
 
   return (
@@ -147,6 +155,7 @@ function RecordForm({ source, onDone }: { source: Source; onDone: () => void }) 
         <DialogTitle>Record recovery</DialogTitle>
         <DialogDescription>Choose the customer, their installed serial, and the location receiving the unit.</DialogDescription>
       </DialogHeader>
+      {!businessCenter && <RefsError refs={refs} focusAfter={() => document.getElementById("rec-location")} />}
       <Field label="Customer" htmlFor="rec-customer">
         <CustomerPicker
           id="rec-customer"

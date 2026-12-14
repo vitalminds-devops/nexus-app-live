@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ScanBarcode, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
@@ -17,6 +17,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { InlineError } from "@/components/warehouse/list-parts";
 import { SerialEntry, type SerialRow } from "@/components/warehouse/serial-entry";
 import { api, ApiError } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -128,6 +129,8 @@ export default function NewTransferPage() {
   const [to, setTo] = useState("");
   const [remarks, setRemarks] = useState("");
   const [items, setItems] = useState<Item[]>([]);
+  // Repeated submits before the next render must not move the stock twice.
+  const saving = useRef(false);
   const update = useCallback<Update>((key, fn) => setItems((xs) => absorb(xs.map((x) => (x.key === key ? fn(x) : x)), key)), []);
 
   const kindOf = (i: Item) => (i.materialId ? refs.materials.get(i.materialId)?.kind : "SERIALIZED");
@@ -195,11 +198,16 @@ export default function NewTransferPage() {
       setItems((xs) => xs.map((x) => ({ ...x, serials: x.serials.map((r) => mark(r, r.serialNo)), reels: x.reels.map((r) => mark(r, r.reelNo)) })));
       setTimeout(() => document.querySelector("[data-problem]")?.scrollIntoView({ block: "nearest" }));
     },
+    onSettled: () => {
+      saving.current = false;
+    },
   });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (valid) save.mutate();
+    if (!valid || saving.current) return;
+    saving.current = true;
+    save.mutate();
   };
   const changeFrom = (id: string) => {
     setFrom(id);
@@ -382,17 +390,6 @@ function SerialItem({ item, label, from, refs, update }: { item: Item; label: st
       <SerialEntry rows={serials} onChange={(rows) => update(itemKey, (x) => ({ ...x, serials: rows }))} label={label} />
       {serials.length > MAX_SERIALS && <p className="text-sm text-destructive">At most {MAX_SERIALS.toLocaleString()} serials per material. Remove some or move them in another transfer.</p>}
     </div>
-  );
-}
-
-function InlineError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
-  return (
-    <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
-      {error instanceof Error ? error.message : "Could not load this."}
-      <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-        Retry
-      </Button>
-    </p>
   );
 }
 

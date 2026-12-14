@@ -1,11 +1,11 @@
 "use client";
 
 import { CircleAlert } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useRefs } from "@/lib/warehouse";
-
 
 /** Material and location pickers for the ledger-style lists. Inactive rows stay pickable so old data can be filtered. */
 export function MaterialLocationFilters({ materialId, locationId, onMaterial, onLocation }: { materialId: string; locationId: string; onMaterial: (id: string) => void; onLocation: (id: string) => void }) {
@@ -54,5 +54,53 @@ export function LoadError({ error, onRetry }: { error: unknown; onRetry: () => v
         </Button>
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * A failed reference read: the pickers would be empty and names "—", so say so and offer Retry.
+ * `focusAfter`: a stable control that takes focus before Retry disappears (DESIGN-SYSTEM § 6 Read failure).
+ */
+export function RefsError({ refs, focusAfter, className }: { refs: ReturnType<typeof useRefs>; focusAfter: () => HTMLElement | null | undefined; className?: string }) {
+  if (!refs.error) return null;
+  return (
+    <Alert variant="destructive" className={className}>
+      <CircleAlert />
+      <AlertTitle>Could not load warehouse lists</AlertTitle>
+      <AlertDescription>
+        <p>{refs.error.message}</p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            focusAfter()?.focus();
+            refs.refetch();
+          }}
+        >
+          Retry
+        </Button>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+/** A failed read inside a form or panel, with Retry next to its message. `focusAfter` as on RefsError. */
+export function InlineError({ error, message, onRetry, focusAfter }: { error: unknown; message?: string; onRetry: () => void; focusAfter?: () => HTMLElement | null | undefined }) {
+  return (
+    <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+      {message ?? (error instanceof Error ? error.message : "Could not load this.")}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          focusAfter?.()?.focus();
+          onRetry();
+        }}
+      >
+        Retry
+      </Button>
+    </p>
   );
 }

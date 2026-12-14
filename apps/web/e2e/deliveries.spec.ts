@@ -75,7 +75,8 @@ test("a document uploads, downloads and is removed", async () => {
   expect((await download).suggestedFilename()).toBe("sample.pdf");
 
   await sheet().getByRole("button", { name: "Remove sample.pdf" }).click();
-  await sheet().getByRole("button", { name: "Remove", exact: true }).click();
+  // Removal is confirmed in an Alert Dialog (UI/UX 04E W8).
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove", exact: true }).click();
   await expect(sheet().getByText("No documents attached.")).toBeVisible();
   await expect(sheet().getByText("sample.pdf", { exact: true })).toHaveCount(0);
 });

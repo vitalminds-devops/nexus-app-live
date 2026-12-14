@@ -90,6 +90,8 @@ export default function NewDeliveryPage() {
   const [remarks, setRemarks] = useState("");
   const [items, setItems] = useState<Item[]>([]);
   const recheck = useRef(false);
+  // Repeated submits before the next render must not save the delivery twice.
+  const saving = useRef(false);
   const update = useCallback<Update>((key, fn) => setItems((xs) => xs.map((x) => (x.key === key ? fn(x) : x))), []);
 
   const kindOf = (i: Item) => refs.materials.get(i.materialId)?.kind;
@@ -154,11 +156,16 @@ export default function NewDeliveryPage() {
         setItems((xs) => xs.map((x) => ({ ...x, checked: "" })));
       }
     },
+    onSettled: () => {
+      saving.current = false;
+    },
   });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (valid && !problems && !checking) save.mutate();
+    if (!valid || problems || checking || saving.current) return;
+    saving.current = true;
+    save.mutate();
   };
   const addMaterial = (materialId: string) =>
     materialId && setItems((xs) => [...xs, { key: nextKey(), materialId, serials: [], checked: "", reels: [newReel()], quantity: "" }]);

@@ -3,7 +3,7 @@
 import { DECLARATION_CATEGORY_LABEL } from "@nexus/shared";
 import { X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { PageHeader } from "@/components/page-header";
 import { DeclarationFiles, DeclarationItems } from "@/components/tool-declaration";
@@ -13,9 +13,10 @@ import { Card } from "@/components/ui/card";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { LoadError } from "@/components/warehouse/list-parts";
+import { InlineError, LoadError } from "@/components/warehouse/list-parts";
 import { plural } from "@/components/warehouse/undo-usage";
 import { useIsLarge } from "@/hooks/use-mobile";
+import { useRowOpener } from "@/lib/focus";
 import { date, dateTime, fullName } from "@/lib/format";
 import { useMe } from "@/lib/session";
 import type { Person, ToolDeclaration } from "@/lib/types";
@@ -49,6 +50,11 @@ function DeclarationList() {
   const cursor = useCursor();
   const [selected, setSelected] = useState<ToolDeclaration | null>(null);
   const large = useIsLarge();
+  const opener = useRowOpener(() => document.getElementById("declaration-technician"));
+  const close = () => {
+    setSelected(null);
+    if (large) opener.restore();
+  };
   const tz = me.tenant?.timezone;
   const technicians = useWarehouseQuery<Person[]>("/tool-declarations/technicians");
   const list = useWarehouseQuery<ToolDeclaration[]>("/tool-declarations", { technicianId: technicianId || undefined, after: cursor.after, limit: PAGE_SIZE });
@@ -62,14 +68,14 @@ function DeclarationList() {
     router.replace(`${pathname}${next.size ? `?${next}` : ""}`);
   };
 
-  const panel = selected && <DeclarationPanel declaration={selected} onClose={() => setSelected(null)} />;
+  const panel = selected && <DeclarationPanel declaration={selected} onClose={close} />;
 
   return (
     <div className="flex gap-6">
       <div className="min-w-0 flex-1">
         <PageHeader title="Tool declarations" description="The tools each technician says they hold, with photo or PDF evidence." />
         <div className="mb-4 flex flex-wrap items-center gap-3">
-          <NativeSelect aria-label="Technician" value={technicianId} onChange={(e) => setTechnician(e.target.value)} className="max-w-64">
+          <NativeSelect id="declaration-technician" aria-label="Technician" value={technicianId} onChange={(e) => setTechnician(e.target.value)} className="max-w-64">
             <NativeSelectOption value="">All technicians</NativeSelectOption>
             {technicians.data?.map((t) => (
               <NativeSelectOption key={t.id} value={t.id}>
@@ -77,6 +83,7 @@ function DeclarationList() {
               </NativeSelectOption>
             ))}
           </NativeSelect>
+          {technicians.isError && <InlineError error={technicians.error} onRetry={() => void technicians.refetch()} focusAfter={() => document.getElementById("declaration-technician")} />}
         </div>
         {list.isError ? (
           <LoadError error={list.error} onRetry={() => void list.refetch()} />
@@ -106,7 +113,10 @@ function DeclarationList() {
                     const on = selected?.id === d.id;
                     const flagged = flags(d);
                     return (
-                      <TableRow key={d.id} data-state={on ? "selected" : undefined} aria-current={on ? "true" : undefined} className="cursor-pointer" onClick={() => setSelected(d)}>
+                      <TableRow key={d.id} data-state={on ? "selected" : undefined} aria-current={on ? "true" : undefined} className="cursor-pointer" onClick={(e) => {
+                        opener.remember(e.currentTarget);
+                        setSelected(d);
+                      }}>
                         <TableCell className="pl-4 whitespace-nowrap">
                           <button type="button" onClick={() => setSelected(d)} className="rounded-sm text-left focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
                             {dateTime(d.createdAt, tz)}
@@ -142,7 +152,13 @@ function DeclarationList() {
         panel && <aside className="w-90 shrink-0">{panel}</aside>
       ) : (
         <Sheet open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
-          <SheetContent showCloseButton={false} className="overflow-y-auto p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
+          <SheetContent
+            showCloseButton={false}
+            className="overflow-y-auto p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+            onCloseAutoFocus={(e) => {
+              if (opener.restore()) e.preventDefault();
+            }}
+          >
             <SheetTitle className="sr-only">Tool declaration</SheetTitle>
             {panel}
           </SheetContent>
@@ -155,11 +171,19 @@ function DeclarationList() {
 function DeclarationPanel({ declaration: d, onClose }: { declaration: ToolDeclaration; onClose: () => void }) {
   const me = useMe();
   const tz = me.tenant?.timezone;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const large = useIsLarge();
+  // The aside keeps its place on large screens: move focus into it when a declaration is picked.
+  useEffect(() => {
+    if (large) heading.current?.focus();
+  }, [large, d.id]);
   return (
     <Card className="gap-0 p-0 lg:sticky lg:top-8">
       <div className="flex items-start gap-3 p-5">
         <div className="min-w-0 flex-1">
-          <div className="truncate text-lg font-semibold">{fullName(d.technician)}</div>
+          <h2 ref={heading} tabIndex={-1} className="truncate text-lg font-semibold outline-none">
+            {fullName(d.technician)}
+          </h2>
           <div className="truncate text-sm text-muted-foreground">{DECLARATION_CATEGORY_LABEL[d.category]}</div>
         </div>
         <Button variant="ghost" size="icon" aria-label="Close" onClick={onClose}>

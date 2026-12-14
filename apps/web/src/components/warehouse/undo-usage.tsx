@@ -33,6 +33,7 @@ export function UndoUsageDialog({ usage: u, children, focusAfterSuccess, onRever
   const [reason, setReason] = useState("");
   const text = useRef<HTMLParagraphElement>(null);
   const reversed = useRef(false);
+  const saving = useRef(false);
   const trimmed = reason.trim();
   const valid = trimmed.length >= 1 && trimmed.length <= 500;
 
@@ -44,6 +45,9 @@ export function UndoUsageDialog({ usage: u, children, focusAfterSuccess, onRever
       toast.success(`Usage undone. Items returned to ${u.location.name}.`);
       onReversed?.({ ...u, reversedAt: r.reversedAt, reversalReason: r.reversalReason, reversedBy: { firstName: me.firstName, lastName: me.lastName } });
       setOpen(false);
+    },
+    onSettled: () => {
+      saving.current = false;
     },
   });
 
@@ -73,7 +77,9 @@ export function UndoUsageDialog({ usage: u, children, focusAfterSuccess, onRever
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (valid && !undo.isPending) undo.mutate();
+            if (!valid || saving.current) return;
+            saving.current = true;
+            undo.mutate();
           }}
         >
           <AlertDialogHeader>

@@ -6,14 +6,18 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { AccessDenied } from "@/components/app-recovery";
 import { Card, CardContent } from "@/components/ui/card";
+import { RefsError } from "@/components/warehouse/list-parts";
 import { can } from "@/lib/nav";
 import { useMe, useSession } from "@/lib/session";
+import { useRefs } from "@/lib/warehouse";
 
 /** Warehouse sections (UI-4): one route each, behind a tab bar above the page's own header. */
 export default function WarehouseLayout({ children }: { children: ReactNode }) {
   const me = useMe();
   const { tenantId } = useSession();
   const pathname = usePathname();
+  // Only for roles that get past the access check below.
+  const refs = useRefs(can(me, "WAREHOUSE", "R"));
   // A tab the role can't read is hidden, and its URL gets the same answer as the whole module.
   const allTabs = [
     { href: "/warehouse/setup", label: "Setup", allowed: true },
@@ -55,7 +59,10 @@ export default function WarehouseLayout({ children }: { children: ReactNode }) {
           </CardContent>
         </Card>
       ) : (
-        children
+        <>
+          <RefsError refs={refs} focusAfter={() => document.querySelector<HTMLElement>('nav[aria-label="Warehouse"] [aria-current="page"]')} className="mb-6" />
+          {children}
+        </>
       )}
     </>
   );

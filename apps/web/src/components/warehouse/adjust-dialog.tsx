@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { RefsError } from "@/components/warehouse/list-parts";
 import { api, ApiError } from "@/lib/api";
 import { useRefs } from "@/lib/warehouse";
 
@@ -41,6 +42,8 @@ function AdjustForm({ onDone, materialId: m0, locationId: l0 }: { onDone: () => 
   const [delta, setDelta] = useState("");
   const [reason, setReason] = useState("");
   const [confirming, setConfirming] = useState(false);
+  // Repeated submits before the next render must not post the adjustment twice.
+  const saving = useRef(false);
   const confirmText = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (confirming) confirmText.current?.focus();
@@ -64,13 +67,19 @@ function AdjustForm({ onDone, materialId: m0, locationId: l0 }: { onDone: () => 
       toast.error(e instanceof ApiError ? e.message : "Could not adjust the stock");
       setConfirming(false);
     },
+    onSettled: () => {
+      saving.current = false;
+    },
   });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!valid) return;
+    if (!valid || refs.error) return;
     if (!confirming) setConfirming(true);
-    else save.mutate();
+    else if (!saving.current) {
+      saving.current = true;
+      save.mutate();
+    }
   };
 
   return (
@@ -79,6 +88,7 @@ function AdjustForm({ onDone, materialId: m0, locationId: l0 }: { onDone: () => 
         <DialogTitle>Adjust stock</DialogTitle>
         <DialogDescription>Correct the count of a bulk material at one location. Serialized units and reels are changed by their own documents.</DialogDescription>
       </DialogHeader>
+      <RefsError refs={refs} focusAfter={() => document.getElementById("adj-material") ?? confirmText.current} />
       {confirming ? (
         <p ref={confirmText} tabIndex={-1} className="text-sm outline-none">
           {n < 0 ? "Remove" : "Add"} {Math.abs(n)} {unit} of {material?.code} {n < 0 ? "from" : "to"} {location?.name}?
@@ -124,7 +134,7 @@ function AdjustForm({ onDone, materialId: m0, locationId: l0 }: { onDone: () => 
         <Button key={confirming ? "back" : "cancel"} type="button" variant="outline" onClick={confirming ? () => setConfirming(false) : onDone}>
           {confirming ? "Back" : "Cancel"}
         </Button>
-        <Button key={confirming ? "confirm" : "next"} type="submit" disabled={!valid || save.isPending}>
+        <Button key={confirming ? "confirm" : "next"} type="submit" disabled={!valid || save.isPending || !!refs.error}>
           {confirming ? "Confirm adjustment" : "Adjust stock"}
         </Button>
       </DialogFooter>
