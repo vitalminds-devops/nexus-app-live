@@ -1,6 +1,6 @@
 # 0013: VeriFi module
 
-**Status:** ACCEPTED (2026-12-14). Open: Q0013-2
+**Status:** ACCEPTED (2026-12-14). Open: Q0013-2, Q0013-4
 
 ## Context
 
@@ -71,6 +71,7 @@ Online-only SAR completion now, offline later:
 ## Questions for you
 
 - **Q0013-2: editing a SAR field clears both signatures.** `JobOrderSar` resets the engineer and customer signatures on every field change. This stays as it is (it is not changed by M12A) until you decide whether a signature must be redrawn after any edit.
+- **Q0013-4: which job types need photo verification, and with which steps.** Nexus has job types the old app never verified (`RELOCATION`, `SITE_TRANSFER`, `REWIRING`, `VISIT`, `IPTV`, `MODEM_PULL_OUT`, `OSP`). VeriFi verifies only `ACTIVATION` and `REPAIR`, as the old app did (owner, 2026-12-14). Adding another type needs an operations decision on its steps first.
 - **Q0013-3: staying signed in without signal. Answered 2026-12-14: option A, built in M12.** Conditions:
   - The phone stores only the user's id, name, VeriFi role, tenant and the refresh cookie's expiry, keyed by user + tenant. No token is stored.
   - The cached profile stops working at that expiry (14 days). After that the technician signs in again.
