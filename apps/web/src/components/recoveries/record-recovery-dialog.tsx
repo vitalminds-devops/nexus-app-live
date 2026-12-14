@@ -155,7 +155,7 @@ function RecordForm({ source, onDone }: { source: Source; onDone: () => void }) 
         <DialogTitle>Record recovery</DialogTitle>
         <DialogDescription>Choose the customer, their installed serial, and the location receiving the unit.</DialogDescription>
       </DialogHeader>
-      {!businessCenter && <RefsError refs={refs} focusAfter={() => document.getElementById("rec-customer")} />}
+      {!businessCenter && <RefsError refs={refs} focusAfter={() => document.getElementById("rec-location")} />}
       <Field label="Customer" htmlFor="rec-customer">
         <CustomerPicker
           id="rec-customer"

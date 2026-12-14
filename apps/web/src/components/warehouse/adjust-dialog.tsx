@@ -88,7 +88,7 @@ function AdjustForm({ onDone, materialId: m0, locationId: l0 }: { onDone: () => 
         <DialogTitle>Adjust stock</DialogTitle>
         <DialogDescription>Correct the count of a bulk material at one location. Serialized units and reels are changed by their own documents.</DialogDescription>
       </DialogHeader>
-      <RefsError refs={refs} focusAfter={() => document.getElementById("adj-material")} />
+      <RefsError refs={refs} focusAfter={() => document.getElementById("adj-material") ?? confirmText.current} />
       {confirming ? (
         <p ref={confirmText} tabIndex={-1} className="text-sm outline-none">
           {n < 0 ? "Remove" : "Add"} {Math.abs(n)} {unit} of {material?.code} {n < 0 ? "from" : "to"} {location?.name}?

@@ -56,6 +56,7 @@ export function useRowOpener(fallback?: () => HTMLElement | null | undefined) {
     },
     restore: () => {
       const target = opener.current?.isConnected ? opener.current : fallback?.();
+      opener.current = null; // a later panel opened from a link must not return to this row
       target?.focus();
       return !!target;
     },
