@@ -139,7 +139,7 @@ Queue rows open the job order through a named button. The sheet, and the dialogs
 **Interaction states (UI/UX 04E).**
 - **One request per submit.** Adjust stock, New delivery, New transfer, Setup, Undo usage and Record recovery send one request however often they are submitted. A refused save can be corrected and saved again.
 - **Failed reads.** A failed reference read (materials, locations, units, categories) shows the error with Retry above the page and inside the Adjust, Setup and Record recovery dialogs, which cannot save until it loads. The Stock panel's balances and movements and the Tool declarations technician filter offer Retry.
-- **Focus.** On large screens the Stock, Usage and Tool declarations panels take focus at their heading. Closing any of them, or the delivery sheet, returns focus to the row.
+- **Focus.** On large screens the Stock, Usage and Tool declarations panels take focus at their heading. Closing any of them, or the delivery sheet, returns focus to the row; when the row has left the list, or the sheet was opened from a link, focus goes to the row it named or to the search or filter. Retry moves focus to a stable control before its alert disappears.
 - **Documents.** Removing a delivery document is confirmed in a dialog.
 - **Phones.** Setup's tabs scroll inside their own strip at 320 CSS px.
 

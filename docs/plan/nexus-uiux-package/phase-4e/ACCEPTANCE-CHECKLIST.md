@@ -4,8 +4,8 @@
 | --- | --- |
 | Phase / slice | 04E, warehouse and inventory |
 | Findings | UX-04, UX-07 and UX-11, with UX-09 checked, and gap G12. Baseline defects W1–W9 ([plan](../../../superpowers/plans/2026-12-14-uiux-phase-04e-warehouse.md)) |
-| Baseline / tested code / PR | `3bca288` / `24f4ec5` / pending |
-| Reviewer / date | A fresh general-purpose reviewer, 14 December 2026: pending |
+| Baseline / tested code / PR | `3bca288` / `c06b8b2` / pending |
+| Reviewer / date | A fresh general-purpose reviewer (Opus), 14 December 2026: with fixes, then ready to merge |
 | Report | [Verification report](VERIFICATION-REPORT.md) · [Coverage](COVERAGE.md) |
 
 ## Entry
@@ -37,7 +37,7 @@
   - lint, typecheck and 69 unit tests passed;
   - 237 API E2E tests passed;
   - the CI-equivalent build exited 0.
-- [x] RED on baseline source (15 of 15), then GREEN. A mutation run proves the three data guards.
+- [x] RED on baseline source (15 of 15, plus 7 review regressions on `24f4ec5`), then GREEN. A mutation run proves the three data guards.
 - [x] 94 related and shared-consumer browser tests, then `deliveries` 6 of 6 after updating its confirm step.
 - [ ] Full browser suite on the hosted `check` job: pending. It was not run locally because of host memory.
 - [x] Interactive MCP on the baseline and final builds. Scripted matrix at 320, 360 and 390 plus 1440 Light and Dark. Screenshots inspected.
@@ -49,11 +49,11 @@
 
 ## Review and delivery
 
-- [ ] Independent review: pending.
+- [x] Independent review: four Important and the minor findings fixed. The follow-up rated it ready to merge, and its three new minors were fixed in `c06b8b2`.
 - [x] Docs and progress report updated in this PR.
 - [x] Focused commits. No merge, no push to `main`, and no 4F work.
 - [ ] Owner-authorized merge, then the post-merge closeout PR.
 
-**Final status: PARTIALLY VERIFIED pending the hosted checks and the independent review.**
+**Final status: PARTIALLY VERIFIED until the hosted checks pass on the final PR head.** Everything else is evidenced.
 
 **Owner decision:** pending.

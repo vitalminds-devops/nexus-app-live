@@ -1,13 +1,16 @@
 # Nexus UI/UX Phase 04E warehouse and inventory verification
 
-**Status: Submitted for owner review. PARTIALLY VERIFIED until the hosted checks pass on the final PR head and the owner decides.** The approved 4E findings (UX-04, UX-07, UX-11; UX-09 checked) were reproduced and fixed. See §7 for the independent review and §9 for the open items.
+**Status: Submitted for owner review. PARTIALLY VERIFIED until the hosted checks pass on the final PR head.** The approved 4E findings (UX-04, UX-07, UX-11; UX-09 checked) were reproduced and fixed. The independent reviewer's findings were fixed, and its follow-up rated the branch ready to merge (§7). §9 lists the open items.
 
 ## 1. Identity and scope
 
 - **Date.** 14 December 2026, Asia/Manila.
 - **Baseline.** `3bca288`, which was `origin/main` at fetch.
 - **Branch.** `feat/uiux-phase-04e-warehouse`.
-- **Tested code.** `24f4ec5`. Later commits change documentation only, unless §7 records a fix.
+- **Tested code.**
+  - `24f4ec5`: the fixes.
+  - `3c5a4ae` and `c06b8b2`: the review fixes (§7).
+  - `c06b8b2` is the final tested code. Later commits change documentation only.
 - **Scope.** Slice 4E of the [Phase 4 module slices](../prompts/04-module-slices.md), with the [Phase 4 prompt](../prompts/04-module-refinement.md).
   - The [approved audit](../phase-0/AUDIT-AND-REMEDIATION.md#approved-remediation-sequence) assigns UX-04 and UX-09–11. Gap G12 applies.
   - [Slice plan](../../../superpowers/plans/2026-12-14-uiux-phase-04e-warehouse.md)
@@ -65,8 +68,8 @@ The section F screenshots were taken on a fresh seed, both before and after.
 | W4 | UX-04, P1 | At 320 the document was 356 px wide (36 px overflow). Arrow keys selected Tools, but it sat off-screen at x 304–353. | Setup's TabsList sits in an `overflow-x-auto` strip | Tools is focused and selected at x ≤ 320. Page overflow is 0 at 320. MCP: x 250–299. |
 | W5 | UX-07, P1 | A failed reference read (`/materials`, `/stock-locations`, `/units`, `/categories`) left only the placeholder in New delivery, New transfer, Adjust, the Setup form and Record recovery, and "—" in lists. There was no message or Retry. | `useRefs` adds `error` and `refetch`. `RefsError` (Alert with Retry) appears in the warehouse layout and in the Adjust, Setup (unit and category) and warehouse Record recovery dialogs. Adjust and Setup stay disabled while it shows. | New delivery and Adjust show the Alert. Retry restores the options, and Adjust is disabled meanwhile. |
 | W6 | UX-07, P1 | The Stock panel said "Could not load balances/movements." with no Retry. A failed technician read left "All technicians" with no message. | `InlineError` with Retry (moved from New transfer into `list-parts`) | Both recover through Retry |
-| W7 | UX-11, P2 | Closing the Stock, Usage or Tool declarations panel, or the Delivery sheet, left focus on `BODY` at 390 and 1440. | `useRowOpener` (`lib/focus.ts`) returns focus to the row button. On desktop, the aside's heading takes focus on open, as on Customers. | Focus is on the row after Close (1440) and Escape (390) |
-| W8 | UX-11, P2 | Delivery document removal was an inline confirm. Three clicks sent 3 DELETEs. | Alert Dialog with a guard, an in-dialog refusal Alert, and focus back to Remove (Cancel) or the Documents heading | Cancel keeps the file. Confirm sends one DELETE, and the API read-back shows 0 files. |
+| W7 | UX-11, P2 | Closing the Stock, Usage or Tool declarations panel, or the Delivery sheet, left focus on `BODY` at 390 and 1440. | `useRowOpener(fallback)` (`lib/focus.ts`) returns focus to the row button, or to the search or filter when the row has left the list. Deliveries opened from a `?open=` link return to their row. On desktop, the aside's heading takes focus on open, as on Customers. A successful Retry first moves focus to a stable control. | Focus is on the row after Close (1440) and Escape (390). Also covered: a row hidden by search (to the search field), a `?open=` link (to the row), and the Retry targets. |
+| W8 | UX-11, P2 | Delivery document removal was an inline confirm. Three clicks sent 3 DELETEs. | Alert Dialog with a guard, an in-dialog refusal Alert, and focus back to Remove (Cancel) or the Documents heading | Cancel keeps the file. Confirm sends one DELETE, and the API read-back shows 0 files. With an 800 ms read-back, focus lands on the Documents heading. |
 | W9 | UX-11, P3 | Three submits sent 3 POSTs for Setup create (two refused, 409), Undo usage (two refused) and Record recovery (one row kept). | `saving` refs | One POST each (Setup and Undo in the spec; Recovery in `explore-after`) |
 
 **Checked, not defects.**
@@ -83,7 +86,7 @@ The section F screenshots were taken on a fresh seed, both before and after.
 - Warehouse pages: Stock, Setup, Deliveries, New delivery, New transfer, Usage, Tool declarations and the layout.
 - `components/warehouse/adjust-dialog.tsx`, `delivery-sheet.tsx`, `list-parts.tsx`, `undo-usage.tsx`, `components/recoveries/record-recovery-dialog.tsx`
 - `lib/warehouse.ts`, `lib/focus.ts`
-- New `e2e/warehouse-ux.spec.ts` (15 tests). `e2e/deliveries.spec.ts` confirms removal in the dialog.
+- New `e2e/warehouse-ux.spec.ts` (17 tests). `e2e/deliveries.spec.ts` confirms removal in the dialog.
 - `DESIGN-SYSTEM.md` §6, `WEB-UI.md` UI-4.
 
 ## 4. Coverage
@@ -104,6 +107,11 @@ All Playwright runs use `CI=1` (fresh API build and `next build`, no server reus
 | `pnpm lint && pnpm typecheck && pnpm test` | `24f4ec5` | Exit 0. 8 shared and 61 API unit tests. |
 | `pnpm test:e2e` on `nexus_test_phase04e_api` | `24f4ec5` | 237 passed across 12 files in 3 min 41 s |
 | `NEXT_PUBLIC_API_URL=http://localhost:3000 pnpm build` (as CI) | `24f4ec5` | Exit 0 |
+| Review regressions (RED) | `24f4ec5` | 7 of 7 failed at their focus assertions (`red-review.log`) |
+| `warehouse-ux` (17) and 12 related specs | `3c5a4ae` | 83 passed in 3.7 min (`green5.log`) |
+| `warehouse-ux`, `recoveries`, `business-center-recoveries`, `deliveries`, `stock`, `usage` | `c06b8b2` | 47 passed in 2.4 min (`green6.log`) |
+| `pnpm lint && pnpm typecheck && pnpm test`; CI-equivalent build | `c06b8b2` | Exit 0 and exit 0 (`gates3.log`, `build3.log`) |
+| API E2E | `c06b8b2` | Not rerun: no API or shared source changed after `24f4ec5` |
 | Full local browser suite | — | Not run because of host memory (as in 4C/4D). The hosted `check` job runs it. |
 | Hosted `check` and seven Compose rehearsals | PR head | Pending |
 
@@ -158,7 +166,23 @@ There were no page exceptions.
 
 ## 7. Independent review
 
-Pending: a fresh general-purpose agent was dispatched with the plan, requirements, the range `3bca288..24f4ec5` and the disposable test environment, and none of the implementer's conclusions. Its findings and their resolution are recorded here when it reports.
+A fresh general-purpose agent (Opus) was dispatched with the plan, the requirements, the range `3bca288..24f4ec5` and the disposable environment. It received none of the implementer's conclusions.
+- **First pass.** It read the diff, ran `warehouse-ux` (15 passed) plus the `business-center-recoveries` and `deliveries` specs (10 passed), and five scratch focus probes outside the repo. Verdict: **with fixes**. There were no critical findings, and the submit guards and BC isolation were confirmed.
+- **Follow-up on `3c5a4ae`.** It reran `warehouse-ux` (17 passed) and the `recoveries`, `business-center-recoveries` and `deliveries` specs (16 passed), plus typecheck and lint. Verdict: **ready to merge: yes**. Its three new minors were fixed in `c06b8b2`.
+
+| Finding | Severity | Resolution |
+| --- | --- | --- |
+| Focus fell on the removed file's stale button, then `BODY`, with a slow read-back | Important | The dialog closes after the list refreshes. W8 delays the GET by 800 ms and asserts the Documents heading. |
+| A sheet opened by `?open=` (including after New delivery) closed to `BODY` | Important | Fallback to the last-opened row, then the filter. `preventDefault` runs only when focus moved. New test. |
+| A row that left the list (search, page change) closed to `BODY` | Important | Fallbacks: Stock and Usage search, Tool declarations filter. New test. |
+| A successful Retry dropped focus to `BODY` | Important | `focusAfter` targets a stable control (tab, field, heading, filter). Asserted in the W5 and W6 tests. |
+| Record recovery could save while the lists errored. Adjust blocked only at the button. | Minor | Both now refuse in `valid` and in `submit` |
+| The alert title named the wrong lists. The layout fetched lists for denied roles. | Minor | Generic title. `useRefs(can(me, "WAREHOUSE", "R"))`. |
+| A W8 assertion passed while the Sheet was hidden. The W5 tests missed the re-enable check. | Minor | W8 waits for the dialog to close. W5 asserts the button is enabled again. |
+| Retry focus target not focusable (Recovery, Adjust confirm step). The opener was never cleared. | Minor (follow-up) | Location select, confirm text, and a single-use opener (`c06b8b2`) |
+| Retry busy state, Setup scroll cue, a New delivery disabled assertion | Minor | Declined with reasons the reviewer accepted: Retry unmounts on success, the tab bar uses the same pattern, and Save is already disabled by the missing location |
+
+The reviewer declined to judge the axe candidates, the shell `region` finding, the number-error `aria-describedby` and hosted CI, all recorded in §9.
 
 ## 8. Governance and delivery
 
@@ -177,10 +201,9 @@ Pending: a fresh general-purpose agent was dispatched with the plan, requirement
 | Axe `scrollable-region-focusable` on the Serials and Recoveries tables at 390: their rows have no focusable control, and the scroll container is inside the generated Table primitive | Candidate, P1 (WCAG 2.1.1), pre-existing, cross-module | Owner decision on a primitive-level or composition fix, or Phase 5 |
 | Axe `region` on shell elements at 1440 Dark | Candidate, pre-existing shell | Phase 5 |
 | Setup and Adjust number errors are not referenced by `aria-describedby` | Candidate, P3 | Phase 5 |
-| A delivery opened from a Movements link (`?open=`) has no row opener, so focus falls to the page on close | Limitation, P3 | Phase 5 if wanted |
 | Screen readers, real devices, Firefox and Safari, tablet widths | Unverified | Phase 5 |
 | Local Compose and the full local browser suite | Blocked locally (no Docker, low memory) | Hosted `check` and the Compose rehearsals |
 
 ## 10. Recommendation
 
-Pending the hosted checks and the independent review (§7). Slice 4F waits for the owner's instruction.
+Every finding in scope is fixed. The independent review and its follow-up are complete, and the local gates pass. Merge once the hosted `check` job and the seven Compose rehearsals pass on the final PR head. The table and shell axe candidates (§9) need an owner decision or Phase 5. Slice 4F waits for the owner's instruction.

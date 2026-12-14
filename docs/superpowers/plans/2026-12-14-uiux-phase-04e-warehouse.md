@@ -31,9 +31,9 @@
 | W2 | UX-11, P1 (data) | Three submits of New delivery (bulk 2) created 3 deliveries (+6). | Ref guard, cleared on settle | One POST, one new delivery |
 | W3 | UX-11, P1 (data) | Three submits of New transfer (bulk 1) made 3 transfers. | Ref guard | One POST |
 | W4 | UX-04, P1 | At 320 the document is 356 px wide. The Setup tab strip pushes Tools off-screen even when it is selected. | Put the Setup TabsList in a horizontally scrolling region (`overflow-x-auto`) | `scrollWidth <= innerWidth` at 320. Tools is selected by arrow keys and is inside the viewport. |
-| W5 | UX-07, P1 | A failed reference read (`/materials`, `/stock-locations`, `/units`, `/categories`) leaves pickers with only the placeholder: New delivery, New transfer, Adjust, the Setup form and Record recovery (warehouse). List names show "—". There is no message or Retry. | `useRefs` adds `isError`, `error` and `refetch`. `RefsError` (Alert + Retry) appears once in the warehouse layout and inside the Adjust, Setup and Record recovery dialogs. Their submit is disabled while it shows. | New delivery and the Adjust dialog: Alert, Retry lists the choices, and submit is disabled until then |
+| W5 | UX-07, P1 | A failed reference read (`/materials`, `/stock-locations`, `/units`, `/categories`) leaves pickers with only the placeholder: New delivery, New transfer, Adjust, the Setup form and Record recovery (warehouse). List names show "—". There is no message or Retry. | `useRefs` adds `error` and `refetch`. `RefsError` (Alert + Retry) appears once in the warehouse layout and inside the Adjust, Setup and Record recovery dialogs. Their submit is disabled while it shows. | New delivery and the Adjust dialog: Alert, Retry lists the choices, and submit is disabled until then |
 | W6 | UX-07, P1 | The Stock panel says "Could not load balances/movements." with no Retry. A failed Tool declarations technicians read leaves "All technicians" only. | Retry beside each message. Retry beside the technician filter. | Panel and technician failures recover |
-| W7 | UX-11, P2 | Closing the Stock, Usage or Tool declarations panel (390 sheet, 1440 aside), or the Delivery sheet, leaves focus on `BODY`. | As Customers: on desktop, focus the panel heading on open and the opener on close. Sheets use `useReturnFocus`. The Delivery sheet falls back to its selected row button. | Focus returns to the row button at 390 and 1440 |
+| W7 | UX-11, P2 | Closing the Stock, Usage or Tool declarations panel (390 sheet, 1440 aside), or the Delivery sheet, leaves focus on `BODY`. | As Customers: on desktop, focus the panel heading on open and the opener on close. `useRowOpener(fallback)` returns focus to the row, or to the search or filter when the row has left the list. The Delivery sheet falls back to the row it opened (also from a `?open=` link). | Focus returns to the row button at 390 and 1440 |
 | W8 | UX-11, P2 | Delivery document removal is an inline confirm. Three clicks sent 3 DELETEs. | Alert Dialog (DESIGN-SYSTEM §6), guarded, with focus back to the documents list | Cancel keeps the file. Confirm removes it, with read-back. |
 | W9 | UX-11, P3 | Three submits sent 3 POSTs each for Setup create (the server refused two, 409), Undo usage and Record recovery (the server kept one). | Ref guards | One request each (Setup, Undo) |
 
@@ -61,32 +61,32 @@
 
 **Files:** Create `apps/web/e2e/warehouse-ux.spec.ts`
 
-- [ ] One test per W1–W8 and the W9 Setup/Undo guards. Use `resetAndSeed`, `signIn("admin")`, 503 fulfilments with CORS headers as `field-sar.spec`, triple `requestSubmit`, and API read-back of balances, deliveries and files.
-- [ ] Run against the `3bca288` source with `CI=1 --retries=0`. Each should fail at its defect assertion. Record `red-baseline.log`.
+- [x] One test per W1–W8 and the W9 Setup/Undo guards. Use `resetAndSeed`, `signIn("admin")`, 503 fulfilments with CORS headers as `field-sar.spec`, triple `requestSubmit`, and API read-back of balances, deliveries and files.
+- [x] Run against the `3bca288` source with `CI=1 --retries=0`. Each should fail at its defect assertion. Record `red-baseline.log`.
 
 ### Task 2: Submit guards (W1–W3, W9)
 
 **Files:** `components/warehouse/adjust-dialog.tsx`, `app/(app)/warehouse/deliveries/new/page.tsx`, `app/(app)/warehouse/transfers/new/page.tsx`, `app/(app)/warehouse/setup/page.tsx`, `components/warehouse/undo-usage.tsx`, `components/recoveries/record-recovery-dialog.tsx`
 
-- [ ] `saving` ref set in the submit handler, cleared in `onSettled`.
-- [ ] Run the W1–W3 and W9 tests, plus `stock`, `deliveries`, `transfers`, `setup`, `usage`, `recoveries` and `business-center-recoveries`: all pass.
+- [x] `saving` ref set in the submit handler, cleared in `onSettled`.
+- [x] Run the W1–W3 and W9 tests, plus `stock`, `deliveries`, `transfers`, `setup`, `usage`, `recoveries` and `business-center-recoveries`: all pass.
 
 ### Task 3: Read failures (W5, W6)
 
-**Files:** `lib/warehouse.ts` (`useRefs` adds `isError`, `error`, `refetch: () => void`), `components/warehouse/list-parts.tsx` (`RefsError({ refs })`), `app/(app)/warehouse/layout.tsx`, the Adjust dialog, the Setup form, `record-recovery-dialog.tsx` (warehouse source only), the Stock panel, the Tool declarations filter
+**Files:** `lib/warehouse.ts` (`useRefs` adds `error`, `refetch: () => void`), `components/warehouse/list-parts.tsx` (`RefsError({ refs })`), `app/(app)/warehouse/layout.tsx`, the Adjust dialog, the Setup form, `record-recovery-dialog.tsx` (warehouse source only), the Stock panel, the Tool declarations filter
 
-- [ ] Run the W5 and W6 tests and the consumer specs: all pass.
+- [x] Run the W5 and W6 tests and the consumer specs: all pass.
 
 ### Task 4: Setup reflow (W4), focus (W7), document removal (W8)
 
 **Files:** `app/(app)/warehouse/setup/page.tsx`, `app/(app)/warehouse/page.tsx`, `usage/page.tsx`, `tool-declarations/page.tsx`, `components/warehouse/delivery-sheet.tsx`, `deliveries/page.tsx`
 
-- [ ] Run the W4, W7 and W8 tests, plus `phone`, `deliveries`, `usage` and `tool-declarations`: all pass.
+- [x] Run the W4, W7 and W8 tests, plus `phone`, `deliveries`, `usage` and `tool-declarations`: all pass.
 
 ### Task 5: Evidence, docs, review, PR
 
-- [ ] `explore.mjs after` on a fresh seed: the same matrix as before (reflow, focus, submits, failures, screenshots and axe at 1440 Light and Dark and 390 Light). MCP replay of W4 and W7.
-- [ ] Lint, typecheck, unit tests, API E2E, the CI-equivalent build, and the related and shared-consumer browser specs.
-- [ ] Docs: DESIGN-SYSTEM §6 (as needed), WEB-UI UI-4, the phase-4e report, checklist and coverage, and the progress report.
+- [x] `explore.mjs after` on a fresh seed: the same matrix as before (reflow, focus, submits, failures, screenshots and axe at 1440 Light and Dark and 390 Light). MCP replay of W4 and W7.
+- [x] Lint, typecheck, unit tests, API E2E, the CI-equivalent build, and the related and shared-consumer browser specs.
+- [x] Docs: DESIGN-SYSTEM §6 (as needed), WEB-UI UI-4, the phase-4e report, checklist and coverage, and the progress report.
 - [ ] Independent review by a fresh agent. Fix its findings, then get a follow-up.
 - [ ] Push, open the PR, and watch the eight hosted jobs.
