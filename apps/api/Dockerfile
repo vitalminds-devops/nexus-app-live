@@ -17,6 +17,8 @@ FROM base
 WORKDIR /app
 COPY --from=build /out .
 COPY --from=build /repo/apps/api/dist ./dist
+# VeriFi guideline reference images: private, served only through GET /verifi/guidelines/:image.
+COPY --from=build /repo/apps/api/resources ./resources
 USER node
 EXPOSE 3000
 # Apply pending migrations, then start.

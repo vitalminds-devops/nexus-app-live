@@ -144,6 +144,14 @@ export class JobsService {
     return this.get(id, user);
   }
 
+  /**
+   * An upload's change to its job, inside the upload's transaction (section 6.3 step 8): bumps the revision, and the
+   * first photo starts an ASSIGNED job. False when the job changed since `job` was read.
+   */
+  recordUpload(tx: VerifiTx, job: { id: string; status: string; revision: number }, actorId: string) {
+    return this.repo.update(tx, job.id, job.revision, actorId, job.status === 'ASSIGNED' ? { status: 'IN_PROGRESS' } : {});
+  }
+
   private async editable(tx: VerifiTx, id: string, revision: number) {
     const job = await this.repo.forEdit(tx, id);
     if (job.revision !== revision) throw new VerifiConflict(JOB_CHANGED);

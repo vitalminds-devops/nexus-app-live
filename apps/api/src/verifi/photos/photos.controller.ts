@@ -1,0 +1,62 @@
+/// <reference types="multer" />
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  StandardSchemaValidationPipe,
+  UploadedFile,
+  UseFilters,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { Permission } from '../../auth/decorators.js';
+import { CurrentVerifiUser } from '../access/current-verifi-user.decorator.js';
+import { VerifiAuthGuard } from '../access/verifi-auth.guard.js';
+import type { VerifiUser } from '../ports/current-user.port.js';
+import { NoStoreInterceptor } from '../shared/no-store.interceptor.js';
+import { VerifiExceptionFilter } from '../shared/verifi-exception.filter.js';
+import { uploadBody, type UploadBody } from './photos.dto.js';
+import { PhotosService } from './photos.service.js';
+
+// Multer's cap is the highest VERIFI_MAX_UPLOAD_MB allows; the service enforces the configured limit.
+const MAX_UPLOAD_CEILING = 30 * 1024 * 1024;
+
+@Controller('verifi')
+@UseGuards(VerifiAuthGuard)
+@UseFilters(VerifiExceptionFilter)
+@UseInterceptors(NoStoreInterceptor)
+export class PhotosController {
+  constructor(private readonly photos: PhotosService) {}
+
+  @Permission('VERIFI', 'C')
+  @Post('jobs/:id/photos')
+  @UseInterceptors(FileInterceptor('photo', { limits: { fileSize: MAX_UPLOAD_CEILING, files: 1, fields: 10 } }))
+  upload(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentVerifiUser() user: VerifiUser,
+    @Body({ schema: uploadBody, pipes: [new StandardSchemaValidationPipe()] }) body: UploadBody,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ) {
+    return this.photos.upload(id, user, body, file);
+  }
+
+  @Permission('VERIFI', 'R')
+  @Get('photos/:id/content')
+  @Header('X-Content-Type-Options', 'nosniff')
+  content(@Param('id', ParseUUIDPipe) id: string, @CurrentVerifiUser() user: VerifiUser, @Query('thumbnail') thumbnail?: string) {
+    return this.photos.content(id, user, thumbnail === 'true');
+  }
+
+  @Permission('VERIFI', 'R')
+  @Get('guidelines/:image')
+  @Header('X-Content-Type-Options', 'nosniff')
+  guideline(@Param('image') image: string) {
+    return this.photos.guideline(image);
+  }
+}

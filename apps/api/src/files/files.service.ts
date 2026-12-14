@@ -11,6 +11,8 @@ import { CSV_ONLY, DOCUMENTS, IMAGE_OR_PDF, LOGO_IMAGES, XLSX, sniff } from './s
 const ALLOWED: Partial<Record<FileKind, string[]>> = {
   DELIVERY_DOCUMENT: DOCUMENTS, IBAS_EXPORT: CSV_ONLY, REPORT_EXPORT: [XLSX], TENANT_LOGO: LOGO_IMAGES,
   SAR_ENGINEER_SIGNATURE: ['image/png'], SAR_CUSTOMER_SIGNATURE: ['image/png'], SAR_PDF: ['application/pdf'],
+  // VeriFi evidence (0013 § 9): the camera's photo and the API's own WebP thumbnail.
+  VERIFI_PHOTO: ['image/jpeg', 'image/png', 'image/webp'], VERIFI_PHOTO_THUMBNAIL: ['image/webp'],
 };
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 export const MAX_IBAS_UPLOAD_BYTES = 20 * 1024 * 1024;
