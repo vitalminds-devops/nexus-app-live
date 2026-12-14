@@ -204,7 +204,7 @@ function CrewDialog({ crew, onClose }: { crew?: Crew; onClose: () => void }) {
             </Field>
             <Field label="Leader" htmlFor="leaderId">
               {/* key: remount once the options exist, so the saved leader and driver are selected (defaultValue applies on mount only). */}
-              <NativeSelect key={String(technicians.isSuccess)} id="leaderId" name="leaderId" defaultValue={crew?.leaderId ?? ""} className="w-full!">
+              <NativeSelect key={String(!!technicians.data)} id="leaderId" name="leaderId" defaultValue={crew?.leaderId ?? ""} className="w-full!">
                 <NativeSelectOption value="">No leader</NativeSelectOption>
                 {people.map((p) => (
                   <NativeSelectOption key={p.id} value={p.id}>
@@ -214,7 +214,7 @@ function CrewDialog({ crew, onClose }: { crew?: Crew; onClose: () => void }) {
               </NativeSelect>
             </Field>
             <Field label="Driver (optional)" htmlFor="driverId">
-              <NativeSelect key={String(technicians.isSuccess)} id="driverId" name="driverId" defaultValue={crew?.driverId ?? ""} className="w-full!">
+              <NativeSelect key={String(!!technicians.data)} id="driverId" name="driverId" defaultValue={crew?.driverId ?? ""} className="w-full!">
                 <NativeSelectOption value="">No driver</NativeSelectOption>
                 {people.map((p) => (
                   <NativeSelectOption key={p.id} value={p.id}>
@@ -253,7 +253,7 @@ function CrewDialog({ crew, onClose }: { crew?: Crew; onClose: () => void }) {
             Cancel
           </Button>
           {/* Until the technicians load, Leader and Driver have no options and would save as cleared. */}
-          <Button type="submit" form="crew-form" disabled={!technicians.isSuccess || save.isPending}>
+          <Button type="submit" form="crew-form" disabled={!technicians.data || save.isPending}>
             {save.isPending ? "Saving…" : crew ? "Save" : "Create crew"}
           </Button>
         </DialogFooter>

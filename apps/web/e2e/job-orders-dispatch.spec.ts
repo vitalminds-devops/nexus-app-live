@@ -332,3 +332,99 @@ test("Retry in a row menu keeps keyboard focus in the menu", async () => {
   expect(await page.evaluate(() => !!document.activeElement?.closest("[role=menu]"))).toBe(true);
   await page.keyboard.press("Escape");
 });
+
+test("a failed background reload keeps the crew dialog's edits", async ({ browser }) => {
+  const own = await signIn(browser, "dispatch");
+  try {
+    await own.clock.install();
+    await own.goto("/dispatch?tab=crews");
+    const open = async () => {
+      await own.getByRole("button", { name: "Actions for Crew Bravo" }).click();
+      await own.getByRole("menuitem", { name: "Edit" }).click();
+      return own.getByRole("dialog", { name: "Edit Crew Bravo" });
+    };
+    let dialog = await open();
+    // Crew Bravo has a leader: a value means the technicians list is in.
+    await expect(dialog.getByLabel("Leader")).not.toHaveValue("");
+    await own.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    // The technicians list is stale now, so reopening reloads it in the background; that reload fails.
+    await own.clock.fastForward(31_000);
+    await own.route((url) => url.origin === API && url.pathname === "/users/lookup", (route) =>
+      route.fulfill({ status: 503, headers: { "Access-Control-Allow-Origin": WEB, "Access-Control-Allow-Credentials": "true" }, json: { message: "Controlled read failure" } }));
+    dialog = await open();
+    const leader = dialog.getByLabel("Leader");
+    const other = await leader.locator("option").nth(1).getAttribute("value");
+    await leader.selectOption(other!);
+    await own.clock.fastForward(10_000);
+    await expect(dialog.getByRole("alert").filter({ hasText: "Controlled read failure" })).toBeVisible();
+    await expect(leader).toHaveValue(other!);
+    await expect(dialog.getByRole("button", { name: "Save" })).toBeEnabled();
+  } finally {
+    await own.context().close();
+  }
+});
+
+test("after a refused reorder focus stays on the row's controls", async () => {
+  const [a, b] = await dispatched(9, 2);
+  await page.goto("/dispatch");
+  await page.getByLabel("Dispatch day").fill(future(9).day);
+  const [attempt] = await call<{ id: string; crew: { id: string } }[]>("GET", `/job-orders/${a.id}/dispatches`, auth);
+  await call("PUT", `/job-orders/${a.id}/dispatch`, auth, { crewId: attempt.crew.id, expectedDispatchId: attempt.id, dispatchedAt: future(10).at });
+  await page.getByRole("button", { name: `Move ${b.joNumber} up` }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: `Set group for ${a.joNumber}` })).toHaveCount(0);
+  // b is alone on the day: both Move buttons are disabled, so focus goes to its group button.
+  await expect(page.getByRole("button", { name: `Set group for ${b.joNumber}` })).toBeFocused();
+});
+
+test("a failed attachment removal keeps focus in the confirmation and sends one request", async () => {
+  const jo = await visit();
+  await page.goto("/job-orders?status=FOR_DISPATCH");
+  await page.getByRole("button", { name: `Open ${jo.joNumber}`, exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: jo.joNumber, exact: true });
+  await sheet.getByRole("tab", { name: "Files" }).click();
+  await sheet.getByLabel("Attachment file").setInputFiles("e2e/fixtures/sample.pdf");
+  await sheet.getByRole("button", { name: "Remove sample.pdf" }).click();
+  const confirm = page.getByRole("alertdialog", { name: /Remove sample\.pdf/ });
+  let deletes = 0;
+  await page.route((url) => url.origin === API && url.pathname.startsWith(`/job-orders/${jo.id}/attachments/`), (route) => {
+    if (route.request().method() !== "DELETE") return route.fallback();
+    deletes++;
+    return route.fulfill({ status: 409, headers: { "Access-Control-Allow-Origin": WEB, "Access-Control-Allow-Credentials": "true" }, json: { message: "Controlled refusal" } });
+  });
+  await confirm.getByRole("button", { name: "Remove" }).evaluate((button: HTMLButtonElement) => {
+    button.click();
+    button.click();
+  });
+  const refusal = confirm.getByRole("alert").filter({ hasText: "Controlled refusal" });
+  await expect(refusal).toBeFocused();
+  expect(deletes).toBe(1);
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  expect(await call<unknown[]>("GET", `/job-orders/${jo.id}/attachments`, auth)).toHaveLength(1);
+  await page.keyboard.press("Escape");
+});
+
+test("a stale outcome form is refused again on retry", async () => {
+  const jo = await visit();
+  const [crew] = await call<Crew[]>("GET", "/crews", auth);
+  const original = await call<{ openDispatchId: string; dispatchedAt: string }>("POST", `/job-orders/${jo.id}/transitions`, auth, { to: "DISPATCHED", crewId: crew.id });
+  await page.goto("/job-orders?status=DISPATCHED");
+  await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
+  await page.getByRole("menuitem", { name: "Resolved", exact: true }).click();
+  const form = page.getByRole("dialog", { name: `${jo.joNumber} → Resolved` });
+  await form.getByLabel("Customer account number").fill("ACC-STALE-RETRY");
+  await call("POST", `/job-orders/${jo.id}/transitions`, auth, { to: "RESCHEDULED", note: "Reassign", expectedDispatchId: original.openDispatchId });
+  await call("POST", `/job-orders/${jo.id}/transitions`, auth, { to: "FOR_DISPATCH", installationSchedule: new Date(Date.now() + 60_000).toISOString() });
+  await call("POST", `/job-orders/${jo.id}/transitions`, auth, { to: "DISPATCHED", crewId: crew.id });
+  for (let i = 0; i < 2; i++) {
+    const sent = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === `/job-orders/${jo.id}/transitions`);
+    await form.getByRole("button", { name: "Move to Resolved" }).click();
+    const response = await sent;
+    expect(response.status()).toBe(409);
+    expect(response.request().postDataJSON()).toMatchObject({ expectedDispatchId: original.openDispatchId });
+    await expect(form.getByLabel("Customer account number")).toHaveValue("ACC-STALE-RETRY");
+  }
+  expect(await call<{ status: string }>("GET", `/job-orders/${jo.id}`, auth)).toMatchObject({ status: "DISPATCHED" });
+  await page.keyboard.press("Escape");
+});

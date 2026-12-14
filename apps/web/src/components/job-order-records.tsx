@@ -234,6 +234,9 @@ export function JobOrderAttachments({ jo }: { jo: JobOrderDetail }) {
   const input = useRef<HTMLInputElement>(null);
   const uploadButton = useRef<HTMLButtonElement>(null);
   const [removing, setRemoving] = useState<FileMeta | null>(null);
+  const removeError = useRef<HTMLDivElement>(null);
+  // Set synchronously: a second click in the same frame would see isPending false.
+  const removingNow = useRef(false);
   // Back to Remove on Cancel; to Upload once the file and its button are gone.
   const returnFocus = useReturnFocus(() => uploadButton.current);
   const key = ["job-order", jo.id, "attachments"];
@@ -258,6 +261,11 @@ export function JobOrderAttachments({ jo }: { jo: JobOrderDetail }) {
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: key });
       setRemoving(null);
+    },
+    // Remove was disabled while saving, which drops focus: put it on the refusal, inside the dialog.
+    onError: () => requestAnimationFrame(() => removeError.current?.focus()),
+    onSettled: () => {
+      removingNow.current = false;
     },
   });
 
@@ -326,13 +334,21 @@ export function JobOrderAttachments({ jo }: { jo: JobOrderDetail }) {
             <AlertDialogDescription>The file is removed from {jo.joNumber}. Upload it again if it is still needed.</AlertDialogDescription>
           </AlertDialogHeader>
           {remove.isError && (
-            <Alert variant="destructive">
+            <Alert ref={removeError} tabIndex={-1} variant="destructive">
               <AlertDescription>{errorText(remove.error, "Could not remove the file.")}</AlertDescription>
             </Alert>
           )}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={remove.isPending}>Cancel</AlertDialogCancel>
-            <Button variant="destructive" disabled={remove.isPending} onClick={() => removing && remove.mutate(removing.id)}>
+            <Button
+              variant="destructive"
+              disabled={remove.isPending}
+              onClick={() => {
+                if (!removing || removingNow.current) return;
+                removingNow.current = true;
+                remove.mutate(removing.id);
+              }}
+            >
               {remove.isPending ? "Removing…" : "Remove"}
             </Button>
           </AlertDialogFooter>

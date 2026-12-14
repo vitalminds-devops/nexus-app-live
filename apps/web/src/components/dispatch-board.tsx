@@ -61,13 +61,16 @@ export function DispatchBoard() {
   const moved = useRef<{ joNumber: string; by: -1 | 1 } | null>(null);
   useEffect(() => {
     const m = moved.current;
-    if (!m || reorder.isPending) return;
+    // Wait for the board to settle: a refused save reloads the day first.
+    if (!m || reorder.isPending || board.isFetching) return;
     moved.current = null;
-    const button = (by: -1 | 1) => document.querySelector<HTMLButtonElement>(`button[aria-label="Move ${m.joNumber} ${by < 0 ? "up" : "down"}"]`);
-    // At the group's edge the same button is disabled: use the other direction.
-    const same = button(m.by);
-    (same && !same.disabled ? same : button(m.by === -1 ? 1 : -1))?.focus();
-  }, [board.data, reorder.isPending]);
+    const move = (by: -1 | 1) => document.querySelector<HTMLButtonElement>(`button[aria-label="Move ${m.joNumber} ${by < 0 ? "up" : "down"}"]`);
+    // The same direction, else the other (at the group's edge), else the row's group button (alone on the day), else the day picker.
+    const target = [move(m.by), move(m.by === -1 ? 1 : -1)].find((b) => b && !b.disabled)
+      ?? document.querySelector<HTMLButtonElement>(`button[aria-label="Set group for ${m.joNumber}"]`)
+      ?? document.querySelector<HTMLInputElement>('input[aria-label="Dispatch day"]');
+    target?.focus();
+  }, [board.data, board.isFetching, reorder.isPending]);
 
   // The API returns board order (group, then sequence); groups keep that order.
   const rows = board.isError ? [] : board.data ?? [];
