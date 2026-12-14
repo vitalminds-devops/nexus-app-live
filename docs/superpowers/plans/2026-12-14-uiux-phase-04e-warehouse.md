@@ -89,4 +89,4 @@
 - [x] Lint, typecheck, unit tests, API E2E, the CI-equivalent build, and the related and shared-consumer browser specs.
 - [x] Docs: DESIGN-SYSTEM §6 (as needed), WEB-UI UI-4, the phase-4e report, checklist and coverage, and the progress report.
 - [x] Independent review by a fresh agent. Fix its findings, then get a follow-up.
-- [ ] Push, open the PR, and watch the eight hosted jobs.
+- [x] Push, open the PR, and watch the eight hosted jobs: PR #36, all eight passed, merged as `281bf98`.
