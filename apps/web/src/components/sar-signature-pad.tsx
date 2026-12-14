@@ -13,6 +13,7 @@ export function SarSignaturePad({ label, value, onChange, disabled, error }: {
   const canvas = useRef<HTMLCanvasElement>(null);
   const active = useRef<number | null>(null);
   const errorId = useId();
+  const hintId = useId();
 
   useEffect(() => {
     const element = canvas.current;
@@ -59,15 +60,18 @@ export function SarSignaturePad({ label, value, onChange, disabled, error }: {
     <div className="min-w-0 space-y-2">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-medium">{label}</p>
-        <Button type="button" variant="outline" size="sm" disabled={disabled || !value} onClick={() => onChange("")} aria-label={`Clear ${label.toLowerCase()}`}>
+        <Button type="button" variant="outline" className="h-11" disabled={disabled || !value} onClick={() => onChange("")} aria-label={`Clear ${label.toLowerCase()}`}>
           Clear
         </Button>
       </div>
+      {/* Handwritten only (owner decision 01): the canvas takes focus so keyboard users learn that, but it draws nothing from keys. */}
       <canvas
-        ref={canvas} width={600} height={200} aria-label={label} aria-describedby={error ? errorId : undefined} aria-invalid={!!error}
-        className="block aspect-[3/1] w-full touch-none rounded-md border border-input bg-white aria-invalid:border-destructive"
+        ref={canvas} width={600} height={200} role="img" tabIndex={0} aria-label={label}
+        aria-describedby={error ? `${hintId} ${errorId}` : hintId} data-invalid={!!error || undefined}
+        className="block aspect-[3/1] w-full touch-none rounded-md border border-input bg-white outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 data-invalid:border-destructive"
         onPointerDown={begin} onPointerMove={draw} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
       />
+      <p id={hintId} className="text-sm text-muted-foreground">Sign with a finger, stylus or mouse. Keyboard signing is not available.</p>
       {error && <p id={errorId} className="text-sm text-destructive">{error}</p>}
     </div>
   );

@@ -30,7 +30,15 @@ export function DeclarationItems({ declaration: d }: { declaration: ToolDeclarat
 /** The evidence files, from the declaration's detail (the list leaves them out). */
 export function DeclarationFiles({ id }: { id: string }) {
   const detail = useQuery({ queryKey: [...DECLARATIONS_KEY, id], queryFn: () => api<ToolDeclaration>("GET", `/tool-declarations/${id}`) });
-  if (detail.isError) return <p className="text-sm text-destructive">Could not load the files.</p>;
+  if (detail.isError)
+    return (
+      <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+        Could not load the files.
+        <Button variant="outline" className="h-11" onClick={() => void detail.refetch()}>
+          Retry
+        </Button>
+      </p>
+    );
   if (!detail.data) return <Skeleton className="h-8 w-full" />;
   if (!detail.data.files?.length) return <p className="text-sm text-muted-foreground">No files.</p>;
   return (

@@ -170,7 +170,7 @@ export function JobOrderSheet({ id, onClose, fallbackFocus }: { id: string | nul
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
       <SheetContent
-        className="w-full gap-0 overflow-y-auto p-0 sm:max-w-xl"
+        className="w-full! gap-0 overflow-y-auto p-0 sm:max-w-xl"
         {...returnFocus}
       >
         {/* pr-12 keeps the title clear of the sheet's close button. */}
