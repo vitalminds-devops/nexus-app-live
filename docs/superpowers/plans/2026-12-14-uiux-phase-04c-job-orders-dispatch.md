@@ -48,44 +48,44 @@
 
 **Files:** Create `apps/web/e2e/job-orders-dispatch.spec.ts`
 
-- [ ] Write one test per row D1–D10 (D11 via axe in exploration), using `resetAndSeedDispatch`/`resetAndSeed`, `signIn`, API read-back, and `page.route` 503 fulfilments with CORS headers as `dispatch.spec`.
-- [ ] Run against the `a1e537b` source with `CI=1 --retries=0`; expect every test to fail for the defect, record the log.
+- [x] Write one test per row D1–D10 (D11 via axe in exploration), using `resetAndSeedDispatch`/`resetAndSeed`, `signIn`, API read-back, and `page.route` 503 fulfilments with CORS headers as `dispatch.spec`.
+- [x] Run against the `a1e537b` source with `CI=1 --retries=0`; expect every test to fail for the defect, record the log.
 
 ### Task 2: Crews (D1, D2, D6 crew, D11 header)
 
 **Files:** `apps/web/src/components/crews-panel.tsx`
 
-- [ ] `CrewsPanel`: `LoadError` on `crews.isError`; rows/empty only on success; `useAfterMenuCloses` for Edit; sr-only "Actions" header.
-- [ ] `CrewDialog`: `useReturnFocus()` on the content; technicians error Alert with Retry; Save disabled unless `technicians.isSuccess`.
-- [ ] Run D1, D2, D6-crew tests: pass.
+- [x] `CrewsPanel`: `LoadError` on `crews.isError`; rows/empty only on success; `useAfterMenuCloses` for Edit; sr-only "Actions" header.
+- [x] `CrewDialog`: `useReturnFocus()` on the content; technicians error Alert with Retry; Save disabled unless `technicians.isSuccess`.
+- [x] Run D1, D2, D6-crew tests: pass.
 
 ### Task 3: Board (D5, D6 group, D7)
 
 **Files:** `apps/web/src/components/dispatch-board.tsx`
 
-- [ ] `move` returns early while `reorder.isPending`; buttons disabled only at group edges; remember `{ id, by }` and focus `Move <jo> up|down` (or the other direction if disabled) after the rows update.
-- [ ] `reorder.onError` also invalidates `["dispatches", day]`.
-- [ ] `GroupDialog` content gets `useReturnFocus()`.
-- [ ] Run D5–D7 tests and `dispatch.spec`: pass.
+- [x] `move` returns early while `reorder.isPending`; buttons disabled only at group edges; remember `{ id, by }` and focus `Move <jo> up|down` (or the other direction if disabled) after the rows update.
+- [x] `reorder.onError` also invalidates `["dispatches", day]`.
+- [x] `GroupDialog` content gets `useReturnFocus()`.
+- [x] Run D5–D7 tests and `dispatch.spec`: pass.
 
 ### Task 4: Transitions (D3, D4, D6 move-out, D8)
 
 **Files:** `apps/web/src/components/job-order-queue.tsx`, `apps/web/src/components/transition-dialog.tsx`
 
-- [ ] `JobOrderActions`: on `transitions.isError` a disabled item with the message and a "Retry" item (`preventDefault` keeps the menu open).
-- [ ] `TransitionDialog({ …, fallbackFocus? })`: `useReturnFocus(fallbackFocus)`; `saving` ref; no `onOpenChange` close and Cancel disabled while pending; error Alert `tabIndex={-1}` focused on refusal; crews error Alert with Retry and submit disabled.
-- [ ] `JobOrderTable` passes the same fallback it gives the sheet.
-- [ ] Run D3, D4, D6, D8 tests plus `pipeline`, `dispatch`: pass.
+- [x] `JobOrderActions`: on `transitions.isError` a disabled item with the message and a "Retry" item (`preventDefault` keeps the menu open).
+- [x] `TransitionDialog({ …, fallbackFocus? })`: `useReturnFocus(fallbackFocus)`; `saving` ref; no `onOpenChange` close and Cancel disabled while pending; error Alert `tabIndex={-1}` focused on refusal; crews error Alert with Retry and submit disabled.
+- [x] `JobOrderTable` passes the same fallback it gives the sheet.
+- [x] Run D3, D4, D6, D8 tests plus `pipeline`, `dispatch`: pass.
 
 ### Task 5: Attachments and New job order (D9, D10)
 
 **Files:** `apps/web/src/components/job-order-records.tsx`, `apps/web/src/components/new-job-order.tsx`
 
-- [ ] Attachment Remove opens an Alert Dialog (pattern of `kyc-files.tsx`); focus back to Remove on cancel, Upload after removal.
-- [ ] `InstantInstallFields` reports `null` while the KYC read has not succeeded for a plan with required kinds; `kycMissing: number | null`, submit disabled unless `0`.
-- [ ] Run D9, D10, `job-order-records`, `new-job-order`: pass.
+- [x] Attachment Remove opens an Alert Dialog (pattern of `kyc-files.tsx`); focus back to Remove on cancel, Upload after removal.
+- [x] `InstantInstallFields` reports `null` while the KYC read has not succeeded for a plan with required kinds; `kycMissing: number | null`, submit disabled unless `0`.
+- [x] Run D9, D10, `job-order-records`, `new-job-order`: pass.
 
 ### Task 6: Header badge, docs, verification
 
-- [ ] "For dispatch" count as Badge.
-- [ ] Lint, typecheck, unit, API E2E, build, related specs, full browser suite; after-capture with `explore.mjs`; independent review; reports, coverage, progress, DESIGN-SYSTEM/WEB-UI notes.
+- [x] "For dispatch" count as Badge.
+- [x] Lint, typecheck, unit, API E2E, build, related specs, full browser suite (local run incomplete: memory pressure; hosted); after-capture with `explore.mjs`; independent review; reports, coverage, progress, DESIGN-SYSTEM/WEB-UI notes.
