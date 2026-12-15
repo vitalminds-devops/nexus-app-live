@@ -4,7 +4,7 @@
 | --- | --- |
 | Phase / slice | 04F, business center and outages |
 | Findings | UX-07 and UX-11, with UX-09 and UX-10 checked, and gap G13. Baseline defects B1–B5 ([plan](../../../superpowers/plans/2026-12-15-uiux-phase-04f-business-center.md)) |
-| Baseline / tested code / PR | `3b4b5d0` / `395d9f5` / PR pending |
+| Baseline / tested code / PR | `3b4b5d0` / `395d9f5` (application) and `a09c190` (test fix) / [PR #38](https://github.com/vitalminds-devops/nexus-app-live/pull/38) |
 | Reviewer / date | A fresh general-purpose reviewer (Opus), 15 December 2026: with fixes, then ready to merge |
 | Report | [Verification report](VERIFICATION-REPORT.md) · [Coverage](COVERAGE.md) |
 
@@ -39,13 +39,14 @@
   - the CI-equivalent build exited 0.
 - [x] RED on the baseline source (7 of 7, plus 1 review regression on `65a6218`), then GREEN. A mutation run proves the submit guard.
 - [x] 60 related and shared-consumer browser tests passed on `395d9f5`. Lint, typecheck, unit tests and the build passed again.
-- [ ] Full browser suite on the hosted `check` job. Not run locally because of host memory.
+- [x] Full browser suite on the hosted `check` job: 227 passed and 1 flaky on `625ae3e` (see above). Not run locally because of host memory.
 - [x] Interactive MCP on the baseline and final builds. Scripted matrix at 320, 360, 390 and 1440 Light and Dark. Screenshots inspected.
 - [x] Allowed and restricted roles: BC Officer and Admin exercised directly, and Dispatch, Viewer and Inventory through the existing specs. Mutations were read back through the API.
 - [x] Axe: no new violations on matched before and after scans (pre-existing candidates recorded). Manual keyboard and focus checks done.
 - [x] Console and network checked: only the expected 401s and the controlled 503s. No page exceptions.
 - [ ] Not covered: screen readers, real devices, Firefox and Safari, and tablet widths. These are assigned to Phase 5.
-- [ ] The hosted standard job and all seven Compose rehearsals on the final PR head.
+- [x] On head `625ae3e`, the hosted standard job and all seven Compose rehearsals passed ([run 49443907126](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49443907126)). One flaky B2 run was traced to a test race and fixed in `a09c190` (5 of 5 stress runs).
+- [ ] The hosted jobs on the final head after `a09c190`.
 
 ## Review and delivery
 

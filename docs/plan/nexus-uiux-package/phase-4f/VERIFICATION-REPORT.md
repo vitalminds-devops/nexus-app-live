@@ -3,7 +3,7 @@
 **Status: Submitted for owner review. Hosted checks pending.**
 - The approved 4F findings (UX-07 and UX-11; UX-09 and UX-10 checked) were reproduced on the baseline and fixed. Baseline defects B1–B5 are in §3.
 - The independent review rated the slice ready to merge with fixes. Its fixes are in `395d9f5`, and its follow-up rated it ready to merge (§7).
-- The hosted results are recorded in §5 and §8 once observed. The merge stays with the owner.
+- [PR #38](https://github.com/vitalminds-devops/nexus-app-live/pull/38): all eight hosted jobs passed on `625ae3e`, with one flaky B2 run. Its test race is fixed in `a09c190`. The rerun on the final head is pending. The merge stays with the owner.
 
 ## 1. Identity and scope
 
@@ -13,7 +13,8 @@
 - **Tested code.**
   - `a1ff36b`: the regression spec and the slice plan.
   - `65a6218`: the fixes.
-  - `395d9f5`: the review fixes (§7). This is the final tested code. Later commits change documentation only.
+  - `395d9f5`: the review fixes (§7). This is the final application code.
+  - `a09c190`: a test-only fix for the B2 race found on the first hosted run (§5). Later commits change documentation only.
 - **Scope.** Slice 4F of the [Phase 4 module slices](../prompts/04-module-slices.md), with the [Phase 4 prompt](../prompts/04-module-refinement.md).
   - The [approved audit](../phase-0/AUDIT-AND-REMEDIATION.md#approved-remediation-sequence) assigns UX-07 and UX-09–11 "where corresponding call sites are validated". Gap G13 applies.
   - [Slice plan](../../../superpowers/plans/2026-12-15-uiux-phase-04f-business-center.md)
@@ -117,7 +118,10 @@ All Playwright runs use `CI=1` (fresh API build and `next build`, no server reus
 | `pnpm lint && pnpm typecheck && pnpm test`; CI-equivalent build | `395d9f5` | Exit 0 and exit 0 (`gates2.log`, `build2.log`) |
 | API E2E | `395d9f5` | Not rerun: no API or shared source changed after `65a6218` |
 | Full local browser suite | — | Not run because of host memory (as in 4C–4E). The hosted `check` job runs it. |
-| Hosted `check` and seven Compose rehearsals | PR head | Pending |
+| Hosted `check` and seven Compose rehearsals | PR head `625ae3e` | All eight passed ([run 49443907126](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49443907126)). 8 shared and 61 API unit tests, 237 API E2E. The browser suite reported 227 passed and **1 flaky**: the new B2 test failed once and passed on its CI retry. |
+| B2 root cause | — | A test race, not a product defect. The query retries a 5xx twice (`src/lib/query.tsx:16`), so one Retry is three reads over about 3 s of backoff, with the alert visible throughout. The test removed the 503 route while those retries were running. One succeeded, so the Retry button vanished and the next click timed out. |
+| `business-center-ux -g B2 --repeat-each=5`, then the whole spec | `a09c190` | B2 now waits until the three failed reads have been served before asserting and unrouting. 5 of 5, then 8 of 8 passed (`b2-stress.log`, `green5.log`). |
+| Hosted `check` and seven Compose rehearsals | PR head after `a09c190` | Pending |
 
 ## 6. Interactive browser and visual evidence
 
@@ -180,7 +184,7 @@ The reviewer declined to judge the Collections evidence removal's generic dialog
   - [Web UI plan](../../WEB-UI.md#ui-5-business-center-phase-5)
   - [Slice plan](../../../superpowers/plans/2026-12-15-uiux-phase-04f-business-center.md)
 - **Provenance.** No primitive changed. Alert, Button, Dialog and Table are used as generated.
-- **Pull request and CI.** Pending.
+- **Pull request and CI.** [PR #38](https://github.com/vitalminds-devops/nexus-app-live/pull/38). On head `625ae3e` all eight jobs passed, with the B2 flake recorded in §5. The rerun on the final head is pending.
 
 ## 9. Remaining gaps
 
