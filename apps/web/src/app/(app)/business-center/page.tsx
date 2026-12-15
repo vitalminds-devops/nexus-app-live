@@ -6,7 +6,7 @@ import {
 } from "@nexus/shared";
 import { useState } from "react";
 import {
-  CustomerCell, DateField, FormError, LogDialog, LogForm, LogTable, NotesField, Remarks, instant, text, useLogOptions, useLogPage,
+  CustomerCell, DateField, FormError, LogDialog, LogForm, LogTable, NotesField, OptionsError, Remarks, instant, text, useLogOptions, useLogPage,
   type CustomerSummary, type LinkedJobOrder, type LogOption, type LogRow,
 } from "@/components/business-center/common";
 import { CustomerPicker } from "@/components/customer-picker";
@@ -92,12 +92,13 @@ function CommunicationForm({ row, close }: { row?: CommunicationLog; close: () =
   const options = useLogOptions(tenantId, true);
   const subject = row?.customer ?? customer;
   return (
-    <LogDialog title={row ? "Edit communication log" : "New communication log"} description="Record an inbound customer contact." close={close}>
+    <LogDialog title={row ? "Edit communication log" : "New communication log"} description="Record an inbound customer contact." close={close}
+      fallback={() => document.querySelector<HTMLElement>('[aria-label="Status"]')}>
       {!row && <Field label="Customer" htmlFor="communication-customer">
         <CustomerPicker id="communication-customer" value={customer} onChange={setCustomer} />
       </Field>}
       {row && <p className="text-sm font-medium">{fullName(row.customer)}</p>}
-      {options.isError && <FormError>{options.error.message}</FormError>}
+      <OptionsError options={options} />
       {subject && options.isPending && <p className="text-sm text-muted-foreground">Loading log options…</p>}
       {subject && options.data && (
         <CommunicationFields key={subject.id} row={row} customerId={subject.id} options={options.data} close={close} />
@@ -189,7 +190,7 @@ function CommunicationFields({ row, customerId, options, close }: {
       </div>
       <NotesField value={row?.remarks} />
       {opensJob && (
-        <fieldset className="space-y-4 rounded-lg border p-4">
+        <fieldset className="min-w-0 space-y-4 rounded-lg border p-4">
           <legend className="px-1 text-sm font-semibold">Job order for Dispatch</legend>
           <Field label="Job order type" htmlFor="communication-job-type">
             <NativeSelect id="communication-job-type" name="jobType" className="w-full!" required defaultValue="">

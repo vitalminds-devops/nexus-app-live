@@ -68,7 +68,8 @@ function Outages() {
 
 function OutageForm({ row, tenantId, close }: { row?: Outage; tenantId: string | null; close: () => void }) {
   return (
-    <LogDialog title={row ? "Edit outage" : "New outage"} description="Enter a resolution time when service is restored." close={close}>
+    <LogDialog title={row ? "Edit outage" : "New outage"} description="Enter a resolution time when service is restored." close={close}
+      fallback={() => document.querySelector<HTMLElement>('[aria-label="Outage status"]')}>
       <LogForm path={row ? `${path}/${row.id}` : path} method={row ? "PATCH" : "POST"} close={close} success="Outage saved."
         serialize={(form) => ({
           ...(!row && tenantId ? { tenantId } : {}),

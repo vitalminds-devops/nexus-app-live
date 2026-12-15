@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { RefsError } from "@/components/warehouse/list-parts";
 import { api, ApiError } from "@/lib/api";
+import { useReturnFocus } from "@/lib/focus";
 import { fromLocalInput, nowLocalInput } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import type { Customer } from "@/lib/types";
@@ -27,9 +28,10 @@ export function RecordRecoveryDialog({ open, onOpenChange, source }: {
   onOpenChange: (open: boolean) => void;
   source: Source;
 }) {
+  const returnFocus = useReturnFocus();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" {...returnFocus}>
         <RecordForm source={source} onDone={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
