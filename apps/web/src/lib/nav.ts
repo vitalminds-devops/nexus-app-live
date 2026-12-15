@@ -2,6 +2,7 @@ import { permissionScope, type Action, type Module, type Role } from "@nexus/sha
 import {
   Building2,
   CalendarCheck,
+  Camera,
   FileSpreadsheet,
   Hammer,
   Headset,
@@ -56,6 +57,7 @@ export const NAV: NavSection[] = [
       { href: "/job-orders", label: "Job orders", icon: Wrench, module: "JOB_ORDERS", step: "UI-3" },
       { href: "/dispatch", label: "Dispatch", icon: Truck, module: "DISPATCH", step: "UI-3" },
       { href: "/warehouse", label: "Warehouse", icon: Package, module: "WAREHOUSE", step: "UI-4" },
+      { href: "/verifi", label: "VeriFi", icon: Camera, module: "VERIFI", step: "VeriFi M12" },
     ],
   },
   {
@@ -85,6 +87,7 @@ const FIELD_NAV: NavSection[] = [
     items: [
       { href: "/today", label: "Today", icon: CalendarCheck, module: "TECHNICIAN_PORTAL", step: "UI-3" },
       { href: "/tools", label: "Tools", icon: Hammer, module: "TECHNICIAN_PORTAL", step: "UI-3" },
+      { href: "/verifi", label: "VeriFi", icon: Camera, module: "VERIFI", step: "VeriFi M12" },
     ],
   },
 ];

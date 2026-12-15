@@ -1121,5 +1121,20 @@
     "attempts": "{n} tries, last {time}",
     "nextTry": "next try {time}",
     "sentAt": "Sent {time}"
+  },
+  "shell": {
+    "offlineBanner": "Offline · showing what's saved on this phone",
+    "noProfileTitle": "You're offline",
+    "noProfile": "This phone has no saved VeriFi sign-in. Connect to the internet and sign in.",
+    "signOutTitle": "Sign out of VeriFi?",
+    "signOutBody": "Saved jobs are removed from this phone.",
+    "unsentWarning": "{n} photo hasn't been sent yet. Signing out deletes it from this phone. | {n} photos haven't been sent yet. Signing out deletes them from this phone.",
+    "signOutOffline": "Connect to the internet to sign out.",
+    "switchTitle": "Another person's photos are on this phone",
+    "switchWarning": "{n} unsent photo from {name} will be deleted from this phone. | {n} unsent photos from {name} will be deleted from this phone.",
+    "switchContinue": "Delete and continue",
+    "switchSignOut": "Sign out instead",
+    "comingSoon": "This screen arrives in a later update.",
+    "welcome": "Hello, {name}"
   }
 }

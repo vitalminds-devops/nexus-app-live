@@ -3,9 +3,10 @@ import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 import { API, REPO, WEB, testDatabaseUrl } from "./e2e/support";
 
-// Locally TEST_DATABASE_URL and JWT_SECRET come from apps/api/.env; CI sets them directly. Existing variables win.
+// Locally TEST_DATABASE_URL and JWT_SECRET come from apps/api/.env; CI sets them directly. When both are already set,
+// the file isn't read at all (agents running the tests have no access to it).
 const apiEnvFile = path.join(REPO, "apps/api/.env");
-if (existsSync(apiEnvFile)) process.loadEnvFile(apiEnvFile);
+if (!(process.env.TEST_DATABASE_URL && process.env.JWT_SECRET) && existsSync(apiEnvFile)) process.loadEnvFile(apiEnvFile);
 // Fail before any server starts if the database isn't the test one.
 const databaseUrl = testDatabaseUrl();
 // No fallback secret: the API refuses to start without one, so say so here first.
