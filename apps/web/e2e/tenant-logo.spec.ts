@@ -40,6 +40,7 @@ test("an admin uploads the tenant logo; everyone in the tenant sees it in the si
 
 test("removing it brings the Nexus logo back", async () => {
   await admin.getByRole("button", { name: "Remove" }).click();
+  await admin.getByRole("alertdialog").getByRole("button", { name: "Remove logo" }).click();
   await expect(admin.getByText("No logo: Nexus shows")).toBeVisible();
   await expect(sidebarLogo(admin, "Nexus")).toBeVisible();
   await dispatch.goto("/dispatch");
