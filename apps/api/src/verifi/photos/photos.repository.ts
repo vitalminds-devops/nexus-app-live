@@ -60,21 +60,20 @@ export class PhotosRepository {
 
   /** Everything section 6.3 steps 2, 4 and 5 check, read inside the upload's transaction. */
   async uploadState(tx: VerifiTx, jobId: string, category: string, replacesId: string | undefined) {
-    const [job, step, activeInCategory, replaced, replacements] = await Promise.all([
-      tx.verifiJob.findUniqueOrThrow({ where: { id: jobId }, select: { id: true, tenantId: true, status: true, revision: true } }),
-      tx.verifiJobRequirement.findUnique({ where: { jobId_code: { jobId, code: category } }, select: { code: true, minPhotos: true } }),
-      tx.verifiPhoto.count({ where: { jobId, category, active: true } }),
-      replacesId
-        ? tx.verifiPhoto.findFirst({
-            where: { id: replacesId, job: { id: jobId } },
-            select: { jobId: true, category: true, active: true, _count: { select: { decisions: true } } },
-          })
-        : null,
-      tx.verifiPhoto.findMany({
-        where: { jobId, category, replacesId: { not: null } },
-        select: { replaces: { select: { _count: { select: { decisions: true } } } } },
-      }),
-    ]);
+    // One after another: a transaction holds one connection, and pg refuses overlapping queries on it (pg 9).
+    const job = await tx.verifiJob.findUniqueOrThrow({ where: { id: jobId }, select: { id: true, tenantId: true, status: true, revision: true } });
+    const step = await tx.verifiJobRequirement.findUnique({ where: { jobId_code: { jobId, code: category } }, select: { code: true, minPhotos: true } });
+    const activeInCategory = await tx.verifiPhoto.count({ where: { jobId, category, active: true } });
+    const replaced = replacesId
+      ? await tx.verifiPhoto.findFirst({
+          where: { id: replacesId, job: { id: jobId } },
+          select: { jobId: true, category: true, active: true, _count: { select: { decisions: true } } },
+        })
+      : null;
+    const replacements = await tx.verifiPhoto.findMany({
+      where: { jobId, category, replacesId: { not: null } },
+      select: { replaces: { select: { _count: { select: { decisions: true } } } } },
+    });
     const state: UploadState = {
       jobStatus: job.status,
       jobId,
