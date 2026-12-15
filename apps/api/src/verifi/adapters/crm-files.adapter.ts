@@ -23,4 +23,10 @@ export class CrmFilesAdapter implements FilesPort {
   open(jobId: string, fileId: string) {
     return this.files.download('VERIFI_JOB', jobId, fileId);
   }
+
+  async read(jobId: string, fileId: string) {
+    const chunks: Buffer[] = [];
+    for await (const chunk of (await this.open(jobId, fileId)).getStream()) chunks.push(Buffer.from(chunk as Uint8Array));
+    return Buffer.concat(chunks);
+  }
 }

@@ -2,22 +2,22 @@
 import { Inject, Injectable, StreamableFile } from '@nestjs/common';
 import { createHash, randomUUIDv7 } from 'node:crypto';
 import { createReadStream, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { VerifiJobAccessService } from '../access/verifi-job-access.service.js';
 import { VerifiConflict, VerifiGone, VerifiInvalid, VerifiNotFound, VerifiUnprocessable } from '../domain/errors.js';
+import { isEditable } from '../domain/job-edits.js';
 import { retakeProblem } from '../domain/retake.js';
 import { uploadProblem } from '../domain/upload.js';
 import { JobsService } from '../jobs/jobs.service.js';
 import { AUDIT_PORT, type AuditPort } from '../ports/audit.port.js';
 import type { VerifiUser } from '../ports/current-user.port.js';
 import { FILES_PORT, type FilesPort } from '../ports/files.port.js';
+import { GUIDELINES_DIR } from '../shared/guidelines.js';
 import { VERIFI_CONFIG, type VerifiConfig } from '../verifi.config.js';
 import { inspectPhoto } from './photo-image.js';
 import type { UploadBody } from './photos.dto.js';
 import { PhotosRepository } from './photos.repository.js';
 
-/** The guideline reference images (private: served only to signed-in VeriFi users). apps/api/resources in src, dist and the Docker image. */
-export const GUIDELINES_DIR = resolve(import.meta.dirname, '../../../resources/verifi/guidelines');
 const NOT_A_PHOTO = 'Choose a JPG, PNG or WebP image.';
 
 @Injectable()
@@ -100,6 +100,27 @@ export class PhotosService {
       if (raced) return this.replayed(raced, jobId);
       throw e;
     }
+  }
+
+  /** Re-check (section 6.4): back to PENDING for the verification worker, audited. Not a retake. */
+  async recheck(photoId: string, user: VerifiUser) {
+    await this.access.accessiblePhoto(photoId, user);
+    const photo = await this.repo.forRecheck(photoId);
+    if (photo._count.decisions) throw new VerifiConflict('An administrator asked for this photo to be retaken. Take a new one.');
+    if (!photo.active) throw new VerifiConflict('This photo was replaced by a newer one.');
+    if (photo.category === 'SIGNED_SAR' || !isEditable(photo.job.status)) throw new VerifiConflict('Start the job before changing it.');
+    await this.repo.transaction(async (tx) => {
+      await this.repo.markPending(tx, photoId, user.id);
+      await this.audit.record(tx, {
+        tenantId: photo.job.tenantId,
+        actorId: user.id,
+        action: 'PHOTO_VERIFICATION_REQUESTED',
+        entity: 'verifi_photo',
+        entityId: photoId,
+        data: { jobId: photo.jobId, category: photo.category },
+      });
+    });
+    return { id: photoId, status: 'PENDING' as const };
   }
 
   /** The photo's bytes, or its 640 px thumbnail. Viewing an original is audited. */

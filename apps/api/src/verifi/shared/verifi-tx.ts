@@ -6,14 +6,27 @@ import { VerifiConflict } from '../domain/errors.js';
 export type VerifiTx = Prisma.TransactionClient;
 
 /** Section 6.1: uploads, submit, site conditions, retake requests and SAR saves run serializable; a serialization failure is a 409. */
-export async function serializable<T>(prisma: PrismaService, work: (tx: VerifiTx) => Promise<T>): Promise<T> {
-  try {
-    return await prisma.$transaction(work, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-  } catch (e) {
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2034') throw new VerifiConflict('The job changed during this action. Reload and retry.');
-    throw e;
+export async function serializable<T>(prisma: PrismaService, work: (tx: VerifiTx) => Promise<T>, retries = 0): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await prisma.$transaction(work, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (e) {
+      if (!isSerializationFailure(e)) throw e;
+      // Background work (verdicts) runs again; a person's action is answered with a 409 instead.
+      if (attempt >= retries) throw new VerifiConflict('The job changed during this action. Reload and retry.');
+      // A random pause, longer each time, so transactions that aborted each other don't collide again.
+      await new Promise((done) => setTimeout(done, (attempt + 1) * (20 + Math.random() * 80)));
+    }
   }
 }
+
+/**
+ * A serialization failure or deadlock: P2034 inside a query, but Prisma 7's pg adapter raises the conflict found at
+ * COMMIT as a bare `TransactionWriteConflict` error, without the P2034 wrapper.
+ */
+export const isSerializationFailure = (e: unknown) =>
+  (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2034') ||
+  (e instanceof Error && (e.message === 'TransactionWriteConflict' || (e as { cause?: { kind?: string } }).cause?.kind === 'TransactionWriteConflict'));
 
 /** True for a unique-constraint violation (another request created the same row first). */
 export const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';

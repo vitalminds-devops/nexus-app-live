@@ -35,6 +35,8 @@ export interface JobOrderDetails {
   customerName: string;
   address: string;
   plan: string | null;
+  /** The plan's download speed; 0 when not recorded (decision 0013 § 12). */
+  planMbps: number;
   napCode: string | null;
   portNumber: number | null;
   modemSerial: string | null;
@@ -54,6 +56,11 @@ export interface JobOrdersPort {
   details(user: VerifiUser, jobOrderId: string): Promise<JobOrderDetails | null>;
   /** `technicianId` null lists every team's dispatches (admins). `date` defaults to today in the tenant's timezone. */
   listDispatches(user: VerifiUser, technicianId: string | null, date: string | undefined, page: number): Promise<DispatchPage>;
+  /**
+   * What a photo is checked against, read when it is verified (section 6.4 step 3): the job order's current NAP code
+   * (installed wins over planned), port, modem serial and plan speed. Null when the job order is gone.
+   */
+  verificationFacts(tenantId: string, jobOrderId: string): Promise<{ napCode: string; portNumber: string; modemSerial: string; planMbps: number } | null>;
   /** Leader of one of the job order's dispatches, or a member. A driver alone doesn't count. */
   isAssigned(jobOrderId: string, technicianId: string): Promise<boolean>;
 }

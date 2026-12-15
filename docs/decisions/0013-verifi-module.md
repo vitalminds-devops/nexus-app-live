@@ -1,6 +1,6 @@
 # 0013: VeriFi module
 
-**Status:** ACCEPTED (2026-12-14). Open: Q0013-2, Q0013-4
+**Status:** ACCEPTED (2026-12-14). Open: Q0013-2, Q0013-4, Q0013-5
 
 ## Context
 
@@ -72,6 +72,18 @@ VeriFi, the standalone installation photo verification app, is retired. It is re
     - **New messages:** "The photo must be at least 320×240 pixels.", "The photo is larger than N MB.", "Replace an active photo of this category.", "This photo was removed after the retention period." (410) and "Guideline image not found.". A wrong type reuses the old app's "Choose a JPG, PNG or WebP image."
     - **Rollback:** `20261214160000_verifi_file_kinds/down.sql` refuses while any file uses a VeriFi value, then rebuilds `FileKind` (including `plans.required_kyc_kinds`) and `FileOwnerType` without them (§9).
 
+14. **Verification (M7).**
+    - **Copied code:** Appendix A3–A6 (`domain/`) and A11–A15 (`integrations/`) are copied verbatim; only import paths changed. A test checks the prompt files against the guide, and the prompt hash is pinned for `evidence-v35`.
+    - **What the imports point to:** `env` reads the `VERIFI_*` settings through `verifi.config.ts`; `log` is Nest's logger; `recordAiUsage` writes `verifi_ai_usage` for the tenant whose photo is being checked; A9's `requiredDownloadMbps` is the plan's own download speed (§12).
+    - **Claude:** `@anthropic-ai/sdk` 1.14.0 (owner-approved; the newest release at least two weeks old). Model `VERIFI_ANTHROPIC_MODEL` (default `claude-haiku-5-5`), effort `medium`, 8000 max tokens, structured output, 90 s timeout, 1 retry, as in A11/A12.
+    - **Worker:** polls every 2 s and checks up to 3 photos at once. Anything left `PENDING` is picked up again, so a restart needs no recovery step. A failed check leaves the photo `PENDING` and is retried after 30 s, doubling up to 30 min. With AI off the worker never polls.
+    - **Known limit:** in-flight photos and retry timing live in one process. Two API instances could check the same photo twice (two runs, double AI cost). Before running more than one instance, claim photos in the database, as `report_jobs` does.
+    - **Saving a verdict** is serializable, as in A10, and retries up to 5 times on a serialization failure: three checks finishing together can abort each other.
+    - **Fixed in M7:** Prisma 7's pg adapter reports a conflict found at COMMIT as a bare `TransactionWriteConflict` error, not `P2034`. The serializable helper now recognizes both. Before the fix, an M5 site-condition change or an M6 upload losing such a conflict answered 500 instead of the intended 409.
+    - **Re-check** (`POST verifi/photos/:id/verify`, technicians and admins) sets the photo back to `PENDING` and audits `PHOTO_VERIFICATION_REQUESTED`. Refused for a photo an admin sent back (guide message), a replaced photo ("This photo was replaced by a newer one.") and a job not in progress ("Start the job before changing it.").
+    - **Not carried over:** saving failed photos as eval cases (`EVAL_CAPTURE_ENABLED`), as the guide says.
+    - **Plan speed** (§12) is built: `plans.download_mbps` with a rollback script, editable in Settings → Reference data. The form gained two per-field options (`min`, `clearable`), set only on that field (owner-approved).
+
 ## Consequences
 
 - Ports kept: `CurrentUserPort`, `JobOrdersPort`, `SarRecordsPort` (narrowed in M9 to the SAR link and "completed and signed"), `FilesPort`, `AuditPort`, `VisionPort`.
@@ -89,6 +101,7 @@ Online-only SAR completion now, offline later:
 ## Questions for you
 
 - **Q0013-2: editing a SAR field clears both signatures.** `JobOrderSar` resets the engineer and customer signatures on every field change. This stays as it is (it is not changed by M12A) until you decide whether a signature must be redrawn after any edit.
+- **Q0013-5: re-verify photos when the job order changes elsewhere in Nexus.** The guide re-checks the modem serial and NAP stencil photos when a sync changes the job order's serial, NAP code or port. Nexus has no sync. Verification always reads the job order's current values, and VeriFi's own changes (installation details now, FOC Installed in M8) set the affected photos back to `PENDING`. An edit made on the Nexus job order screen does not, so an already-checked photo keeps its old verdict until someone asks for a re-check. Doing it automatically needs a hook in the job-orders module (another module), so it waits for the owner.
 - **Q0013-4: which job types need photo verification, and with which steps.** Nexus has job types the old app never verified (`RELOCATION`, `SITE_TRANSFER`, `REWIRING`, `VISIT`, `IPTV`, `MODEM_PULL_OUT`, `OSP`). VeriFi verifies only `ACTIVATION` and `REPAIR`, as the old app did (owner, 2026-12-14). Adding another type needs an operations decision on its steps first.
 - **Q0013-3: staying signed in without signal. Answered 2026-12-14: option A, built in M12.** Conditions:
   - The phone stores only the user's id, name, VeriFi role, tenant and the refresh cookie's expiry, keyed by user + tenant. No token is stored.

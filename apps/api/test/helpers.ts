@@ -20,15 +20,21 @@ export const testEnv: Env = {
   s3: { bucket: 'test', accessKeyId: 'test', secretAccessKey: 'test' },
 };
 
-export async function createApp(extraControllers: Type[] = [], env: Partial<Env> = {}, extraImports: Type[] = []): Promise<INestApplication> {
-  const moduleRef = await Test.createTestingModule({
+export async function createApp(
+  extraControllers: Type[] = [],
+  env: Partial<Env> = {},
+  extraImports: Type[] = [],
+  overrides: { provide: unknown; useValue: unknown }[] = [],
+): Promise<INestApplication> {
+  let builder = Test.createTestingModule({
     imports: [AppModule.forRoot({ ...testEnv, ...env }), ...extraImports],
     controllers: extraControllers,
   })
     // Uploads go to memory; S3 itself is the storage library's concern.
     .overrideProvider(STORAGE_MODULE_OPTIONS)
-    .useValue({ disks: { private: new InMemoryDisk() } })
-    .compile();
+    .useValue({ disks: { private: new InMemoryDisk() } });
+  for (const o of overrides) builder = builder.overrideProvider(o.provide).useValue(o.useValue);
+  const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>();
   configureApp(app, { ...testEnv, ...env });
   await app.init();

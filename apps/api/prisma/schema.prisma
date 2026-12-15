@@ -657,6 +657,8 @@ model Plan {
   family           String
   name             String     @db.Citext
   points           Int        @default(0)
+  // Download speed in Mbps; VeriFi checks speed tests against it (0013 § 12). Null = not recorded.
+  downloadMbps     Int?       @map("download_mbps")
   // KYC files a close deal on this plan needs (0002). Empty = none.
   requiredKycKinds FileKind[] @default([]) @map("required_kyc_kinds")
   isActive         Boolean    @default(true) @map("is_active")

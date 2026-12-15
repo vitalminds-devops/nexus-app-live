@@ -38,7 +38,7 @@ export class CrmJobOrdersAdapter implements JobOrdersPort {
         bundleBoxSerialNumber: true,
         dispatchRemarks: true,
         customer: { select: { firstName: true, lastName: true } },
-        plan: { select: { name: true } },
+        plan: { select: { name: true, downloadMbps: true } },
         sar: { select: { id: true, number: true } },
         dispatches: {
           orderBy: [{ dispatchedAt: 'desc' }, { id: 'desc' }],
@@ -59,6 +59,7 @@ export class CrmJobOrdersAdapter implements JobOrdersPort {
       customerName: person(jo.customer) ?? '',
       address: joinAddress([jo.serviceStreet, jo.serviceBarangay, jo.serviceCity, jo.serviceProvince]),
       plan: jo.plan?.name ?? null,
+      planMbps: jo.plan?.downloadMbps ?? 0,
       // The installed NAP wins over the planned one, as in Inventory (actual_nap_code || nap_code).
       napCode: jo.actualNapCode || jo.napCode || null,
       portNumber: jo.napPortNumber,
@@ -146,6 +147,20 @@ export class CrmJobOrdersAdapter implements JobOrdersPort {
         verifiJob: d.jobOrder.verifiJob,
         sar: d.jobOrder.sar,
       })),
+    };
+  }
+
+  async verificationFacts(tenantId: string, jobOrderId: string) {
+    const jo = await this.prisma.jobOrder.findFirst({
+      where: { id: jobOrderId, tenantId },
+      select: { napCode: true, actualNapCode: true, napPortNumber: true, modemSerialNumber: true, plan: { select: { downloadMbps: true } } },
+    });
+    if (!jo) return null;
+    return {
+      napCode: jo.actualNapCode || jo.napCode || '',
+      portNumber: jo.napPortNumber === null ? '' : String(jo.napPortNumber),
+      modemSerial: (jo.modemSerialNumber ?? '').trim(),
+      planMbps: jo.plan?.downloadMbps ?? 0,
     };
   }
 

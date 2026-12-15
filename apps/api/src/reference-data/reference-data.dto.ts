@@ -23,6 +23,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
   Min,
   MinLength,
@@ -35,6 +36,8 @@ export class UpdatePlanDto {
   @OmitOnly() @IsString() @MinLength(1) @MaxLength(100) family?: string;
   @OmitOnly() @IsString() @MinLength(1) @MaxLength(100) name?: string;
   @OmitOnly() @IsInt() @Min(0) points?: number;
+  // VeriFi speed tests are checked against it (0013 § 12); null = not recorded.
+  @IsOptional() @IsInt() @Min(1) @Max(100_000) downloadMbps?: number | null;
   @OmitOnly() @IsIn(KYC_KINDS, { each: true }) @ArrayUnique() requiredKycKinds?: KycKind[];
   @OmitOnly() @IsBoolean() isActive?: boolean;
 }

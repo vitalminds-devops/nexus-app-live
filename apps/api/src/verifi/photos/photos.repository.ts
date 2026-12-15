@@ -92,6 +92,19 @@ export class PhotosRepository {
     return tx.verifiPhoto.create({ data: { ...photo, updatedById: photo.createdById }, select: PHOTO });
   }
 
+  /** What a re-check needs to know about the photo (access already checked). */
+  forRecheck(photoId: string) {
+    return this.prisma.verifiPhoto.findUniqueOrThrow({
+      where: { id: photoId },
+      select: { active: true, category: true, jobId: true, job: { select: { tenantId: true, status: true } }, _count: { select: { decisions: true } } },
+    });
+  }
+
+  /** Back to PENDING for the verification worker. Not a retake and no job revision change. */
+  markPending(tx: VerifiTx, photoId: string, actorId: string) {
+    return tx.verifiPhoto.update({ where: { id: photoId }, data: { status: 'PENDING', updatedById: actorId } });
+  }
+
   /** The files of a photo the caller may already see (access checked by VerifiJobAccessService). */
   files(photoId: string) {
     return this.prisma.verifiPhoto.findUniqueOrThrow({
