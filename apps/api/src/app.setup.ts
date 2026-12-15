@@ -9,6 +9,7 @@ export function configureApp(app: NestExpressApplication, env: Env) {
   app.useBodyParser('json', { limit: '1mb' });
   setAuthRateLimitMultiplier(env.authRateLimitMultiplier);
   app.use(cookieParser());
-  app.enableCors({ origin: env.webOrigin, credentials: true });
+  // Date only: VeriFi's phone reads the server clock from it to correct offline capture times (0013 § 19).
+  app.enableCors({ origin: env.webOrigin, credentials: true, exposedHeaders: ['Date'] });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
 }
