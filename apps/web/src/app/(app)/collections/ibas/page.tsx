@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FormError, LogTable, useLogPage } from "@/components/business-center/common";
 import { CollectionDate, useCollectionsScope } from "@/components/collections/scope";
 import { Field } from "@/components/customer-form";
@@ -46,6 +46,7 @@ function IbasDay({ day }: { day: string }) {
   const { tenantId } = useCollectionsScope();
   const qc = useQueryClient();
   const { list, cursor } = useLogPage<IbasRow>("/ibas-rows", { tenantId, collectedOn: day });
+  const uploading = useRef(false);
   const upload = useMutation({
     mutationFn: (body: FormData) => api<ImportResult>("POST", `/ibas-imports${qs({ tenantId })}`, body),
     onSuccess: async () => {
@@ -55,6 +56,7 @@ function IbasDay({ day }: { day: string }) {
         qc.invalidateQueries({ queryKey: ["/collection-days"] }),
       ]);
     },
+    onSettled: () => { uploading.current = false; },
   });
   return (
     <div className="space-y-6">
@@ -62,10 +64,11 @@ function IbasDay({ day }: { day: string }) {
         <Card className="gap-3 p-4">
           <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => {
             event.preventDefault();
-            if (upload.isPending) return;
+            if (uploading.current) return;
             const form = event.currentTarget;
             const body = new FormData(form);
             body.set("collectedOn", day);
+            uploading.current = true;
             upload.mutate(body, { onSuccess: () => form.reset() });
           }}>
             <Field label="IBAS CSV file" htmlFor="ibas-file">

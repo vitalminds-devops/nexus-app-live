@@ -173,6 +173,11 @@ Implemented under Collections. See the [Collections cutover checks](COLLECTIONS-
 | IBAS imports: upload with collection day, result (imported / skipped), rows | `/ibas-imports`, `/ibas-rows` |
 | Collection day: three totals with match flags, manual total, notes, evidence files, Verify / Approve / Reopen buttons by role and state | `/collection-days/:date` and its actions |
 
+UI/UX Phase 04G (2026-12-15):
+- **One request per action.** Saving the reconciliation, attaching or removing evidence, Verify, Approve, Reopen and an IBAS import each send one request however often they are pressed. A refused request shows the server's message and can be retried.
+- **Confirmations.** Approve and evidence removal ask in an Alert Dialog. Focus returns to the opener, or to the Sign-off heading or Evidence file field when the opener is gone.
+- **Failed reads.** A failed payment option read shows the error with Retry in the payment dialog. Retry on a collection day keeps focus on Collection day.
+
 ### UI-7 Settings
 
 | Screen | API |
@@ -191,6 +196,8 @@ Implemented under Collections. See the [Collections cutover checks](COLLECTIONS-
 | Reports with role-filtered workbook types, date range where required, background job status, errors and authenticated Excel downloads | `GET /reports/types`, `GET/POST /reports`, `GET /reports/:id/file` |
 | Settings → Activation targets with year filtering, creation and admin-only count updates | `GET/POST /activation-targets`, `PATCH /activation-targets/:id` |
 | Settings → Reference data → Plans already includes points | `GET/POST /plans`, `PATCH /plans/:id` |
+
+UI/UX Phase 04G (2026-12-15): Generate Excel queues one job per submit. Retry on a dashboard, the report lists or the targets list keeps focus in that tab panel or section. Download buttons are named "Download {report} Excel", which contains their visible label. The target editor says when plan families could not be loaded instead of reporting none.
 
 See [Reporting cutover](REPORTING-CUTOVER.md) for workbook acceptance and target import decisions.
 

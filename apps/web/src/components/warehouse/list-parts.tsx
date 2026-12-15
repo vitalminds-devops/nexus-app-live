@@ -43,13 +43,20 @@ export function Qty({ n, unit, signed }: { n: number; unit: string; signed?: boo
   );
 }
 
-export function LoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+/** `focusAfter`: a stable control or region that takes focus before Retry disappears (DESIGN-SYSTEM § 6 Read failure). */
+export function LoadError({ error, onRetry, focusAfter }: { error: unknown; onRetry: () => void; focusAfter?: () => HTMLElement | null | undefined }) {
   return (
     <Card>
       <CardContent className="flex flex-col items-center gap-3 py-16 text-center" role="alert">
         <CircleAlert className="size-8 text-muted-foreground" aria-hidden />
         <p className="max-w-md text-muted-foreground">{error instanceof Error ? error.message : "Could not load this list."}</p>
-        <Button variant="outline" onClick={onRetry}>
+        <Button
+          variant="outline"
+          onClick={() => {
+            focusAfter?.()?.focus();
+            onRetry();
+          }}
+        >
           Retry
         </Button>
       </CardContent>

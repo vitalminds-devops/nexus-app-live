@@ -2,7 +2,7 @@
 
 import { JOB_ORDER_SOURCES, JOB_ORDER_SOURCE_LABEL, type JobOrderSource } from "@nexus/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { LogDialog, LogForm, text } from "@/components/business-center/common";
 import { Field } from "@/components/customer-form";
 import { ReportingTable, ReportingTenant, type ReportingScope } from "@/components/reporting/common";
@@ -31,6 +31,7 @@ function ActivationTargets({ scope }: { scope: ReportingScope }) {
   const params = { year, tenantId: scope.tenantId };
   const targets = useQuery({ queryKey: [path, params], queryFn: () => api<Target[]>("GET", `${path}${qs(params)}`) });
   const mayEdit = can(me, "SETTINGS", "U");
+  const region = useRef<HTMLDivElement>(null);
 
   return (
     <div className="space-y-4">
@@ -46,7 +47,8 @@ function ActivationTargets({ scope }: { scope: ReportingScope }) {
         </form>
         {can(me, "SETTINGS", "C") && <Button onClick={() => setEditor("new")}>New target</Button>}
       </div>
-      {targets.isError ? <LoadError error={targets.error} onRetry={() => void targets.refetch()} /> : targets.isPending ? (
+      <div ref={region} tabIndex={-1} className="outline-none">
+      {targets.isError ? <LoadError error={targets.error} onRetry={() => void targets.refetch()} focusAfter={() => region.current} /> : targets.isPending ? (
         <p role="status" className="text-sm text-muted-foreground">Loading activation targets…</p>
       ) : (
         <ReportingTable title={`Activation targets for ${year}`} headings={["Month", "Plan family", "Source", "Target", ...(mayEdit ? [""] : [])]}
@@ -59,6 +61,7 @@ function ActivationTargets({ scope }: { scope: ReportingScope }) {
             ],
           }))} />
       )}
+      </div>
       {editor && <TargetEditor target={editor === "new" ? undefined : editor} year={year}
         month={currentMonth.startsWith(`${year}-`) ? currentMonth : `${year}-01`}
         tenantId={scope.tenantId} close={() => setEditor(null)} />}
@@ -99,7 +102,7 @@ function TargetEditor({ target, year, month, tenantId, close }: {
           </Field>
           <Field label="Plan family" htmlFor={`${id}-family`}>
             <NativeSelect id={`${id}-family`} name="family" className="w-full!" defaultValue="" required>
-              <NativeSelectOption value="" disabled>{plans.isPending ? "Loading plans…" : families.length ? "Choose a plan family" : "No plan families available"}</NativeSelectOption>
+              <NativeSelectOption value="" disabled>{plans.isError ? "Plan families could not be loaded" : plans.isPending ? "Loading plans…" : families.length ? "Choose a plan family" : "No plan families available"}</NativeSelectOption>
               {families.map((family) => <NativeSelectOption key={family}>{family}</NativeSelectOption>)}
             </NativeSelect>
           </Field>

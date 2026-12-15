@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { AccessDenied } from "@/components/app-recovery";
 import { FormError } from "@/components/business-center/common";
 import { Field } from "@/components/customer-form";
@@ -43,6 +43,9 @@ function ReportsContent({ scope }: { scope: ReportingScope }) {
   const qc = useQueryClient();
   const [selection, setSelection] = useState("");
   const [validation, setValidation] = useState("");
+  const queueing = useRef(false);
+  const typesRegion = useRef<HTMLDivElement>(null);
+  const jobsRegion = useRef<HTMLDivElement>(null);
   const types = useQuery({ queryKey: ["report-types"], queryFn: () => api<ReportType[]>("GET", "/reports/types") });
   const selected = types.data?.find((type) => type.type === selection) ?? types.data?.[0];
   const jobsKey = ["reports", scope.tenantId];
@@ -57,6 +60,7 @@ function ReportsContent({ scope }: { scope: ReportingScope }) {
       qc.setQueryData<ReportJob[]>(jobsKey, (previous) => [job, ...(previous ?? []).filter((row) => row.id !== job.id)].slice(0, 50));
       void qc.invalidateQueries({ queryKey: jobsKey });
     },
+    onSettled: () => { queueing.current = false; },
   });
   const download = useMutation({
     mutationFn: (job: ReportJob) => {
@@ -70,7 +74,8 @@ function ReportsContent({ scope }: { scope: ReportingScope }) {
     <>
       <PageHeader title="Reports" description={`Generate Excel workbooks using calendar days in ${scope.timezone}.`} />
       <div className="space-y-5">
-        {types.isError ? <LoadError error={types.error} onRetry={() => void types.refetch()} /> : (
+        <div ref={typesRegion} tabIndex={-1} className="outline-none">
+        {types.isError ? <LoadError error={types.error} onRetry={() => void types.refetch()} focusAfter={() => typesRegion.current} /> : (
           <Card>
             <CardContent>
               {types.isPending && <p role="status" className="text-sm text-muted-foreground">Loading report types…</p>}
@@ -80,7 +85,9 @@ function ReportsContent({ scope }: { scope: ReportingScope }) {
                 const range = selected.range ? readRange(new FormData(event.currentTarget)) : undefined;
                 const message = range ? rangeError(range) : "";
                 setValidation(message);
-                if (!message && !generate.isPending) generate.mutate({ type: selected.type, ...range, tenantId: scope.tenantId });
+                if (message || queueing.current) return;
+                queueing.current = true;
+                generate.mutate({ type: selected.type, ...range, tenantId: scope.tenantId });
               }}>
                 {(validation || generate.isError) && <div className="mb-4"><FormError>{validation || generate.error?.message}</FormError></div>}
                 <div className="flex flex-wrap items-end gap-3">
@@ -99,8 +106,10 @@ function ReportsContent({ scope }: { scope: ReportingScope }) {
             </CardContent>
           </Card>
         )}
+        </div>
         {download.isError && <FormError>{download.error.message}</FormError>}
-        {jobs.isError ? <LoadError error={jobs.error} onRetry={() => void jobs.refetch()} /> : jobs.isPending ? (
+        <div ref={jobsRegion} tabIndex={-1} className="outline-none">
+        {jobs.isError ? <LoadError error={jobs.error} onRetry={() => void jobs.refetch()} focusAfter={() => jobsRegion.current} /> : jobs.isPending ? (
           <p role="status" className="text-sm text-muted-foreground">Loading report requests…</p>
         ) : (
           <ReportingTable title="Recent report requests" headings={["Report", "Period", "Requested", "Status", "Rows", ""]}
@@ -119,7 +128,7 @@ function ReportsContent({ scope }: { scope: ReportingScope }) {
                   </div>,
                   job.rowCount?.toLocaleString("en-PH") ?? "—",
                   job.status === "DONE" && title && (
-                    <Button key="download" size="sm" variant="outline" disabled={download.isPending} onClick={() => download.mutate(job)} aria-label={`Download ${title}`}>
+                    <Button key="download" size="sm" variant="outline" disabled={download.isPending} onClick={() => download.mutate(job)} aria-label={`Download ${title} Excel`}>
                       <Download aria-hidden /> Excel
                     </Button>
                   ),
@@ -127,6 +136,7 @@ function ReportsContent({ scope }: { scope: ReportingScope }) {
               };
             })} />
         )}
+        </div>
       </div>
     </>
   );
