@@ -52,22 +52,22 @@
 
 **Files:** Create `apps/web/e2e/collections-reporting-ux.spec.ts`; modify `apps/web/e2e/collections.spec.ts` (Approve confirms in the Alert Dialog)
 
-- [ ] Tests C1 (reconciliation guard and IBAS/Generate), C2 (Approve and Remove confirmations, focus), C3 (payment options Retry), C4 (Retry focus on Collection day and Dashboard; Verify focus), C5 (download name contains "Excel"). Use `resetAndSeed`, the payment options created through the API as in `collections.spec`, 503 fulfilments with CORS headers that wait until the retried reads were served before unrouting (4F B2 lesson), triple `requestSubmit`/`click` inside `evaluate`, and API read-back.
-- [ ] Run against the `029996a` source with `CI=1 --retries=0`: every test fails at its defect assertion. Record `red-baseline.log`.
+- [x] Tests C1 (reconciliation guard and IBAS/Generate), C2 (Approve and Remove confirmations, focus), C3 (payment options Retry), C4 (Retry focus on Collection day and Dashboard; Verify focus), C5 (download name contains "Excel"). Use `resetAndSeed`, the payment options created through the API as in `collections.spec`, 503 fulfilments with CORS headers that wait until the retried reads were served before unrouting (4F B2 lesson), triple `requestSubmit`/`click` inside `evaluate`, and API read-back.
+- [x] Run against the `029996a` source with `CI=1 --retries=0`: every test fails at its defect assertion. Record `red-baseline.log`.
 
 ### Task 2: Fixes (C1–C6)
 
 **Files:** `components/warehouse/list-parts.tsx` (`LoadError({ error, onRetry, focusAfter? })`), `app/(app)/collections/page.tsx`, `ibas/page.tsx`, `reconciliation/page.tsx`, `app/(app)/dashboard/page.tsx`, `app/(app)/reports/page.tsx`, `components/reporting/activation-targets.tsx`
 
-- [ ] Implement the fixes in the table above.
-- [ ] Run the new spec plus `collections`, `reporting`, `business-center-ux`, `foundation-recovery`, `warehouse-ux`: all pass.
-- [ ] Mutation run with the reconciliation guard removed: C1 fails. Restore it.
-- [ ] Commit.
+- [x] Implement the fixes in the table above.
+- [x] Run the new spec plus `collections`, `reporting`, `business-center-ux`, `foundation-recovery`, `warehouse-ux`: all pass.
+- [x] Mutation run with the reconciliation guard removed: C1 fails. Restore it.
+- [x] Commit.
 
 ### Task 3: Evidence, docs, review, PR
 
-- [ ] `explore.spec.ts` with `PHASE=after` on a fresh seed, and an MCP replay of C1/C2 at 390.
+- [x] `explore.spec.ts` with `PHASE=after` on a fresh seed, and an MCP replay of C1/C2 at 390.
 - [ ] Lint, typecheck, unit tests, API E2E and the CI-equivalent build.
-- [ ] Docs: DESIGN-SYSTEM §6 and WEB-UI UI-6/UI-8 as needed, the phase-4g report, checklist and coverage, the progress report.
+- [x] Docs: DESIGN-SYSTEM §6 and WEB-UI UI-6/UI-8 as needed, the phase-4g report, checklist and coverage, the progress report.
 - [ ] Independent review by a fresh agent. Fix its findings and get a follow-up.
 - [ ] Push, open the PR and watch the eight hosted jobs.

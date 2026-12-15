@@ -142,6 +142,23 @@ Local verification on the disposable database:
 
 An independent reviewer found no blocking issues, and its minor findings were fixed. Slice 4G awaits owner direction. [Verification report](nexus-uiux-package/phase-4f/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4f/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4f/ACCEPTANCE-CHECKLIST.md)
 
+## UI/UX modernization, Phase 04G
+
+**15 December 2026 · Collections, dashboard and reporting, submitted for owner review.** Hosted CI on the final head is pending.
+- **One request per action.** Three quick presses of Attach evidence stored three files. An IBAS import created three import records, and Generate Excel queued three reports. Verify, Approve and Reopen sent three requests and then showed a false error. Each now sends one request.
+- **Confirmations.** Approving a collection day locks it, so it now asks first, as the design system requires. Removing evidence uses the same confirmation. If another user approves the day first, the confirmation closes and the page says the day is already approved.
+- **Failed reads.** A failed payment option read now offers Retry. Retry on a collection day, a dashboard, the report lists or the targets list keeps focus on the page.
+- **Focus.** Focus stays on the page after Verify, Approve, Reopen, Save reconciliation, Attach evidence and Remove evidence.
+- **Accessibility.** Report download buttons now include their visible "Excel" label in their name (WCAG 2.5.3).
+- **Unchanged.** Amounts, decimal formatting, server totals, approval rules, report definitions and exports, tenant days, permissions and API contracts are unchanged.
+
+Local verification on the disposable database:
+- 7 new browser regressions, each RED before its fix. A mutation run confirmed the submit guard.
+- 60 related and shared-consumer browser tests, 237 PostgreSQL API tests and 69 unit tests.
+- Axe found one fewer violation and no new ones. The pre-existing table and shell candidates remain open.
+
+An independent reviewer found no critical issues. Its two important findings were fixed with new regressions: a refused approval left its confirmation open, and focus was lost after saving or attaching. Its follow-up rated the slice ready to merge. Slice 4H awaits owner direction. [Verification report](nexus-uiux-package/phase-4g/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4g/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4g/ACCEPTANCE-CHECKLIST.md)
+
 ## Progress by phase
 
 | Phase | Delivered | Remaining before operational use |
