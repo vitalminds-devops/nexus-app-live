@@ -60,22 +60,22 @@
 
 **Files:** Create `apps/web/e2e/business-center-ux.spec.ts`
 
-- [ ] One test per B1–B5. Use `resetAndSeed`, the `seedOptions` fixture from `business-center.spec.ts`, `signIn("care")`, 503 fulfilments with CORS headers (`field-sar.spec`), triple `requestSubmit`, and API read-back filtered by remarks.
-- [ ] Run against the `3b4b5d0` source with `CI=1 --retries=0`. Each test fails at its defect assertion. Record `red-baseline.log`.
+- [x] One test per B1–B5. Use `resetAndSeed`, the `seedOptions` fixture from `business-center.spec.ts`, `signIn("care")`, 503 fulfilments with CORS headers (`field-sar.spec`), triple `requestSubmit`, and API read-back filtered by remarks.
+- [x] Run against the `3b4b5d0` source with `CI=1 --retries=0`. Each test fails at its defect assertion. Record `red-baseline.log`.
 
 ### Task 2: Shared fixes (B1–B5)
 
 **Files:** `components/business-center/common.tsx` (`LogForm`, `LogDialog({ fallback? })`, `LogTable`), `app/(app)/business-center/page.tsx`, `cx/page.tsx`, `surveys/page.tsx`, `outages/page.tsx`, `components/recoveries/record-recovery-dialog.tsx`
 
-- [ ] Implement the fixes in the table above.
-- [ ] Run `business-center-ux` plus `business-center`, `business-center-recoveries`, `recoveries`, `collections` and `foundation-recovery`: all pass.
-- [ ] Mutation run with the `LogForm` guard removed: B1 fails. Restore it.
-- [ ] Commit.
+- [x] Implement the fixes in the table above.
+- [x] Run `business-center-ux` plus `business-center`, `business-center-recoveries`, `recoveries`, `collections` and `foundation-recovery`: all pass.
+- [x] Mutation run with the `LogForm` guard removed: B1 fails. Restore it.
+- [x] Commit.
 
 ### Task 3: Evidence, docs, review, PR
 
-- [ ] `explore.spec.ts` with `PHASE=after` on a fresh seed, and an MCP replay of B1 and B3.
-- [ ] Lint, typecheck, unit tests, API E2E and the CI-equivalent build.
-- [ ] Docs: DESIGN-SYSTEM §6 (as needed), WEB-UI UI-5, the phase-4f report, checklist and coverage, and the progress report.
-- [ ] Independent review by a fresh agent. Fix its findings and get a follow-up.
-- [ ] Push, open the PR and watch the eight hosted jobs. Stop for the owner.
+- [x] `explore.spec.ts` with `PHASE=after` on a fresh seed, and an MCP replay of B1 and B3.
+- [x] Lint, typecheck, unit tests, API E2E and the CI-equivalent build.
+- [x] Docs: DESIGN-SYSTEM §6 (as needed), WEB-UI UI-5, the phase-4f report, checklist and coverage, and the progress report.
+- [x] Independent review by a fresh agent. Fix its findings and get a follow-up.
+- [x] Push, open the PR and watch the eight hosted jobs: PR #38, all eight passed on the final head, merged as `e03aaf1`.

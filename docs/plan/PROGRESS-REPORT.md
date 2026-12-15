@@ -127,7 +127,7 @@ An independent reviewer's findings, mainly focus fallbacks, were fixed, and its 
 
 ## UI/UX modernization, Phase 04F
 
-**15 December 2026 · Business center and outages, submitted for owner review.** Hosted checks are pending.
+**15 December 2026 · Business center and outages, merged.** The owner merged [PR #38](https://github.com/vitalminds-devops/nexus-app-live/pull/38) as `e03aaf1` after the standard check (228 browser tests) and all seven Compose rehearsals passed on the final head ([PR checks](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49446654960)). The post-merge check on `main` also passed ([main check](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49457017788)).
 - **One request per save.** Three quick submits of a communication log that opens a job order used to create three logs and three job orders. Outbound calls, CX logs, inquiries and outages also saved three times. Every Business Center and Outages form now sends one request, and a refused save can be corrected and saved again.
 - **Failed reads.** When the channel, concern, action or CX category lists failed to load, the dialog showed only the error. It now offers Retry. A list Retry keeps focus in the list.
 - **Focus.** Closing any of these forms, or Record recovery, returns focus to the button that opened it. When a save moves its row out of a filtered list, such as a resolved outage, focus goes to the filter.
