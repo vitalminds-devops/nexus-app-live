@@ -144,7 +144,7 @@ An independent reviewer found no blocking issues, and its minor findings were fi
 
 ## UI/UX modernization, Phase 04G
 
-**15 December 2026 · Collections, dashboard and reporting, submitted for owner review.** Hosted CI on the final head is pending.
+**15 December 2026 · Collections, dashboard and reporting, merged.** The owner merged [PR #40](https://github.com/vitalminds-devops/nexus-app-live/pull/40) as `6dbf2a1` after the standard check (236 browser tests) and all seven Compose rehearsals passed on the final head ([PR checks](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49477248312)). The post-merge check on `main` also passed ([main check](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49481184745)).
 - **One request per action.** Three quick presses of Attach evidence stored three files. An IBAS import created three import records, and Generate Excel queued three reports. Verify, Approve and Reopen sent three requests and then showed a false error. Each now sends one request.
 - **Confirmations.** Approving a collection day locks it, so it now asks first, as the design system requires. Removing evidence uses the same confirmation. If another user approves the day first, the confirmation closes and the page says the day is already approved.
 - **Failed reads.** A failed payment option read now offers Retry. Retry on a collection day, a dashboard, the report lists or the targets list keeps focus on the page.

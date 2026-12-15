@@ -67,7 +67,7 @@
 ### Task 3: Evidence, docs, review, PR
 
 - [x] `explore.spec.ts` with `PHASE=after` on a fresh seed, and an MCP replay of C1/C2 at 390.
-- [ ] Lint, typecheck, unit tests, API E2E and the CI-equivalent build.
+- [x] Lint, typecheck, unit tests, API E2E and the CI-equivalent build.
 - [x] Docs: DESIGN-SYSTEM §6 and WEB-UI UI-6/UI-8 as needed, the phase-4g report, checklist and coverage, the progress report.
-- [ ] Independent review by a fresh agent. Fix its findings and get a follow-up.
-- [ ] Push, open the PR and watch the eight hosted jobs.
+- [x] Independent review by a fresh agent. Fix its findings and get a follow-up.
+- [x] Push, open the PR and watch the eight hosted jobs: PR #40, all eight passed on the final head, merged as `6dbf2a1`.

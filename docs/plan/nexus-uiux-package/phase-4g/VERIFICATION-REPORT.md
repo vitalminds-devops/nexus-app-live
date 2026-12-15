@@ -1,9 +1,19 @@
 # Nexus UI/UX Phase 04G collections, dashboard and reporting verification
 
-**Status: Submitted for owner review. PARTIALLY VERIFIED until the hosted gates on the final PR head are recorded.**
+**Status: Merged on 15 December 2026, Asia/Manila. VERIFIED.** The owner-authorized merge records final approval.
 - The 4G findings were reproduced on the baseline and fixed. They are UX-07 and UX-11, plus a WCAG 2.5.3 label, with UX-03, UX-08 and UX-09 checked. §3 lists them as C1–C6.
 - The independent review found no critical issues. Its two important findings were fixed, and its follow-up rated the slice ready to merge (§7).
-- Hosted CI and the owner's merge are pending (§5, §8).
+- Every mandatory gate passed on the merged revision.
+- The open candidates in §9 are outside this slice.
+
+Closeout:
+- **Merge.** `nodexmon` merged [PR #40](https://github.com/vitalminds-devops/nexus-app-live/pull/40), final head `35404a8`, as squash merge `6dbf2a1` at 06:40 UTC. Both have tree `e7dcfd4`, so the merged content equals the tested head.
+- **PR gates.** All eight jobs passed on the final head ([run 49477248312](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49477248312)):
+  - the `check` job (12m56s), with 236 of 236 browser tests and no flaky test, 237 API E2E tests and 69 unit tests;
+  - all seven Compose rehearsals.
+  - The superseded head `5fe7b08` also passed all eight jobs (run 49475845291).
+- **Post-merge check.** The push check on `main` at `6dbf2a1` passed ([run 49481184745](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49481184745)): 236 of 236 browser tests with no flaky test, 237 API E2E tests and 69 unit tests. The PR-only Compose matrix is skipped on push.
+- **Cleanup.** After the merge, the disposable PostgreSQL cluster (port 55547) was stopped. The evidence root, which held its data, and this session's Playwright MCP files were removed. Nothing listens on 55547, 3100 or 3101, and the shared server on 5432 was not touched.
 
 ## 1. Identity and scope
 
@@ -118,7 +128,8 @@ All Playwright runs use `CI=1` (fresh API build and `next build`, no server reus
 | `pnpm lint && pnpm typecheck && pnpm test`; CI-equivalent build | `82c4955` | Exit 0 and exit 0. 8 shared and 61 API unit tests (`gates3.log`, `build3.log`). |
 | API E2E | `33eba04`, `82c4955` | Not rerun: no API or shared source changed after `69d0b87` |
 | Full local browser suite | — | Not run because of host memory (as in 4C–4F). The hosted `check` job runs it. |
-| Hosted `check` and seven Compose rehearsals | PR head | Pending |
+| Hosted `check` and seven Compose rehearsals | Final PR head `35404a8` | All eight passed. Browser suite 236 of 236, no flaky test; 237 API E2E; 69 unit ([run 49477248312](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49477248312)). |
+| `main` push check | `6dbf2a1` | Passed: 236 of 236 browser tests, 237 API E2E and 69 unit tests ([run 49481184745](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49481184745)) |
 
 ## 6. Interactive browser and visual evidence
 
@@ -190,7 +201,7 @@ The reviewer declined to judge the docs and hosted CI, which were not yet in the
   - [Web UI plan](../../WEB-UI.md#ui-6-collections-phase-6)
   - [Slice plan](../../../superpowers/plans/2026-12-15-uiux-phase-04g-collections-reporting.md)
 - **Provenance.** No primitive changed. Alert Dialog, Alert, Button, Card and Table are used as generated.
-- **Pull request and CI.** [PR #40](https://github.com/vitalminds-devops/nexus-app-live/pull/40). The hosted jobs on the final head are pending.
+- **Pull request and CI.** [PR #40](https://github.com/vitalminds-devops/nexus-app-live/pull/40). All eight jobs passed on the final head `35404a8`. It was merged as `6dbf2a1`, and the `main` push check passed.
 
 ## 9. Remaining gaps
 
@@ -211,4 +222,4 @@ The reviewer declined to judge the docs and hosted CI, which were not yet in the
 
 ## 10. Recommendation
 
-The independent follow-up rated the slice ready to merge. Submit the PR once all eight hosted jobs pass on the final head. The owner decides the merge. Slice 4H waits for the owner's instruction.
+The owner-authorized merge of PR #40 records final approval, and every mandatory gate passed on the merged revision. The slice is VERIFIED within the recorded coverage. The candidates in §9 carry forward to an owner decision or Phase 5. Slice 4H waits for the owner's instruction.

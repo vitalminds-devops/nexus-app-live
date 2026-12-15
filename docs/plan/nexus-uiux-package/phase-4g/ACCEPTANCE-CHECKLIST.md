@@ -4,7 +4,7 @@
 | --- | --- |
 | Phase / slice | 04G, collections, dashboard and reporting |
 | Findings | UX-07 and UX-11, plus WCAG 2.5.3 (C5), with UX-03, UX-08 and UX-09 checked, and gap G14. Baseline defects C1–C6 ([plan](../../../superpowers/plans/2026-12-15-uiux-phase-04g-collections-reporting.md)) |
-| Baseline / tested code / PR | `029996a` / `82c4955` (application) / [PR #40](https://github.com/vitalminds-devops/nexus-app-live/pull/40) |
+| Baseline / tested code / PR | `029996a` / `82c4955` (application) / [PR #40](https://github.com/vitalminds-devops/nexus-app-live/pull/40), head `35404a8`, squash merge `6dbf2a1` (same tree) |
 | Reviewer / date | A fresh general-purpose reviewer (Opus), 15 December 2026: with fixes, then ready to merge on `33eba04`. Second follow-up on `82c4955`: still ready to merge. |
 | Report | [Verification report](VERIFICATION-REPORT.md) · [Coverage](COVERAGE.md) |
 
@@ -43,7 +43,7 @@
 - [x] On `82c4955`:
   - lint, typecheck and unit tests passed;
   - the new spec and `collections` passed (9 of 9), with the refused-upload test RED first.
-- [ ] Full browser suite: pending on the hosted `check` job. Not run locally because of host memory.
+- [x] Full browser suite on the hosted `check` job: 236 of 236 on the final head `35404a8` and on `main`, with no flaky test. Not run locally because of host memory.
 - [x] Interactive MCP on the baseline (`029996a`) and fix (`69d0b87`) builds. The later reconciliation-only changes are covered by the spec on `82c4955` and the reviewer's probes on `33eba04`. Scripted matrix at 320, 360, 390 and 1440 Light and Dark. Screenshots inspected.
 - [x] Allowed and restricted roles:
   - exercised directly: BC Officer, Admin and Super Admin with a selected tenant;
@@ -52,7 +52,7 @@
 - [x] Axe: one violation removed (C5), no new violations, pre-existing candidates recorded. Manual keyboard and focus checks done.
 - [x] Console and network checked: only the expected 401s and the controlled 503s. No page exceptions.
 - [ ] Not covered: screen readers, real devices, Firefox and Safari, and tablet widths. These are assigned to Phase 5.
-- [ ] Hosted standard job and seven Compose rehearsals on the final PR head: pending.
+- [x] The hosted standard job and all seven Compose rehearsals passed on the final PR head `35404a8` ([run 49477248312](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49477248312)). The post-merge push check on `main` passed ([run 49481184745](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49481184745)).
 
 ## Review and delivery
 
@@ -60,6 +60,8 @@
 - [x] Reviewer follow-up on `33eba04`: ready to merge, no blocking findings.
 - [x] Docs and progress report updated in this PR.
 - [x] Focused commits. No merge, no push to `main`, and no 4H work.
-- [ ] Owner-authorized merge: pending.
+- [x] The owner-authorized merge by `nodexmon` records final approval. This closeout PR records the merge, the hosted results, the post-merge check and the cleanup.
 
-**Final status: PARTIALLY VERIFIED, pending the hosted gates on the final head and the owner's merge.**
+**Final status: Merged with owner approval. All mandatory gates passed. VERIFIED** within the recorded coverage. Screen readers, real devices, Firefox, Safari and tablet widths are assigned to Phase 5.
+
+**Owner decision:** approved by merge (PR #40).
