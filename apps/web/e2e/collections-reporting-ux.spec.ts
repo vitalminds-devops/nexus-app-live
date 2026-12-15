@@ -152,6 +152,19 @@ test("C2: approving a collection day asks for confirmation", async () => {
   await expect(admin.getByRole("heading", { name: "Sign-off" })).toBeFocused();
 });
 
+test("C4: a refused evidence upload shows the server's message and keeps focus on Evidence file", async () => {
+  await openDay(care, "2026-11-26");
+  await care.getByLabel("Manual total (PHP)").fill("0.00");
+  await care.getByRole("button", { name: "Save reconciliation" }).click();
+  await expect(care.getByRole("button", { name: "Verify", exact: true })).toBeEnabled();
+  await care.getByLabel("Evidence file").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not an image") });
+  const refused = care.waitForResponse((response) => response.url().includes("/collection-days/2026-11-26/files") && response.request().method() === "POST");
+  await care.getByRole("button", { name: "Attach evidence" }).click();
+  expect((await refused).status()).toBe(400);
+  await expect(care.getByRole("main").getByRole("alert")).toContainText("Only JPEG, PNG or PDF files are accepted");
+  await expect(care.getByLabel("Evidence file")).toBeFocused();
+});
+
 test("C2: a refused approval closes the confirmation and shows the server's message", async () => {
   const day = "2026-11-25";
   await api("care", "PUT", `/collection-days/${day}`, { manualTotal: "0.00", notes: null });

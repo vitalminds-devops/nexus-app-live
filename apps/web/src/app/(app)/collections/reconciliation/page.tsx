@@ -133,11 +133,11 @@ function DayDetails({ day, path, search, queryKey, refocus }: {
     saving.current = true;
     update.mutate(variables, options);
   };
-  // The clicked button is gone once the day changes state. A refused confirmation closes; the page shows why.
-  const sign = (action: "verify" | "approve" | "reopen") => run({ method: "POST", suffix: `/${action}` }, {
-    onSuccess: () => { refocus.set("collection-sign-off"); },
-    onSettled: () => setApproving(false),
-  });
+  // The clicked button is gone or disabled once the request settles. A refused confirmation closes; the page shows why.
+  const sign = (action: "verify" | "approve" | "reopen") => {
+    refocus.set("collection-sign-off");
+    run({ method: "POST", suffix: `/${action}` }, { onSettled: () => setApproving(false) });
+  };
   const remember = (element: HTMLElement) => { opener.current = element; update.reset(); };
   const returnFocus = (event: Event, fallback: () => HTMLElement | null | undefined) => {
     event.preventDefault();
@@ -179,7 +179,7 @@ function DayDetails({ day, path, search, queryKey, refocus }: {
           <form className="space-y-4" onSubmit={(event) => {
             event.preventDefault();
             if (busy) return;
-            // Set before saving: the re-read remounts this panel before the request's own callbacks run.
+            // Focus targets are set before the request: the re-read after saving remounts this panel before the request's own callbacks run.
             refocus.set("collection-manual-total");
             run({ method: "PUT", body: { manualTotal: manual || null, notes: notes || null } });
           }}>
@@ -214,12 +214,8 @@ function DayDetails({ day, path, search, queryKey, refocus }: {
             event.preventDefault();
             if (busy) return;
             const form = event.currentTarget;
-            run({ method: "POST", suffix: "/files", body: new FormData(form) }, {
-              onSuccess: () => {
-                form.reset();
-                refocus.set("collection-evidence");
-              },
-            });
+            refocus.set("collection-evidence");
+            run({ method: "POST", suffix: "/files", body: new FormData(form) }, { onSuccess: () => form.reset() });
           }}>
             <Field label="Evidence file" htmlFor="collection-evidence">
               <Input id="collection-evidence" name="file" type="file" accept=".jpg,.jpeg,.png,.pdf" required disabled={busy} />
