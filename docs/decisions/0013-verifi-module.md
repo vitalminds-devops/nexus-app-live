@@ -120,6 +120,11 @@ VeriFi, the standalone installation photo verification app, is retired. It is re
     - **New refusal messages:** "This photo was replaced by a newer one.", "This photo was already sent back.", "This job has no evidence to review yet.".
     - **No notifications (§6):** the technician sees the reason on the job page (the photo's latest decision and the job's decisions). Nothing runs after commit, because there are no notifications and clients poll.
 
+18. **Live updates: M11 merged into M12 (owner, 2026-12-15).** Client polling through the data library's refetch interval: the job page every 10–15 s while photos are pending, lists on focus. The backend only had to expose change markers:
+    - the job page: `revision` and `updatedAt` on the job, and `updatedAt` on each photo (a verdict changes the photo, not the job revision, per A10);
+    - the Validation list: `revision` and `updatedAt`;
+    - the dispatch list: `revision` and `updatedAt` on each row's VeriFi job.
+
 ## Consequences
 
 - Ports kept: `CurrentUserPort`, `JobOrdersPort`, `SarRecordsPort` (narrowed in M9 to the SAR link and "completed and signed"), `FilesPort`, `AuditPort`, `VisionPort`.

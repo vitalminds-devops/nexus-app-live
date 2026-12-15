@@ -265,6 +265,30 @@ describe('VeriFi verification (M7)', () => {
     });
   });
 
+  it('gives polling clients what they need to see a change: revision and updatedAt on the job, its photos and both lists', async () => {
+    const job = await startedJob();
+    const id = await upload(job.id);
+    const page = async () => (await http().get(`/verifi/jobs/${job.id}`).set('Authorization', a.auth.leader).expect(200)).body;
+    const before = await page();
+    expect(before).toMatchObject({ revision: expect.any(Number), updatedAt: expect.any(String) });
+    const photoBefore = before.photos.find((p: { id: string }) => p.id === id);
+    expect(photoBefore).toMatchObject({ status: 'PENDING', updatedAt: expect.any(String) });
+
+    await new Promise((done) => setTimeout(done, 5));
+    await service.verify(id);
+    const after = await page();
+    // A verdict changes the photo, not the job revision (Appendix A10): the photo's updatedAt shows it.
+    expect(after.revision).toBe(before.revision);
+    const photoAfter = after.photos.find((p: { id: string }) => p.id === id);
+    expect(photoAfter.status).not.toBe('PENDING');
+    expect(Date.parse(photoAfter.updatedAt)).toBeGreaterThan(Date.parse(photoBefore.updatedAt));
+
+    const list = (await http().get('/verifi/jobs').set('Authorization', a.auth.leader).expect(200)).body.rows;
+    expect(list[0]).toMatchObject({ id: job.id, revision: after.revision, updatedAt: expect.any(String) });
+    const dispatches = (await http().get('/verifi/dispatches?date=2026-12-14').set('Authorization', a.auth.leader).expect(200)).body.rows;
+    expect(dispatches.find((r: { verifiJob: { id: string } | null }) => r.verifiJob?.id === job.id).verifiJob).toMatchObject({ revision: after.revision, updatedAt: expect.any(String) });
+  });
+
   it('re-checks on request, but never a photo an administrator sent back', async () => {
     const job = await startedJob();
     const id = await upload(job.id);

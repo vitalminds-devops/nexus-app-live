@@ -15,7 +15,8 @@ export interface DispatchRow {
   jobOrder: { id: string; joNumber: string; type: string; status: string; customerName: string; address: string };
   leader: string | null;
   members: string[];
-  verifiJob: { id: string; status: string } | null;
+  /** Revision and updatedAt let a polling client tell when the job changed. */
+  verifiJob: { id: string; status: string; revision: number; updatedAt: Date } | null;
   sar: { id: string; number: string } | null;
 }
 

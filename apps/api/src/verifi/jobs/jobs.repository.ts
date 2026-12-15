@@ -96,6 +96,7 @@ export class JobsRepository {
           id: true,
           status: true,
           installationType: true,
+          revision: true,
           approvedAt: true,
           updatedAt: true,
           jobOrder: {
@@ -128,6 +129,8 @@ export class JobsRepository {
         status: true,
         revision: true,
         approvedAt: true,
+        // Change detection for polling clients (M11 in M12): a verdict changes a photo's updatedAt, not the job revision.
+        updatedAt: true,
         requirements: { select: { code: true, minPhotos: true, optional: true, snapshot: true } },
         photos: {
           where: { active: true },
@@ -141,6 +144,7 @@ export class JobsRepository {
             longitude: true,
             locationAccuracy: true,
             createdAt: true,
+            updatedAt: true,
             verifications: {
               orderBy: { createdAt: 'desc' },
               take: 1,
