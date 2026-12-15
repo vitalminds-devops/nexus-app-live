@@ -171,7 +171,7 @@ Use official shadcn/ui primitives and compose them around Nexus workflows. Names
 | **Loading** | `skeleton` | Skeleton rows and cards in the layout's shape; no spinners on whole pages. |
 | **Form submit** | `button`, `dialog` | One request per submit or action button (including uploads, sign-offs and report requests): guard with a ref set before the mutation and cleared when it settles, so a refused save can be corrected and resubmitted. Toast the result at once and close after the lists that show the saved record have refreshed, unless the user already dismissed the dialog, and return focus to the opener or, if its row left a filtered list, to that filter (`LogForm`, `LogDialog`). |
 | **Toast** | `sonner` | Result of a save or a transition; errors show the API's message. |
-| **Confirm dialog** | `alert-dialog` | Every destructive or irreversible action (cancel a job order, delete a payment, approve a collection day, remove a collection-day evidence file or a KYC file, a job order attachment or a delivery document, withdraw a tool declaration). |
+| **Confirm dialog** | `alert-dialog` | Every destructive or irreversible action (cancel a job order, delete a payment, approve a collection day, remove a collection-day evidence file or a KYC file, a job order attachment or a delivery document, withdraw a tool declaration, reset a user's password, deactivate a user or a tenant, remove the tenant logo). Reactivating stays a single action. |
 
 ## 7. Status vocabulary → badge
 

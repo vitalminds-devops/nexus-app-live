@@ -7,7 +7,9 @@ import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { LoadError } from "@/components/warehouse/list-parts";
 import { api, ApiError } from "@/lib/api";
+import { activeTabPanel } from "@/lib/focus";
 import { qs } from "@/lib/format";
 import { useSession } from "@/lib/session";
 
@@ -54,7 +56,7 @@ export function RoleRestrictionsPanel() {
   });
 
   if (!tenantId) return <Card className="py-16 text-center text-muted-foreground">Pick a tenant in the sidebar to manage its role access.</Card>;
-  if (list.isError) return <Card className="py-16 text-center text-muted-foreground">Could not load the role access.</Card>;
+  if (list.isError) return <LoadError error={list.error} onRetry={() => void list.refetch()} focusAfter={activeTabPanel} />;
 
   const off = (r: Role, m: Module) => !!list.data?.some((x) => x.role === r && x.module === m);
   const offCount = (r: Role) => list.data?.filter((x) => x.role === r).length ?? 0;

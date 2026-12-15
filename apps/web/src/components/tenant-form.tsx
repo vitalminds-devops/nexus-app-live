@@ -5,10 +5,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
 import { Field } from "@/components/customer-form";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { InlineError } from "@/components/warehouse/list-parts";
 import { api } from "@/lib/api";
 import type { Tenant } from "@/lib/types";
 
@@ -82,7 +84,16 @@ export function useTenantForm(tenant?: Tenant) {
             onChange={(e) => setColor(e.target.value)}
             className="h-9 w-12 cursor-pointer rounded-lg border border-input bg-background p-1"
           />
-          <Input aria-label="Brand colour hex" value={color} onChange={(e) => setColor(e.target.value.trim())} placeholder="Default (#111827)" maxLength={7} className="w-36 font-mono" />
+          <Input
+            aria-label="Brand colour hex"
+            aria-invalid={colorError ? true : undefined}
+            aria-describedby="brand-colour-message"
+            value={color}
+            onChange={(e) => setColor(e.target.value.trim())}
+            placeholder="Default (#111827)"
+            maxLength={7}
+            className="w-36 font-mono"
+          />
           <span
             className="inline-flex h-9 items-center rounded-lg px-4 text-sm font-medium text-white"
             style={{ backgroundColor: valid && color ? color : DEFAULT_PRIMARY }}
@@ -91,12 +102,12 @@ export function useTenantForm(tenant?: Tenant) {
             Preview
           </span>
           {color && (
-            <button type="button" onClick={() => setColor("")} className="text-sm text-muted-foreground underline underline-offset-4">
+            <Button type="button" variant="link" size="sm" onClick={() => setColor("")} className="px-0 text-muted-foreground">
               Use default
-            </button>
+            </Button>
           )}
         </div>
-        <p className={`text-xs ${colorError ? "text-destructive" : "text-muted-foreground"}`} role={colorError ? "alert" : undefined}>
+        <p id="brand-colour-message" className={`text-xs ${colorError ? "text-destructive" : "text-muted-foreground"}`} role={colorError ? "alert" : undefined}>
           {colorError ?? `Used for primary buttons. Contrast with white text: ${ratio.toFixed(1)}:1.`}
         </p>
       </fieldset>
@@ -129,15 +140,17 @@ function ServiceArea({ value, onChange }: { value: Set<string>; onChange: (v: Se
     <fieldset className="space-y-2">
       <legend className="mb-2 text-sm font-medium">Service area</legend>
       <div className="flex flex-wrap items-center gap-3">
-        <Input type="search" aria-label="Search provinces" placeholder="Search provinces" value={search} onChange={(e) => setSearch(e.target.value)} className="w-full sm:w-64" />
+        <Input id="province-search" type="search" aria-label="Search provinces" placeholder="Search provinces" value={search} onChange={(e) => setSearch(e.target.value)} className="w-full sm:w-64" />
         <span className="text-sm text-muted-foreground">{value.size ? `${value.size} selected` : "Every province"}</span>
         {value.size > 0 && (
-          <button type="button" onClick={() => onChange(new Set())} className="text-sm text-muted-foreground underline underline-offset-4">
+          <Button type="button" variant="link" size="sm" onClick={() => onChange(new Set())} className="px-0 text-muted-foreground">
             Clear
-          </button>
+          </Button>
         )}
       </div>
       {provinces.isPending && <Skeleton className="h-24 w-full" />}
+      {/* Never an empty grid for a failed read: the saved provinces stay selected while it is retried. */}
+      {provinces.isError && <InlineError error={provinces.error} onRetry={() => void provinces.refetch()} focusAfter={() => document.getElementById("province-search")} />}
       <div className="grid max-h-56 gap-2 overflow-y-auto rounded-lg border p-3 sm:grid-cols-2">
         {rows.map((p) => (
           <Label key={p.code} className="flex items-center gap-2 text-sm font-normal">

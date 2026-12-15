@@ -62,3 +62,6 @@ export function useRowOpener(fallback?: () => HTMLElement | null | undefined) {
     },
   };
 }
+
+/** The selected tab's panel (Radix Tabs makes it focusable): where focus waits while a failed read in it is retried. */
+export const activeTabPanel = () => document.querySelector<HTMLElement>('[role="tabpanel"][data-state="active"]');

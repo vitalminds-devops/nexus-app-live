@@ -3,7 +3,7 @@
 import { KYC_KIND_LABEL, KYC_KINDS, LOG_OPTION_KIND_LABEL, ROLE_LABEL, ROLES, SALES_STEP_LABEL, SALES_STEPS, UNRESTRICTABLE_ROLES, type LogOptionKind, type Module } from "@nexus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Pencil, Plus } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/customer-form";
 import { StatusBadge } from "@/components/status-badge";
@@ -372,7 +372,7 @@ export function ReferenceDataPanel() {
         <div className="hidden space-y-4 lg:block">
           {groups.map((g) => (
             <div key={g}>
-              <h3 className="mb-1 px-3 text-[13px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">{g}</h3>
+              <h2 className="mb-1 px-3 text-[13px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">{g}</h2>
               <ul className="space-y-1">
                 {specs
                   .filter((s) => s.group === g)
@@ -405,6 +405,12 @@ function ReferenceList({ spec }: { spec: Spec }) {
   const [inactive, setInactive] = useState(false);
   const [page, setPage] = useState(0);
   const [editing, setEditing] = useState<Row | "new" | null>(null);
+  // The dialog opens without a Trigger: focus goes back to the button that opened it, or Show inactive when its row left the list.
+  const opener = useRef<string | null>(null);
+  const open = (row: Row | "new") => {
+    opener.current = row === "new" ? "ref-new" : `ref-edit-${row.id}`;
+    setEditing(row);
+  };
   const all = useList(spec.path);
   // Columns that name another row: a parent is in this list, a team in /sales-teams (same cache as the form's picker).
   const teams = useList(
@@ -433,13 +439,14 @@ function ReferenceList({ spec }: { spec: Spec }) {
           <p className="text-sm text-muted-foreground">{spec.description}</p>
         </div>
         {canC && (
-          <Button onClick={() => setEditing("new")}>
+          <Button id="ref-new" onClick={() => open("new")}>
             <Plus /> New {spec.noun}
           </Button>
         )}
       </div>
       <label className="mb-3 flex items-center gap-2 text-sm">
         <Checkbox
+          id="ref-show-inactive"
           checked={inactive}
           onCheckedChange={(v) => {
             setInactive(v === true);
@@ -449,7 +456,7 @@ function ReferenceList({ spec }: { spec: Spec }) {
         Show inactive
       </label>
       {all.isError ? (
-        <LoadError error={all.error} onRetry={() => void all.refetch()} />
+        <LoadError error={all.error} onRetry={() => void all.refetch()} focusAfter={() => document.getElementById("ref-show-inactive")} />
       ) : (
         <>
           <Card className="overflow-hidden p-0">
@@ -486,7 +493,7 @@ function ReferenceList({ spec }: { spec: Spec }) {
                     </TableCell>
                     <TableCell className="pr-4 text-right">
                       {canU && (
-                        <Button variant="ghost" size="sm" onClick={() => setEditing(r)} aria-label={`Edit ${first(r)}`}>
+                        <Button id={`ref-edit-${r.id}`} variant="ghost" size="sm" onClick={() => open(r)} aria-label={`Edit ${first(r)}`}>
                           <Pencil />
                         </Button>
                       )}
@@ -521,7 +528,13 @@ function ReferenceList({ spec }: { spec: Spec }) {
         </>
       )}
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogContent
+          className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            (document.getElementById(opener.current ?? "") ?? document.getElementById("ref-show-inactive"))?.focus();
+          }}
+        >
           {editing && <ReferenceForm spec={spec} row={editing === "new" ? null : editing} onDone={() => setEditing(null)} />}
         </DialogContent>
       </Dialog>
@@ -544,6 +557,8 @@ function ReferenceForm({ spec, row, onDone }: { spec: Spec; row: Row | null; onD
   const [values, setValues] = useState<Record<string, Value>>(() => Object.fromEntries(spec.fields.map((f) => [f.key, initial(f, row)])));
   const [active, setActive] = useState(row?.isActive ?? true);
   const [error, setError] = useState<string | null>(null);
+  // One request per submit (DESIGN-SYSTEM § 6 Form submit).
+  const saving = useRef(false);
   const needs = (path: string) => spec.fields.some((f) => f.source?.path === path);
   const sourceLists: Record<string, ReturnType<typeof useList>> = {
     "/log-options": useList("/log-options", needs("/log-options")),
@@ -588,11 +603,16 @@ function ReferenceForm({ spec, row, onDone }: { spec: Spec; row: Row | null; onD
       onDone();
     },
     onError: (e) => setError(e instanceof ApiError ? e.message : `Could not save the ${spec.noun}`),
+    onSettled: () => {
+      saving.current = false;
+    },
   });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (valid && !save.isPending) save.mutate();
+    if (!valid || saving.current) return;
+    saving.current = true;
+    save.mutate();
   };
   const set = (k: string, v: Value) => setValues((old) => ({ ...old, [k]: v }));
 

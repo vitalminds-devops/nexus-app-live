@@ -188,6 +188,8 @@ UI/UX Phase 04G (2026-12-15):
 | Tenant: name, branding (colour with contrast check, logo), timezone, service area, lead window. **Logo built 2026-12-02** | `/tenants/:id`, `/tenants/:id/logo` |
 | Tenants (SUPER_ADMIN) | `/tenants` |
 
+UI/UX Phase 04H: Reset password, Deactivate user and Remove logo are confirmed in an Alert Dialog, and every form and action sends one request. Failed Users, Tenants, Tenant, Role access and province reads show the error with Retry. Focus returns to the opener after the menu dialogs, the temporary-password dialog and the reference editor. The colour and login errors belong to their fields. See the [Phase 04H verification](nexus-uiux-package/phase-4h/VERIFICATION-REPORT.md).
+
 ### UI-8 Dashboards, reports and targets (Phase 7)
 
 | Screen | API |

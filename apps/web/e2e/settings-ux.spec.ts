@@ -207,6 +207,7 @@ test("H3: a failed Tenants list offers Retry", async () => {
 test("H4: dialogs opened from menus, the password dialog and refusals keep focus", async () => {
   await openSettings(admin, "Users");
   await userAction(admin, "Ana Lopez", "Edit");
+  await expect(admin.getByRole("dialog", { name: "Edit Ana Lopez" })).toBeVisible();
   await admin.keyboard.press("Escape");
   await expect(admin.getByRole("button", { name: "Actions for Ana Lopez" })).toBeFocused();
 
@@ -228,6 +229,7 @@ test("H4: dialogs opened from menus, the password dialog and refusals keep focus
   await root.goto("/tenants");
   await root.getByRole("button", { name: "Actions for Demo MSP" }).click();
   await root.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  await expect(root.getByRole("dialog", { name: "Edit Demo MSP" })).toBeVisible();
   await root.keyboard.press("Escape");
   await expect(root.getByRole("button", { name: "Actions for Demo MSP" })).toBeFocused();
 });
