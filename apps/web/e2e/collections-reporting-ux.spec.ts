@@ -81,6 +81,8 @@ test("C1: reconciliation save, evidence and Verify send one request each", async
   await submitThrice(care.locator("form").filter({ has: care.getByRole("button", { name: "Save reconciliation" }) }));
   await expect(care.getByRole("button", { name: "Verify", exact: true })).toBeEnabled();
   expect(puts).toHaveLength(1);
+  // The saved form remounts with Save disabled, so focus returns to the field that was saved.
+  await expect(care.getByLabel("Manual total (PHP)")).toBeFocused();
 
   await care.getByLabel("Evidence file").setInputFiles(png);
   const uploads = requests(care, "POST", `/collection-days/${day}/files`);
@@ -88,6 +90,7 @@ test("C1: reconciliation save, evidence and Verify send one request each", async
   await expect(care.getByRole("button", { name: "receipt.png" })).toHaveCount(1);
   await care.waitForTimeout(500);
   expect(uploads).toHaveLength(1);
+  await expect(care.getByLabel("Evidence file")).toBeFocused();
   expect((await api<{ files: unknown[] }>("admin", "GET", `/collection-days/${day}`)).files).toHaveLength(1);
 
   const verifies = requests(care, "POST", `/collection-days/${day}/verify`);
@@ -146,6 +149,27 @@ test("C2: approving a collection day asks for confirmation", async () => {
   await expect(confirm).toBeHidden();
   expect(approves).toHaveLength(1);
   await expect(admin.getByRole("main").getByRole("alert")).toHaveCount(0);
+  await expect(admin.getByRole("heading", { name: "Sign-off" })).toBeFocused();
+});
+
+test("C2: a refused approval closes the confirmation and shows the server's message", async () => {
+  const day = "2026-11-25";
+  await api("care", "PUT", `/collection-days/${day}`, { manualTotal: "0.00", notes: null });
+  await api("care", "POST", `/collection-days/${day}/verify`);
+  await openDay(admin, day);
+  const approves = requests(admin, "POST", `/collection-days/${day}/approve`);
+  await admin.getByRole("button", { name: "Approve", exact: true }).click();
+  const confirm = admin.getByRole("alertdialog", { name: /Approve/ });
+  await expect(confirm).toBeVisible();
+  // Another administrator approves first, so this confirmation is refused (409).
+  await api("admin", "POST", `/collection-days/${day}/approve`);
+  const refused = admin.waitForResponse((response) => response.url().includes(`/collection-days/${day}/approve`));
+  await confirm.getByRole("button", { name: "Approve day" }).click();
+  expect((await refused).status()).toBe(409);
+  await expect(confirm).toBeHidden();
+  await expect(admin.getByText("Approved · locked")).toBeVisible();
+  await expect(admin.getByRole("main").getByRole("alert")).toContainText("already approved");
+  expect(approves).toHaveLength(1);
   await expect(admin.getByRole("heading", { name: "Sign-off" })).toBeFocused();
 });
 
