@@ -158,6 +158,11 @@ Queue rows open the job order through a named button. The sheet, and the dialogs
 
 The Business center pages and Outages are implemented. See the [cutover checks and legacy values](BUSINESS-CENTER-CUTOVER.md) for tenant configuration and import decisions.
 
+- **One request per save.** The Business center and Outages forms send one request however often Save is pressed, and a refused save can be corrected and saved again. The success toast shows at once, and the form closes after its lists have refreshed. A form dismissed while saving never closes the next one.
+- **Failed reads.** A failed read of channels, concerns, actions or CX categories shows the error with Retry inside the dialog, and the form cannot save meanwhile. A list Retry keeps focus in the list.
+- **Focus.** Closing a form or Record recovery returns focus to the button that opened it. When a save moves its row out of a filtered list (a resolved outage, a recorded survey, a log outside the status filter), focus goes to that list's filter.
+- **Phones.** The job-order section of a communication log and the nine survey ratings fit a 320 CSS px dialog without sideways scrolling.
+
 ### UI-6 Collections (Phase 6)
 
 Implemented under Collections. See the [Collections cutover checks](COLLECTIONS-CUTOVER.md) for legacy reference data and sign-off dependencies.
