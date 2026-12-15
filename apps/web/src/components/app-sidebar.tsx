@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback } from "react";
 import { Credit } from "@/components/credit";
+import { useGuardedSignOut } from "@/components/sign-out-guard";
 import { TenantBrand } from "@/components/tenant-logo";
 import { ThemeMenu } from "@/components/theme-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -140,10 +141,13 @@ function TenantSwitcher() {
 
 function UserMenu() {
   const me = useMe();
-  const { logout, logoutStatus } = useSession();
+  const { logoutStatus } = useSession();
+  const signOut = useGuardedSignOut();
   const { isMobile, setOpenMobile, state } = useSidebar();
   const router = useRouter();
   return (
+    <>
+    {signOut.dialog}
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <SidebarMenuButton
@@ -162,7 +166,13 @@ function UserMenu() {
           <ChevronsUpDown className="size-4 group-data-[collapsible=icon]:hidden" aria-hidden />
         </SidebarMenuButton>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side={isMobile ? "top" : "right"} align="end" className="w-56">
+      <DropdownMenuContent
+        side={isMobile ? "top" : "right"}
+        align="end"
+        className="w-56"
+        // Sign out may open a prompt: focus belongs to it, not back on this menu's button.
+        onCloseAutoFocus={(event) => signOut.prompting() && event.preventDefault()}
+      >
         <DropdownMenuLabel className="wrap-anywhere font-normal">
           <div className="font-medium">
             {me.firstName} {me.lastName}
@@ -176,11 +186,12 @@ function UserMenu() {
         }}>
           <KeyRound /> Change password
         </DropdownMenuItem>
-        <DropdownMenuItem disabled={logoutStatus === "pending"} onSelect={() => void logout()}>
+        <DropdownMenuItem disabled={logoutStatus === "pending"} onSelect={() => void signOut.request()}>
           <LogOut /> Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    </>
   );
 }
 

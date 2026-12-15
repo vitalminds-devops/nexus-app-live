@@ -158,6 +158,23 @@ VeriFi, the standalone installation photo verification app, is retired. It is re
       - The API doesn't expose `Date` to the web's origin (CORS), so the clock offset works only same-origin until it does. This is a Nexus API change to ask for before M13's capture.
       - `/login` ignores a return address, so after signing in a technician opens VeriFi from the sidebar.
       - The Team map (optional) and Admin tabs come with M15.
+20. **Offline Nexus SAR (M12A, 2026-12-15).** Q0013-1 option (b), for every technician on the Today page. The owner chose:
+    - **A second worker for `/today`.** One script, `/offline-sw.js`, registered with scope `/verifi` (M12) and `/today`; it derives its page and cache (`shell-verifi-v1`, `shell-today-v1`) from its scope. No other Nexus page is controlled.
+    - **The code lives in Nexus:** `src/lib/offline/` (store `nexus-offline`). VeriFi uses it (the allowed direction) and keeps its photo store.
+    - **Option A extended to Nexus's shell, technicians on `/today` only.** Same conditions as Q0013-3 (id, names, role, tenant with its timezone, cookie expiry; no token; 14 days; only 401/403 signs out). The session gains an `offline` state carrying that profile. Offline, only `/today` renders; any other page goes to `/login`.
+
+    How it works:
+    - **What the phone keeps (technicians only):** today's list, each job order opened and its SAR (`offlineRead`: online it reads and saves; without an answer it uses the saved copy; a real API error is never hidden).
+    - **Drafts:** saved 500 ms after each change and at once when the form closes, so closing the sheet or reloading loses nothing. Cancel deletes the draft. A draft for an older revision is ignored. Editing still clears both signatures (Q0013-2, unchanged).
+    - **Submitting without signal:** the signed SAR is queued with its draft. It is sent on start, when signal returns and every minute. A sent SAR leaves the phone with its draft.
+    - **Refusals keep the draft and say what to do (nothing lost silently):**
+      - 404, which Nexus answers a technician after the dispatch day or once reassigned (the same-day rule is unchanged): "can no longer be sent from your account … Contact Dispatch.";
+      - 409 (changed meanwhile): open the draft, check it and sign again;
+      - other 4xx: the server's reason.
+      A refused SAR isn't retried; the technician can delete it.
+    - **Sign-out (Nexus's own):** with signed SARs waiting, it shows their count and offers "Sync now" (the default) and Cancel; "Delete N unsent SARs and sign out" is a separate destructive button. Sign-out forgets the profile, saved reads and plain drafts. A waiting or refused SAR and its draft stay for their owner, hidden from anyone else who signs in.
+    - **TanStack Query:** the offline reads use `networkMode: "offlineFirst"` and the save `"always"`, so they run when the browser reports no network.
+    - **Tests:** unit (`lib/offline`, 11) and browser (`offline-sar.spec.ts`, 5). The dispatch-day refusal is simulated with a routed 404, because a browser test can't move the server's clock. The existing SAR browser tests now clear the phone's drafts first, since a form left open keeps its draft.
 
 ## Consequences
 

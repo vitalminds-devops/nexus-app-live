@@ -4,6 +4,8 @@ import type { Module, Role } from "@nexus/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import * as client from "./api";
+import { userKeyOf } from "./offline/db";
+import { fieldProfile, forgetFieldUser, rememberFieldProfile, SIGNED_OUT_AT_KEY } from "./offline/profile";
 
 export interface Me {
   id: string;
@@ -22,10 +24,15 @@ type Session =
   | { status: "loading" }
   // `offline`: the server couldn't be asked, so this may still be a signed-in user without signal (0013 Q0013-3).
   | { status: "anonymous"; offline?: boolean }
+  /**
+   * No signal, but a technician's profile saved on this phone (0013 § 20): only /today opens, with what it saved. The
+   * server still checks every request; nothing is sent until the session is back.
+   */
+  | { status: "offline"; me: Me }
   | { status: "authenticated"; me: Me };
 
 /** localStorage key holding when this browser last signed out; offline areas stop trusting what they cached before it. */
-export const SIGNED_OUT_AT_KEY = "nexus-signed-out-at";
+export { SIGNED_OUT_AT_KEY };
 
 interface SessionApi {
   session: Session;
@@ -52,19 +59,43 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
 
   const loadMe = useCallback(async () => {
-    setSession({ status: "authenticated", me: await client.api<Me>("GET", "/auth/me") });
+    const me = await client.api<Me>("GET", "/auth/me");
+    setSession({ status: "authenticated", me });
+    void rememberFieldProfile(me);
+  }, []);
+
+  /** Without signal: a technician's saved profile opens /today offline; anyone else is signed out until signal returns. */
+  const offline = useCallback(async () => {
+    const profile = await fieldProfile();
+    setSession(
+      profile
+        ? {
+            status: "offline",
+            me: {
+              id: profile.userId,
+              tenantId: profile.tenantId,
+              role: profile.role,
+              email: null,
+              username: null,
+              firstName: profile.firstName,
+              lastName: profile.lastName,
+              mustChangePassword: false,
+              tenant: { ...profile.tenant, primaryColor: null, logoFileId: null },
+              restrictedModules: [],
+            },
+          }
+        : { status: "anonymous", offline: true },
+    );
   }, []);
 
   const restore = useCallback(
     () =>
       client
         .refreshSessionOutcome()
-        .then((outcome) => (outcome === "ok" ? loadMe() : setSession({ status: "anonymous", offline: outcome === "unavailable" })))
+        .then((outcome) => (outcome === "ok" ? loadMe() : outcome === "unavailable" ? offline() : setSession({ status: "anonymous" })))
         // `me` failed after a good refresh: only the server refusing it means signed out.
-        .catch((e: unknown) =>
-          setSession({ status: "anonymous", offline: !(e instanceof client.ApiError && (e.status === 401 || e.status === 403)) }),
-        ),
-    [loadMe],
+        .catch((e: unknown) => (e instanceof client.ApiError && (e.status === 401 || e.status === 403) ? setSession({ status: "anonymous" }) : offline())),
+    [loadMe, offline],
   );
 
   useEffect(() => {
@@ -74,7 +105,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const value = useMemo<SessionApi>(
     () => ({
       session,
-      tenantId: session.status === "authenticated" ? (session.me.tenantId ?? pickedTenant) : null,
+      tenantId: session.status === "authenticated" || session.status === "offline" ? (session.me.tenantId ?? pickedTenant) : null,
       setTenantId: setPickedTenant,
       login: async (login, password) => {
         await client.login(login, password);
@@ -107,6 +138,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         } catch {
           // Storage blocked: nothing offline could have been cached either.
         }
+        // What this phone saved for the Today page goes too; queued SAR saves stay for their owner (0013 § 20).
+        if (session.status === "authenticated") await forgetFieldUser(userKeyOf(session.me.id, session.me.tenantId)).catch(() => undefined);
         setPickedTenant(null);
         setSession({ status: "anonymous" });
         setLogoutStatus("idle");
@@ -127,6 +160,6 @@ export function useSession() {
 /** The signed-in user; only for components rendered under the (app) layout, which guarantees one. */
 export function useMe(): Me {
   const { session } = useSession();
-  if (session.status !== "authenticated") throw new Error("useMe without a session");
+  if (session.status !== "authenticated" && session.status !== "offline") throw new Error("useMe without a session");
   return session.me;
 }

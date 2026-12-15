@@ -161,6 +161,18 @@ test.describe("SAR", () => {
 
   test.beforeEach(async () => {
     await tech.goto("/today");
+    // The list is read through the phone's offline store, so it exists once the list shows.
+    await tech.getByRole("list", { name: "To do" }).waitFor();
+    // Self-contained: a form left open by an earlier test keeps its draft on the phone (M12A), so start without one.
+    await tech.evaluate(() => new Promise<void>((done) => {
+      const open = indexedDB.open("nexus-offline");
+      open.onsuccess = () => {
+        const tx = open.result.transaction(["sarDrafts", "sarSaves"], "readwrite");
+        tx.objectStore("sarDrafts").clear();
+        tx.objectStore("sarSaves").clear();
+        tx.oncomplete = () => done();
+      };
+    }));
     await tech.getByRole("list", { name: "To do" }).getByRole("button", { name: /Jose Rizal/ }).click();
     await sheet().getByRole("tab", { name: "SAR" }).click();
     await expect(sheet().getByRole("button", { name: /^(Create|Correct) SAR$/ })).toBeVisible();

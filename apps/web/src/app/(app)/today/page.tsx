@@ -11,6 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { userKeyOf } from "@/lib/offline/db";
+import { offlineRead } from "@/lib/offline/reads";
+import { useOfflineWorker } from "@/lib/offline/worker";
 import { fullName } from "@/lib/format";
 import { useMe } from "@/lib/session";
 import type { DispatchRow } from "@/lib/types";
@@ -23,7 +26,15 @@ export default function TodayPage() {
   const me = useMe();
   const tz = me.tenant?.timezone;
   const [open, setOpen] = useState<string | null>(null);
-  const today = useQuery({ queryKey: ["technician", "today"], queryFn: () => api<DispatchRow[]>("GET", "/technician/today") });
+  // Without signal the page opens from what this phone saved (0013 § 20): the list, each job order opened, its SAR.
+  useOfflineWorker("/today");
+  const userKey = me.role === "TECHNICIAN" ? userKeyOf(me.id, me.tenantId) : null;
+  const today = useQuery({
+    queryKey: ["technician", "today"],
+    queryFn: () => offlineRead(userKey, "today", () => api<DispatchRow[]>("GET", "/technician/today")),
+    // Run even when the browser says it's offline: the read falls back to what the phone saved.
+    networkMode: "offlineFirst",
+  });
   const day = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "long", month: "long", day: "numeric" }).format(new Date());
   const time = (v: string) => new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date(v));
 

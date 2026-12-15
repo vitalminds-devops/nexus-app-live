@@ -29,8 +29,9 @@ export function useVerifiGate(): Gate {
 
     async function decide() {
       if (session.status === "loading") return show({ state: "loading" });
-      if (session.status === "anonymous") {
-        if (session.offline) {
+      if (session.status === "anonymous" || session.status === "offline") {
+        // No signal (Nexus may already hold a technician's offline profile for /today): VeriFi opens with its own.
+        if (session.status === "offline" || session.offline) {
           const profile = await offlineProfile();
           return show(profile ? { state: "ready", user: { ...profile, offline: true } } : { state: "no-profile" });
         }
@@ -59,7 +60,7 @@ export function useVerifiGate(): Gate {
   }, [session, router]);
 
   // Opened without signal: try the refresh cookie again as soon as the phone is back online.
-  const offline = session.status === "anonymous" && session.offline;
+  const offline = session.status === "offline" || (session.status === "anonymous" && !!session.offline);
   useEffect(() => {
     if (!offline) return;
     const retry = () => void restore();

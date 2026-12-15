@@ -21,6 +21,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
+import { userKeyOf } from "@/lib/offline/db";
+import { offlineRead } from "@/lib/offline/reads";
 import { useReturnFocus } from "@/lib/focus";
 import { dateTime, fullName } from "@/lib/format";
 import { can } from "@/lib/nav";
@@ -123,7 +125,14 @@ export function JobOrderSheet({ id, onClose, fallbackFocus }: { id: string | nul
   const [move, setMove] = useState<AllowedTransition | null>(null);
   // No Trigger opens this sheet, so focus goes back to whatever opened it.
   const returnFocus = useReturnFocus(fallbackFocus);
-  const jo = useQuery({ queryKey: ["job-order", id], queryFn: () => api<JobOrderDetail>("GET", `/job-orders/${id}`), enabled: !!id });
+  // A technician's job orders stay readable without signal (0013 § 20); nobody else's are kept on the device.
+  const fieldUser = me.role === "TECHNICIAN" ? userKeyOf(me.id, me.tenantId) : null;
+  const jo = useQuery({
+    queryKey: ["job-order", id],
+    queryFn: () => offlineRead(fieldUser, `job-order:${id}`, () => api<JobOrderDetail>("GET", `/job-orders/${id}`)),
+    enabled: !!id,
+    networkMode: "offlineFirst",
+  });
   const history = useQuery({
     queryKey: ["job-order", id, "history"],
     queryFn: () => api<StatusHistoryEntry[]>("GET", `/job-orders/${id}/history`),
