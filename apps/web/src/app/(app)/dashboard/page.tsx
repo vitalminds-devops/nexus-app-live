@@ -2,7 +2,7 @@
 
 import { CALL_STATUS_LABEL, JOB_ORDER_SOURCE_LABEL, JOB_ORDER_STATUS_LABEL, SURVEY_RATING_FIELDS, permissionScope, type CallStatus, type JobOrderSource, type JobOrderStatus, type Module } from "@nexus/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { AccessDenied } from "@/components/app-recovery";
 import { FormError } from "@/components/business-center/common";
 import { PageHeader } from "@/components/page-header";
@@ -113,7 +113,9 @@ function DashboardData<T>({ path, params, children }: {
   children: (data: T) => ReactNode;
 }) {
   const query = useQuery({ queryKey: ["dashboards", path, params], queryFn: () => api<T>("GET", `${path}${qs({ ...params })}`) });
-  if (query.isError) return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
+  const region = useRef<HTMLDivElement>(null);
+  // The tab panel is focusable (Radix) and stays when Retry is replaced by the data.
+  if (query.isError) return <div ref={region}><LoadError error={query.error} onRetry={() => void query.refetch()} focusAfter={() => region.current?.closest<HTMLElement>("[role=tabpanel]")} /></div>;
   if (query.isPending) return <p role="status" className="text-sm text-muted-foreground">Loading dashboard…</p>;
   return children(query.data);
 }

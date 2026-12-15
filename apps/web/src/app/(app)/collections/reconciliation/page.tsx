@@ -1,16 +1,16 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { FormError, LogDialog } from "@/components/business-center/common";
+import { FormError } from "@/components/business-center/common";
 import { CollectionDate, useCollectionsScope } from "@/components/collections/scope";
 import { Field } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Card } from "@/components/ui/card";
-import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -66,7 +66,7 @@ function DayReport({ date }: { date: string }) {
   const queryKey = ["/collection-days", date, tenantId];
   const report = useQuery({ queryKey, queryFn: () => api<CollectionDay>("GET", path + search) });
 
-  if (report.isError) return <LoadError error={report.error} onRetry={() => void report.refetch()} />;
+  if (report.isError) return <LoadError error={report.error} onRetry={() => void report.refetch()} focusAfter={() => document.getElementById("collection-day")} />;
   if (!report.data) return <Skeleton className="h-44" />;
   const { summary } = report.data;
   return <DayDetails key={JSON.stringify([summary?.manualTotal, summary?.notes])}
@@ -83,6 +83,10 @@ function DayDetails({ day, path, search, queryKey }: {
   const [manual, setManual] = useState(summary?.manualTotal ?? "");
   const [notes, setNotes] = useState(summary?.notes ?? "");
   const [remove, setRemove] = useState<Evidence | null>(null);
+  const [approving, setApproving] = useState(false);
+  const saving = useRef(false);
+  const opener = useRef<HTMLElement | null>(null);
+  const signOffHeading = useRef<HTMLHeadingElement>(null);
   const dirty = manual !== (summary?.manualTotal ?? "") || notes !== (summary?.notes ?? "");
   const locked = !!summary?.approvedAt;
   const writable = can(me, "COLLECTIONS", "U") && !locked;
@@ -103,9 +107,27 @@ function DayDetails({ day, path, search, queryKey }: {
       setRemove(null);
     },
     onError: () => { void qc.invalidateQueries({ queryKey }); },
+    onSettled: () => { saving.current = false; },
   });
   const busy = update.isPending;
-  const sign = (action: "verify" | "approve" | "reopen") => update.mutate({ method: "POST", suffix: `/${action}` });
+  // One request per action: `busy` only disables the controls after the next render.
+  const run: typeof update.mutate = (variables, options) => {
+    if (saving.current) return;
+    saving.current = true;
+    update.mutate(variables, options);
+  };
+  const sign = (action: "verify" | "approve" | "reopen") => run({ method: "POST", suffix: `/${action}` }, {
+    onSuccess: () => {
+      setApproving(false);
+      // The clicked button is gone once the day changes state.
+      if (document.activeElement === document.body) signOffHeading.current?.focus();
+    },
+  });
+  const remember = (element: HTMLElement) => { opener.current = element; update.reset(); };
+  const returnFocus = (event: Event, fallback: () => HTMLElement | null | undefined) => {
+    event.preventDefault();
+    (opener.current?.isConnected ? opener.current : fallback())?.focus();
+  };
 
   return (
     <div className="space-y-4">
@@ -118,7 +140,7 @@ function DayDetails({ day, path, search, queryKey }: {
       <Card className="gap-4 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-2">
-            <h2 className="font-semibold">Sign-off</h2>
+            <h2 ref={signOffHeading} tabIndex={-1} className="font-semibold outline-none">Sign-off</h2>
             <StatusBadge tone={locked ? "success" : summary?.verifiedAt ? "info" : "neutral"}>
               {locked ? "Approved · locked" : summary?.verifiedAt ? "Verified" : "Open"}
             </StatusBadge>
@@ -130,7 +152,7 @@ function DayDetails({ day, path, search, queryKey }: {
           <div className="flex flex-wrap gap-2">
             {signOff && summary && !summary.verifiedAt && <Button disabled={busy || dirty} onClick={() => sign("verify")}>Verify</Button>}
             {signOff && summary?.verifiedAt && !locked && summary.verifiedBy?.id !== me.id &&
-              <Button disabled={busy || dirty} onClick={() => sign("approve")}>Approve</Button>}
+              <Button disabled={busy || dirty} onClick={(event) => { remember(event.currentTarget); setApproving(true); }}>Approve</Button>}
             {signOff && admin && summary?.verifiedAt &&
               <Button variant="outline" disabled={busy} onClick={() => sign("reopen")}>Reopen</Button>}
           </div>
@@ -141,7 +163,7 @@ function DayDetails({ day, path, search, queryKey }: {
         {writable ? (
           <form className="space-y-4" onSubmit={(event) => {
             event.preventDefault();
-            if (!busy) update.mutate({ method: "PUT", body: { manualTotal: manual || null, notes: notes || null } });
+            if (!busy) run({ method: "PUT", body: { manualTotal: manual || null, notes: notes || null } });
           }}>
             <Field label="Manual total (PHP)" htmlFor="collection-manual-total" className="max-w-48">
               <Input id="collection-manual-total" inputMode="decimal" pattern="[0-9]{1,10}([.][0-9]{1,2})?"
@@ -164,7 +186,7 @@ function DayDetails({ day, path, search, queryKey }: {
                   onClick={() => downloadFile(`${path}/files/${file.id}${search}`, file.originalName).catch((error: Error) => toast.error(error.message))}>
                   {file.originalName}
                 </Button>
-                {writable && <Button variant="outline" size="sm" disabled={busy} onClick={() => { update.reset(); setRemove(file); }}>Remove</Button>}
+                {writable && <Button variant="outline" size="sm" disabled={busy} onClick={(event) => { remember(event.currentTarget); setRemove(file); }}>Remove</Button>}
               </li>
             ))}
           </ul>
@@ -174,7 +196,7 @@ function DayDetails({ day, path, search, queryKey }: {
             event.preventDefault();
             if (busy) return;
             const form = event.currentTarget;
-            update.mutate({ method: "POST", suffix: "/files", body: new FormData(form) }, { onSuccess: () => form.reset() });
+            run({ method: "POST", suffix: "/files", body: new FormData(form) }, { onSuccess: () => form.reset() });
           }}>
             <Field label="Evidence file" htmlFor="collection-evidence">
               <Input id="collection-evidence" name="file" type="file" accept=".jpg,.jpeg,.png,.pdf" required disabled={busy} />
@@ -183,16 +205,33 @@ function DayDetails({ day, path, search, queryKey }: {
           </form>
         )}
       </Card>
-      {remove && (
-        <LogDialog title="Remove evidence" description={`Remove ${remove.originalName} from this collection day?`} close={() => { if (!busy) setRemove(null); }}>
+      <AlertDialog open={approving} onOpenChange={(open) => { if (!open && !busy) setApproving(false); }}>
+        <AlertDialogContent onCloseAutoFocus={(event) => returnFocus(event, () => signOffHeading.current)}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Approve this collection day?</AlertDialogTitle>
+            <AlertDialogDescription>Approval locks the day&apos;s totals, notes and evidence. An administrator can reopen it.</AlertDialogDescription>
+          </AlertDialogHeader>
           {update.isError && <FormError>{update.error.message}</FormError>}
-          <DialogFooter>
-            <Button variant="outline" disabled={busy} onClick={() => setRemove(null)}>Cancel</Button>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+            <Button disabled={busy} onClick={() => sign("approve")}>{busy ? "Approving…" : "Approve day"}</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={!!remove} onOpenChange={(open) => { if (!open && !busy) setRemove(null); }}>
+        <AlertDialogContent onCloseAutoFocus={(event) => returnFocus(event, () => document.getElementById("collection-evidence"))}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove evidence?</AlertDialogTitle>
+            <AlertDialogDescription>Remove {remove?.originalName} from this collection day?</AlertDialogDescription>
+          </AlertDialogHeader>
+          {update.isError && <FormError>{update.error.message}</FormError>}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
             <Button variant="destructive" disabled={busy || !writable}
-              onClick={() => update.mutate({ method: "DELETE", suffix: `/files/${remove.id}` })}>Remove evidence</Button>
-          </DialogFooter>
-        </LogDialog>
-      )}
+              onClick={() => remove && run({ method: "DELETE", suffix: `/files/${remove.id}` })}>Remove evidence</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -95,6 +95,7 @@ test("Collections supports payment, import and reconciliation with separate sign
 
     await selectDay(admin, "reconciliation");
     await admin.getByRole("button", { name: "Approve", exact: true }).click();
+    await admin.getByRole("alertdialog", { name: "Approve this collection day?" }).getByRole("button", { name: "Approve day" }).click();
     await expect(admin.getByText("Approved · locked")).toBeVisible();
     await admin.reload();
     await admin.getByLabel("Collection day").fill(day);

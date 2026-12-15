@@ -3,7 +3,7 @@
 import { EWT_RATES, type EwtRate } from "@nexus/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { CustomerCell, DateField, FormError, LogDialog, LogForm, LogTable, NotesField, Remarks, instant, text, useLogPage, type CustomerSummary } from "@/components/business-center/common";
+import { CustomerCell, DateField, FormError, LogDialog, LogForm, LogTable, NotesField, OptionsError, Remarks, instant, text, useLogPage, type CustomerSummary } from "@/components/business-center/common";
 import { useCollectionsScope } from "@/components/collections/scope";
 import { Field } from "@/components/customer-form";
 import { CustomerPicker } from "@/components/customer-picker";
@@ -95,7 +95,7 @@ function PaymentDialog({ row, close }: { row?: Payment; close: () => void }) {
           <CustomerPicker id="payment-customer" value={customer} onChange={setCustomer} tenantId={tenantId} />
         </Field>
       )}
-      {options.isError && <FormError>{options.error.message}</FormError>}
+      <OptionsError options={options} />
       {options.isPending && <p className="text-sm text-muted-foreground">Loading payment options…</p>}
       {options.data && <PaymentFields row={row} customerId={customer?.id} options={options.data} close={close} />}
     </LogDialog>
