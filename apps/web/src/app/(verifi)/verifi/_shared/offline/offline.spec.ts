@@ -1,15 +1,15 @@
 import "fake-indexeddb/auto";
 import { ApiError } from "@/lib/api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { clearDevice, verifiDb, type QueuedPhoto } from "./db";
+import { verifiDb, type QueuedPhoto } from "./db";
 import { forgetUser, lastProfile, offlineProfile, profileKey, rememberProfile } from "./profile";
-import { queuedPhotos, queuePhoto, syncPhotos, unsentCount, type NewPhoto } from "./queue";
+import { discardPhotos, queuedPhotos, queuePhoto, syncPhotos, unsentCount, type NewPhoto } from "./queue";
 
 const DAY = 24 * 60 * 60 * 1000;
-const photo = (clientId: string): NewPhoto => ({
+const ME = "u1:t1";
+const photo = (clientId: string, userKey = ME): NewPhoto => ({
   clientId,
-  userKey: "u1:t1",
-  userName: "Teo Ramos",
+  userKey,
   jobId: "job-1",
   category: "POWER_NIU",
   photo: new Blob([new Uint8Array([0xff, 0xd8])], { type: "image/jpeg" }),
@@ -18,7 +18,8 @@ const photo = (clientId: string): NewPhoto => ({
 });
 
 beforeEach(async () => {
-  await clearDevice();
+  const tx = (await verifiDb()).transaction(["profiles", "photos", "jobs"], "readwrite");
+  await Promise.all([tx.objectStore("profiles").clear(), tx.objectStore("photos").clear(), tx.objectStore("jobs").clear(), tx.done]);
 });
 
 describe("offline profile (0013 Q0013-3, option A)", () => {
@@ -49,7 +50,7 @@ describe("offline profile (0013 Q0013-3, option A)", () => {
     await forgetUser();
     expect(await lastProfile()).toBeNull();
     expect(await (await verifiDb()).count("jobs")).toBe(0);
-    expect(await unsentCount()).toBe(1);
+    expect(await unsentCount(ME)).toBe(1);
   });
 });
 
@@ -58,27 +59,27 @@ describe("upload queue (guide 9.5)", () => {
     await queuePhoto(photo("second"), 2000);
     await queuePhoto(photo("first"), 1000);
     const sent: string[] = [];
-    const result = await syncPhotos(async (p: QueuedPhoto) => void sent.push(p.clientId));
+    const result = await syncPhotos(ME, async (p: QueuedPhoto) => void sent.push(p.clientId));
     expect(sent).toEqual(["first", "second"]);
     expect(result).toEqual({ sent: 2, kept: 0, stopped: null });
-    expect(await unsentCount()).toBe(0);
+    expect(await unsentCount(ME)).toBe(0);
   });
 
   it("keeps photos on a network error and stops trying until signal returns", async () => {
     await queuePhoto(photo("a"), 1);
     await queuePhoto(photo("b"), 2);
     const upload = vi.fn().mockRejectedValue(new ApiError(0, "No connection."));
-    expect(await syncPhotos(upload)).toEqual({ sent: 0, kept: 1, stopped: "offline" });
+    expect(await syncPhotos(ME, upload)).toEqual({ sent: 0, kept: 1, stopped: "offline" });
     expect(upload).toHaveBeenCalledTimes(1);
-    expect((await queuedPhotos()).map((p) => [p.clientId, p.attempts, p.error])).toEqual([["a", 1, "No connection."], ["b", 0, null]]);
+    expect((await queuedPhotos(ME)).map((p) => [p.clientId, p.attempts, p.error])).toEqual([["a", 1, "No connection."], ["b", 0, null]]);
   });
 
   it("keeps photos on 401 (sign in again; nothing is deleted)", async () => {
     await queuePhoto(photo("a"), 1);
     await queuePhoto(photo("b"), 2);
     const upload = vi.fn().mockRejectedValue(new ApiError(401, "Unauthorized"));
-    expect(await syncPhotos(upload)).toEqual({ sent: 0, kept: 1, stopped: "signed-out" });
-    expect(await unsentCount()).toBe(2);
+    expect(await syncPhotos(ME, upload)).toEqual({ sent: 0, kept: 1, stopped: "signed-out" });
+    expect(await unsentCount(ME)).toBe(2);
   });
 
   it("keeps a photo the API refused, with its reason, and goes on with the rest", async () => {
@@ -87,15 +88,36 @@ describe("upload queue (guide 9.5)", () => {
     const upload = vi.fn(async (p: QueuedPhoto) => {
       if (p.clientId === "bad") throw new ApiError(409, "This step already has the maximum number of photos.");
     });
-    expect(await syncPhotos(upload)).toEqual({ sent: 1, kept: 1, stopped: null });
-    expect((await queuedPhotos()).map((p) => [p.clientId, p.error])).toEqual([["bad", "This step already has the maximum number of photos."]]);
+    expect(await syncPhotos(ME, upload)).toEqual({ sent: 1, kept: 1, stopped: null });
+    expect((await queuedPhotos(ME)).map((p) => [p.clientId, p.error])).toEqual([["bad", "This step already has the maximum number of photos."]]);
   });
 
   it("runs one sync at a time", async () => {
     await queuePhoto(photo("a"), 1);
     const upload = vi.fn(() => new Promise((done) => setTimeout(done, 10)));
-    const [first, second] = await Promise.all([syncPhotos(upload), syncPhotos(upload)]);
+    const [first, second] = await Promise.all([syncPhotos(ME, upload), syncPhotos(ME, upload)]);
     expect(first).toBe(second);
     expect(upload).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps another user's photos stored, hidden and unsent, until that user is back", async () => {
+    await queuePhoto(photo("theirs", "u2:t1"), 1);
+    await queuePhoto(photo("mine"), 2);
+    const sent: string[] = [];
+    expect(await syncPhotos(ME, async (p: QueuedPhoto) => void sent.push(p.clientId))).toEqual({ sent: 1, kept: 0, stopped: null });
+    expect(sent).toEqual(["mine"]);
+    expect(await unsentCount(ME)).toBe(0);
+    expect((await queuedPhotos("u2:t1")).map((p) => [p.clientId, p.attempts])).toEqual([["theirs", 0]]);
+
+    await syncPhotos("u2:t1", async (p: QueuedPhoto) => void sent.push(p.clientId));
+    expect(sent).toEqual(["mine", "theirs"]);
+  });
+
+  it("deletes only the user's own photos, and only when asked", async () => {
+    await queuePhoto(photo("theirs", "u2:t1"), 1);
+    await queuePhoto(photo("mine"), 2);
+    await discardPhotos(ME);
+    expect(await unsentCount(ME)).toBe(0);
+    expect(await unsentCount("u2:t1")).toBe(1);
   });
 });

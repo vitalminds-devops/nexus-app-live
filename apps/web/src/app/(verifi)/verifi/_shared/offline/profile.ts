@@ -25,7 +25,10 @@ export async function offlineProfile(now = Date.now(), signedOutAt = lastSignOut
   return profile && profile.expiresAt > now && profile.savedAt > signedOutAt ? profile : null;
 }
 
-/** The server refused the session: forget who was signed in and their cached jobs. Unsent photos stay until that user, or another after a warning, signs in. */
+/**
+ * Signed out, refused by the server, or another user signed in: forget who was signed in and the cached jobs.
+ * Unsent photos are never removed here; they stay under their owner's key, hidden, until that user signs in again.
+ */
 export async function forgetUser() {
   const tx = (await verifiDb()).transaction(["profiles", "jobs"], "readwrite");
   await Promise.all([tx.objectStore("profiles").clear(), tx.objectStore("jobs").clear(), tx.done]);

@@ -2,33 +2,26 @@
 
 import type { Role } from "@nexus/verifi-shared";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { can } from "@/lib/nav";
 import { useSession, type Me } from "@/lib/session";
 import { offlineProfile, forgetUser, lastProfile, profileKey, rememberProfile } from "../offline/profile";
-import { discardOthersPhotos, othersPhotos } from "../offline/queue";
 import type { VerifiUser } from "./verifi-context";
 
 export type Gate =
   | { state: "loading" }
   | { state: "ready"; user: VerifiUser }
   /** Offline, and this phone has no profile it may use. */
-  | { state: "no-profile" }
-  /** Someone else's unsent photos are on the phone: the new user decides (0013 Q0013-3: warn before clearing). */
-  | { state: "switch"; previousName: string; unsent: number; proceed(): Promise<void>; signOut(): void };
+  | { state: "no-profile" };
 
 /** Admin roles review everything (A); technicians work their own jobs (R own). The API checks every request regardless. */
 export const verifiRole = (me: Me): Role | null => (can(me, "VERIFI", "A") ? "ADMIN" : can(me, "VERIFI", "R") ? "TECHNICIAN" : null);
 
 /** The area's gate (guide 9.1): pages render only for a VeriFi user, online or from the phone's saved profile. */
 export function useVerifiGate(): Gate {
-  const { session, restore, logout } = useSession();
+  const { session, restore } = useSession();
   const router = useRouter();
   const [gate, setGate] = useState<Gate>({ state: "loading" });
-  const signOut = useRef(logout);
-  useEffect(() => {
-    signOut.current = logout;
-  }, [logout]);
 
   useEffect(() => {
     let current = true;
@@ -52,26 +45,11 @@ export function useVerifiGate(): Gate {
       if (!role) return router.replace("/");
 
       const user = { userId: me.id, tenantId: me.tenantId, name: `${me.firstName} ${me.lastName}`, role };
-      const key = profileKey(me.id, me.tenantId);
-      const enter = async () => {
-        await rememberProfile(user);
-        show({ state: "ready", user: { ...user, offline: false } });
-      };
       const previous = await lastProfile();
-      // Another user's saved jobs belong to them; their unsent photos are only deleted once this user agrees.
-      if (previous && previous.key !== key) await forgetUser();
-      const others = await othersPhotos(key);
-      if (!others.length) return enter();
-      show({
-        state: "switch",
-        previousName: others[0].userName,
-        unsent: others.length,
-        proceed: async () => {
-          await discardOthersPhotos(key);
-          await enter();
-        },
-        signOut: () => void signOut.current(),
-      });
+      // Another user's saved jobs go; their unsent photos stay under their key, hidden and unsent, until they're back.
+      if (previous && previous.key !== profileKey(me.id, me.tenantId)) await forgetUser();
+      await rememberProfile(user);
+      show({ state: "ready", user: { ...user, offline: false } });
     }
 
     void decide();

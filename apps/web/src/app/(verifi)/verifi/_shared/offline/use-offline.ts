@@ -36,12 +36,12 @@ export function useVerifiServiceWorker() {
 // Guide 9.5: on reconnect and periodically while the area is open.
 const SYNC_EVERY_MS = 60_000;
 
-/** Sends queued photos while signed in online: now, whenever signal returns, and every minute. */
-export function usePhotoSync(enabled: boolean) {
+/** Sends the user's queued photos while signed in online: now, whenever signal returns, and every minute. */
+export function usePhotoSync(userKey: string | null) {
   useEffect(() => {
-    if (!enabled) return;
+    if (!userKey) return;
     void keepStorage();
-    const run = () => void syncPhotos(uploadQueuedPhoto);
+    const run = () => void syncPhotos(userKey, uploadQueuedPhoto);
     run();
     window.addEventListener("online", run);
     const timer = setInterval(run, SYNC_EVERY_MS);
@@ -49,5 +49,5 @@ export function usePhotoSync(enabled: boolean) {
       window.removeEventListener("online", run);
       clearInterval(timer);
     };
-  }, [enabled]);
+  }, [userKey]);
 }

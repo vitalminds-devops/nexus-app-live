@@ -2,17 +2,8 @@
 
 import { WifiOff } from "lucide-react";
 import type { ReactNode } from "react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { profileKey } from "../offline/profile";
 import { usePhotoSync, useVerifiServiceWorker } from "../offline/use-offline";
 import { useVerifiGate } from "./use-verifi-gate";
 import { useT, VerifiUserProvider } from "./verifi-context";
@@ -24,7 +15,7 @@ export function VerifiShell({ children }: { children: ReactNode }) {
   const t = useT();
   const gate = useVerifiGate();
   useVerifiServiceWorker();
-  usePhotoSync(gate.state === "ready" && !gate.user.offline);
+  usePhotoSync(gate.state === "ready" && !gate.user.offline ? profileKey(gate.user.userId, gate.user.tenantId) : null);
 
   return (
     <div className="verifi-area min-h-dvh flex-1 bg-muted">
@@ -51,7 +42,6 @@ export function VerifiShell({ children }: { children: ReactNode }) {
             <p className="sr-only">{t("app.preparing")}</p>
             <Skeleton className="h-14" />
             <Skeleton className="h-32" />
-            {gate.state === "switch" && <SwitchUser gate={gate} />}
           </main>
         )}
       </div>
@@ -59,24 +49,3 @@ export function VerifiShell({ children }: { children: ReactNode }) {
   );
 }
 
-function SwitchUser({ gate }: { gate: Extract<ReturnType<typeof useVerifiGate>, { state: "switch" }> }) {
-  const t = useT();
-  return (
-    <AlertDialog open>
-      <AlertDialogContent className="verifi-area">
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("shell.switchTitle")}</AlertDialogTitle>
-          <AlertDialogDescription>{t("shell.switchWarning", { n: gate.unsent, name: gate.previousName })}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel className="h-11" onClick={gate.signOut}>
-            {t("shell.switchSignOut")}
-          </AlertDialogCancel>
-          <AlertDialogAction className="h-11" variant="destructive" onClick={() => void gate.proceed()}>
-            {t("shell.switchContinue")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-}

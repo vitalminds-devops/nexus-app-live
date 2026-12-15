@@ -54,6 +54,20 @@ const stored = (page: Page) =>
       }),
   );
 
+/** Each queued photo's owner and how often sending it was tried. */
+const photoTries = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<{ userKey: string; attempts: number }[]>((done, fail) => {
+        const open = indexedDB.open("nexus-verifi");
+        open.onsuccess = () => {
+          const all = open.result.transaction("photos").objectStore("photos").getAll();
+          all.onsuccess = () => done(all.result.map((p: { userKey: string; attempts: number }) => ({ userKey: p.userKey, attempts: p.attempts })));
+          all.onerror = () => fail(all.error);
+        };
+      }),
+  );
+
 /** A photo waiting on the phone, as the capture screen (M13) will queue it; `userKey` is whose it is. */
 const queueAPhoto = (page: Page) =>
   page.evaluate(
@@ -67,7 +81,6 @@ const queueAPhoto = (page: Page) =>
             tx.objectStore("photos").put({
               clientId: crypto.randomUUID(),
               userKey: profiles.result[0].key,
-              userName: profiles.result[0].name,
               jobId: crypto.randomUUID(),
               category: "POWER_NIU",
               photo: new Blob(["jpeg"], { type: "image/jpeg" }),
@@ -166,7 +179,7 @@ test("a user without a VeriFi permission is sent back to Nexus", async ({ browse
   }
 });
 
-test("another user signing in on the phone is warned before the previous user's unsent photos are deleted", async ({ browser }) => {
+test("another user's unsent photos stay on the phone, hidden and unsent, until that user signs in again", async ({ browser }) => {
   const page = await signIn(browser, "tech-member");
   try {
     await page.goto("/verifi");
@@ -184,28 +197,52 @@ test("another user signing in on the phone is warned before the previous user's 
     await expect(page.getByText("This phone has no saved VeriFi sign-in.", { exact: false })).toBeVisible();
     await page.context().setOffline(false);
 
+    // Someone else signs in: no prompt, and Lia's photo is neither shown to them nor sent with their session.
     await page.goto("/login");
     await submitLogin(page, "tech-next", PASSWORD);
     await page.getByRole("button", { name: "Collapse or expand the sidebar" }).waitFor();
     await page.goto("/verifi");
-    const warning = page.getByRole("alertdialog");
-    await expect(warning).toContainText("1 unsent photo from Lia Cruz will be deleted from this phone.");
-    await warning.getByRole("button", { name: "Delete and continue" }).click();
     await expect(hello(page, "Nico Reyes")).toBeVisible();
-    expect(await stored(page)).toEqual({ profiles: 1, photos: 0, jobs: 0 });
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await page.waitForTimeout(1500);
+    const [lias] = await photoTries(page);
+    expect(lias.attempts).toBe(0);
+    // Nico has nothing unsent, so his sign-out is the plain one.
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page.getByRole("alertdialog")).toContainText("Saved jobs are removed from this phone.");
+    await page.getByRole("alertdialog").getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login$/);
+
+    // Lia is back: her photo is hers to send again (its made-up job is refused, so it stays, tried once more).
+    await submitLogin(page, "tech-member", PASSWORD);
+    await page.getByRole("button", { name: "Collapse or expand the sidebar" }).waitFor();
+    await page.goto("/verifi");
+    await expect(hello(page, "Lia Cruz")).toBeVisible();
+    await expect.poll(async () => (await photoTries(page)).map((p) => [p.userKey === lias.userKey, p.attempts > 0])).toEqual([[true, true]]);
   } finally {
     await page.context().close();
   }
 });
 
-test("signing out of VeriFi warns about unsent photos, then clears the phone", async () => {
+test("signing out with unsent photos offers Sync now; deleting them is a separate, explicit choice", async () => {
   await phone.goto("/verifi");
   await expect(hello(phone, "Teo Ramos")).toBeVisible();
   await queueAPhoto(phone);
   await phone.getByRole("button", { name: "Sign out" }).click();
-  const warning = phone.getByRole("alertdialog");
-  await expect(warning).toContainText("1 photo hasn't been sent yet. Signing out deletes it from this phone.");
-  await warning.getByRole("button", { name: "Sign out" }).click();
+  const dialog = phone.getByRole("alertdialog");
+  await expect(dialog).toContainText("1 photo hasn't been sent yet. Sync it before signing out.");
+  await expect(dialog.getByRole("button", { name: "Sync now" })).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeVisible();
+
+  // Its made-up job is refused, so the photo stays and the dialog says so.
+  await dialog.getByRole("button", { name: "Sync now" }).click();
+  await expect(dialog).toContainText("Some photos still need attention.");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  expect(await stored(phone)).toEqual({ profiles: 1, photos: 1, jobs: 0 });
+
+  await phone.getByRole("button", { name: "Sign out" }).click();
+  await dialog.getByRole("button", { name: "Delete 1 unsent photo and sign out" }).click();
   await expect(phone).toHaveURL(/\/login$/);
   expect(await stored(phone)).toEqual({ profiles: 0, photos: 0, jobs: 0 });
 });

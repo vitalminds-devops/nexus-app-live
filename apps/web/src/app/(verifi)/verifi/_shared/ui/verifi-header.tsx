@@ -15,9 +15,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/lib/session";
-import { clearDevice } from "../offline/db";
-import { lastSignOut } from "../offline/profile";
-import { unsentCount } from "../offline/queue";
+import { forgetUser, lastSignOut, profileKey } from "../offline/profile";
+import { discardPhotos, syncPhotos, unsentCount } from "../offline/queue";
+import { uploadQueuedPhoto } from "../offline/upload";
 import { useOnline, useT, useVerifiUser } from "./verifi-context";
 
 export function VerifiHeader() {
@@ -36,17 +36,33 @@ export function VerifiHeader() {
   );
 }
 
-/** Warns about unsent photos first (0013 Q0013-3); after a successful sign-out the phone keeps nothing of this user's. */
+/**
+ * Unsent photos are kept, not lost (0013 Q0013-3): with any left, signing out offers "Sync now" (the default) and
+ * Cancel; deleting them is a separate destructive choice. With none, it signs out and forgets the saved profile and jobs.
+ */
 function SignOut({ online }: { online: boolean }) {
   const t = useT();
   const { logout } = useSession();
+  const { userId, tenantId } = useVerifiUser();
+  const key = profileKey(userId, tenantId);
   const [unsent, setUnsent] = useState<number | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [attention, setAttention] = useState(false);
 
-  async function confirm() {
+  async function syncNow() {
+    setSyncing(true);
+    const result = await syncPhotos(key, uploadQueuedPhoto);
+    setAttention(result.kept > 0);
+    setUnsent(await unsentCount(key));
+    setSyncing(false);
+  }
+
+  async function signOut(deletePhotos: boolean) {
+    if (deletePhotos) await discardPhotos(key);
     const before = lastSignOut();
     await logout();
     // Nexus records a sign-out only when the server accepted it; otherwise its own banner offers a retry.
-    if (lastSignOut() > before) await clearDevice();
+    if (lastSignOut() > before) await forgetUser();
   }
 
   return (
@@ -58,24 +74,48 @@ function SignOut({ online }: { online: boolean }) {
         aria-label={t("profile.signOut")}
         title={online ? undefined : t("shell.signOutOffline")}
         disabled={!online}
-        onClick={() => void unsentCount().then(setUnsent)}
+        onClick={() => {
+          setAttention(false);
+          void unsentCount(key).then(setUnsent);
+        }}
       >
         <LogOut />
       </Button>
       <AlertDialog open={unsent !== null} onOpenChange={(open) => !open && setUnsent(null)}>
         <AlertDialogContent className="verifi-area">
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("shell.signOutTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {unsent ? t("shell.unsentWarning", { n: unsent }) : t("shell.signOutBody")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="h-11">{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction className="h-11" variant={unsent ? "destructive" : "default"} onClick={() => void confirm()}>
-              {t("profile.signOut")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
+          {unsent ? (
+            <>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("shell.unsentTitle")}</AlertDialogTitle>
+                <AlertDialogDescription>{t("shell.unsentBody", { n: unsent })}</AlertDialogDescription>
+                {attention && <p className="text-sm text-destructive">{t("profile.syncAttention")}</p>}
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel className="h-11" disabled={syncing}>
+                  {t("common.cancel")}
+                </AlertDialogCancel>
+                <Button className="h-11" autoFocus disabled={syncing} onClick={() => void syncNow()}>
+                  {t(syncing ? "profile.syncing" : "shell.syncNow")}
+                </Button>
+              </AlertDialogFooter>
+              <AlertDialogAction className="h-11" variant="destructive" disabled={syncing} onClick={() => void signOut(true)}>
+                {t("shell.deleteAndSignOut", { n: unsent })}
+              </AlertDialogAction>
+            </>
+          ) : (
+            <>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("shell.signOutTitle")}</AlertDialogTitle>
+                <AlertDialogDescription>{t("shell.signOutBody")}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel className="h-11">{t("common.cancel")}</AlertDialogCancel>
+                <AlertDialogAction className="h-11" onClick={() => void signOut(false)}>
+                  {t("profile.signOut")}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </>
+          )}
         </AlertDialogContent>
       </AlertDialog>
     </>

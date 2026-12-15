@@ -138,10 +138,10 @@ VeriFi, the standalone installation photo verification app, is retired. It is re
       - `refreshSessionOutcome()` tells `refused` (401/403) apart from `unavailable` (no signal, timeout, 5xx). The session's signed-out state carries `offline`, and `restore()` retries the refresh cookie.
       - The area saves the profile (user id, name, VeriFi role, tenant, cookie expiry = last online start + 14 days) under `userId:tenantId`. No token is stored.
       - Offline, the area opens with that profile when it hasn't expired and was saved after the browser's last sign-out. It retries the refresh when signal returns.
-      - A refusal forgets the profile and the cached jobs. Unsent photos stay for their owner.
-      - Another user signing in sees "N unsent photos from <name> will be deleted" and chooses to delete them or sign out instead.
-      - VeriFi's own sign-out warns about unsent photos, needs a connection, and clears the phone after the server accepts it.
-      - A sign-out from a Nexus page can't reach VeriFi's storage (Nexus may not import VeriFi), so it leaves the photos for that decision.
+      - **Unsent photos are kept, never lost silently (owner, 2026-12-15).** Each queued photo is stored under its owner's `userId:tenantId`. Only that user sees, sends or deletes it.
+      - A refusal, a sign-out or another user signing in forgets the saved profile and cached jobs, never photos. Another user's photos stay hidden and unsent until their owner signs in again; the new user gets no prompt.
+      - VeriFi's sign-out needs a connection. With unsent photos it shows their count and offers "Sync now" (the default) and Cancel. "Delete N unsent photos and sign out" is a separate destructive button.
+      - A sign-out from a Nexus page can't reach VeriFi's storage (Nexus may not import VeriFi). The photos simply stay under their owner.
     - **Service worker:** `/verifi-sw.js` with scope `/verifi`, not the guide's `/verifi/verifi-sw.js` with scope `/verifi/`. The start page `/verifi` is outside a `/verifi/` scope, and a worker can't claim a scope above its own folder. No Nexus route starts with `/verifi`, so it still controls VeriFi pages only.
       - It caches `/verifi` pages network-first, and `/_next/static` cache-first.
       - It never stores API responses or photos: they are on the API's origin, or aren't page loads or build files.

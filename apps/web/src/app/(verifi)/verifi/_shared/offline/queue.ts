@@ -8,27 +8,25 @@ export async function queuePhoto(photo: NewPhoto, now = Date.now()) {
   await (await verifiDb()).put("photos", { ...photo, queuedAt: now, attempts: 0, error: null });
 }
 
-/** Oldest first, the order they are sent in. */
-export async function queuedPhotos() {
-  return (await verifiDb()).getAllFromIndex("photos", "byQueuedAt");
+/**
+ * One user's photos, oldest first (the order they are sent in). Another user's photos on the same phone stay stored
+ * under their own key, hidden and never sent, until that user signs in again.
+ */
+export async function queuedPhotos(userKey: string) {
+  return (await (await verifiDb()).getAllFromIndex("photos", "byQueuedAt")).filter((p) => p.userKey === userKey);
 }
 
-export async function unsentCount() {
-  return (await verifiDb()).count("photos");
+export async function unsentCount(userKey: string) {
+  return (await queuedPhotos(userKey)).length;
 }
 
 export async function discardPhoto(clientId: string) {
   await (await verifiDb()).delete("photos", clientId);
 }
 
-/** Unsent photos of anyone but `userKey`: they can't be sent by this user, so they are kept only until someone decides. */
-export async function othersPhotos(userKey: string) {
-  return (await queuedPhotos()).filter((p) => p.userKey !== userKey);
-}
-
-export async function discardOthersPhotos(userKey: string) {
-  const db = await verifiDb();
-  for (const photo of await othersPhotos(userKey)) await db.delete("photos", photo.clientId);
+/** Only on the user's explicit, destructive choice (sign-out's "Delete … and sign out"). */
+export async function discardPhotos(userKey: string) {
+  for (const photo of await queuedPhotos(userKey)) await discardPhoto(photo.clientId);
 }
 
 export interface SyncResult {
@@ -40,15 +38,15 @@ export interface SyncResult {
 
 let running: Promise<SyncResult> | null = null;
 
-/** Sends queued photos oldest first; only a photo the server accepted leaves the phone. One run at a time. */
-export function syncPhotos(upload: (photo: QueuedPhoto) => Promise<unknown>): Promise<SyncResult> {
-  running ??= send(upload).finally(() => (running = null));
+/** Sends the user's queued photos oldest first; only a photo the server accepted leaves the phone. One run at a time. */
+export function syncPhotos(userKey: string, upload: (photo: QueuedPhoto) => Promise<unknown>): Promise<SyncResult> {
+  running ??= send(userKey, upload).finally(() => (running = null));
   return running;
 }
 
-async function send(upload: (photo: QueuedPhoto) => Promise<unknown>): Promise<SyncResult> {
+async function send(userKey: string, upload: (photo: QueuedPhoto) => Promise<unknown>): Promise<SyncResult> {
   const result: SyncResult = { sent: 0, kept: 0, stopped: null };
-  for (const photo of await queuedPhotos()) {
+  for (const photo of await queuedPhotos(userKey)) {
     try {
       await upload(photo);
       await discardPhoto(photo.clientId);

@@ -18,10 +18,8 @@ export interface OfflineProfile {
 export interface QueuedPhoto {
   /** Made at capture and sent on every retry, so a replay stores the photo once. */
   clientId: string;
-  /** Whose photo it is (OfflineProfile.key). */
+  /** Whose photo it is (OfflineProfile.key). Only that user sees, sends or deletes it. */
   userKey: string;
-  /** Their name, for the warning when someone else signs in on this phone (their profile may be gone by then). */
-  userName: string;
   jobId: string;
   category: string;
   photo: Blob;
@@ -62,12 +60,6 @@ export function verifiDb() {
       db.createObjectStore("jobs", { keyPath: "id" });
     },
   }));
-}
-
-/** Everything VeriFi keeps on this phone, after the user agreed to lose any unsent photos. */
-export async function clearDevice() {
-  const tx = (await verifiDb()).transaction(["profiles", "photos", "jobs"], "readwrite");
-  await Promise.all([tx.objectStore("profiles").clear(), tx.objectStore("photos").clear(), tx.objectStore("jobs").clear(), tx.done]);
 }
 
 /** Asks the browser not to evict VeriFi's storage when space runs low (queued photos live there). */
