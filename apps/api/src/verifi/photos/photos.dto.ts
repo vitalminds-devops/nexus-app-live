@@ -18,3 +18,7 @@ export const uploadBody = z
   })
   .refine((b) => (b.latitude === undefined) === (b.longitude === undefined), { message: 'Send both latitude and longitude, or neither.', path: ['latitude'] });
 export type UploadBody = z.infer<typeof uploadBody>;
+
+/** Section 6.7: why an administrator sends a photo back; the technician sees it on the job page. */
+export const retakeBody = z.object({ reason: z.string().trim().min(5).max(500) });
+export type RetakeBody = z.infer<typeof retakeBody>;

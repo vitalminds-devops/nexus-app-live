@@ -15,7 +15,7 @@ import { FILES_PORT, type FilesPort } from '../ports/files.port.js';
 import { GUIDELINES_DIR } from '../shared/guidelines.js';
 import { VERIFI_CONFIG, type VerifiConfig } from '../verifi.config.js';
 import { inspectPhoto } from './photo-image.js';
-import type { UploadBody } from './photos.dto.js';
+import type { RetakeBody, UploadBody } from './photos.dto.js';
 import { PhotosRepository } from './photos.repository.js';
 
 const NOT_A_PHOTO = 'Choose a JPG, PNG or WebP image.';
@@ -100,6 +100,33 @@ export class PhotosService {
       if (raced) return this.replayed(raced, jobId);
       throw e;
     }
+  }
+
+  /**
+   * An administrator sends a photo back (section 6.7): the photo needs a retake, and the job reopens (even an approved
+   * one). Serializable. No notification (decision 0013 § 6): the technician sees the reason on the job page.
+   */
+  async requestRetake(photoId: string, user: VerifiUser, body: RetakeBody) {
+    await this.access.accessiblePhoto(photoId, user);
+    const decision = await this.repo.serializable(async (tx) => {
+      const photo = await this.repo.forRetakeRequest(tx, photoId);
+      if (!photo.active) throw new VerifiConflict('This photo was replaced by a newer one.');
+      if (photo.category === 'SIGNED_SAR') throw new VerifiInvalid('This category is not required for this job.');
+      if (photo._count.decisions) throw new VerifiConflict('This photo was already sent back.');
+      if (!['IN_PROGRESS', 'RETAKE_REQUIRED', 'APPROVED'].includes(photo.job.status)) throw new VerifiConflict('This job has no evidence to review yet.');
+      if (!(await this.jobs.recordRetakeRequest(tx, photo.job, user.id))) throw new VerifiConflict('Job changed. Reload and retry.');
+      const sent = await this.repo.sendBack(tx, { id: photoId, tenantId: photo.job.tenantId, jobId: photo.jobId }, body.reason, user.id);
+      await this.audit.record(tx, {
+        tenantId: photo.job.tenantId,
+        actorId: user.id,
+        action: 'PHOTO_RETAKE_REQUESTED',
+        entity: 'verifi_photo',
+        entityId: photoId,
+        data: { jobId: photo.jobId, category: photo.category, previousStatus: photo.status, reason: body.reason },
+      });
+      return sent;
+    });
+    return { photoId, status: 'RETAKE_REQUIRED' as const, decision };
   }
 
   /** Re-check (section 6.4): back to PENDING for the verification worker, audited. Not a retake. */

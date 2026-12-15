@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { PNG } from 'pngjs';
 import request from 'supertest';
 import type { PrismaService } from '../src/prisma/prisma.service.js';
 import { bearer, createTenant, createUser } from './helpers.js';
@@ -82,3 +83,36 @@ export async function verifiPhoto(
     },
   });
 }
+
+// A signature with visible ink, as the Nexus SAR test draws one.
+function signature(row: number) {
+  const image = new PNG({ width: 32, height: 24 });
+  image.data.fill(255);
+  for (let i = row * 128; i < row * 128 + 64; i += 4) image.data.fill(0, i, i + 3);
+  return `data:image/png;base64,${PNG.sync.write(image).toString('base64')}`;
+}
+
+/** A complete repair SAR for Nexus's own endpoint (PUT /job-orders/:id/sar), the payload the Nexus SAR tests use. */
+export const sarBody = (revision = 0) => ({
+  expectedRevision: revision,
+  // Nexus refuses a revision that reuses the previous signatures, so each revision draws new ones.
+  engineerSignature: signature(1 + revision * 2),
+  customerSignature: signature(2 + revision * 2),
+  materials: [],
+  fields: {
+    description: 'Repair',
+    address_from: 'Calapan',
+    service_type: 'Fiber X',
+    service_activity_status: 'Completed',
+    completion_date: '2026-12-10',
+    service_provider_type: 'MSP',
+    field_engineers_name: 'Field crew',
+    service_provider_name: 'Nexus Test',
+    location_area: 'Oriental Mindoro',
+    assigned_engineer_name: 'Engineer Test',
+    client_name: 'Fe Field',
+    client_date_signed: '2026-12-10',
+    diagnostic_report: 'Low signal',
+    details_of_work_done: 'Replaced connector',
+  },
+});

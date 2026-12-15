@@ -24,7 +24,12 @@ export class SarService {
     };
   }
 
-  /** Why the job can't be submitted yet because of its SAR, or null (used by submit, M10). */
+  /** The job order's Nexus SAR record, or null when none was submitted (submit decides on it: domain/submit.ts). */
+  record(tenantId: string | null, jobOrderId: string) {
+    return this.records.find(tenantId, jobOrderId);
+  }
+
+  /** Why the job can't be submitted yet because of its SAR, or null. */
   async submitBlocker(tenantId: string | null, jobOrderId: string) {
     return sarSubmitBlocker(await this.records.find(tenantId, jobOrderId));
   }

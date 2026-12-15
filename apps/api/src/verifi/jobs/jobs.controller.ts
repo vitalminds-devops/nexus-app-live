@@ -51,6 +51,13 @@ export class JobsController {
   }
 
   @Permission('VERIFI', 'U')
+  @Post(':id/submit')
+  @HttpCode(200)
+  submit(@Param('id', ParseUUIDPipe) id: string, @CurrentVerifiUser() user: VerifiUser) {
+    return this.jobs.submit(id, user);
+  }
+
+  @Permission('VERIFI', 'U')
   @Put(':id/scenarios')
   scenarios(@Param('id', ParseUUIDPipe) id: string, @CurrentVerifiUser() user: VerifiUser, @Body({ schema: scenariosBody, pipes: validate }) body: ScenariosBody) {
     return this.jobs.updateScenarios(id, user, body);

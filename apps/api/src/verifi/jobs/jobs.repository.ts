@@ -146,11 +146,32 @@ export class JobsRepository {
               take: 1,
               select: { status: true, summary: true, suggestion: true, findings: true, createdAt: true },
             },
+            // The reason an administrator gave when sending this photo back (no notifications: 0013 § 6).
+            decisions: { orderBy: { createdAt: 'desc' }, take: 1, select: { reason: true, createdAt: true } },
           },
         },
         decisions: { orderBy: { createdAt: 'desc' }, select: { id: true, photoId: true, decision: true, reason: true, createdAt: true } },
       },
     });
+  }
+
+  /** What submit decides on (section 6.6), inside its serializable transaction. */
+  async forSubmit(tx: VerifiTx, id: string) {
+    const job = await tx.verifiJob.findUniqueOrThrow({
+      where: { id },
+      select: {
+        status: true,
+        revision: true,
+        requirements: { select: { code: true, minPhotos: true, optional: true, snapshot: true } },
+        photos: { where: { active: true }, select: { category: true, status: true, _count: { select: { decisions: true } } } },
+      },
+    });
+    return {
+      status: job.status,
+      revision: job.revision,
+      requirements: job.requirements.map((r) => ({ ...r, title: (r.snapshot as { title?: string }).title ?? r.code })),
+      photos: job.photos.map((p) => ({ category: p.category, status: p.status, sentBack: p._count.decisions > 0 })),
+    };
   }
 
   /** Loads what an edit needs, inside the transaction. */
