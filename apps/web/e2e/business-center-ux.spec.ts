@@ -109,14 +109,18 @@ test("B1: a refused outage save can be corrected and saved with exactly one more
 });
 
 test("B2: a failed option read offers Retry in the communication log and CX dialogs", async () => {
-  await care.route(`${API}/log-options*`, unavailable);
+  let failed = 0;
+  await care.route(`${API}/log-options*`, (route) => { if (route.request().method() === "GET") failed++; return unavailable(route); });
   await care.goto("/business-center");
   await care.getByRole("button", { name: "New communication log" }).click();
   const log = care.getByRole("dialog", { name: "New communication log" });
   await pickMaria(log);
   await expect(log.getByRole("alert").filter({ hasText: "Controlled read failure" })).toBeVisible();
   // A Retry that fails again keeps the error, and focus moves to the dialog rather than the page.
+  // The query retries a 5xx twice (src/lib/query.tsx), so the Retry has failed once three more reads have.
+  const before = failed;
   await log.getByRole("button", { name: "Retry" }).click();
+  await expect.poll(() => failed).toBe(before + 3);
   await expect(log).toBeFocused();
   await expect(log.getByRole("alert").filter({ hasText: "Controlled read failure" })).toBeVisible();
   await care.unroute(`${API}/log-options*`);
