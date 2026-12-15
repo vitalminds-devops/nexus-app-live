@@ -1,6 +1,6 @@
 # Nexus progress report
 
-**Status as of 14 December 2026**
+**Status as of 15 December 2026**
 
 ## Executive summary
 
@@ -124,6 +124,23 @@ Local verification on the disposable database:
 - Axe found no new violations. Two pre-existing table and shell candidates are recorded for Phase 5.
 
 An independent reviewer's findings, mainly focus fallbacks, were fixed, and its follow-up rated the slice ready to merge. Slice 4F awaits owner direction. [Verification report](nexus-uiux-package/phase-4e/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4e/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4e/ACCEPTANCE-CHECKLIST.md)
+
+## UI/UX modernization, Phase 04F
+
+**15 December 2026 · Business center and outages, submitted for owner review.** Hosted checks are pending.
+- **One request per save.** Three quick submits of a communication log that opens a job order used to create three logs and three job orders. Outbound calls, CX logs, inquiries and outages also saved three times. Every Business Center and Outages form now sends one request, and a refused save can be corrected and saved again.
+- **Failed reads.** When the channel, concern, action or CX category lists failed to load, the dialog showed only the error. It now offers Retry. A list Retry keeps focus in the list.
+- **Focus.** Closing any of these forms, or Record recovery, returns focus to the button that opened it. When a save moves its row out of a filtered list, such as a resolved outage, focus goes to the filter.
+- **Phones.** The job-order section and the nine survey ratings no longer scroll sideways in a 320 px dialog.
+- **Shared.** Collections payments, IBAS, Reporting targets and Warehouse recoveries use the same components and gain the same behavior.
+- **Unchanged.** Business rules, payloads, permissions and API contracts are unchanged.
+
+Local verification on the disposable database:
+- 8 new browser regressions, each RED before its fix. A mutation run confirmed the submit guard.
+- 60 related and shared-consumer browser tests, 237 PostgreSQL API tests and 69 unit tests.
+- Axe found no new violations. The pre-existing table and shell candidates remain open for an owner decision or Phase 5.
+
+An independent reviewer found no blocking issues, and its minor findings were fixed. Slice 4G awaits owner direction. [Verification report](nexus-uiux-package/phase-4f/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4f/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4f/ACCEPTANCE-CHECKLIST.md)
 
 ## Progress by phase
 

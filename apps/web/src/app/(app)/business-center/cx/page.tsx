@@ -3,7 +3,7 @@
 import { SURVEY_TYPES, type SurveyType } from "@nexus/shared";
 import { useState } from "react";
 import {
-  CustomerCell, DateField, FormError, LogDialog, LogForm, LogTable, NotesField, Remarks, instant, text, useCanWriteLogs, useLogOptions, useLogPage,
+  CustomerCell, DateField, FormError, LogDialog, LogForm, LogTable, NotesField, OptionsError, Remarks, instant, text, useCanWriteLogs, useLogOptions, useLogPage,
   type CustomerSummary, type LogRow,
 } from "@/components/business-center/common";
 import { Field } from "@/components/customer-form";
@@ -58,7 +58,7 @@ function CxForm({ close }: { close: () => void }) {
         <Field label="Customer" htmlFor="cx-customer">
           <CustomerPicker id="cx-customer" value={customer} onChange={setCustomer} />
         </Field>
-        {options.isError && <FormError>{options.error.message}</FormError>}
+        <OptionsError options={options} />
         {customer && options.isPending && <p className="text-sm text-muted-foreground">Loading CX categories…</p>}
         {customer && options.isSuccess && !categories.length && <FormError>Ask a tenant administrator to configure CX categories in Settings.</FormError>}
         <Field label="CX category" htmlFor="cx-category">

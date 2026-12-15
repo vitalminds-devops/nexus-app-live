@@ -100,7 +100,8 @@ function SurveyHistory() {
 function SurveyForm({ job, type, close }: { job: EligibleJob; type: SurveyType; close: () => void }) {
   const [status, setStatus] = useState<CallStatus | "">("");
   return (
-    <LogDialog title={`Record ${type} survey`} description={`${job.joNumber} · ${fullName(job.customer)}`} close={close}>
+    <LogDialog title={`Record ${type} survey`} description={`${job.joNumber} · ${fullName(job.customer)}`} close={close}
+      fallback={() => document.querySelector<HTMLElement>('[aria-label="Survey type"]')}>
       <LogForm path={path} close={close} refresh={[eligible]} success="Survey saved." serialize={(form) => ({
         jobOrderId: job.id, type, callStatus: status, calledAt: instant(form, "calledAt"), endedAt: instant(form, "endedAt"),
         ...(status === "CONTACTED" && { ratings: SURVEY_RATING_FIELDS.map(({ key }) => Number(form.get(key))) }),
@@ -109,7 +110,7 @@ function SurveyForm({ job, type, close }: { job: EligibleJob; type: SurveyType; 
       })}>
         <CallFields status={status} onStatus={setStatus} />
         {status === "CONTACTED" && (
-          <fieldset className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
+          <fieldset className="grid min-w-0 gap-4 rounded-lg border p-4 sm:grid-cols-2">
             <legend className="px-1 text-sm font-semibold">Ratings (1–5)</legend>
             {SURVEY_RATING_FIELDS.map(({ key, label }) => (
               <Field label={label} htmlFor={key} key={key}>

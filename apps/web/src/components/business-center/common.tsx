@@ -2,7 +2,7 @@
 
 import { CALL_STATUSES, CALL_STATUS_LABEL, type CallStatus, type LogOptionKind } from "@nexus/shared";
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { toast } from "sonner";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { Field } from "@/components/customer-form";
@@ -15,8 +15,9 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { LoadError } from "@/components/warehouse/list-parts";
+import { InlineError, LoadError } from "@/components/warehouse/list-parts";
 import { api } from "@/lib/api";
+import { useReturnFocus } from "@/lib/focus";
 import { fromLocalInput, fullName, nowLocalInput, qs, toLocalInput } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
@@ -66,10 +67,10 @@ export function LogTable<T extends { id: string }>({ list, cursor, headings, emp
   empty: string;
   cells: (row: T) => ReactNode[];
 }) {
-  if (list.isError) return <LoadError error={list.error} onRetry={() => void list.refetch()} />;
-
+  const region = useRef<HTMLDivElement>(null);
   return (
-    <div>
+    <div ref={region} tabIndex={-1} data-slot="log-table" className="outline-none">
+      {list.isError ? <LoadError error={list.error} onRetry={() => { region.current?.focus(); void list.refetch(); }} /> : <>
       <Card className="overflow-hidden p-0">
         <Table>
           <TableHeader>
@@ -95,6 +96,7 @@ export function LogTable<T extends { id: string }>({ list, cursor, headings, emp
         </Table>
       </Card>
       <CursorPager cursor={cursor} rows={list.data} />
+      </>}
     </div>
   );
 }
@@ -117,15 +119,18 @@ export function useCanWriteLogs() {
   return me.role !== "DISPATCH" && can(me, "BUSINESS_CENTER", "C");
 }
 
-export function LogDialog({ title, description, close, children }: {
+export function LogDialog({ title, description, close, children, fallback }: {
   title: string;
   description: string;
   close: () => void;
   children: ReactNode;
+  /** Where focus goes on close when the opener has left the page (its row left a filtered list). */
+  fallback?: () => HTMLElement | null | undefined;
 }) {
+  const returnFocus = useReturnFocus(fallback);
   return (
     <Dialog open onOpenChange={(open) => { if (!open) close(); }}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl *:min-w-0" {...returnFocus}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -147,22 +152,33 @@ export function LogForm({ path, method = "POST", children, serialize, close, dis
   success?: string;
 }) {
   const qc = useQueryClient();
+  const saving = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const save = useMutation({
     mutationFn: (body: object) => api(method, path, body),
-    onSuccess: () => {
-      const collection = "/" + path.split("/")[1];
-      for (const key of [collection, ...refresh]) void qc.invalidateQueries({ queryKey: [key] });
+    onSuccess: async () => {
       toast.success(success);
-      close();
+      const collection = "/" + path.split("/")[1];
+      // Close after the lists refresh, so focus never returns to a row that is about to leave its list.
+      await Promise.all([collection, ...refresh].map((key) => qc.invalidateQueries({ queryKey: [key] })));
+      // Dismissed while saving: `close` would now shut whatever dialog the page opened next.
+      if (mounted.current) close();
     },
+    onSettled: () => { saving.current = false; },
   });
 
   return (
     <form className="space-y-4" onSubmit={(event) => {
       event.preventDefault();
-      if (disabled || save.isPending) return;
+      if (disabled || saving.current) return;
       const body = serialize(new FormData(event.currentTarget));
-      if (body) save.mutate(body);
+      if (!body) return;
+      saving.current = true;
+      save.mutate(body);
     }}>
       {save.isError && <FormError>{save.error.message}</FormError>}
       {children}
@@ -171,6 +187,17 @@ export function LogForm({ path, method = "POST", children, serialize, close, dis
         <Button type="submit" disabled={disabled || save.isPending}>{save.isPending ? "Saving…" : "Save"}</Button>
       </DialogFooter>
     </form>
+  );
+}
+
+/** A failed log-options read inside a dialog: the error with Retry, focus kept in the dialog while it reloads. */
+export function OptionsError({ options }: { options: UseQueryResult<unknown, Error> }) {
+  const wrapper = useRef<HTMLDivElement>(null);
+  if (!options.isError) return null;
+  return (
+    <div ref={wrapper}>
+      <InlineError error={options.error} onRetry={() => void options.refetch()} focusAfter={() => wrapper.current?.closest<HTMLElement>("[role=dialog]")} />
+    </div>
   );
 }
 
