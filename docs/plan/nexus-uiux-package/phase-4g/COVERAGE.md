@@ -6,7 +6,7 @@ This ledger covers UX-07 and UX-11, one WCAG 2.5.3 label (C5), with UX-03, UX-08
 - **MCP:** interactive Playwright MCP.
 - **Axe:** axe-core 4.14.1.
 
-Before and after use the same synthetic seed: the warehouse demo seed plus the Cash, Check (bank required) and BDO payment options. See the [verification report](VERIFICATION-REPORT.md).
+Unless a row says otherwise, scripted and MCP "after" results ran on `69d0b87` and specs on `82c4955`. Before and after use the same synthetic seed: the warehouse demo seed plus the Cash, Check (bank required) and BDO payment options. See the [verification report](VERIFICATION-REPORT.md).
 
 | Case | Scope | Roles and viewports | Evidence and result |
 | --- | --- | --- | --- |
@@ -17,7 +17,7 @@ Before and after use the same synthetic seed: the warehouse demo seed plus the C
 | G05 | Evidence removal confirmation and focus | BC Officer 1440 and 390; Super Admin 1440 | **Baseline:** a generic `dialog`, 3 DELETEs (204/404/404), focus to `BODY` after confirming (**Script**, **MCP** at 390). **Final:** `alertdialog`. Escape and Cancel return to Remove. Confirming sends one DELETE, and focus goes to Evidence file, including after the last file is removed (**Spec**, **Script**, **MCP** keyboard at 390). The Super Administrator's DELETE still carries `tenantId` (**MCP**). |
 | G06 | Failed payment options read | BC Officer 1440 | **Baseline:** message only, no Retry (**Script**). **Final:** alert with Retry. Retry lists the payment types, and focus stays in the dialog (**Spec**, **Script**). |
 | G07 | Retry focus: collection day, dashboard, report types, report requests, activation targets | BC Officer, Admin 1440 | **Baseline:** `BODY` on all five (**Script**). **Final:** Collection day, the dashboard tab panel, and the report-type, report-request and targets regions (**Spec** for the first two, **Script** for all five). Payments and IBAS lists already kept focus (4F). |
-| G08 | Focus after Verify, Reopen, Save reconciliation and Attach evidence | BC Officer, Admin 1440 | **Baseline:** `BODY` after each (**Script**; Save and Attach found by the reviewer's probes). **Final:** the Sign-off heading after Verify and Reopen, Manual total after Save, Evidence file after Attach (**Spec**, RED first for Save and Attach; **Script** for Verify and Reopen) |
+| G08 | Focus after Verify, Reopen, Save reconciliation and Attach evidence | BC Officer, Admin 1440 | **Baseline:** `BODY` after each (**Script**; Save and Attach found by the reviewer's probes). **Final:** the Sign-off heading after Verify and Reopen, Manual total after Save, Evidence file after Attach, and Evidence file after a refused upload (400) (**Spec**, RED first for Save, Attach and the refused upload; **Script** for Verify and Reopen) |
 | G09 | Report Download accessible name (WCAG 2.5.3) | Admin 1440 | **Baseline:** axe `label-content-name-mismatch` ×3 (**Axe**). **Final:** "Download Stock balances (now) Excel", and the axe rule no longer reports (**Spec**, **Axe**). The existing `reporting` name match still passes. |
 | G10 | Target editor with a failed plans read | Admin 1440 | **Baseline:** Retry and disabled Save already present, but the picker said "No plan families available" (**MCP**). **Final:** "Plan families could not be loaded" (**MCP**). The scripted probe was defeated by a cached query in both runs. |
 | G11 | Reflow on all 6 routes | Admin 320, 360, 390 | Page overflow 0 before and after (**Script**) |
