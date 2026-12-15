@@ -115,6 +115,10 @@ test("B2: a failed option read offers Retry in the communication log and CX dial
   const log = care.getByRole("dialog", { name: "New communication log" });
   await pickMaria(log);
   await expect(log.getByRole("alert").filter({ hasText: "Controlled read failure" })).toBeVisible();
+  // A Retry that fails again keeps the error, and focus moves to the dialog rather than the page.
+  await log.getByRole("button", { name: "Retry" }).click();
+  await expect(log).toBeFocused();
+  await expect(log.getByRole("alert").filter({ hasText: "Controlled read failure" })).toBeVisible();
   await care.unroute(`${API}/log-options*`);
   await log.getByRole("button", { name: "Retry" }).click();
   await expect(log.getByLabel("Channel", { exact: true }).locator("option", { hasText: "Inbound Call" })).toHaveCount(1);
@@ -182,6 +186,27 @@ test("B3: a saved row that leaves its list returns focus to the list filter", as
   await survey.getByRole("button", { name: "Save", exact: true }).click();
   await expect(survey).toBeHidden();
   await expect(care.getByLabel("Survey type")).toBeFocused();
+});
+
+test("B1: a save that finishes after its dialog was dismissed does not close the next dialog", async () => {
+  await care.goto("/outages");
+  await care.getByRole("button", { name: "New outage" }).click();
+  const first = care.getByRole("dialog", { name: "New outage" });
+  await first.getByLabel("Affected area").fill("B1 dismissed while saving");
+  await care.route(`${API}/outages?*`, async (route) => { await new Promise((done) => setTimeout(done, 2500)); await route.fallback(); });
+  const saved = care.waitForResponse((response) => response.url() === `${API}/outages` && response.request().method() === "POST");
+  await first.getByRole("button", { name: "Save", exact: true }).click();
+  await saved;
+  await care.keyboard.press("Escape");
+  await expect(first).toBeHidden();
+  await care.getByRole("button", { name: "New outage" }).click();
+  const second = care.getByRole("dialog", { name: "New outage" });
+  await second.getByLabel("Affected area").fill("B1 next draft");
+  await care.waitForTimeout(3500); // past the delayed list refresh of the first save
+  await expect(second).toBeVisible();
+  await expect(second.getByLabel("Affected area")).toHaveValue("B1 next draft");
+  await care.unroute(`${API}/outages?*`);
+  await care.keyboard.press("Escape");
 });
 
 test("B4: a list Retry keeps focus in the list", async () => {

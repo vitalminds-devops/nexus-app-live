@@ -2,7 +2,7 @@
 
 import { CALL_STATUSES, CALL_STATUS_LABEL, type CallStatus, type LogOptionKind } from "@nexus/shared";
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
-import { useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { toast } from "sonner";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { Field } from "@/components/customer-form";
@@ -153,14 +153,20 @@ export function LogForm({ path, method = "POST", children, serialize, close, dis
 }) {
   const qc = useQueryClient();
   const saving = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const save = useMutation({
     mutationFn: (body: object) => api(method, path, body),
     onSuccess: async () => {
+      toast.success(success);
       const collection = "/" + path.split("/")[1];
       // Close after the lists refresh, so focus never returns to a row that is about to leave its list.
       await Promise.all([collection, ...refresh].map((key) => qc.invalidateQueries({ queryKey: [key] })));
-      toast.success(success);
-      close();
+      // Dismissed while saving: `close` would now shut whatever dialog the page opened next.
+      if (mounted.current) close();
     },
     onSettled: () => { saving.current = false; },
   });
@@ -186,8 +192,13 @@ export function LogForm({ path, method = "POST", children, serialize, close, dis
 
 /** A failed log-options read inside a dialog: the error with Retry, focus kept in the dialog while it reloads. */
 export function OptionsError({ options }: { options: UseQueryResult<unknown, Error> }) {
+  const wrapper = useRef<HTMLDivElement>(null);
   if (!options.isError) return null;
-  return <InlineError error={options.error} onRetry={() => void options.refetch()} focusAfter={() => document.querySelector<HTMLElement>("[role=dialog]")} />;
+  return (
+    <div ref={wrapper}>
+      <InlineError error={options.error} onRetry={() => void options.refetch()} focusAfter={() => wrapper.current?.closest<HTMLElement>("[role=dialog]")} />
+    </div>
+  );
 }
 
 export function FormError({ children }: { children: ReactNode }) {
