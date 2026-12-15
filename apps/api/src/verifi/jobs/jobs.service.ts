@@ -8,6 +8,7 @@ import { requiredDownloadMbps } from '../domain/plan-speed.js';
 import { AUDIT_PORT, type AuditPort } from '../ports/audit.port.js';
 import type { VerifiUser } from '../ports/current-user.port.js';
 import { JOB_ORDERS_PORT, type JobOrdersPort } from '../ports/job-orders.port.js';
+import { SarService } from '../sar/sar.service.js';
 import { VERIFI_CONFIG, type VerifiConfig } from '../verifi.config.js';
 import type { ActivationBody, ListJobsQuery, ScenariosBody } from './jobs.dto.js';
 import { JOBS_PAGE_SIZE, JobsRepository, type VerifiTx } from './jobs.repository.js';
@@ -20,6 +21,7 @@ export class JobsService {
   constructor(
     private readonly repo: JobsRepository,
     private readonly access: VerifiJobAccessService,
+    private readonly sar: SarService,
     @Inject(JOB_ORDERS_PORT) private readonly jobOrders: JobOrdersPort,
     @Inject(AUDIT_PORT) private readonly audit: AuditPort,
     @Inject(VERIFI_CONFIG) private readonly config: VerifiConfig,
@@ -92,7 +94,7 @@ export class JobsService {
   /** The job page (section 7): the VeriFi job plus the job order fields read from Nexus, never stored. */
   async get(id: string, user: VerifiUser) {
     const { jobOrderId } = await this.access.accessibleJob(id, user);
-    const [job, jobOrder] = await Promise.all([this.repo.detail(id), this.jobOrders.details(user, jobOrderId)]);
+    const [job, jobOrder, sar] = await Promise.all([this.repo.detail(id), this.jobOrders.details(user, jobOrderId), this.sar.summary(user.tenantId, jobOrderId)]);
     if (!jobOrder) throw new VerifiNotFound('Job not found.');
     const activation = job.activation as Partial<ActivationDetails> | null;
     return {
@@ -108,6 +110,8 @@ export class JobsService {
       // The speed-test target's base (decision 0013 § 12); null when the plan has no speed recorded.
       requiredDownloadMbps: requiredDownloadMbps(jobOrder) || null,
       retakeLimit: this.config.retakeLimitEnabled ? MAX_RETAKES : null,
+      // The Nexus SAR: its state and where Nexus serves the form and the PDF (decision 0013 § 4).
+      sar,
     };
   }
 

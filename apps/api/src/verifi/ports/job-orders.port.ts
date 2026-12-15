@@ -45,7 +45,6 @@ export interface JobOrderDetails {
   /** The latest dispatch's crew. */
   leader: string | null;
   members: string[];
-  sar: { id: string; number: string } | null;
 }
 
 export interface VerificationFacts {

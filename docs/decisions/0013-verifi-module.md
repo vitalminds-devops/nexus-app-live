@@ -1,6 +1,6 @@
 # 0013: VeriFi module
 
-**Status:** ACCEPTED (2026-12-14). Open: Q0013-2, Q0013-4
+**Status:** ACCEPTED (2026-12-14). Open: Q0013-4
 
 ## Context
 
@@ -98,6 +98,13 @@ VeriFi, the standalone installation photo verification app, is retired. It is re
       - the VeriFi job with the installation details the technician saved, for Dispatch to apply.
     - **Dropped from the guide:** `POST verifi/job-orders/:id/status`, the write-back, VeriFi's own status checks (remarks, team times, "refused before the job is started"), and FOC Installed writing the NAP, port and serials. Nexus requires those values when Dispatch moves the job order to Activated. The shared `dispatchStatusOptions` stays in `@nexus/verifi-shared` unused.
 
+16. **SAR integration (M9, online only).**
+    - **Reading the Nexus SAR:** `SarRecordsPort` reads the job order's latest submitted revision. In Nexus a SAR exists only once a technician submits it, and every submit passes Nexus's completion rules and needs both signatures. So VeriFi's states are `MISSING` (none submitted), `COMPLETED` (latest revision with both signature files on record) and `UNSIGNED` (a signature file was later removed).
+    - **Job page:** `GET verifi/jobs/:id` returns `sar`: its state, id, number, revision, submit time, who signed, and the Nexus paths for the form (`/job-orders/:id/sar`) and the PDF (`/job-orders/:id/sar/pdf`). The PDF path is set only once a SAR exists. VeriFi never renders a PDF.
+    - **Submit:** M10's submit uses `SarService.submitBlocker`, which needs a `COMPLETED` Nexus SAR ("Complete and sign the digital SAR before submission."). It replaces the guide's `sarCompletedAt` check.
+    - **No VeriFi SAR:** no tables (M2 created none; a test checks), no schema, no endpoints and no PDF code. The guide's A2 schema was never copied (M1).
+    - **Nexus rule to know for M12A and M14:** a technician can open and submit the Nexus SAR only on the dispatch day, in the tenant's timezone. Dispatch and admins can read it any time.
+
 ## Consequences
 
 - Ports kept: `CurrentUserPort`, `JobOrdersPort`, `SarRecordsPort` (narrowed in M9 to the SAR link and "completed and signed"), `FilesPort`, `AuditPort`, `VisionPort`.
@@ -114,7 +121,7 @@ Online-only SAR completion now, offline later:
 
 ## Questions for you
 
-- **Q0013-2: editing a SAR field clears both signatures.** `JobOrderSar` resets the engineer and customer signatures on every field change. This stays as it is (it is not changed by M12A) until you decide whether a signature must be redrawn after any edit.
+- **Q0013-2: editing a SAR field clears both signatures. Answered 2026-12-15: keep Nexus's rule.** A signature must be redrawn after any edit. The Nexus SAR is not changed, by M12A or otherwise.
 - **Q0013-5: re-verify photos when the job order changes elsewhere in Nexus. Answered 2026-12-15: yes, automatically, without changing the job-orders module (§14).**
 - **Q0013-4: which job types need photo verification, and with which steps.** Nexus has job types the old app never verified (`RELOCATION`, `SITE_TRANSFER`, `REWIRING`, `VISIT`, `IPTV`, `MODEM_PULL_OUT`, `OSP`). VeriFi verifies only `ACTIVATION` and `REPAIR`, as the old app did (owner, 2026-12-14). Adding another type needs an operations decision on its steps first.
 - **Q0013-3: staying signed in without signal. Answered 2026-12-14: option A, built in M12.** Conditions:

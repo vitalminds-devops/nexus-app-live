@@ -65,7 +65,8 @@ describe('VeriFi jobs API (M5)', () => {
         retakeLimit: 3,
         photos: [],
         decisions: [],
-        jobOrder: { joNumber: j.joNumber, type: 'ACTIVATION', customerName: 'Fe Field', napCode: 'NAP-PLAN', modemSerial: 'OLD', remarks: 'Gate code 12', leader: 'Test User', members: ['Test User'], sar: null },
+        jobOrder: { joNumber: j.joNumber, type: 'ACTIVATION', customerName: 'Fe Field', napCode: 'NAP-PLAN', modemSerial: 'OLD', remarks: 'Gate code 12', leader: 'Test User', members: ['Test User'] },
+        sar: { state: 'MISSING', id: null, number: null, links: { form: `/job-orders/${j.jobOrderId}/sar`, pdf: null } },
       });
       expect(body.requirements).toHaveLength(14);
       await as(a.auth.other).get(`/${j.id}`).expect(404);

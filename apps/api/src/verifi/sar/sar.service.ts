@@ -1,0 +1,31 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { sarState, sarSubmitBlocker } from '../domain/sar.js';
+import { SAR_RECORDS_PORT, type SarRecordsPort } from '../ports/sar-records.port.js';
+
+/**
+ * The job order's Nexus SAR as VeriFi sees it (decision 0013 § 4, M9). The form, its revisions and its PDF stay Nexus's:
+ * VeriFi links to them (the Nexus SAR component in M14) and never stores or renders a second SAR.
+ */
+@Injectable()
+export class SarService {
+  constructor(@Inject(SAR_RECORDS_PORT) private readonly records: SarRecordsPort) {}
+
+  /** The SAR summary for the job page: its state, and where Nexus serves it (API paths, relative to the API base). */
+  async summary(tenantId: string | null, jobOrderId: string) {
+    const sar = await this.records.find(tenantId, jobOrderId);
+    return {
+      state: sarState(sar),
+      id: sar?.id ?? null,
+      number: sar?.number ?? null,
+      revision: sar?.revision ?? null,
+      submittedAt: sar?.submittedAt ?? null,
+      signedBy: sar?.signedBy ?? { engineer: false, customer: false },
+      links: { form: `/job-orders/${jobOrderId}/sar`, pdf: sar ? `/job-orders/${jobOrderId}/sar/pdf` : null },
+    };
+  }
+
+  /** Why the job can't be submitted yet because of its SAR, or null (used by submit, M10). */
+  async submitBlocker(tenantId: string | null, jobOrderId: string) {
+    return sarSubmitBlocker(await this.records.find(tenantId, jobOrderId));
+  }
+}
