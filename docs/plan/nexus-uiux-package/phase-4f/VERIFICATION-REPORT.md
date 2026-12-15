@@ -1,9 +1,19 @@
 # Nexus UI/UX Phase 04F business center and outages verification
 
-**Status: Submitted for owner review. Hosted checks pending.**
+**Status: Merged on 15 December 2026, Asia/Manila. VERIFIED.** The owner-authorized merge records final approval.
 - The approved 4F findings (UX-07 and UX-11; UX-09 and UX-10 checked) were reproduced on the baseline and fixed. Baseline defects B1–B5 are in §3.
-- The independent review rated the slice ready to merge with fixes. Its fixes are in `395d9f5`, and its follow-up rated it ready to merge (§7).
-- [PR #38](https://github.com/vitalminds-devops/nexus-app-live/pull/38): all eight hosted jobs passed on `625ae3e`, with one flaky B2 run. Its test race is fixed in `a09c190`. The rerun on the final head is pending. The merge stays with the owner.
+- The independent review and its follow-up are complete (§7).
+- Every mandatory gate passed on the merged revision.
+- The open candidates in §9 are outside this slice.
+
+Closeout:
+- **Merge.** `nodexmon` merged [PR #38](https://github.com/vitalminds-devops/nexus-app-live/pull/38), final head `1ef02c6`, as squash merge `e03aaf1`. Both have tree `16055ea`, so the merged content equals the tested head.
+- **PR gates.** All eight jobs passed on the final head ([run 49446654960](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49446654960)):
+  - the `check` job (13m54s), with 228 of 228 browser tests and no flaky test, 237 API E2E tests and 69 unit tests;
+  - all seven Compose rehearsals.
+  - The earlier head `625ae3e` had one flaky B2 run. Its test race was fixed in `a09c190` (§5).
+- **Post-merge check.** The push check on `main` at `e03aaf1` passed ([run 49457017788](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49457017788)): 228 of 228 browser tests with no flaky test, 237 API E2E tests and 69 unit tests. The PR-only Compose matrix is skipped on push.
+- **Cleanup.** After the merge, the evidence root and this session's Playwright MCP files were removed. The evidence root held the disposable PostgreSQL cluster's data (port 55544, already stopped). Nothing listens on 55544, 3100 or 3101, and the shared server on 5432 was not touched.
 
 ## 1. Identity and scope
 
@@ -121,7 +131,8 @@ All Playwright runs use `CI=1` (fresh API build and `next build`, no server reus
 | Hosted `check` and seven Compose rehearsals | PR head `625ae3e` | All eight passed ([run 49443907126](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49443907126)). 8 shared and 61 API unit tests, 237 API E2E. The browser suite reported 227 passed and **1 flaky**: the new B2 test failed once and passed on its CI retry. |
 | B2 root cause | — | A test race, not a product defect. The query retries a 5xx twice (`src/lib/query.tsx:16`), so one Retry is three reads over about 3 s of backoff, with the alert visible throughout. The test removed the 503 route while those retries were running. One succeeded, so the Retry button vanished and the next click timed out. |
 | `business-center-ux -g B2 --repeat-each=5`, then the whole spec | `a09c190` | B2 now waits until the three failed reads have been served before asserting and unrouting. 5 of 5, then 8 of 8 passed (`b2-stress.log`, `green5.log`). |
-| Hosted `check` and seven Compose rehearsals | PR head after `a09c190` | Pending |
+| Hosted `check` and seven Compose rehearsals | Final PR head `1ef02c6` | All eight passed. Full browser suite 228 of 228, no flaky test ([run 49446654960](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49446654960)). |
+| `main` push check | `e03aaf1` | Passed: 228 of 228 browser tests, 237 API E2E and 69 unit tests ([run 49457017788](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49457017788)) |
 
 ## 6. Interactive browser and visual evidence
 
@@ -184,7 +195,7 @@ The reviewer declined to judge the Collections evidence removal's generic dialog
   - [Web UI plan](../../WEB-UI.md#ui-5-business-center-phase-5)
   - [Slice plan](../../../superpowers/plans/2026-12-15-uiux-phase-04f-business-center.md)
 - **Provenance.** No primitive changed. Alert, Button, Dialog and Table are used as generated.
-- **Pull request and CI.** [PR #38](https://github.com/vitalminds-devops/nexus-app-live/pull/38). On head `625ae3e` all eight jobs passed, with the B2 flake recorded in §5. The rerun on the final head is pending.
+- **Pull request and CI.** [PR #38](https://github.com/vitalminds-devops/nexus-app-live/pull/38). On head `625ae3e` all eight jobs passed, with the B2 flake recorded in §5. All eight passed again on the final head `1ef02c6` with no flaky test. It was merged as `e03aaf1`, and the `main` push check passed.
 
 ## 9. Remaining gaps
 
@@ -197,8 +208,8 @@ The reviewer declined to judge the Collections evidence removal's generic dialog
 | A Super Administrator's outage list shows the raw tenant ID | Candidate, P3. The API returns no tenant name. | Owner decision (API change) |
 | Collections evidence removal uses a generic dialog; Collections option errors have no Retry | 4G scope | Slice 4G |
 | Screen readers, real devices, Firefox and Safari, tablet widths | Unverified | Phase 5 |
-| Local Compose and the full local browser suite | Blocked locally (no Docker, low memory) | Covered by the hosted runs |
+| Local Compose and the full local browser suite | Blocked locally (no Docker, low memory) | Covered by the hosted runs: 228 of 228 on the final PR head and on `main` |
 
 ## 10. Recommendation
 
-Submit for owner review once the hosted standard job and all seven Compose rehearsals pass on the final PR head. Slice 4G waits for the owner's instruction.
+The owner-authorized merge of PR #38 records final approval, and every mandatory gate passed on the merged revision. The slice is VERIFIED. The table and shell axe candidates and the other candidates in §9 carry forward to an owner decision, Phase 5 or slice 4G. Slice 4G waits for the owner's instruction.
