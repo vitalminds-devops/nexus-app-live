@@ -36,6 +36,10 @@ const tenant = (tenantId: string | null) => (tenantId ? { tenantId } : {});
 export class JobsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  summaryForJobOrder(tenantId: string | null, jobOrderId: string) {
+    return this.prisma.verifiJob.findFirst({ where: { jobOrderId, ...tenant(tenantId) }, select: { id: true, status: true, activation: true } });
+  }
+
   findByJobOrder(tenantId: string | null, jobOrderId: string) {
     return this.prisma.verifiJob.findFirst({ where: { jobOrderId, ...tenant(tenantId) }, select: { id: true } });
   }

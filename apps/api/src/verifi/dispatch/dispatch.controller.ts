@@ -25,6 +25,13 @@ export class DispatchController {
     return this.dispatches.list(user, q);
   }
 
+  // Read-only: Dispatch sets the status in Nexus (decision 0013 § 15).
+  @Permission('VERIFI', 'R')
+  @Get('job-orders/:jobOrderId/status')
+  status(@Param('jobOrderId', ParseUUIDPipe) jobOrderId: string, @CurrentVerifiUser() user: VerifiUser) {
+    return this.dispatches.status(jobOrderId, user);
+  }
+
   // Read permission: an admin only looks the job up; a technician's first open creates it (assignment checked).
   @Permission('VERIFI', 'R')
   @Post('job-orders/:jobOrderId/open')

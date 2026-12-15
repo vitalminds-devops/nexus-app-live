@@ -109,6 +109,49 @@ describe('VeriFi dispatch list and opening a job (M4)', () => {
     });
   });
 
+  describe('dispatch status (M8: Dispatch keeps outcomes)', () => {
+    const status = (auth: string, jobOrderId: string) => http().get(`/verifi/job-orders/${jobOrderId}/status`).set('Authorization', auth);
+
+    it('shows the status Dispatch set in Nexus, read-only, to the team and to admins', async () => {
+      const jo = await dispatched(a, { type: 'ACTIVATION' });
+      const before = (await status(a.auth.leader, jo).expect(200).expect('Cache-Control', 'private, no-store')).body;
+      expect(before).toMatchObject({
+        jobOrderId: jo,
+        type: 'ACTIVATION',
+        status: 'DISPATCHED',
+        expectedOutcome: 'FOC_INSTALLED',
+        completed: false,
+        sarReady: false,
+        setBy: 'DISPATCH',
+        latestDispatch: { dispatchDate: DAY, statusAtEnd: null },
+        verifiJob: null,
+      });
+
+      // Dispatch records the outcome in Nexus; VeriFi only reflects it.
+      await prisma.jobOrder.update({ where: { id: jo }, data: { status: 'FOC_INSTALLED', completedAt: new Date(), dispatchRemarks: 'Installed' } });
+      await prisma.jobOrderDispatch.updateMany({ where: { jobOrderId: jo }, data: { statusAtEnd: 'FOC_INSTALLED', endedAt: new Date() } });
+      const after = (await status(a.auth.dispatch, jo).expect(200)).body;
+      expect(after).toMatchObject({ status: 'FOC_INSTALLED', completed: true, sarReady: true, remarks: 'Installed', latestDispatch: { statusAtEnd: 'FOC_INSTALLED' } });
+    });
+
+    it("includes the installation details the technician saved, for Dispatch to apply", async () => {
+      const jo = await dispatched(a, { type: 'ACTIVATION' });
+      const { id } = (await open(a.auth.leader, jo).expect(200)).body;
+      await http().post(`/verifi/jobs/${id}/start`).set('Authorization', a.auth.leader).expect(200);
+      const details = { napCode: 'NAP-CAL-01', portNumber: 4, modemSerial: 'ZTEG1234', bundleBoxSerial: 'BB-9' };
+      await http().put(`/verifi/jobs/${id}/activation`).set('Authorization', a.auth.leader).send({ revision: 1, activation: details }).expect(200);
+      expect((await status(a.auth.admin, jo).expect(200)).body.verifiJob).toEqual({ id, status: 'IN_PROGRESS', activation: details });
+      expect((await status(a.auth.admin, await dispatched(a, { type: 'REPAIR' })).expect(200)).body.expectedOutcome).toBe('RESOLVED');
+    });
+
+    it('answers 404 to another team, another tenant and an unknown job order, and offers no way to set it', async () => {
+      const jo = await dispatched(a);
+      for (const auth of [a.auth.driver, a.auth.other, b.auth.admin, b.auth.leader]) await status(auth, jo).expect(404);
+      await status(a.auth.admin, crypto.randomUUID()).expect(404);
+      await http().post(`/verifi/job-orders/${jo}/status`).set('Authorization', a.auth.leader).send({ status: 'FOC_INSTALLED' }).expect(404);
+    });
+  });
+
   describe('opening a job', () => {
     it('creates the VeriFi job on the first open by an assigned technician and returns the same job after', async () => {
       const jo = await dispatched(a, { type: 'REPAIR' });

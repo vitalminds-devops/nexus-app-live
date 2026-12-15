@@ -64,6 +64,11 @@ export class JobsService {
     return created ?? (await this.repo.findByJobOrder(order.tenantId, jobOrderId))!;
   }
 
+  /** The job order's VeriFi job, if a technician opened it, with the installation details they saved (draft). */
+  summaryForJobOrder(tenantId: string | null, jobOrderId: string) {
+    return this.repo.summaryForJobOrder(tenantId, jobOrderId);
+  }
+
   /** Started jobs: a technician's own team's, or every team's for an admin. */
   async list(user: VerifiUser, q: ListJobsQuery) {
     const technicianId = user.role === 'TECHNICIAN' ? user.technicianId : null;

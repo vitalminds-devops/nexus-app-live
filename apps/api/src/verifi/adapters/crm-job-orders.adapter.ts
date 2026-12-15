@@ -159,6 +159,32 @@ export class CrmJobOrdersAdapter implements JobOrdersPort {
     };
   }
 
+  async dispatchStatus(user: VerifiUser, jobOrderId: string) {
+    const jo = await this.prisma.jobOrder.findFirst({
+      where: { id: jobOrderId, deletedAt: null, ...(user.tenantId ? { tenantId: user.tenantId } : {}) },
+      select: {
+        type: true,
+        status: true,
+        completedAt: true,
+        dispatchRemarks: true,
+        dispatches: {
+          orderBy: [{ dispatchedAt: 'desc' }, { id: 'desc' }],
+          take: 1,
+          select: { dispatchDate: true, statusAtEnd: true, endedAt: true, remarks: true },
+        },
+      },
+    });
+    if (!jo) return null;
+    const [d] = jo.dispatches;
+    return {
+      type: jo.type,
+      status: jo.status,
+      completedAt: jo.completedAt,
+      remarks: jo.dispatchRemarks,
+      latestDispatch: d ? { dispatchDate: d.dispatchDate.toISOString().slice(0, 10), statusAtEnd: d.statusAtEnd, endedAt: d.endedAt, remarks: d.remarks } : null,
+    };
+  }
+
   async verificationFacts(tenantId: string, jobOrderId: string) {
     const jo = await this.prisma.jobOrder.findFirst({ where: { id: jobOrderId, tenantId }, select: FACTS });
     return jo && facts(jo);

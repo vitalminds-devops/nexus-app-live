@@ -54,6 +54,8 @@ export async function dispatchedJobOrder(
       members: leader === t.ids.leader ? { create: [{ userId: t.ids.member }] } : undefined,
     },
   });
+  // As Nexus keeps them: DISPATCHED while the attempt is open, else the attempt's outcome.
+  await prisma.jobOrder.update({ where: { id: jo.id }, data: { status: opts.end ?? 'DISPATCHED' } });
   return { id: jo.id as string, joNumber: jo.joNumber as string };
 }
 
