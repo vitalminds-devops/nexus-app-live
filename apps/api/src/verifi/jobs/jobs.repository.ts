@@ -176,7 +176,7 @@ export class JobsRepository {
   recheckPhotos(tx: VerifiTx, jobId: string, categories: string[], actorId: string) {
     return tx.verifiPhoto.updateMany({
       where: { jobId, category: { in: categories }, active: true, decisions: { none: {} } },
-      data: { status: 'PENDING', updatedById: actorId },
+      data: { status: 'PENDING', nextCheckAt: null, checkAttempts: 0, updatedById: actorId },
     });
   }
 }

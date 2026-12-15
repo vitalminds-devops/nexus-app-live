@@ -190,6 +190,81 @@ describe('VeriFi verification (M7)', () => {
     for (const id of ids) expect((await photo(id)).status).not.toBe('PENDING');
   });
 
+  it('claims each photo for one instance only, holds it for the lease, and takes back one a dead instance held', async () => {
+    const job = await startedJob();
+    for (let i = 0; i < 3; i++) await upload(job.id);
+    for (let i = 0; i < 2; i++) await upload(job.id, 'POWER_NIU');
+    // Two instances claiming at the same moment never get the same photo.
+    const [first, second] = await Promise.all([service.claim(3), service.claim(3)]);
+    const ids = [...first, ...second].map((c) => c.id);
+    expect(ids).toHaveLength(5);
+    expect(new Set(ids).size).toBe(5);
+    expect(await service.claim(3)).toEqual([]);
+    // The instance holding one of them stopped: once its lease ends, the photo is claimed again.
+    await prisma.verifiPhoto.update({ where: { id: ids[0] }, data: { nextCheckAt: new Date(Date.now() - 1000) } });
+    expect((await service.claim(3)).map((c) => c.id)).toEqual([ids[0]]);
+  });
+
+  it('records a failed check and waits longer before each retry', async () => {
+    const job = await startedJob();
+    const id = await upload(job.id);
+    fake.answer = async () => {
+      throw new Error('overloaded');
+    };
+    const before = Date.now();
+    await processor.tick();
+    await processor.drain();
+    const p = await prisma.verifiPhoto.findUniqueOrThrow({ where: { id } });
+    expect([p.status, p.checkAttempts]).toEqual(['PENDING', 1]);
+    expect(p.nextCheckAt!.getTime() - before).toBeGreaterThanOrEqual(29_000);
+    await processor.tick();
+    await processor.drain();
+    expect(fake.calls).toHaveLength(1);
+  });
+
+  describe('job orders changed after a check (Q0013-5)', () => {
+    async function checkedJob(category: 'MODEM_SERIAL' | 'NAP_STENCIL') {
+      const job = await startedJob({ serial: 'ZTEG1234' });
+      await prisma.jobOrder.update({ where: { id: job.jobOrderId }, data: { napCode: 'NAP-01', napPortNumber: 4 } });
+      const id = await upload(job.id, category);
+      await service.verify(id);
+      expect((await photo(id)).status).not.toBe('PENDING');
+      return { ...job, photoId: id };
+    }
+
+    it('re-checks a modem serial photo when the job order serial changes, and leaves it when nothing changed', async () => {
+      const job = await checkedJob('MODEM_SERIAL');
+      expect(await service.recheckChangedJobOrders()).toBe(0);
+      await prisma.jobOrder.update({ where: { id: job.jobOrderId }, data: { napCode: 'NAP-99' } });
+      expect(await service.recheckChangedJobOrders()).toBe(0);
+      await prisma.jobOrder.update({ where: { id: job.jobOrderId }, data: { modemSerialNumber: 'ZTEG9999' } });
+      await processor.tick();
+      await processor.drain();
+      // Reset, then checked again against the new serial by the same cycle's worker.
+      const p = await photo(job.photoId);
+      expect(p.verifications).toHaveLength(2);
+      expect(p.verifications.at(-1)!.expected).toMatchObject({ modemSerial: 'ZTEG9999' });
+    });
+
+    it('re-checks a NAP stencil photo when the NAP code or the port changes', async () => {
+      const job = await checkedJob('NAP_STENCIL');
+      await prisma.jobOrder.update({ where: { id: job.jobOrderId }, data: { napPortNumber: 5 } });
+      expect(await service.recheckChangedJobOrders()).toBe(1);
+      expect((await photo(job.photoId)).status).toBe('PENDING');
+    });
+
+    it('skips a photo an administrator sent back, a job with saved installation details and a job not in progress', async () => {
+      const sentBack = await checkedJob('MODEM_SERIAL');
+      await prisma.verifiReviewDecision.create({ data: { tenantId: a.id, jobId: sentBack.id, photoId: sentBack.photoId, decision: 'RETAKE_REQUIRED', reason: 'Blurred', createdById: a.ids.admin } });
+      const withDetails = await checkedJob('MODEM_SERIAL');
+      await prisma.verifiJob.update({ where: { id: withDetails.id }, data: { activation: { napCode: 'NAP-01', portNumber: 4, modemSerial: 'ZTEG1234', bundleBoxSerial: 'BB' } } });
+      const approved = await checkedJob('MODEM_SERIAL');
+      await prisma.verifiJob.update({ where: { id: approved.id }, data: { status: 'APPROVED' } });
+      for (const job of [sentBack, withDetails, approved]) await prisma.jobOrder.update({ where: { id: job.jobOrderId }, data: { modemSerialNumber: 'CHANGED' } });
+      expect(await service.recheckChangedJobOrders()).toBe(0);
+    });
+  });
+
   it('re-checks on request, but never a photo an administrator sent back', async () => {
     const job = await startedJob();
     const id = await upload(job.id);

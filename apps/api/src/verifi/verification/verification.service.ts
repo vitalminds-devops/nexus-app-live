@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { MIN_SHARPNESS, type EvidenceStatus, type Requirement, type Scenarios } from '@nexus/verifi-shared';
 import sharp from 'sharp';
+import { driftedPhotos } from '../domain/drift.js';
 import { VerifiUnavailable } from '../domain/errors.js';
 import { expectedValues } from '../domain/expected-values.js';
 import { frameOnly, imageQuality } from '../domain/quality.js';
@@ -29,9 +30,26 @@ export class VerificationService {
     @Inject(VERIFI_CONFIG) private readonly config: VerifiConfig,
   ) {}
 
-  /** Photos waiting for a check, oldest first, leaving out `exclude` (in flight or waiting to retry). */
-  pending(exclude: string[], take: number) {
-    return this.repo.pending(exclude, take);
+  /** Claims up to `take` due PENDING photos for this instance; no other instance checks them meanwhile. */
+  claim(take: number) {
+    return this.repo.claim(take);
+  }
+
+  /** A failed check: the photo stays PENDING and is due again after `delayMs`. */
+  async release(photoId: string, checkAttempts: number, delayMs: number) {
+    await this.repo.release(photoId, checkAttempts, delayMs);
+  }
+
+  /**
+   * Q0013-5: sets checked MODEM_SERIAL / NAP_STENCIL photos back to PENDING when their job order's serial, NAP code or
+   * port no longer matches what they were checked against. Jobs with saved installation details are left out: those
+   * details win, and changing them already re-checks the photos (section 6.5). Returns how many were reset.
+   */
+  async recheckChangedJobOrders() {
+    const candidates = await this.repo.driftCandidates();
+    if (!candidates.length) return 0;
+    const facts = await this.jobOrders.verificationFactsMany([...new Set(candidates.map((c) => c.jobOrderId))]);
+    return this.repo.markPending(driftedPhotos(candidates, facts));
   }
 
   /** True when a verdict was saved; false when the photo needed none or changed meanwhile. */

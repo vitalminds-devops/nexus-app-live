@@ -1995,6 +1995,10 @@ model VerifiPhoto {
   locationAccuracy Float?                   @map("location_accuracy")
   scannedText      String?                  @map("scanned_text")
   status           VerifiVerificationStatus @default(PENDING)
+  /// Verification worker lease and retry time (decision 0013 § 14): a photo is claimed until then; null = due now.
+  nextCheckAt      DateTime?                @map("next_check_at") @db.Timestamptz(3)
+  /// Failed checks since the last verdict; the retry delay doubles with each.
+  checkAttempts    Int                      @default(0) @map("check_attempts")
   createdAt        DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
   /// The verification worker changes status without a user; updated_by stays the last person.
   updatedAt        DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)

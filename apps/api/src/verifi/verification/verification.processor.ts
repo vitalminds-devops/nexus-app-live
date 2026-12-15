@@ -1,26 +1,29 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import { VISION_PORT, type VisionPort } from '../ports/vision.port.js';
+import type { Claim } from './verification.repository.js';
 import { VerificationService } from './verification.service.js';
 
 const POLL_MS = 2000;
-/** Photos checked at once (decision 0013 § 6). */
+/** Photos checked at once by one API instance (decision 0013 § 6). */
 export const CONCURRENCY = 3;
 const FIRST_RETRY_MS = 30_000;
 const MAX_RETRY_MS = 30 * 60_000;
 
+/** The wait before a photo is tried again after `attempts` failed checks: 30 s, doubling, at most 30 min. */
+export const retryDelay = (attempts: number) => Math.min(FIRST_RETRY_MS * 2 ** (attempts - 1), MAX_RETRY_MS);
+
 /**
- * Polls for PENDING photos and checks up to three at a time, like ReportsWorker (decision 0013 § 6). A restart needs
- * no recovery step: anything left PENDING is picked up again. With AI off it never polls, so photos stay PENDING.
+ * Checks PENDING photos, up to three at a time per API instance, like ReportsWorker (decision 0013 § 6, § 14). Photos
+ * are claimed in the database, so several instances never check the same photo; a restart needs no recovery step,
+ * since anything still PENDING is claimed again once due. Each cycle first re-checks photos whose job order changed
+ * (Q0013-5). With AI off it never polls, so photos stay PENDING.
  */
-// shortcut: in-flight photos and retry backoff live in this process; two API instances could check the same photo twice
-// (two runs, double AI cost). Claim photos in the database (like report_jobs) before running more than one instance.
 @Injectable()
 export class VerificationProcessor implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(VerificationProcessor.name);
   private timer?: NodeJS.Timeout;
   private ticking = false;
   private readonly inFlight = new Map<string, Promise<void>>();
-  private readonly retries = new Map<string, { attempts: number; notBefore: number }>();
 
   constructor(
     private readonly verification: VerificationService,
@@ -35,15 +38,14 @@ export class VerificationProcessor implements OnApplicationBootstrap, OnModuleDe
     clearInterval(this.timer);
   }
 
-  /** Starts checks for pending photos while fewer than CONCURRENCY run. Public for tests. */
+  /** One cycle: re-check changed job orders, then start checks while fewer than CONCURRENCY run here. Public for tests. */
   async tick() {
-    if (this.ticking || this.inFlight.size >= CONCURRENCY) return;
+    if (this.ticking) return;
     this.ticking = true;
     try {
-      const now = Date.now();
-      const waiting = [...this.retries].filter(([, r]) => r.notBefore > now).map(([id]) => id);
-      const ids = await this.verification.pending([...this.inFlight.keys(), ...waiting], CONCURRENCY - this.inFlight.size);
-      for (const id of ids) this.inFlight.set(id, this.run(id));
+      await this.verification.recheckChangedJobOrders();
+      if (this.inFlight.size >= CONCURRENCY) return;
+      for (const claim of await this.verification.claim(CONCURRENCY - this.inFlight.size)) this.inFlight.set(claim.id, this.run(claim));
     } catch (e) {
       this.logger.error(e);
     } finally {
@@ -56,14 +58,13 @@ export class VerificationProcessor implements OnApplicationBootstrap, OnModuleDe
     while (this.inFlight.size) await Promise.all(this.inFlight.values());
   }
 
-  private async run(id: string) {
+  private async run({ id, checkAttempts }: Claim) {
     try {
       await this.verification.verify(id);
-      this.retries.delete(id);
     } catch (e) {
-      // The photo stays PENDING; try again later, waiting longer each time.
-      const attempts = (this.retries.get(id)?.attempts ?? 0) + 1;
-      this.retries.set(id, { attempts, notBefore: Date.now() + Math.min(FIRST_RETRY_MS * 2 ** (attempts - 1), MAX_RETRY_MS) });
+      // The photo stays PENDING; it is due again later, waiting longer each time.
+      const attempts = checkAttempts + 1;
+      await this.verification.release(id, attempts, retryDelay(attempts)).catch((err: unknown) => this.logger.error(err));
       this.logger.warn(`Photo ${id} left pending (attempt ${attempts}): ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       this.inFlight.delete(id);

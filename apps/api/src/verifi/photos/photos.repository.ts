@@ -102,7 +102,7 @@ export class PhotosRepository {
 
   /** Back to PENDING for the verification worker. Not a retake and no job revision change. */
   markPending(tx: VerifiTx, photoId: string, actorId: string) {
-    return tx.verifiPhoto.update({ where: { id: photoId }, data: { status: 'PENDING', updatedById: actorId } });
+    return tx.verifiPhoto.update({ where: { id: photoId }, data: { status: 'PENDING', nextCheckAt: null, checkAttempts: 0, updatedById: actorId } });
   }
 
   /** The files of a photo the caller may already see (access checked by VerifiJobAccessService). */

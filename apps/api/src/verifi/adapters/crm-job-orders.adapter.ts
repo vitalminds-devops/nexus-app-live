@@ -9,6 +9,15 @@ import { DISPATCH_PAGE_SIZE, type DispatchPage, type JobOrderDetails, type JobOr
 
 const person = (u: { firstName: string; lastName: string } | null) => (u ? `${u.firstName} ${u.lastName}`.trim() : null);
 
+const FACTS = { napCode: true, actualNapCode: true, napPortNumber: true, modemSerialNumber: true, plan: { select: { downloadMbps: true } } } as const;
+// What a photo is checked against: the installed NAP wins over the planned one, as in Inventory (actual_nap_code || nap_code).
+const facts = (jo: { napCode: string | null; actualNapCode: string | null; napPortNumber: number | null; modemSerialNumber: string | null; plan: { downloadMbps: number | null } | null }) => ({
+  napCode: jo.actualNapCode || jo.napCode || '',
+  portNumber: jo.napPortNumber === null ? '' : String(jo.napPortNumber),
+  modemSerial: (jo.modemSerialNumber ?? '').trim(),
+  planMbps: jo.plan?.downloadMbps ?? 0,
+});
+
 @Injectable()
 export class CrmJobOrdersAdapter implements JobOrdersPort {
   constructor(private readonly prisma: PrismaService) {}
@@ -151,17 +160,13 @@ export class CrmJobOrdersAdapter implements JobOrdersPort {
   }
 
   async verificationFacts(tenantId: string, jobOrderId: string) {
-    const jo = await this.prisma.jobOrder.findFirst({
-      where: { id: jobOrderId, tenantId },
-      select: { napCode: true, actualNapCode: true, napPortNumber: true, modemSerialNumber: true, plan: { select: { downloadMbps: true } } },
-    });
-    if (!jo) return null;
-    return {
-      napCode: jo.actualNapCode || jo.napCode || '',
-      portNumber: jo.napPortNumber === null ? '' : String(jo.napPortNumber),
-      modemSerial: (jo.modemSerialNumber ?? '').trim(),
-      planMbps: jo.plan?.downloadMbps ?? 0,
-    };
+    const jo = await this.prisma.jobOrder.findFirst({ where: { id: jobOrderId, tenantId }, select: FACTS });
+    return jo && facts(jo);
+  }
+
+  async verificationFactsMany(jobOrderIds: string[]) {
+    const rows = await this.prisma.jobOrder.findMany({ where: { id: { in: jobOrderIds } }, select: { id: true, ...FACTS } });
+    return new Map(rows.map((jo) => [jo.id, facts(jo)]));
   }
 
   // Same rule as Nexus's own field access (assignedDispatch), over every dispatch of the job order.
