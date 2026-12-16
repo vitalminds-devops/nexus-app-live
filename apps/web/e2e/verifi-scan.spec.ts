@@ -40,9 +40,9 @@ test("the scanner opens from a serial field and loads its reader from Nexus; a t
 
   await details.getByLabel("NAP code").fill("NAP-CLP-012");
   await details.getByLabel("Port number").fill("7");
-  await details.getByLabel("Modem serial").fill("hwtc-5a3c 1002");
-  await details.getByLabel("Bundle box serial").fill("bb/0042");
+  await details.getByLabel("Modem serial", { exact: true }).fill("hwtc-5a3c 1002");
+  await details.getByLabel("Bundle box serial", { exact: true }).fill("bb/0042");
   await details.getByRole("button", { name: "Save details" }).click();
-  await expect(details.getByLabel("Modem serial")).toHaveValue("HWTC5A3C1002");
-  await expect(details.getByLabel("Bundle box serial")).toHaveValue("BB0042");
+  await expect(details.getByLabel("Modem serial", { exact: true })).toHaveValue("HWTC5A3C1002");
+  await expect(details.getByLabel("Bundle box serial", { exact: true })).toHaveValue("BB0042");
 });

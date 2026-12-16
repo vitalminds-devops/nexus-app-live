@@ -128,8 +128,8 @@ test("an Activation asks for its installation details, checks their format and s
   await details.getByRole("button", { name: "Save details" }).click();
   await expect(details).toContainText("Enter the port number.");
   await details.getByLabel("Port number").fill("7");
-  await details.getByLabel("Modem serial").fill("HWTC5A3C1002");
-  await details.getByLabel("Bundle box serial").fill("BB-0042");
+  await details.getByLabel("Modem serial", { exact: true }).fill("HWTC5A3C1002");
+  await details.getByLabel("Bundle box serial", { exact: true }).fill("BB-0042");
   await details.getByRole("button", { name: "Save details" }).click();
   await expect(details.getByLabel("Port number")).toHaveValue("7");
   await tech.reload();
