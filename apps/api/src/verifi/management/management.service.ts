@@ -33,7 +33,7 @@ export class ManagementService {
   async dashboard(user: VerifiUser) {
     const technicianId = user.role === 'TECHNICIAN' ? user.technicianId : null;
     const [today, open] = await Promise.all([this.jobOrders.listDispatches(user, technicianId, undefined, 1), this.repo.openJobs(user.tenantId, technicianId)]);
-    const sarStates = await this.sarStates(open.filter((j) => j.status !== 'ASSIGNED'));
+    const sarStates = await this.sarStates(user, open.filter((j) => j.status !== 'ASSIGNED'));
     return {
       jobsToday: today.total,
       sarsToSign: [...sarStates.values()].filter((s) => s !== 'COMPLETED').length,
@@ -63,7 +63,7 @@ export class ManagementService {
       this.repo.checks(user.tenantId, monthStart),
       this.repo.tokensSince(user.tenantId, monthStart),
     ]);
-    const sarStates = await this.sarStates(open.filter((j) => j.status === 'IN_PROGRESS' && j.photos.length));
+    const sarStates = await this.sarStates(user, open.filter((j) => j.status === 'IN_PROGRESS' && j.photos.length));
     const total = (statuses: string[]) => totals.filter((t) => statuses.includes(t.status)).reduce((n, t) => n + t._count, 0);
     return {
       jobProgress: {
@@ -87,9 +87,9 @@ export class ManagementService {
     };
   }
 
-  /** The Nexus SAR's state per job (one read each: these lists are a day's work, not history). */
-  private async sarStates(jobs: Pick<OpenJob, 'id' | 'tenantId' | 'jobOrderId'>[]) {
-    const states = await Promise.all(jobs.map(async (j) => [j.id, (await this.sar.summary(j.tenantId, j.jobOrderId)).state] as const));
-    return new Map(states);
+  /** The Nexus SAR's state per job, in one query however many jobs are open. */
+  private async sarStates(user: VerifiUser, jobs: Pick<OpenJob, 'id' | 'jobOrderId'>[]) {
+    const byJobOrder = await this.sar.states(user.tenantId, jobs.map((j) => j.jobOrderId));
+    return new Map(jobs.map((j) => [j.id, byJobOrder.get(j.jobOrderId)] as const));
   }
 }

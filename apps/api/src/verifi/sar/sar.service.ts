@@ -24,6 +24,12 @@ export class SarService {
     };
   }
 
+  /** Many job orders' SAR states in one query (the admin overview and the dashboard), by job order id. */
+  async states(tenantId: string | null, jobOrderIds: string[]) {
+    const sars = await this.records.findMany(tenantId, jobOrderIds);
+    return new Map(jobOrderIds.map((id) => [id, sarState(sars.get(id) ?? null)] as const));
+  }
+
   /** The job order's Nexus SAR record, or null when none was submitted (submit decides on it: domain/submit.ts). */
   record(tenantId: string | null, jobOrderId: string) {
     return this.records.find(tenantId, jobOrderId);

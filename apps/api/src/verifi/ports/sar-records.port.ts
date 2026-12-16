@@ -14,4 +14,6 @@ export interface SarRecord {
 export interface SarRecordsPort {
   /** Null when no SAR was submitted for the job order (or it isn't in the caller's tenant). */
   find(tenantId: string | null, jobOrderId: string): Promise<SarRecord | null>;
+  /** Many job orders' SARs in one query, by job order id; job orders without one are absent. */
+  findMany(tenantId: string | null, jobOrderIds: string[]): Promise<Map<string, SarRecord>>;
 }

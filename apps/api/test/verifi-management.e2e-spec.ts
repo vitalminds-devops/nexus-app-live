@@ -1,9 +1,13 @@
 import type { INestApplication } from '@nestjs/common';
 import { requirements } from '@nexus/verifi-shared';
 import request from 'supertest';
+import { vi } from 'vitest';
+import { businessDay } from '../src/job-orders/numbers.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { SAR_RECORDS_PORT, type SarRecordsPort } from '../src/verifi/ports/sar-records.port.js';
+import { SarService } from '../src/verifi/sar/sar.service.js';
 import { createApp, createSuperAdmin, resetDb } from './helpers.js';
-import { dispatchedJobOrder, verifiPhoto, verifiTenant, type VerifiTenant } from './verifi-fixtures.js';
+import { dispatchedJobOrder, sarBody, verifiPhoto, verifiTenant, type VerifiTenant } from './verifi-fixtures.js';
 
 describe('VeriFi management: requirements, dashboard, review, reports, overview (M15)', () => {
   let app: INestApplication;
@@ -104,5 +108,48 @@ describe('VeriFi management: requirements, dashboard, review, reports, overview 
     // The search and the other filters do narrow them.
     expect(await counts('?q=no-such-customer&status=APPROVED')).toEqual({ all: 0, inProgress: 0, approved: 0 });
     expect(await counts('?serviceType=ACTIVATION')).toEqual({ all: 0, inProgress: 0, approved: 0 });
+  });
+
+  it('reads the SARs of all open jobs in one query, however many jobs there are', async () => {
+    const records = app.get<SarRecordsPort>(SAR_RECORDS_PORT, { strict: false });
+    const find = vi.spyOn(records, 'find');
+    const findMany = vi.spyOn(records, 'findMany');
+    const calls = async () => {
+      find.mockClear();
+      findMany.mockClear();
+      await get(a.auth.admin, '/admin/overview').expect(200);
+      await get(a.auth.leader, '/dashboard').expect(200);
+      return { find: find.mock.calls.length, findMany: findMany.mock.calls.length };
+    };
+    try {
+      const one = await startedJob(a);
+      await verifiPhoto(prisma, one, a.ids.leader, 'POWER_NIU', 'PENDING');
+      const withOne = await calls();
+      for (let i = 0; i < 4; i++) await verifiPhoto(prisma, await startedJob(a), a.ids.leader, 'POWER_NIU', 'PENDING');
+      expect(await calls()).toEqual(withOne);
+      expect(withOne).toEqual({ find: 0, findMany: 2 });
+    } finally {
+      find.mockRestore();
+      findMany.mockRestore();
+    }
+  });
+
+  it('gives the same SAR states in one query as one by one: missing, unsigned and completed', async () => {
+    const { timezone } = await prisma.tenant.findUniqueOrThrow({ where: { id: a.id } });
+    const day = businessDay(new Date(), timezone);
+    const missing = await dispatchedJobOrder(app, prisma, a, { type: 'REPAIR', day });
+    const unsigned = await dispatchedJobOrder(app, prisma, a, { type: 'REPAIR', day });
+    const completed = await dispatchedJobOrder(app, prisma, a, { type: 'REPAIR', day });
+    for (const jo of [unsigned, completed]) await http().put(`/job-orders/${jo.id}/sar`).set('Authorization', a.auth.leader).send(sarBody()).expect(200);
+    const revision = await prisma.serviceAcceptanceReportRevision.findFirstOrThrow({ where: { report: { jobOrderId: unsigned.id } } });
+    await prisma.file.update({ where: { id: revision.engineerSignatureFileId }, data: { deletedAt: new Date() } });
+
+    const sar = app.get(SarService, { strict: false });
+    const ids = [missing.id, unsigned.id, completed.id];
+    const batch = await sar.states(a.id, ids);
+    expect(Object.fromEntries(batch)).toEqual({ [missing.id]: 'MISSING', [unsigned.id]: 'UNSIGNED', [completed.id]: 'COMPLETED' });
+    for (const id of ids) expect(batch.get(id)).toBe((await sar.summary(a.id, id)).state);
+    // Another tenant's id finds nothing.
+    expect((await sar.states(b.id, [completed.id])).get(completed.id)).toBe('MISSING');
   });
 });
