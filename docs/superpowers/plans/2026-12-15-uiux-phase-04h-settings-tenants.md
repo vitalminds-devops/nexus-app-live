@@ -54,22 +54,22 @@
 
 **Files:** Create `apps/web/e2e/settings-ux.spec.ts`; modify `e2e/foundation-users.spec.ts` (confirm Reset password and Deactivate), `e2e/tenant-logo.spec.ts` (confirm Remove)
 
-- [ ] Tests H1–H5 with `resetAndSeed`, 503 fulfilments with CORS headers unrouted after the retried read, triple `requestSubmit`/`click` inside `evaluate`, API read-back, `trace`/`screenshot` off.
-- [ ] Run against the `280bb12` source with `CI=1 --retries=0`: each test fails at its defect assertion. Record `red-baseline.log`.
+- [x] Tests H1–H5 with `resetAndSeed`, 503 fulfilments with CORS headers unrouted after the retried read, triple `requestSubmit`/`click` inside `evaluate`, API read-back, `trace`/`screenshot` off.
+- [x] Run against the `280bb12` source with `CI=1 --retries=0`: each test fails at its defect assertion. Record `red-baseline.log`.
 
 ### Task 2: Fixes H1–H7
 
 **Files:** `components/users-panel.tsx`, `app/(app)/tenants/page.tsx`, `components/tenant-settings-panel.tsx`, `components/tenant-form.tsx`, `components/role-restrictions-panel.tsx`, `components/reference-data-panel.tsx`
 
-- [ ] Implement the table above.
-- [ ] Run the new spec plus `foundation-users`, `foundation-tenants`, `role-restrictions`, `reference-data`, `tenant-logo`, `sales`, `shell-navigation`, `theme`, `roles`, `collections-reporting-ux`: all pass.
-- [ ] Mutation run with the `UserDialog` guard removed: H1 fails. Restore.
-- [ ] Commit.
+- [x] Implement the table above.
+- [x] Run the new spec plus `foundation-users`, `foundation-tenants`, `role-restrictions`, `reference-data`, `tenant-logo`, `sales`, `shell-navigation`, `theme`, `roles`, `collections-reporting-ux`: all pass.
+- [x] Mutation run with the `UserDialog` guard removed: H1 fails. Restore.
+- [x] Commit.
 
 ### Task 3: Evidence, docs, review, PR
 
-- [ ] `explore.spec.ts` with `PHASE=after`; MCP replay of the confirmations and focus at 390 and 1440.
-- [ ] Lint, typecheck, unit, API E2E (on `nexus_test_phase04h_api`) and the CI-equivalent build.
-- [ ] DESIGN-SYSTEM §6 Confirm dialog list, WEB-UI UI-7, phase-4h report, checklist, coverage, progress report.
-- [ ] Independent review by a fresh agent; fix findings; follow-up.
+- [x] `explore.spec.ts` with `PHASE=after`; MCP replay of the confirmations and focus at 390 and 1440.
+- [x] Lint, typecheck, unit, API E2E (on `nexus_test_phase04h_api`) and the CI-equivalent build.
+- [x] DESIGN-SYSTEM §6 Confirm dialog list, WEB-UI UI-7, phase-4h report, checklist, coverage, progress report.
+- [x] Independent review by a fresh agent; fix findings; follow-up.
 - [ ] Push, open the PR, watch the eight hosted jobs.
