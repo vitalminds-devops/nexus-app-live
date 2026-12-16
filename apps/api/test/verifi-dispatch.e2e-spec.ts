@@ -2,60 +2,17 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { businessDay } from '../src/job-orders/numbers.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { bearer, createApp, createSuperAdmin, createTenant, createUser, resetDb } from './helpers.js';
-
-const DAY = '2026-12-14';
-type JobOrderStatus = 'DISPATCHED' | 'FOC_INSTALLED' | 'ACTIVATED' | 'RESOLVED' | 'PENDING' | 'CANCELLED' | 'RESCHEDULED';
+import { createApp, createSuperAdmin, resetDb } from './helpers.js';
+import { DAY, dispatchedJobOrder, verifiTenant, type VerifiTenant } from './verifi-fixtures.js';
 
 describe('VeriFi dispatch list and opening a job (M4)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   const http = () => request(app.getHttpServer());
 
-  interface Tenant {
-    id: string;
-    auth: Record<'admin' | 'dispatch' | 'leader' | 'member' | 'driver' | 'other', string>;
-    ids: Record<'admin' | 'dispatch' | 'leader' | 'member' | 'driver' | 'other', string>;
-    customerId: string;
-  }
-  let a: Tenant;
-  let b: Tenant;
-
-  async function tenant(rootId: string): Promise<Tenant> {
-    const id = (await createTenant(prisma, rootId)).id;
-    const roles = { admin: 'ADMIN', dispatch: 'DISPATCH', leader: 'TECHNICIAN', member: 'TECHNICIAN', driver: 'TECHNICIAN', other: 'TECHNICIAN' } as const;
-    const users: Record<string, Awaited<ReturnType<typeof createUser>>> = Object.fromEntries(
-      await Promise.all(Object.entries(roles).map(async ([k, role]) => [k, await createUser(prisma, { tenantId: id, role })])),
-    );
-    const auth = Object.fromEntries(await Promise.all(Object.entries(users).map(async ([k, u]) => [k, await bearer(app, u)]))) as Tenant['auth'];
-    const ids = Object.fromEntries(Object.entries(users).map(([k, u]) => [k, u.id])) as Tenant['ids'];
-    const customerId = (await http().post('/customers').set('Authorization', auth.admin).send({ firstName: 'Fe', lastName: 'Field' }).expect(201)).body.id;
-    return { id, auth, ids, customerId };
-  }
-
-  /** A job order of the given type, made through the API, with a dispatch row on `day` for the tenant's first crew. */
-  async function dispatched(t: Tenant, opts: { type?: 'ACTIVATION' | 'REPAIR' | 'VISIT'; end?: JobOrderStatus; day?: string; leader?: string; group?: string | null; sequence?: number | null; at?: Date } = {}) {
-    const jo = (await http().post('/job-orders').set('Authorization', t.auth.dispatch).send({ customerId: t.customerId, type: 'REPAIR' }).expect(201)).body;
-    if (opts.type && opts.type !== 'REPAIR') await prisma.jobOrder.update({ where: { id: jo.id }, data: { type: opts.type } });
-    const leader = opts.leader ?? t.ids.leader;
-    await prisma.jobOrderDispatch.create({
-      data: {
-        tenantId: t.id,
-        jobOrderId: jo.id,
-        dispatchDate: new Date(opts.day ?? DAY),
-        dispatchedAt: opts.at ?? new Date(),
-        leaderId: leader,
-        driverId: t.ids.driver,
-        municipalityGroup: opts.group ?? null,
-        sequence: opts.sequence ?? null,
-        statusAtEnd: opts.end && opts.end !== 'DISPATCHED' ? opts.end : null,
-        createdById: t.ids.dispatch,
-        updatedById: t.ids.dispatch,
-        members: leader === t.ids.leader ? { create: [{ userId: t.ids.member }] } : undefined,
-      },
-    });
-    return jo.id as string;
-  }
+  let a: VerifiTenant;
+  let b: VerifiTenant;
+  const dispatched = async (t: VerifiTenant, opts?: Parameters<typeof dispatchedJobOrder>[3]) => (await dispatchedJobOrder(app, prisma, t, opts)).id;
 
   const list = (auth: string, query = `date=${DAY}`) => http().get(`/verifi/dispatches?${query}`).set('Authorization', auth);
   const open = (auth: string, jobOrderId: string) => http().post(`/verifi/job-orders/${jobOrderId}/open`).set('Authorization', auth);
@@ -72,8 +29,8 @@ describe('VeriFi dispatch list and opening a job (M4)', () => {
   beforeEach(async () => {
     await resetDb(prisma);
     const root = await createSuperAdmin(prisma);
-    a = await tenant(root.id);
-    b = await tenant(root.id);
+    a = await verifiTenant(app, prisma, root.id);
+    b = await verifiTenant(app, prisma, root.id);
   });
 
   describe('dispatch list', () => {

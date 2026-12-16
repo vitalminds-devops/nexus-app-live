@@ -54,6 +54,14 @@ VeriFi, the standalone installation photo verification app, is retired. It is re
     - **Opening:** an assigned technician opening a job order of another type (e.g. `VISIT`) gets 404 "Job not found.", as for an unknown job.
     - **Audit:** Nexus namespaces actions, so `INVENTORY_JOB_LINKED` is written as `verifi.INVENTORY_JOB_LINKED` (entity `verifi_job`).
 
+11. **Jobs API (M5).** Where the guide is silent, M5 does this:
+    - **Revision:** writes to a job (`PUT …/scenarios`, `PUT …/activation`) carry the `revision` the client last read. A mismatch is 409 "Job changed. Reload and retry." Site-condition changes run in a serializable transaction, and a serialization failure is 409 "The job changed during this action. Reload and retry."
+    - **Start** (`POST …/start`) moves `ASSIGNED` to `IN_PROGRESS`. A job already started or approved is returned unchanged.
+    - **Validation list** (`GET verifi/jobs`) shows started jobs (not `ASSIGNED`), 15 per page, newest change first. Filters: `status` (`IN_PROGRESS`, which includes `RETAKE_REQUIRED`, or `APPROVED`), `serviceType` (`ACTIVATION` / `REPAIR`) and `q` (JO number, customer name or address). The guide's `view` parameter is covered by `status`.
+    - **Re-verification:** a changed "stencil unreadable" condition, or changed installation details, sets the affected active photos (not the ones an admin sent back) back to `PENDING`. The M7 polling worker checks them; until then they stay pending.
+    - **New messages** (the guide has none for these): "Start the job before changing it." (409) and "Only Activation job orders have installation details." (400).
+    - **Required download speed** needs the plan's speed. Nexus plans have no speed field, so it comes with M7's plan mapping (Appendix A9).
+
 ## Consequences
 
 - Ports kept: `CurrentUserPort`, `JobOrdersPort`, `SarRecordsPort` (narrowed in M9 to the SAR link and "completed and signed"), `FilesPort`, `AuditPort`, `VisionPort`.

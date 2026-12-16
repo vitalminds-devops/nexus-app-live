@@ -5,7 +5,7 @@ import { assignedDispatch } from '../../job-orders/dispatches.js';
 import { businessDay } from '../../job-orders/numbers.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { VerifiUser } from '../ports/current-user.port.js';
-import { DISPATCH_PAGE_SIZE, type DispatchPage, type JobOrdersPort } from '../ports/job-orders.port.js';
+import { DISPATCH_PAGE_SIZE, type DispatchPage, type JobOrderDetails, type JobOrdersPort } from '../ports/job-orders.port.js';
 
 const person = (u: { firstName: string; lastName: string } | null) => (u ? `${u.firstName} ${u.lastName}`.trim() : null);
 
@@ -18,6 +18,57 @@ export class CrmJobOrdersAdapter implements JobOrdersPort {
       where: { id: jobOrderId, deletedAt: null, ...(user.tenantId ? { tenantId: user.tenantId } : {}) },
       select: { id: true, tenantId: true, type: true },
     });
+  }
+
+  async details(user: VerifiUser, jobOrderId: string): Promise<JobOrderDetails | null> {
+    const jo = await this.prisma.jobOrder.findFirst({
+      where: { id: jobOrderId, deletedAt: null, ...(user.tenantId ? { tenantId: user.tenantId } : {}) },
+      select: {
+        joNumber: true,
+        type: true,
+        status: true,
+        serviceStreet: true,
+        serviceBarangay: true,
+        serviceCity: true,
+        serviceProvince: true,
+        napCode: true,
+        actualNapCode: true,
+        napPortNumber: true,
+        modemSerialNumber: true,
+        bundleBoxSerialNumber: true,
+        dispatchRemarks: true,
+        customer: { select: { firstName: true, lastName: true } },
+        plan: { select: { name: true } },
+        sar: { select: { id: true, number: true } },
+        dispatches: {
+          orderBy: [{ dispatchedAt: 'desc' }, { id: 'desc' }],
+          take: 1,
+          select: {
+            leader: { select: { firstName: true, lastName: true } },
+            members: { select: { user: { select: { firstName: true, lastName: true } } }, orderBy: { user: { firstName: 'asc' } } },
+          },
+        },
+      },
+    });
+    if (!jo) return null;
+    const [dispatch] = jo.dispatches;
+    return {
+      joNumber: jo.joNumber,
+      type: jo.type,
+      status: jo.status,
+      customerName: person(jo.customer) ?? '',
+      address: joinAddress([jo.serviceStreet, jo.serviceBarangay, jo.serviceCity, jo.serviceProvince]),
+      plan: jo.plan?.name ?? null,
+      // The installed NAP wins over the planned one, as in Inventory (actual_nap_code || nap_code).
+      napCode: jo.actualNapCode || jo.napCode || null,
+      portNumber: jo.napPortNumber,
+      modemSerial: jo.modemSerialNumber,
+      bundleBoxSerial: jo.bundleBoxSerialNumber,
+      remarks: jo.dispatchRemarks,
+      leader: person(dispatch?.leader ?? null),
+      members: dispatch?.members.map((m) => person(m.user)!) ?? [],
+      sar: jo.sar,
+    };
   }
 
   /**

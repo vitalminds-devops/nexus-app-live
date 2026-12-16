@@ -27,10 +27,31 @@ export interface DispatchPage {
   rows: DispatchRow[];
 }
 
+/** The job order fields the job page shows (section 7), read from Nexus every time, never stored in VeriFi. */
+export interface JobOrderDetails {
+  joNumber: string;
+  type: string;
+  status: string;
+  customerName: string;
+  address: string;
+  plan: string | null;
+  napCode: string | null;
+  portNumber: number | null;
+  modemSerial: string | null;
+  bundleBoxSerial: string | null;
+  remarks: string | null;
+  /** The latest dispatch's crew. */
+  leader: string | null;
+  members: string[];
+  sar: { id: string; number: string } | null;
+}
+
 /** Nexus job orders and dispatches, always within the caller's tenant. Grows with M8 (dispatch status). */
 export interface JobOrdersPort {
   /** Null when the job order doesn't exist in the caller's tenant (or is deleted). */
   find(user: VerifiUser, jobOrderId: string): Promise<{ id: string; tenantId: string; type: string } | null>;
+  /** Null when the job order doesn't exist in the caller's tenant (or is deleted). */
+  details(user: VerifiUser, jobOrderId: string): Promise<JobOrderDetails | null>;
   /** `technicianId` null lists every team's dispatches (admins). `date` defaults to today in the tenant's timezone. */
   listDispatches(user: VerifiUser, technicianId: string | null, date: string | undefined, page: number): Promise<DispatchPage>;
   /** Leader of one of the job order's dispatches, or a member. A driver alone doesn't count. */

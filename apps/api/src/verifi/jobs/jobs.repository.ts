@@ -1,10 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client.js';
+import { assignedDispatch } from '../../job-orders/dispatches.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { VerifiConflict } from '../domain/errors.js';
 import type { RequirementSnapshot } from '../domain/job-requirements.js';
 
 /** An open transaction, passed back to this repository and to ports (AuditPort). */
 export type VerifiTx = Prisma.TransactionClient;
+
+export const JOBS_PAGE_SIZE = 15;
 
 export interface NewJob {
   tenantId: string;
@@ -15,14 +19,26 @@ export interface NewJob {
   requirements: { code: string; minPhotos: number; optional: boolean; snapshot: RequirementSnapshot }[];
 }
 
-/** verifi_jobs and their requirement snapshots. */
+export interface JobListFilter {
+  /** Null tenant = Super Administrator. */
+  tenantId: string | null;
+  /** Set for a technician: only job orders they lead or are a member of. */
+  technicianId: string | null;
+  q?: string;
+  serviceType?: string;
+  status?: 'IN_PROGRESS' | 'APPROVED';
+  page: number;
+}
+
+const tenant = (tenantId: string | null) => (tenantId ? { tenantId } : {});
+
+/** verifi_jobs and their requirement snapshots and photos. Every query is scoped through verifi_jobs.tenant_id (0013). */
 @Injectable()
 export class JobsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** The VeriFi job of a job order, within the caller's tenant (null tenant = Super Administrator). */
   findByJobOrder(tenantId: string | null, jobOrderId: string) {
-    return this.prisma.verifiJob.findFirst({ where: { jobOrderId, ...(tenantId ? { tenantId } : {}) }, select: { id: true } });
+    return this.prisma.verifiJob.findFirst({ where: { jobOrderId, ...tenant(tenantId) }, select: { id: true } });
   }
 
   /**
@@ -38,6 +54,17 @@ export class JobsRepository {
     }
   }
 
+  /** A serializable transaction (section 6.1); a serialization failure is a 409. */
+  async serializable<T>(work: (tx: VerifiTx) => Promise<T>): Promise<T> {
+    try {
+      return await this.prisma.$transaction(work, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2034')
+        throw new VerifiConflict('The job changed during this action. Reload and retry.');
+      throw e;
+    }
+  }
+
   create(tx: VerifiTx, job: NewJob) {
     const { requirements, ...data } = job;
     return tx.verifiJob.create({
@@ -49,4 +76,128 @@ export class JobsRepository {
       select: { id: true },
     });
   }
+
+  /** Started jobs (the Validation screen), newest change first. */
+  async list(f: JobListFilter) {
+    const where: Prisma.VerifiJobWhereInput = {
+      AND: [
+        tenant(f.tenantId),
+        f.status === 'APPROVED' ? { status: 'APPROVED' } : f.status === 'IN_PROGRESS' ? { status: { in: ['IN_PROGRESS', 'RETAKE_REQUIRED'] } } : { status: { not: 'ASSIGNED' } },
+        f.serviceType ? { installationType: f.serviceType } : {},
+        f.technicianId ? { jobOrder: { dispatches: { some: assignedDispatch(f.technicianId) } } } : {},
+        f.q ? { jobOrder: search(f.q) } : {},
+      ],
+    };
+    const [total, rows] = await Promise.all([
+      this.prisma.verifiJob.count({ where }),
+      this.prisma.verifiJob.findMany({
+        where,
+        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+        skip: (f.page - 1) * JOBS_PAGE_SIZE,
+        take: JOBS_PAGE_SIZE,
+        select: {
+          id: true,
+          status: true,
+          installationType: true,
+          approvedAt: true,
+          updatedAt: true,
+          jobOrder: {
+            select: {
+              id: true,
+              joNumber: true,
+              serviceStreet: true,
+              serviceBarangay: true,
+              serviceCity: true,
+              serviceProvince: true,
+              customer: { select: { firstName: true, lastName: true } },
+            },
+          },
+        },
+      }),
+    ]);
+    return { total, rows };
+  }
+
+  /** The job with its steps, active photos (with their latest check) and send-back decisions. */
+  detail(id: string) {
+    return this.prisma.verifiJob.findUniqueOrThrow({
+      where: { id },
+      select: {
+        id: true,
+        jobOrderId: true,
+        installationType: true,
+        scenarios: true,
+        activation: true,
+        status: true,
+        revision: true,
+        approvedAt: true,
+        requirements: { select: { code: true, minPhotos: true, optional: true, snapshot: true } },
+        photos: {
+          where: { active: true },
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            category: true,
+            status: true,
+            capturedAt: true,
+            latitude: true,
+            longitude: true,
+            locationAccuracy: true,
+            createdAt: true,
+            verifications: {
+              orderBy: { createdAt: 'desc' },
+              take: 1,
+              select: { status: true, summary: true, suggestion: true, findings: true, createdAt: true },
+            },
+          },
+        },
+        decisions: { orderBy: { createdAt: 'desc' }, select: { id: true, photoId: true, decision: true, reason: true, createdAt: true } },
+      },
+    });
+  }
+
+  /** Loads what an edit needs, inside the transaction. */
+  forEdit(tx: VerifiTx, id: string) {
+    return tx.verifiJob.findUniqueOrThrow({ where: { id }, select: { id: true, tenantId: true, status: true, revision: true, installationType: true, scenarios: true, activation: true } });
+  }
+
+  /** Optimistic concurrency (section 6.1): applies only when the revision still matches, and bumps it. */
+  async update(tx: VerifiTx, id: string, revision: number, actorId: string, data: Prisma.VerifiJobUncheckedUpdateManyInput) {
+    const { count } = await tx.verifiJob.updateMany({ where: { id, revision }, data: { ...data, revision: { increment: 1 }, updatedById: actorId } });
+    return count === 1;
+  }
+
+  setMinPhotos(tx: VerifiTx, jobId: string, code: string, minPhotos: number) {
+    return tx.verifiJobRequirement.updateMany({ where: { jobId, code }, data: { minPhotos } });
+  }
+
+  /** Deactivates a step's photos (a supporting document no longer required). */
+  deactivatePhotos(tx: VerifiTx, jobId: string, category: string, actorId: string) {
+    return tx.verifiPhoto.updateMany({ where: { jobId, category, active: true }, data: { active: false, updatedById: actorId } });
+  }
+
+  /**
+   * Sets the active photos of these steps back to PENDING, except the ones an administrator sent back, so the
+   * verification worker (M7) checks them again. Not a retake: nothing is uploaded.
+   */
+  recheckPhotos(tx: VerifiTx, jobId: string, categories: string[], actorId: string) {
+    return tx.verifiPhoto.updateMany({
+      where: { jobId, category: { in: categories }, active: true, decisions: { none: {} } },
+      data: { status: 'PENDING', updatedById: actorId },
+    });
+  }
+}
+
+// Customer name, address or JO number, as the old Validation search.
+function search(q: string): Prisma.JobOrderWhereInput {
+  const contains = { contains: q, mode: 'insensitive' as const };
+  return {
+    OR: [
+      { joNumber: contains },
+      { customer: { OR: [{ firstName: contains }, { lastName: contains }] } },
+      { serviceStreet: contains },
+      { serviceBarangay: contains },
+      { serviceCity: contains },
+    ],
+  };
 }
