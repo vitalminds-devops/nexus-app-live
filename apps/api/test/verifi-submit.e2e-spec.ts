@@ -2,9 +2,11 @@ import type { INestApplication } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import sharp from 'sharp';
 import request from 'supertest';
+import { vi } from 'vitest';
 import { businessDay } from '../src/job-orders/numbers.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { createApp, createSuperAdmin, resetDb } from './helpers.js';
+import { SAR_RECORDS_PORT, type SarRecordsPort } from '../src/verifi/ports/sar-records.port.js';
+import { createApp, createSuperAdmin, deferred, resetDb } from './helpers.js';
 import { dispatchedJobOrder, sarBody, verifiPhoto, verifiTenant, type VerifiTenant } from './verifi-fixtures.js';
 
 describe('VeriFi submit and admin retake request (M10)', () => {
@@ -68,6 +70,41 @@ describe('VeriFi submit and admin retake request (M10)', () => {
       await prisma.file.update({ where: { id: revision.engineerSignatureFileId }, data: { deletedAt: new Date() } });
       expect(await message(submit(a.auth.leader, r.id))).toBe('The SAR is missing a signature. Correct the SAR and have both parties sign it again before submission.');
       expect((await job(r.id)).status).toBe('IN_PROGRESS');
+    });
+
+    it('never approves on a SAR whose signature was removed while submit was running', async () => {
+      const r = await repair();
+      const revision = await prisma.serviceAcceptanceReportRevision.findFirstOrThrow({ where: { report: { jobOrderId: r.jobOrderId } } });
+      // Submit is paused where it reads the SAR; a signature is removed meanwhile (an admin deleting the file).
+      const records = app.get<SarRecordsPort>(SAR_RECORDS_PORT, { strict: false });
+      const reading = deferred<void>();
+      const resume = deferred<void>();
+      const pause = (method: 'find' | 'findLocked', after: boolean) => {
+        if (!(method in records)) return null;
+        const original = (records[method] as (...args: unknown[]) => Promise<unknown>).bind(records);
+        return vi.spyOn(records, method as 'find').mockImplementation((async (...args: unknown[]) => {
+          if (after) {
+            const result = await original(...args);
+            reading.resolve();
+            await resume.promise;
+            return result;
+          }
+          reading.resolve();
+          await resume.promise;
+          return original(...args);
+        }) as SarRecordsPort['find']);
+      };
+      const spies = [pause('find', true), pause('findLocked', false)];
+      try {
+        const submitting = submit(a.auth.leader, r.id).then((res) => res.status);
+        await reading.promise;
+        await prisma.file.update({ where: { id: revision.engineerSignatureFileId }, data: { deletedAt: new Date() } });
+        resume.resolve();
+        expect(await submitting).toBe(409);
+        expect((await job(r.id)).status).toBe('IN_PROGRESS');
+      } finally {
+        for (const spy of spies) spy?.mockRestore();
+      }
     });
 
     it('refuses a missing photo and a photo still being checked, but not one that failed its AI check', async () => {

@@ -22,7 +22,9 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+      // Only this area's older versions: the other area's worker keeps its own cache.
+      const AREA = CACHE.replace(/v1$/, "");
+      for (const key of await caches.keys()) if (key.startsWith(AREA) && key !== CACHE) await caches.delete(key);
       await self.clients.claim();
     })(),
   );

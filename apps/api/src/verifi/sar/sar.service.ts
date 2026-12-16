@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sarState, sarSubmitBlocker } from '../domain/sar.js';
 import { SAR_RECORDS_PORT, type SarRecordsPort } from '../ports/sar-records.port.js';
+import type { VerifiTx } from '../shared/verifi-tx.js';
 
 /**
  * The job order's Nexus SAR as VeriFi sees it (decision 0013 § 4, M9). The form, its revisions and its PDF stay Nexus's:
@@ -28,6 +29,11 @@ export class SarService {
   async states(tenantId: string | null, jobOrderIds: string[]) {
     const sars = await this.records.findMany(tenantId, jobOrderIds);
     return new Map(jobOrderIds.map((id) => [id, sarState(sars.get(id) ?? null)] as const));
+  }
+
+  /** The SAR as submit decides on it, read and share-locked inside submit's transaction (see SarRecordsPort.findLocked). */
+  lockedRecord(tx: VerifiTx, tenantId: string | null, jobOrderId: string) {
+    return this.records.findLocked(tx, tenantId, jobOrderId);
   }
 
   /** The job order's Nexus SAR record, or null when none was submitted (submit decides on it: domain/submit.ts). */
