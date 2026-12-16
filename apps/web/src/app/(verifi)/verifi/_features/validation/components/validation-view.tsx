@@ -15,6 +15,12 @@ import { profileKey } from "../../../_shared/offline/profile";
 import { useT, useVerifiUser } from "../../../_shared/ui/verifi-context";
 import { startedJobs, type ListFilter } from "../api";
 
+const TABS = [
+  { status: "", label: "jobs.all", count: "all" },
+  { status: "IN_PROGRESS", label: "status.inProgress", count: "inProgress" },
+  { status: "APPROVED", label: "status.approved", count: "approved" },
+] as const;
+
 /** Validation (started jobs) and History (approved ones): search, filters and pages; kept on the phone per filter. */
 export function ValidationView({ history = false }: { history?: boolean }) {
   const t = useT();
@@ -40,14 +46,26 @@ export function ValidationView({ history = false }: { history?: boolean }) {
     <section className="flex flex-col gap-4 p-4">
       <h1 className="text-xl font-semibold">{history ? "History" : t("misc.validation")}</h1>
       <Input type="search" className="h-11" aria-label={t("jobs.searchTech")} placeholder={t("jobs.searchTech")} value={q} onChange={(e) => reset(() => setQ(e.target.value))} />
-      <div className="grid grid-cols-2 gap-2">
-        {!history && (
-          <NativeSelect aria-label="Status" className="w-full! [&>select]:min-h-11" value={status} onChange={(e) => reset(() => setStatus(e.target.value as ListFilter["status"] | ""))}>
-            <NativeSelectOption value="">{t("jobs.all")}</NativeSelectOption>
-            <NativeSelectOption value="IN_PROGRESS">{t("status.inProgress")}</NativeSelectOption>
-            <NativeSelectOption value="APPROVED">{t("status.approved")}</NativeSelectOption>
-          </NativeSelect>
-        )}
+      {!history && (
+        <div role="tablist" aria-label="Status" className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+          {TABS.map((tab) => (
+            <button
+              key={tab.label}
+              type="button"
+              role="tab"
+              aria-selected={status === tab.status}
+              className={`flex min-h-11 flex-col items-center justify-center rounded-md text-xs ${status === tab.status ? "bg-background font-semibold shadow-sm" : "text-muted-foreground"}`}
+              onClick={() => reset(() => setStatus(tab.status))}
+            >
+              {t(tab.label)}
+              <span className="text-sm tabular-nums" aria-label={`${t(tab.label)} count`}>
+                {list.data ? list.data.counts[tab.count] : "–"}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="grid grid-cols-1 gap-2">
         <NativeSelect aria-label="Service type" className="w-full! [&>select]:min-h-11" value={serviceType} onChange={(e) => reset(() => setServiceType(e.target.value as ListFilter["serviceType"] | ""))}>
           <NativeSelectOption value="">{t("jobs.all")}</NativeSelectOption>
           <NativeSelectOption value="ACTIVATION">Activation</NativeSelectOption>

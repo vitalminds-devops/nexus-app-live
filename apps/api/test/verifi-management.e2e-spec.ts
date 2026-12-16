@@ -94,4 +94,15 @@ describe('VeriFi management: requirements, dashboard, review, reports, overview 
     expect(mine).toEqual({ jobsToday: expect.any(Number), sarsToSign: 2, retakes: 1 });
     expect((await get(b.auth.leader, '/dashboard').expect(200)).body).toMatchObject({ sarsToSign: 0, retakes: 0 });
   });
+
+  it('gives the Validation tabs server-side counts that ignore only the status tab', async () => {
+    const [first] = [await startedJob(a), await startedJob(a), await startedJob(a)];
+    await prisma.verifiJob.update({ where: { id: first.id }, data: { status: 'APPROVED', approvedAt: new Date() } });
+    const counts = async (query: string) => (await get(a.auth.admin, `/jobs${query}`).expect(200)).body.counts;
+    const expected = { all: 3, inProgress: 2, approved: 1 };
+    for (const tab of ['', '?status=IN_PROGRESS', '?status=APPROVED']) expect(await counts(tab)).toEqual(expected);
+    // The search and the other filters do narrow them.
+    expect(await counts('?q=no-such-customer&status=APPROVED')).toEqual({ all: 0, inProgress: 0, approved: 0 });
+    expect(await counts('?serviceType=ACTIVATION')).toEqual({ all: 0, inProgress: 0, approved: 0 });
+  });
 });

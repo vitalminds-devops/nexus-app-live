@@ -126,6 +126,14 @@ test("Validation lists started jobs with search and filters; History shows the a
   await tech.goto("/verifi/validation");
   const list = tech.getByRole("list", { name: "Validation" });
   await expect(list.getByRole("link")).toHaveCount(1);
+  // Counts come from the server and ignore only the status tab: switching tabs changes none of them.
+  const counts = () => Promise.all(["All", "In progress", "Approved"].map((tab) => tech.getByLabel(`${tab} count`).textContent()));
+  await expect(tech.getByLabel("All count")).toHaveText("1");
+  expect(await counts()).toEqual(["1", "0", "1"]);
+  await tech.getByRole("tab", { name: /^In progress/ }).click();
+  await expect(list).toBeHidden();
+  expect(await counts()).toEqual(["1", "0", "1"]);
+  await tech.getByRole("tab", { name: /^All/ }).click();
   await expect(list).toContainText("Maria Dela Cruz");
   await tech.getByRole("searchbox").fill("nobody-matches-this");
   await expect(tech.getByText("No jobs match your search")).toBeVisible();

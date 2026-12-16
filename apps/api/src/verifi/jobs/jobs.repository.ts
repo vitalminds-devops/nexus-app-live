@@ -74,9 +74,9 @@ export class JobsRepository {
     });
   }
 
-  /** Started jobs (the Validation screen), newest change first. */
-  async list(f: JobListFilter) {
-    const where: Prisma.VerifiJobWhereInput = {
+  /** The Validation screen's filters; `status` aside, the tab counts use exactly the same ones. */
+  private listWhere(f: Omit<JobListFilter, 'page'>): Prisma.VerifiJobWhereInput {
+    return {
       AND: [
         tenant(f.tenantId),
         f.status === 'APPROVED' ? { status: 'APPROVED' } : f.status === 'IN_PROGRESS' ? { status: { in: ['IN_PROGRESS', 'RETAKE_REQUIRED'] } } : { status: { not: 'ASSIGNED' } },
@@ -85,6 +85,18 @@ export class JobsRepository {
         f.q ? { jobOrder: search(f.q) } : {},
       ],
     };
+  }
+
+  /** Jobs per status tab for the same search and filters, whichever tab is open (so switching tabs changes no count). */
+  async listCounts(f: Omit<JobListFilter, 'page' | 'status'>) {
+    const groups = await this.prisma.verifiJob.groupBy({ by: ['status'], where: this.listWhere(f), _count: true });
+    const n = (...statuses: string[]) => groups.filter((g) => statuses.includes(g.status)).reduce((sum, g) => sum + g._count, 0);
+    return { all: n('IN_PROGRESS', 'RETAKE_REQUIRED', 'APPROVED'), inProgress: n('IN_PROGRESS', 'RETAKE_REQUIRED'), approved: n('APPROVED') };
+  }
+
+  /** Started jobs (the Validation screen), newest change first. */
+  async list(f: JobListFilter) {
+    const where = this.listWhere(f);
     const [total, rows] = await Promise.all([
       this.prisma.verifiJob.count({ where }),
       this.prisma.verifiJob.findMany({

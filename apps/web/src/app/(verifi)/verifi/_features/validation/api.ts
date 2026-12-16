@@ -14,6 +14,8 @@ export interface StartedJobs {
   page: number;
   pageSize: number;
   total: number;
+  /** Per status tab, for the same search and filters whichever tab is open (counted by the server). */
+  counts: { all: number; inProgress: number; approved: number };
   rows: StartedJob[];
 }
 
