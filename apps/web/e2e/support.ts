@@ -18,8 +18,26 @@ export function testDatabaseUrl(): string {
 
 interface PgClient {
   connect(): Promise<void>;
-  query<T>(sql: string): Promise<{ rows: T[] }>;
+  query<T>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>;
   end(): Promise<void>;
+}
+
+function pgClient(): PgClient {
+  // pg lives in the API's dependencies, resolved the way the seed script does.
+  const apiRequire = createRequire(path.join(API_DIR, "package.json"));
+  const pg = createRequire(apiRequire.resolve("@prisma/adapter-pg"))("pg") as { Client: new (o: { connectionString: string }) => PgClient };
+  return new pg.Client({ connectionString: testDatabaseUrl() });
+}
+
+/** One SQL statement against the test database, for state a browser test can't create through the UI (e.g. an AI verdict). */
+export async function sql<T>(text: string, params: unknown[] = []): Promise<T[]> {
+  const db = pgClient();
+  await db.connect();
+  try {
+    return (await db.query<T>(text, params)).rows;
+  } finally {
+    await db.end();
+  }
 }
 
 /** Empties the test database (same tables as apps/api/test/helpers.ts resetDb) and loads the warehouse demo seed. */

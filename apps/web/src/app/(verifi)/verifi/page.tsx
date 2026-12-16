@@ -1,5 +1,5 @@
-import { VerifiHome } from "./_shared/ui/verifi-home";
+import { HomeView } from "./_features/jobs";
 
 export default function VerifiPage() {
-  return <VerifiHome />;
+  return <HomeView />;
 }

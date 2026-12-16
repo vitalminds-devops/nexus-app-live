@@ -175,6 +175,28 @@ VeriFi, the standalone installation photo verification app, is retired. It is re
     - **Sign-out (Nexus's own):** with signed SARs waiting, it shows their count and offers "Sync now" (the default) and Cancel; "Delete N unsent SARs and sign out" is a separate destructive button. Sign-out forgets the profile, saved reads and plain drafts. A waiting or refused SAR and its draft stay for their owner, hidden from anyone else who signs in.
     - **TanStack Query:** the offline reads use `networkMode: "offlineFirst"` and the save `"always"`, so they run when the browser reports no network.
     - **Tests:** unit (`lib/offline`, 11) and browser (`offline-sar.spec.ts`, 5). The dispatch-day refusal is simulated with a routed 404, because a browser test can't move the server's clock. The existing SAR browser tests now clear the phone's drafts first, since a form left open keeps its draft.
+21. **Technician screens (M13, 2026-12-16).**
+    - **Home** lists today's dispatches. **Jobs** lists any day's. Each card opens its VeriFi job, creating it on first open (that needs signal).
+    - **The job page** (`/verifi/jobs/[id]`) has:
+      - the dispatch status, read-only (§ 15);
+      - Activation installation details (format-checked with the shared schema);
+      - site conditions;
+      - the photo steps, required first and optional last, each photo showing its verdict, problems, "How to fix" tip and any admin reason, with Retake and Check again;
+      - the SAR state (its screen is M14);
+      - Submit, with the server's blocking message.
+      It polls every 12 s while a photo is pending (§ 18).
+    - **Capture** (`/verifi/jobs/[id]/capture/[category]`) is guide 9.4:
+      - live camera only, with Flip;
+      - location required: refused means the shutter stays off; a fix older than 2 min is refreshed; with no fix in 10 s the photo is taken without one;
+      - a live sharpness, dark and washed-out hint (A19);
+      - the stamp, frame marker, server time and SHA-256;
+      - saved on the phone before upload, then sent.
+      It goes back in history afterwards, so it works offline.
+    - **Offline:** dispatch lists, jobs and dispatch status are kept on the phone (VeriFi's `jobs` store, forgotten with the user). The worker also keeps VeriFi pages' server-component payloads by path; they hold no user data. So a job opened once reopens without signal.
+    - **Deferred (owner):** serial scanning (barcode library) goes to M15; technicians type the serial.
+    - **Other changes:**
+      - Upload checks no longer run in parallel inside their transaction: pg warned, and pg 9 refuses.
+      - The browser-test API runs with `VERIFI_AI_ENABLED=false`; verdicts in tests are written to the test database.
 
 ## Consequences
 
