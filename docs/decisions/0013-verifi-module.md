@@ -60,7 +60,17 @@ VeriFi, the standalone installation photo verification app, is retired. It is re
     - **Validation list** (`GET verifi/jobs`) shows started jobs (not `ASSIGNED`), 15 per page, newest change first. Filters: `status` (`IN_PROGRESS`, which includes `RETAKE_REQUIRED`, or `APPROVED`), `serviceType` (`ACTIVATION` / `REPAIR`) and `q` (JO number, customer name or address). The guide's `view` parameter is covered by `status`.
     - **Re-verification:** a changed "stencil unreadable" condition, or changed installation details, sets the affected active photos (not the ones an admin sent back) back to `PENDING`. The M7 polling worker checks them; until then they stay pending.
     - **New messages** (the guide has none for these): "Start the job before changing it." (409) and "Only Activation job orders have installation details." (400).
-    - **Required download speed** needs the plan's speed. Nexus plans have no speed field, so it comes with M7's plan mapping (Appendix A9).
+    - **Required download speed** needs the plan's speed. Nexus plans have no speed field, so it comes with M7 (§12).
+12. **Plan download speed (decided 2026-12-14, built in M7).** Instead of the old app's name-to-speed table (Appendix A9), Nexus plans get a nullable download-speed field (`plans.download_mbps`, Mbps). It is editable where plans are managed (Settings → Reference data), and VeriFi reads it through `JobOrdersPort`. A plan without a speed keeps the old "plan speed not recorded" result for the speed test. The plans screen is shared with other modules, so M7 asks the owner before changing it.
+
+13. **Photos and files (M6).**
+    - **Storage:** photos and thumbnails are Nexus `files` rows (kinds `VERIFI_PHOTO`, `VERIFI_PHOTO_THUMBNAIL`, owner `VERIFI_JOB` = the VeriFi job), written through `FilesService.storeBytes` inside the upload's serializable transaction. A failed transaction deletes the stored bytes (`discardUnpublished`). Downloads go through `FilesService.download`: no storage key or URL leaves the API.
+    - **Image checks** use `sharp` 0.35.6 (owner-approved): the real format must match the declared type (JPEG, PNG, WebP), a single frame, 40 MP at most. The thumbnail is 640 px WebP q80, upright, without metadata. The 320×240 minimum applies in either orientation, so portrait photos pass.
+    - **SHA-256** is compared before anything is stored, so a changed photo (422) leaves nothing behind.
+    - **Upload size:** multer's cap is the 30 MB ceiling of `VERIFI_MAX_UPLOAD_MB`; the service enforces the configured value.
+    - **Guideline images** are served by exact file name from `apps/api/resources/verifi/guidelines` to signed-in VeriFi users only. The API Docker image copies `resources/` next to `dist/`.
+    - **New messages:** "The photo must be at least 320×240 pixels.", "The photo is larger than N MB.", "Replace an active photo of this category.", "This photo was removed after the retention period." (410) and "Guideline image not found.". A wrong type reuses the old app's "Choose a JPG, PNG or WebP image."
+    - **Rollback:** `20261214160000_verifi_file_kinds/down.sql` refuses while any file uses a VeriFi value, then rebuilds `FileKind` (including `plans.required_kyc_kinds`) and `FileOwnerType` without them (§9).
 
 ## Consequences
 

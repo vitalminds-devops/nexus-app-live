@@ -126,6 +126,9 @@ enum FileKind {
   SAR_ENGINEER_SIGNATURE
   SAR_CUSTOMER_SIGNATURE
   SAR_PDF
+  // VeriFi evidence photo and its 640 px WebP thumbnail (decision 0013 § 9).
+  VERIFI_PHOTO
+  VERIFI_PHOTO_THUMBNAIL
 }
 
 enum FileOwnerType {
@@ -138,6 +141,7 @@ enum FileOwnerType {
   REPORT
   TENANT
   SERVICE_ACCEPTANCE_REPORT
+  VERIFI_JOB
 }
 
 // Must match CALL_STATUSES in packages/shared/src/dispatch.ts. Legacy: Contacted, or Uncontacted + reason.

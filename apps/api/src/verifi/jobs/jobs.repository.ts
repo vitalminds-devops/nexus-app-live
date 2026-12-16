@@ -2,11 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client.js';
 import { assignedDispatch } from '../../job-orders/dispatches.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { VerifiConflict } from '../domain/errors.js';
 import type { RequirementSnapshot } from '../domain/job-requirements.js';
+import { isUniqueViolation, serializable, type VerifiTx } from '../shared/verifi-tx.js';
 
-/** An open transaction, passed back to this repository and to ports (AuditPort). */
-export type VerifiTx = Prisma.TransactionClient;
+export type { VerifiTx };
 
 export const JOBS_PAGE_SIZE = 15;
 
@@ -49,20 +48,14 @@ export class JobsRepository {
     try {
       return await this.prisma.$transaction(work);
     } catch (e) {
-      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') return null;
+      if (isUniqueViolation(e)) return null;
       throw e;
     }
   }
 
   /** A serializable transaction (section 6.1); a serialization failure is a 409. */
-  async serializable<T>(work: (tx: VerifiTx) => Promise<T>): Promise<T> {
-    try {
-      return await this.prisma.$transaction(work, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-    } catch (e) {
-      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2034')
-        throw new VerifiConflict('The job changed during this action. Reload and retry.');
-      throw e;
-    }
+  serializable<T>(work: (tx: VerifiTx) => Promise<T>) {
+    return serializable(this.prisma, work);
   }
 
   create(tx: VerifiTx, job: NewJob) {
