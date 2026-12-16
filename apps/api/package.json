@@ -33,6 +33,7 @@
     "@nestjs/storage": "0.0.5",
     "@nestjs/throttler": "6.8.0",
     "@nexus/shared": "workspace:*",
+    "@nexus/verifi-shared": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "bcryptjs": "3.0.3",

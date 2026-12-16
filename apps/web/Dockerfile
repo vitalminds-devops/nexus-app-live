@@ -7,7 +7,7 @@ COPY . .
 ARG NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 RUN pnpm install --frozen-lockfile \
- && pnpm --filter @nexus/shared build \
+ && pnpm --filter @nexus/shared --filter @nexus/verifi-shared build \
  && pnpm --filter @nexus/web build
 
 FROM node:24-slim

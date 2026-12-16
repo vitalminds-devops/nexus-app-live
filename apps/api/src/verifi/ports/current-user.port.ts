@@ -1,4 +1,6 @@
-export type VerifiRole = 'ADMIN' | 'TECHNICIAN';
+import type { Role as VerifiRole } from '@nexus/verifi-shared';
+
+export type { VerifiRole };
 
 export interface VerifiUser {
   id: string;
