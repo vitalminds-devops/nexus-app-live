@@ -163,10 +163,11 @@ export class JobsService {
    */
   async submit(id: string, user: VerifiUser) {
     const { tenantId, jobOrderId } = await this.access.accessibleJob(id, user);
-    // The Nexus SAR lives outside VeriFi's tables; it is read just before the transaction.
-    const sar = await this.sar.record(tenantId, jobOrderId);
     await this.repo.serializable(async (tx) => {
       const job = await this.repo.forSubmit(tx, id);
+      // The Nexus SAR, read inside this transaction and share-locked until it commits: approval never rests on
+      // signatures removed or superseded in the meantime.
+      const sar = await this.sar.lockedRecord(tx, tenantId, jobOrderId);
       const problem = submitBlocker({ ...job, sar });
       if (problem) throw new VerifiInvalid(problem);
       if (!(await this.repo.update(tx, id, job.revision, user.id, { status: 'APPROVED', approvedAt: new Date() })))
