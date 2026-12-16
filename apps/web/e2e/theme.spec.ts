@@ -132,7 +132,9 @@ test("a pending or failed tenant read keeps platform branding and hides the prev
   } finally {
     release.resolve();
   }
-  await expect(settings.getByText("Could not load the tenant.")).toBeVisible();
+  // Phase 04H: the failed read is announced with Retry (UX-07).
+  await expect(settings.getByRole("alert")).toContainText("Controlled tenant read refusal");
+  await expect(settings.getByRole("button", { name: "Retry" })).toBeVisible();
   await expect(tenantName).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Theme Scope MSP", exact: true })).toBeVisible();
   await expect(page.getByRole("img", { name: "Nexus" })).toBeVisible();

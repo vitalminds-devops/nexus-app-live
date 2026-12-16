@@ -55,6 +55,7 @@ test("a tenant admin can create, edit, reset, and deactivate a technician", asyn
     await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
 
     await chooseUserAction(admin, "Mario Santos", "Reset password");
+    await admin.getByRole("alertdialog").getByRole("button", { name: "Reset password" }).click();
     const resetPassword = await takeTemporaryPassword(admin);
     await page.reload();
     await expect(page).toHaveURL(/\/login$/);
@@ -74,6 +75,7 @@ test("a tenant admin can create, edit, reset, and deactivate a technician", asyn
     }
 
     await chooseUserAction(admin, "Mario Santos", "Deactivate");
+    await admin.getByRole("alertdialog").getByRole("button", { name: "Deactivate" }).click();
     await expect(admin.getByText("Mario Santos deactivated")).toBeVisible();
     await page.reload();
     await expect(page).toHaveURL(/\/login$/);

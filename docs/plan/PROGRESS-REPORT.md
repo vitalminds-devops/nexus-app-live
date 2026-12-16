@@ -1,6 +1,6 @@
 # Nexus progress report
 
-**Status as of 15 December 2026**
+**Status as of 16 December 2026**
 
 ## Executive summary
 
@@ -157,7 +157,23 @@ Local verification on the disposable database:
 - 60 related and shared-consumer browser tests, 237 PostgreSQL API tests and 69 unit tests.
 - Axe found one fewer violation and no new ones. The pre-existing table and shell candidates remain open.
 
-An independent reviewer found no critical issues. Its two important findings were fixed with new regressions: a refused approval left its confirmation open, and focus was lost after saving or attaching. Its follow-up rated the slice ready to merge. Slice 4H awaits owner direction. [Verification report](nexus-uiux-package/phase-4g/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4g/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4g/ACCEPTANCE-CHECKLIST.md)
+An independent reviewer found no critical issues. Its two important findings were fixed with new regressions: a refused approval left its confirmation open, and focus was lost after saving or attaching. Its follow-up rated the slice ready to merge. [Verification report](nexus-uiux-package/phase-4g/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4g/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4g/ACCEPTANCE-CHECKLIST.md)
+
+## UI/UX modernization, Phase 04H
+
+**16 December 2026 · Settings and tenant administration, submitted for owner review.** Hosted checks are pending on the pull request.
+- **Confirmations.** Resetting a user's password and deactivating a user both sign the user out at once, and a reset password cannot be restored. Removing the tenant logo shows the Nexus logo to everyone in the tenant. All three now ask first, like tenant deactivation. Reactivating stays one click.
+- **One request per action.** Three quick presses of Create user, Create tenant or a reference list's Create sent three requests. The server refused the duplicates, but each now sends one. Removing the logo sent three requests; it now sends one.
+- **Failed reads.** The users list showed an empty table when its read failed, and the tenants list a blank one. Tenant and Role access showed a message with no way to retry, and the province list showed nothing. Each now shows the error with Retry. A failed background refresh no longer discards unsaved Tenant settings.
+- **Focus and field errors.** Focus returns to the control that opened a dialog, including after the temporary password. The colour error and the "username or email" error belong to their fields.
+- **Unchanged.** Permissions, tenant scope, colour contrast rules, the temporary password shown once, logos and API contracts are unchanged.
+
+Local verification on the disposable database:
+- 12 new browser regressions, each RED before its fix. A mutation run confirmed the submit guard.
+- 48 related browser tests on the final code, 237 PostgreSQL API tests and 69 unit tests.
+- Axe found three fewer violations and no new ones. Two synthetic tenants showed no cross-tenant data while switching, and the branded tenant kept its colour in both themes.
+
+An independent reviewer found no critical issues. Its important finding, that a failed background refresh discarded unsaved Tenant settings, and five minor findings were fixed with new regressions. Its follow-up rated the slice ready to merge. [Verification report](nexus-uiux-package/phase-4h/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4h/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4h/ACCEPTANCE-CHECKLIST.md)
 
 ## Progress by phase
 

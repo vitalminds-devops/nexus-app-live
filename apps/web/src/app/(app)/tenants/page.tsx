@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal, Plus, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useDeferredValue, useState, type FormEvent } from "react";
+import { useDeferredValue, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AccessDenied } from "@/components/app-recovery";
 import { Field } from "@/components/customer-form";
@@ -19,8 +19,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LoadError } from "@/components/warehouse/list-parts";
 import { api, ApiError } from "@/lib/api";
 import { date } from "@/lib/format";
+import { useAfterMenuCloses } from "@/lib/focus";
 import { canRead, navItem } from "@/lib/nav";
 import { useMe, useSession } from "@/lib/session";
 import type { Tenant } from "@/lib/types";
@@ -35,6 +37,7 @@ export default function TenantsPage() {
   const term = useDeferredValue(search.trim().toLowerCase());
   const [editing, setEditing] = useState<Tenant | "new" | null>(null);
   const [deactivating, setDeactivating] = useState<Tenant | null>(null);
+  const menu = useAfterMenuCloses();
   const allowed = canRead(me, navItem("/tenants")!);
   const tenants = useQuery({ queryKey: ["tenants"], queryFn: () => api<Tenant[]>("GET", "/tenants"), enabled: allowed });
 
@@ -60,7 +63,7 @@ export default function TenantsPage() {
         title="Tenants"
         description="Every MSP on the platform: name, branding, timezone and service area."
         actions={
-          <Button onClick={() => setEditing("new")}>
+          <Button id="new-tenant" onClick={() => setEditing("new")}>
             <Plus /> New tenant
           </Button>
         }
@@ -69,6 +72,7 @@ export default function TenantsPage() {
         <div className="relative w-full sm:w-72">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input
+            id="tenant-search"
             type="search"
             aria-label="Search tenants"
             placeholder="Search by name or slug"
@@ -78,6 +82,9 @@ export default function TenantsPage() {
           />
         </div>
       </div>
+      {tenants.isError ? (
+        <LoadError error={tenants.error} onRetry={() => void tenants.refetch()} focusAfter={() => document.getElementById("tenant-search")} />
+      ) : (
       <Card className="overflow-hidden p-0">
         <Table>
           <TableHeader>
@@ -87,7 +94,9 @@ export default function TenantsPage() {
               <TableHead className="hidden md:table-cell">Service area</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="hidden lg:table-cell">Created</TableHead>
-              <TableHead className="w-12" />
+              <TableHead className="w-12">
+                <span className="sr-only">Actions</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -131,8 +140,9 @@ export default function TenantsPage() {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" onCloseAutoFocus={(event) => {
                       if (deactivating?.id === t.id) event.preventDefault();
+                      menu.onCloseAutoFocus();
                     }}>
-                      <DropdownMenuItem onSelect={() => setEditing(t)}>Edit</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={menu.select(() => setEditing(t))}>Edit</DropdownMenuItem>
                       <DropdownMenuItem
                         onSelect={() => {
                           setTenantId(t.id);
@@ -167,6 +177,7 @@ export default function TenantsPage() {
           </TableBody>
         </Table>
       </Card>
+      )}
       {editing && <TenantDialog tenant={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
       {deactivating && (
         <AlertDialog open onOpenChange={(open) => {
@@ -207,8 +218,13 @@ function TenantDialog({ tenant, onClose }: { tenant?: Tenant; onClose: () => voi
   const { refreshMe } = useSession();
   const [error, setError] = useState<string | null>(null);
   const form = useTenantForm(tenant);
+  // One request per submit (DESIGN-SYSTEM § 6 Form submit).
+  const saving = useRef(false);
   const save = useMutation({
     mutationFn: (body: object) => (tenant ? api("PATCH", `/tenants/${tenant.id}`, body) : api("POST", "/tenants", body)),
+    onSettled: () => {
+      saving.current = false;
+    },
     onSuccess: () => {
       toast.success(tenant ? "Tenant saved" : "Tenant created");
       void qc.invalidateQueries({ queryKey: ["tenants"] });
@@ -220,6 +236,8 @@ function TenantDialog({ tenant, onClose }: { tenant?: Tenant; onClose: () => voi
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (saving.current) return;
+    saving.current = true;
     const data = new FormData(e.currentTarget);
     const body = form.body(data);
     save.mutate(tenant ? body : { ...body, slug: String(data.get("slug") ?? "").trim() });
@@ -227,7 +245,14 @@ function TenantDialog({ tenant, onClose }: { tenant?: Tenant; onClose: () => voi
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      {/* Opened from the toolbar or a row's menu, without a Trigger: focus goes back there. */}
+      <DialogContent
+        className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          document.getElementById(tenant ? `tenant-actions-${tenant.id}` : "new-tenant")?.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{tenant ? `Edit ${tenant.name}` : "New tenant"}</DialogTitle>
           <DialogDescription>
