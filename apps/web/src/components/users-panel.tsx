@@ -71,7 +71,7 @@ export function UsersPanel() {
       void qc.invalidateQueries({ queryKey: ["users"] });
       setDeactivating((target) => (target?.id === user.id ? null : target));
     },
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Could not change the user"),
+    // Deactivate shows a refusal in its dialog; Reactivate, which has none, toasts it (see its mutate call).
     onSettled: () => {
       saving.current = false;
     },
@@ -83,7 +83,6 @@ export function UsersPanel() {
       setPassword({ user, temporaryPassword: res.temporaryPassword, returnTo: actionsId(user) });
       void qc.invalidateQueries({ queryKey: ["users"] });
     },
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Could not reset the password"),
     onSettled: () => {
       saving.current = false;
     },
@@ -190,7 +189,16 @@ export function UsersPanel() {
                                       update.reset();
                                       setDeactivating(u);
                                     })
-                                  : () => once(() => update.mutate({ user: u, body: { isActive: true } }, { onSuccess: () => toast.success(`${fullName(u)} reactivated`) }))
+                                  : () =>
+                                      once(() =>
+                                        update.mutate(
+                                          { user: u, body: { isActive: true } },
+                                          {
+                                            onSuccess: () => toast.success(`${fullName(u)} reactivated`),
+                                            onError: (e) => toast.error(e instanceof ApiError ? e.message : "Could not change the user"),
+                                          },
+                                        ),
+                                      )
                               }
                             >
                               {u.isActive ? "Deactivate" : "Reactivate"}
@@ -234,12 +242,12 @@ export function UsersPanel() {
             </AlertDialogHeader>
             {reset.isError && (
               <Alert variant="destructive">
-                <AlertDescription>{reset.error.message}</AlertDescription>
+                <AlertDescription>{reset.error instanceof ApiError ? reset.error.message : "Could not reset the password."}</AlertDescription>
               </Alert>
             )}
             <AlertDialogFooter>
               <AlertDialogCancel disabled={reset.isPending}>Cancel</AlertDialogCancel>
-              <Button type="button" variant="destructive" disabled={reset.isPending} onClick={() => once(() => reset.mutate(resetting))}>
+              <Button type="button" variant="destructive" disabled={reset.isPending || update.isPending} onClick={() => once(() => reset.mutate(resetting))}>
                 {reset.isPending ? "Resetting…" : "Reset password"}
               </Button>
             </AlertDialogFooter>
@@ -255,7 +263,7 @@ export function UsersPanel() {
             </AlertDialogHeader>
             {update.isError && (
               <Alert variant="destructive">
-                <AlertDescription>{update.error.message}</AlertDescription>
+                <AlertDescription>{update.error instanceof ApiError ? update.error.message : "Could not deactivate the user."}</AlertDescription>
               </Alert>
             )}
             <AlertDialogFooter>
@@ -263,7 +271,7 @@ export function UsersPanel() {
               <Button
                 type="button"
                 variant="destructive"
-                disabled={update.isPending}
+                disabled={update.isPending || reset.isPending}
                 onClick={() =>
                   once(() => update.mutate({ user: deactivating, body: { isActive: false } }, { onSuccess: () => toast.success(`${fullName(deactivating)} deactivated`) }))
                 }
@@ -296,9 +304,11 @@ function UserDialog({
   const { tenantId } = useSession();
   const [error, setError] = useState<string | null>(null);
   // "Enter a username or an email" and a taken login belong to the Username field (DESIGN-SYSTEM § 11).
-  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginError, setLoginError] = useState<{ field: "username" | "email"; message: string } | null>(null);
+  // The login field a 409 ("Email or username already in use") belongs to: Username when one was entered, else Email.
+  const loginField = useRef<"username" | "email">("username");
   const saving = useRef(false);
-  const focusUsername = () => setTimeout(() => document.getElementById("username")?.focus());
+  const focusField = (id: string) => setTimeout(() => document.getElementById(id)?.focus());
   const save = useMutation({
     // Edit returns the user; create returns the user plus the temporary password.
     mutationFn: async (body: object) => {
@@ -317,9 +327,13 @@ function UserDialog({
     onError: (e) => {
       const message = e instanceof ApiError ? e.message : "Could not save the user";
       // 409: the email or username is taken. Anything else stays in the form alert; focus stays in the form either way.
-      if (e instanceof ApiError && e.status === 409) setLoginError(message);
-      else setError(message);
-      focusUsername();
+      if (e instanceof ApiError && e.status === 409) {
+        setLoginError({ field: loginField.current, message });
+        focusField(loginField.current);
+      } else {
+        setError(message);
+        focusField("firstName");
+      }
     },
     onSettled: () => {
       saving.current = false;
@@ -334,9 +348,10 @@ function UserDialog({
     setError(null);
     setLoginError(null);
     if (!value("username") && !value("email")) {
-      setLoginError("Enter a username or an email: the user logs in with either.");
-      return focusUsername();
+      setLoginError({ field: "username", message: "Enter a username or an email: the user logs in with either." });
+      return focusField("username");
     }
+    loginField.current = value("username") ? "username" : "email";
     const body = {
       firstName: value("firstName"),
       lastName: value("lastName"),
@@ -351,7 +366,8 @@ function UserDialog({
     save.mutate(user ? body : { ...body, tenantId: tenantId ?? undefined });
   }
 
-  const loginInvalid = loginError ? { "aria-invalid": true, "aria-describedby": "username-error" } : {};
+  const invalid = (field: "username" | "email") => (loginError?.field === field ? { "aria-invalid": true, "aria-describedby": `${field}-error` } : {});
+  const fieldError = (field: "username" | "email") => (loginError?.field === field ? loginError.message : undefined);
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -364,13 +380,13 @@ function UserDialog({
         </DialogHeader>
         <form id="user-form" onSubmit={submit} className="space-y-4">
           {error && (
-            <Alert variant="destructive">
+            <Alert id="user-form-error" variant="destructive">
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="First name" htmlFor="firstName">
-              <Input id="firstName" name="firstName" required maxLength={100} defaultValue={user?.firstName} />
+              <Input id="firstName" name="firstName" required maxLength={100} defaultValue={user?.firstName} aria-describedby={error ? "user-form-error" : undefined} />
             </Field>
             <Field label="Last name" htmlFor="lastName">
               <Input id="lastName" name="lastName" required maxLength={100} defaultValue={user?.lastName} />
@@ -387,7 +403,7 @@ function UserDialog({
                 ))}
               </NativeSelect>
             </Field>
-            <Field label="Username" htmlFor="username" error={loginError ?? undefined}>
+            <Field label="Username" htmlFor="username" error={fieldError("username")}>
               <Input
                 id="username"
                 name="username"
@@ -395,11 +411,11 @@ function UserDialog({
                 pattern="[a-zA-Z0-9._\-]{3,50}"
                 title="3 to 50 letters, digits, dots, dashes or underscores"
                 defaultValue={user?.username ?? ""}
-                {...loginInvalid}
+                {...invalid("username")}
               />
             </Field>
-            <Field label="Email" htmlFor="email">
-              <Input id="email" name="email" type="email" maxLength={254} defaultValue={user?.email ?? ""} />
+            <Field label="Email" htmlFor="email" error={fieldError("email")}>
+              <Input id="email" name="email" type="email" maxLength={254} defaultValue={user?.email ?? ""} {...invalid("email")} />
             </Field>
             <Field label="Mobile (optional)" htmlFor="mobileNumber">
               <Input id="mobileNumber" name="mobileNumber" maxLength={30} defaultValue={user?.mobileNumber ?? ""} />

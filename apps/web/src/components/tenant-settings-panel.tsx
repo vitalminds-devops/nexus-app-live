@@ -11,7 +11,7 @@ import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescript
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { LoadError } from "@/components/warehouse/list-parts";
+import { InlineError, LoadError } from "@/components/warehouse/list-parts";
 import { api, ApiError } from "@/lib/api";
 import { activeTabPanel } from "@/lib/focus";
 import { useMe, useSession } from "@/lib/session";
@@ -28,11 +28,13 @@ export function TenantSettingsPanel() {
   });
 
   if (!tenantId) return <Card className="py-16 text-center text-muted-foreground">Pick a tenant in the sidebar to edit its settings.</Card>;
-  if (tenant.isError) return <LoadError error={tenant.error} onRetry={() => void tenant.refetch()} focusAfter={activeTabPanel} />;
+  // A failed background refetch keeps the form and its unsaved edits; only a first read with no data replaces it.
+  if (tenant.isError && !tenant.data) return <LoadError error={tenant.error} onRetry={() => void tenant.refetch()} focusAfter={activeTabPanel} />;
   if (!tenant.data) return <Skeleton className="h-96 w-full" />;
   const own = tenant.data.id === me.tenantId;
   return (
     <div className="space-y-6">
+      {tenant.isError && <InlineError error={tenant.error} onRetry={() => void tenant.refetch()} focusAfter={activeTabPanel} />}
       {/* Keyed by version so the uncontrolled fields reset to what was saved. */}
       <TenantSettingsForm key={`${tenant.data.id}:${tenant.data.updatedAt}`} tenant={tenant.data} own={own} />
       <TenantLogoCard tenant={tenant.data} own={own} />

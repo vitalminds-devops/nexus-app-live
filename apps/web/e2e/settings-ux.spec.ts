@@ -287,3 +287,68 @@ test("H5: colour and login errors belong to their fields", async () => {
   await expect(username).toBeFocused();
   await admin.keyboard.press("Escape");
 });
+
+test("review I1: a failed background refetch keeps unsaved Tenant settings edits", async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: WEB, viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await page.clock.install();
+  try {
+    await page.goto("/login");
+    await page.getByLabel("Email or username").fill("admin");
+    await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("button", { name: "Collapse or expand the sidebar" }).waitFor();
+    await openSettings(page, "Tenant");
+    const name = page.getByRole("tabpanel", { name: "Tenant" }).getByLabel("Name", { exact: true });
+    await name.fill("Unsaved edit");
+    const fail = await failReads(page, /^\/tenants\/[^/]+$/);
+    // Past the query's staleTime, a reconnect refetches the tenant; that refetch fails.
+    await page.clock.fastForward(60_000);
+    await context.setOffline(true);
+    await context.setOffline(false);
+    await expect.poll(fail.failed).toBeGreaterThan(0);
+    // Let the query's retries run out on the installed clock, so the refetch ends in an error.
+    for (let i = 0; i < 4; i++) await page.clock.fastForward(30_000);
+    await expect.poll(fail.failed).toBeGreaterThan(1);
+    await expect(page.getByRole("tabpanel", { name: "Tenant" }).getByText("Controlled read failure")).toBeVisible();
+    await expect(name).toHaveValue("Unsaved edit");
+    await fail.restore();
+  } finally {
+    await context.close();
+  }
+});
+
+test("review: a refused Reset password keeps its confirmation open with one message, then succeeds", async () => {
+  await openSettings(admin, "Users");
+  const match = (url: URL) => url.origin === API && url.pathname.endsWith("/reset-password");
+  const refuse = (route: Route) => route.fulfill({ status: 404, headers: CORS, json: { message: "Controlled refusal" } });
+  await admin.route(match, refuse);
+  await userAction(admin, "Reset Probe", "Reset password");
+  const confirm = admin.getByRole("alertdialog", { name: "Reset the password of Reset Probe?" });
+  await confirm.getByRole("button", { name: "Reset password" }).click();
+  await expect(confirm.getByRole("alert")).toContainText("Controlled refusal");
+  // The refusal is shown once, in the dialog: no toast as well (a toast would appear within this wait).
+  await admin.waitForTimeout(1000);
+  const toasts = await admin.evaluate(() => [...document.querySelectorAll("[data-sonner-toast]")].filter((t) => t.textContent?.includes("Controlled refusal")).length);
+  expect(toasts).toBe(0);
+  await admin.unroute(match, refuse);
+  await confirm.getByRole("button", { name: "Reset password" }).click();
+  await (await maskedPasswordDialog(admin)).getByRole("button", { name: "Done" }).click();
+  await expect(admin.getByRole("button", { name: "Actions for Reset Probe" })).toBeFocused();
+});
+
+test("review: a taken email marks the Email field", async () => {
+  await openSettings(admin, "Users");
+  await admin.getByRole("button", { name: "New user" }).click();
+  const dialog = admin.getByRole("dialog", { name: "New user" });
+  await dialog.getByLabel("First name").fill("Email");
+  await dialog.getByLabel("Last name").fill("Clash");
+  await dialog.getByLabel("Role").selectOption("VIEWER");
+  await dialog.getByLabel("Email").fill("admin@demo.test");
+  await dialog.getByRole("button", { name: "Create user" }).click();
+  const email = dialog.getByLabel("Email");
+  await expect(email).toHaveAttribute("aria-invalid", "true");
+  await expect(email).toHaveAccessibleDescription(/already in use/);
+  await expect(email).toBeFocused();
+  await admin.keyboard.press("Escape");
+});
