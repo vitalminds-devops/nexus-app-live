@@ -92,6 +92,8 @@ test("after one visit, Today and the SAR opened there open without signal", asyn
 
   // VeriFi's worker starting up afterwards leaves Today's cache alone (and Today's leaves VeriFi's).
   await tech.goto("/verifi");
+  // Signed in there before leaving, so its session refresh doesn't race Today's.
+  await expect(tech.getByText("Connected")).toBeVisible();
   await tech.waitForFunction(async () => (await navigator.serviceWorker.ready).active?.state === "activated");
   await expect.poll(() => tech.evaluate(async () => (await caches.keys()).sort())).toEqual(["shell-today-v1", "shell-verifi-v1"]);
   await tech.goto("/today");
