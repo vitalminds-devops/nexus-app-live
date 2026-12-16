@@ -55,12 +55,23 @@ export interface VerificationFacts {
   planMbps: number;
 }
 
-/** Nexus job orders and dispatches, always within the caller's tenant. Grows with M8 (dispatch status). */
+/** A job order's status as Dispatch set it in Nexus, with its latest dispatch (decision 0013 § 15: Dispatch keeps outcomes). */
+export interface DispatchStatusView {
+  type: string;
+  status: string;
+  completedAt: Date | null;
+  remarks: string | null;
+  latestDispatch: { dispatchDate: string; statusAtEnd: string | null; endedAt: Date | null; remarks: string | null } | null;
+}
+
+/** Nexus job orders and dispatches, always within the caller's tenant. */
 export interface JobOrdersPort {
   /** Null when the job order doesn't exist in the caller's tenant (or is deleted). */
   find(user: VerifiUser, jobOrderId: string): Promise<{ id: string; tenantId: string; type: string } | null>;
   /** Null when the job order doesn't exist in the caller's tenant (or is deleted). */
   details(user: VerifiUser, jobOrderId: string): Promise<JobOrderDetails | null>;
+  /** Null when the job order doesn't exist in the caller's tenant (or is deleted). Read-only: VeriFi never sets it. */
+  dispatchStatus(user: VerifiUser, jobOrderId: string): Promise<DispatchStatusView | null>;
   /** `technicianId` null lists every team's dispatches (admins). `date` defaults to today in the tenant's timezone. */
   listDispatches(user: VerifiUser, technicianId: string | null, date: string | undefined, page: number): Promise<DispatchPage>;
   /**

@@ -18,7 +18,7 @@ VeriFi, the standalone installation photo verification app, is retired. It is re
 2. **Site distance.** No coordinates are added. The site check stays and skips job orders without coordinates. GPS is still recorded and shown on each photo.
 3. **NAP.** No PMS validation and no `NapPort`. The technician types the NAP code and port. `napPortId` is optional. Revisit when Nexus has NAP data.
 4. **SAR.** Reuse the Nexus SAR (form, revisions, PDF, signature pad). VeriFi only needs "SAR completed and signed" as a submit condition, and a link from the job to the Nexus SAR. This replaces the SAR rebuild in M9 and M14. Completion is online only for now (see Q0013-1 below).
-5. **Dispatch status.** Set through Nexus's own job-order status rules (`job-orders/transitions.ts`). VeriFi's checks (remarks required except FOC Installed / Resolved, time rules, refused before the job is started) apply only where Nexus doesn't already enforce them. FOC Installed writes the NAP code, port and serials to the job order's fields.
+5. **Dispatch status.** Superseded by §15 (2026-12-15): Dispatch keeps setting outcomes in Nexus, and VeriFi only shows them.
 6. **Background work and updates.**
    - Verification runs on a polling worker like `ReportsWorker`: concurrency 3, picks up `PENDING` photos, so a restart recovers by itself. No `QueuePort`.
    - Live updates are client polling: the job page refreshes every 10–15 s while photos are pending, and lists refresh on focus. No event-stream endpoint and no `LivePort`.
@@ -88,6 +88,15 @@ VeriFi, the standalone installation photo verification app, is retired. It is re
     - **Re-check** (`POST verifi/photos/:id/verify`, technicians and admins) sets the photo back to `PENDING` and audits `PHOTO_VERIFICATION_REQUESTED`. Refused for a photo an admin sent back (guide message), a replaced photo ("This photo was replaced by a newer one.") and a job not in progress ("Start the job before changing it.").
     - **Not carried over:** saving failed photos as eval cases (`EVAL_CAPTURE_ENABLED`), as the guide says.
     - **Plan speed** (§12) is built: `plans.download_mbps` with a rollback script, editable in Settings → Reference data. The form gained two per-field options (`min`, `clearable`), set only on that field (owner-approved).
+
+15. **Dispatch status: Dispatch keeps outcomes (owner, 2026-12-15; M8).**
+    - **Why:** in Nexus only Dispatch (and Administrators) may move a `DISPATCHED` job order to an outcome (0002). FOC Installed also needs the plan and a quality evaluation, and Resolved needs the account number, which are dispatcher judgements. The old app let technicians set the status; Nexus doesn't, and the owner chose not to change 0002.
+    - **What VeriFi does:** VeriFi never sets a dispatch status. Technicians finish the evidence and the SAR in VeriFi; Dispatch records FOC Installed / Resolved (and every other outcome) in Nexus as today.
+    - **Read-only status:** `GET verifi/job-orders/:id/status` (technicians on their own dispatches, admins in their tenant) shows:
+      - the job order's Nexus status, completion time and remarks, and its latest dispatch;
+      - the expected outcome (`FOC_INSTALLED` for an Activation, `RESOLVED` otherwise), whether the job order is completed, and whether its SAR can be filled;
+      - the VeriFi job with the installation details the technician saved, for Dispatch to apply.
+    - **Dropped from the guide:** `POST verifi/job-orders/:id/status`, the write-back, VeriFi's own status checks (remarks, team times, "refused before the job is started"), and FOC Installed writing the NAP, port and serials. Nexus requires those values when Dispatch moves the job order to Activated. The shared `dispatchStatusOptions` stays in `@nexus/verifi-shared` unused.
 
 ## Consequences
 
