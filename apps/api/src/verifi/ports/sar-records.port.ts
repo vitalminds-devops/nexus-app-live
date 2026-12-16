@@ -1,6 +1,17 @@
 export const SAR_RECORDS_PORT = Symbol('SAR_RECORDS_PORT');
-/** The job order's SAR in Nexus (section 6.9, A16). `read` resolves null when there is none yet. */
+
+/** The job order's Nexus SAR (decision 0013 § 4): VeriFi reads it, never writes or renders it. */
+export interface SarRecord {
+  id: string;
+  number: string;
+  /** The latest submitted revision; Nexus validates the form and both signatures on every submit. */
+  revision: number;
+  submittedAt: Date;
+  /** Whether each signature file of that revision is still on record. */
+  signedBy: { engineer: boolean; customer: boolean };
+}
+
 export interface SarRecordsPort {
-  read(jobOrderId: string): Promise<unknown>;
-  write(jobOrderId: string, sar: unknown, actorId: string): Promise<void>;
+  /** Null when no SAR was submitted for the job order (or it isn't in the caller's tenant). */
+  find(tenantId: string | null, jobOrderId: string): Promise<SarRecord | null>;
 }

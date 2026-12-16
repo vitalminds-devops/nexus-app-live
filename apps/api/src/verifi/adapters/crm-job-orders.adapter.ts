@@ -48,7 +48,6 @@ export class CrmJobOrdersAdapter implements JobOrdersPort {
         dispatchRemarks: true,
         customer: { select: { firstName: true, lastName: true } },
         plan: { select: { name: true, downloadMbps: true } },
-        sar: { select: { id: true, number: true } },
         dispatches: {
           orderBy: [{ dispatchedAt: 'desc' }, { id: 'desc' }],
           take: 1,
@@ -77,7 +76,6 @@ export class CrmJobOrdersAdapter implements JobOrdersPort {
       remarks: jo.dispatchRemarks,
       leader: person(dispatch?.leader ?? null),
       members: dispatch?.members.map((m) => person(m.user)!) ?? [],
-      sar: jo.sar,
     };
   }
 
