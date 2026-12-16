@@ -16,12 +16,17 @@ export function useOfflineWorker(scope: "/verifi" | "/today") {
       .then(() => navigator.serviceWorker.ready)
       .then((registration) => {
         // Scripts the browser served from its memory cache never reached the worker, so the page lists its own too.
-        const urls = [
-          ...performance.getEntriesByType("resource").map((entry) => entry.name),
-          ...[...document.scripts].map((script) => script.src),
-          ...[...document.querySelectorAll<HTMLLinkElement>("link[rel=stylesheet]")].map((link) => link.href),
-        ].filter(Boolean);
-        registration.active?.postMessage({ type: "offline-cache", urls });
+        const send = () => {
+          const urls = [
+            ...performance.getEntriesByType("resource").map((entry) => entry.name),
+            ...[...document.scripts].map((script) => script.src),
+            ...[...document.querySelectorAll<HTMLLinkElement>("link[rel=stylesheet]")].map((link) => link.href),
+          ].filter(Boolean);
+          registration.active?.postMessage({ type: "offline-cache", urls });
+        };
+        send();
+        // Files loaded after that but before the worker took control went past it: list them again once it has.
+        if (!navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener("controllerchange", send, { once: true });
       })
       .catch(() => {
         // No offline start on this browser; online use is unaffected.
