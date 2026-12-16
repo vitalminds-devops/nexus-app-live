@@ -129,7 +129,7 @@ export class VerificationService {
     const evaluated = evaluate(spec, analysis.result, expected);
     findings.push(...evaluated.findings);
     const status: EvidenceStatus = evaluated.status === 'PASSED' && !quickIssues ? 'PASSED' : 'RETAKE_REQUIRED';
-    return this.repo.record(photo.id, {
+    return this.repo.record(photo.id, photo.updatedAt, {
       provider: analysis.provider,
       model: analysis.model,
       ruleVersion: spec.version ?? 1,
