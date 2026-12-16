@@ -21,11 +21,15 @@ export async function serializable<T>(prisma: PrismaService, work: (tx: VerifiTx
 }
 
 /**
- * A serialization failure or deadlock: P2034 inside a query, but Prisma 7's pg adapter raises the conflict found at
- * COMMIT as a bare `TransactionWriteConflict` error, without the P2034 wrapper.
+ * A serialization failure or deadlock: P2034 inside a query, P2010 with SQLSTATE 40001 inside a raw query, and Prisma 7's
+ * pg adapter raises the conflict found at COMMIT as a bare `TransactionWriteConflict` error, without the P2034 wrapper.
  */
 export const isSerializationFailure = (e: unknown) =>
   (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2034') ||
+  // The same failure inside a raw query (e.g. a FOR SHARE lock on a row changed since the transaction began).
+  (e instanceof Prisma.PrismaClientKnownRequestError &&
+    e.code === 'P2010' &&
+    (e.meta as { driverAdapterError?: { cause?: { originalCode?: string } } } | undefined)?.driverAdapterError?.cause?.originalCode === '40001') ||
   (e instanceof Error && (e.message === 'TransactionWriteConflict' || (e as { cause?: { kind?: string } }).cause?.kind === 'TransactionWriteConflict'));
 
 /** True for a unique-constraint violation (another request created the same row first). */
