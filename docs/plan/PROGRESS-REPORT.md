@@ -13,6 +13,10 @@ Nexus is launching as a new system. The first tenant starts with a clean databas
 | Staging launch rehearsal | 🔵 **Next** | Set up a clean tenant and use test records to exercise the workflows staff will use on day one. |
 | First production launch | 🟡 **Pending** | Configure the production tenant, verify access and agree which modules staff will use on day one. |
 
+## VeriFi module
+
+**14 December 2026 · Brought into scope, M0 complete.** VeriFi installation photo verification is rebuilt inside Nexus, one milestone at a time, following the [rebuild guide](../verifi/verifi-rebuild.md) as adjusted by [decision 0013](../decisions/0013-verifi-module.md). M0 surveyed Nexus against the guide and added the empty API module, the import-boundary lint rules and a placeholder `/verifi` page. Lint, type checking and 69 unit tests passed locally; API end-to-end and browser tests were not run because M0 adds no behaviour. The owner chose online-only SAR completion for now: VeriFi reuses the Nexus SAR, and a new milestone after M12 adds offline drafts, a cached open and a queued save to the Nexus SAR for every technician. Staying signed in without signal is a recorded blocker for VeriFi offline, to be decided before M12. Next: M1, the shared package and configuration.
+
 ## UI/UX modernization, Phase 0
 
 **13 December 2026 · Partially verified, owner decisions recorded.** The audit exercised current main with disposable PostgreSQL, synthetic tenants and nine role types. Independent review reproduced the drawer, Warehouse reflow and sidebar contrast findings. Lint, typecheck, build, 69 unit, 237 PostgreSQL API and 126 Chromium tests passed.

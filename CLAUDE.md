@@ -1,6 +1,6 @@
 # Nexus
 
-Multi-tenant, white-label operations platform for MSPs (internet service providers). It replaces two legacy systems: the CRM (`crm-nextjs`) and the Inventory system (MSP-IVS). Verifi is **out of scope** until further notice.
+Multi-tenant, white-label operations platform for MSPs (internet service providers). It replaces two legacy systems: the CRM (`crm-nextjs`) and the Inventory system (MSP-IVS). VeriFi (installation photo verification) is rebuilt inside Nexus as `apps/api/src/verifi` and the `/verifi` web area, following `docs/verifi/verifi-rebuild.md` as adjusted by `docs/decisions/0013-verifi-module.md`.
 
 Read `docs/` before designing or building any module; web screens follow `docs/design/DESIGN-SYSTEM.md` and `docs/plan/WEB-UI.md`. The legacy audits describe what exists today. The decisions record what Nexus does instead.
 
