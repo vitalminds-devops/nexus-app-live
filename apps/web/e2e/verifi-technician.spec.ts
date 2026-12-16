@@ -43,6 +43,12 @@ async function takePhoto(title: string) {
 
 test("a technician starts a repair from Home, sees the dispatch status read-only and records site conditions", async () => {
   await tech.goto("/verifi");
+  // Today at a glance: one compact card, four columns side by side.
+  const glance = tech.getByRole("region", { name: "Today at a glance" });
+  await expect(glance.getByRole("term")).toHaveText(["Today's jobs", "SARs to sign", "Retakes", "To upload"]);
+  await expect(glance.getByRole("definition").first()).toHaveText(/^\d+$/);
+  const tops = await glance.getByRole("term").evaluateAll((terms) => terms.map((term) => Math.round(term.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
   const card = tech.getByRole("article").filter({ hasText: "Maria Dela Cruz" });
   await card.getByRole("button", { name: /^Start: / }).click();
   await expect(tech).toHaveURL(/\/verifi\/jobs\/[0-9a-f-]+$/);
