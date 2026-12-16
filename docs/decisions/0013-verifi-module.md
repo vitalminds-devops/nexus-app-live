@@ -224,6 +224,11 @@ VeriFi, the standalone installation photo verification app, is retired. It is re
       - Home shows "Today at a glance" (today's jobs, SARs to sign, retakes, photos to upload) in one four-column card.
       - The M13–M15 screen text is in the `en`/`tl` files (group `screens`).
       - The overview and dashboard read all open jobs' SARs in one query (`SarRecordsPort.findMany`) instead of one per job.
+    - **Review fixes (2026-12-16), each merged forward from its milestone with a test that fails without it:**
+      - M7: a verdict is saved only if the photo's `updatedAt` is unchanged since its check began. Edited installation details, a re-check, drift, a replacement or a send-back all move it, so an outdated verdict is dropped and the photo stays PENDING.
+      - M10: submit reads the Nexus SAR inside its serializable transaction (`SarRecordsPort.findLocked`). It share-locks the job order row, which Nexus's SAR save locks FOR UPDATE, and the latest revision's signature files. A change since the transaction began is a 409; a later one waits.
+      - M12A: each area's offline worker deletes only its own older caches, not the other area's.
+      - M15: Reports count a send-back in the window even when the photo was taken before it.
 24. **Serial scan (M15, owner 2026-12-16).** A Scan button next to the modem and bundle box serials on the installation details.
     - **Reader:** the browser's own `BarcodeDetector` where it reads these formats (Chrome on Android). Otherwise the `barcode-detector` ponyfill over `zxing-wasm` (iPhones, desktops).
     - **The WASM** (`/verifi/zxing/zxing_reader.wasm`, about 1 MB):
