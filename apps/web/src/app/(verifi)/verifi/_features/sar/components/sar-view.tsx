@@ -27,7 +27,7 @@ export function SarView({ id }: { id: string }) {
       </Link>
       <p role="note" className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft p-3 text-sm">
         <CalendarClock className="mt-0.5 size-4 shrink-0" aria-hidden />
-        Submit the signed SAR on the dispatch day. After that day it can no longer be sent from your account: contact Dispatch.
+        {t("screens.sarNotice")}
       </p>
       {job.data ? (
         <JobOrderSar jobOrderId={job.data.jobOrderId} />

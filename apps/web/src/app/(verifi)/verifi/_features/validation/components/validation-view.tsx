@@ -44,10 +44,10 @@ export function ValidationView({ history = false }: { history?: boolean }) {
 
   return (
     <section className="flex flex-col gap-4 p-4">
-      <h1 className="text-xl font-semibold">{history ? "History" : t("misc.validation")}</h1>
+      <h1 className="text-xl font-semibold">{history ? t("screens.history") : t("misc.validation")}</h1>
       <Input type="search" className="h-11" aria-label={t("jobs.searchTech")} placeholder={t("jobs.searchTech")} value={q} onChange={(e) => reset(() => setQ(e.target.value))} />
       {!history && (
-        <div role="tablist" aria-label="Status" className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+        <div role="tablist" aria-label={t("screens.statusFilter")} className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
           {TABS.map((tab) => (
             <button
               key={tab.label}
@@ -58,7 +58,7 @@ export function ValidationView({ history = false }: { history?: boolean }) {
               onClick={() => reset(() => setStatus(tab.status))}
             >
               {t(tab.label)}
-              <span className="text-sm tabular-nums" aria-label={`${t(tab.label)} count`}>
+              <span className="text-sm tabular-nums" aria-label={t("screens.tabCount", { tab: t(tab.label) })}>
                 {list.data ? list.data.counts[tab.count] : "–"}
               </span>
             </button>
@@ -66,10 +66,10 @@ export function ValidationView({ history = false }: { history?: boolean }) {
         </div>
       )}
       <div className="grid grid-cols-1 gap-2">
-        <NativeSelect aria-label="Service type" className="w-full! [&>select]:min-h-11" value={serviceType} onChange={(e) => reset(() => setServiceType(e.target.value as ListFilter["serviceType"] | ""))}>
+        <NativeSelect aria-label={t("screens.serviceTypeFilter")} className="w-full! [&>select]:min-h-11" value={serviceType} onChange={(e) => reset(() => setServiceType(e.target.value as ListFilter["serviceType"] | ""))}>
           <NativeSelectOption value="">{t("jobs.all")}</NativeSelectOption>
-          <NativeSelectOption value="ACTIVATION">Activation</NativeSelectOption>
-          <NativeSelectOption value="REPAIR">Repair</NativeSelectOption>
+          <NativeSelectOption value="ACTIVATION">{t("screens.activation")}</NativeSelectOption>
+          <NativeSelectOption value="REPAIR">{t("screens.repair")}</NativeSelectOption>
         </NativeSelect>
       </div>
       {list.isError ? (
@@ -84,7 +84,7 @@ export function ValidationView({ history = false }: { history?: boolean }) {
           <p className="text-sm text-muted-foreground">{t("jobs.tryDifferent")}</p>
         </div>
       ) : (
-        <ul className="flex flex-col gap-3" aria-label={history ? "History" : t("misc.validation")}>
+        <ul className="flex flex-col gap-3" aria-label={history ? t("screens.history") : t("misc.validation")}>
           {list.data.rows.map((job) => (
             <li key={job.id}>
               <Link href={`/verifi/jobs/${job.id}`} className="flex flex-col gap-1 rounded-xl border bg-card p-4">

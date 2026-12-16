@@ -11,10 +11,10 @@ import { SerialScanner } from "./serial-scanner";
 
 type Field = "napCode" | "portNumber" | "modemSerial" | "bundleBoxSerial";
 const FIELDS: { name: Field; label: string; numeric?: boolean; serial?: boolean }[] = [
-  { name: "napCode", label: "NAP code" },
-  { name: "portNumber", label: "Port number", numeric: true },
-  { name: "modemSerial", label: "Modem serial", serial: true },
-  { name: "bundleBoxSerial", label: "Bundle box serial", serial: true },
+  { name: "napCode", label: "screens.napCode" },
+  { name: "portNumber", label: "screens.portNumber", numeric: true },
+  { name: "modemSerial", label: "screens.modemSerial", serial: true },
+  { name: "bundleBoxSerial", label: "screens.bundleBoxSerial", serial: true },
 ];
 
 /**
@@ -77,7 +77,7 @@ export function ActivationForm({
         {FIELDS.map(({ name, label, numeric, serial }) => (
           <div key={name} className="flex flex-col gap-1">
             <label htmlFor={`activation-${name}`} className="text-sm font-medium">
-              {label}
+              {t(label)}
             </label>
             <div className="flex gap-2">
               <Input
@@ -90,7 +90,7 @@ export function ActivationForm({
                 onChange={(e) => setValues((v) => ({ ...v, [name]: e.target.value }))}
               />
               {serial && (
-                <Button type="button" variant="outline" size="icon" className="size-11 shrink-0" aria-label={`Scan ${label.toLowerCase()}`} onClick={() => setScanning(name)}>
+                <Button type="button" variant="outline" size="icon" className="size-11 shrink-0" aria-label={t("screens.scan", { field: t(label).toLowerCase() })} onClick={() => setScanning(name)}>
                   <ScanLine />
                 </Button>
               )}
@@ -111,7 +111,7 @@ export function ActivationForm({
           {t("activation.save")}
         </Button>
       </fieldset>
-      <SerialScanner label={FIELDS.find((f) => f.name === scanning)?.label ?? ""} open={!!scanning} onClose={() => setScanning(null)} onScan={onScan} />
+      <SerialScanner label={t(FIELDS.find((f) => f.name === scanning)?.label ?? "")} open={!!scanning} onClose={() => setScanning(null)} onScan={onScan} />
     </form>
   );
 }

@@ -52,13 +52,13 @@ export function SerialScanner({ label, open, onClose, onScan }: { label: string;
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="verifi-area">
         <DialogHeader>
-          <DialogTitle>Scan {label.toLowerCase()}</DialogTitle>
-          <DialogDescription>Point the camera at the barcode on the label. You can still type the serial instead.</DialogDescription>
+          <DialogTitle>{t("screens.scan", { field: label.toLowerCase() })}</DialogTitle>
+          <DialogDescription>{t("screens.scanHint")}</DialogDescription>
         </DialogHeader>
         {failed ? (
           <p role="alert" className="text-sm text-destructive">{t("capture.cameraUnavailable")}</p>
         ) : (
-          <video ref={video} playsInline muted aria-label={`Scanning ${label.toLowerCase()}`} className="aspect-[4/3] w-full rounded-lg bg-black object-cover" />
+          <video ref={video} playsInline muted aria-label={t("screens.scanning", { field: label.toLowerCase() })} className="aspect-[4/3] w-full rounded-lg bg-black object-cover" />
         )}
         <Button variant="outline" className="h-11" onClick={onClose}>
           {t("common.cancel")}

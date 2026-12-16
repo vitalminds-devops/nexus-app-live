@@ -32,7 +32,7 @@ export function ReviewPanel() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">{t("review.description")}</p>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter photos">
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t("screens.filterPhotos")}>
         {FILTERS.map((f) => (
           <Button
             key={f.label}
@@ -139,7 +139,7 @@ function SendBack({ photo, onClose }: { photo: ReviewPhoto | null; onClose: () =
           </DialogDescription>
         </DialogHeader>
         <label className="flex flex-col gap-1 text-sm font-medium">
-          Reason
+          {t("screens.reason")}
           <Textarea rows={3} maxLength={500} placeholder={t("jobPage.retakeReasonPlaceholder")} value={reason} onChange={(e) => setReason(e.target.value)} />
         </label>
         {send.isError && <p role="alert" className="text-sm text-destructive">{send.error.message}</p>}

@@ -39,7 +39,7 @@ export function ReportsPanel() {
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">{t("reports.description")}</p>
       <div className="flex gap-2">
-        <NativeSelect aria-label="Period" className="w-full! flex-1 [&>select]:min-h-11" value={days} onChange={(e) => setDays(Number(e.target.value) as 7 | 30)}>
+        <NativeSelect aria-label={t("screens.period")} className="w-full! flex-1 [&>select]:min-h-11" value={days} onChange={(e) => setDays(Number(e.target.value) as 7 | 30)}>
           <NativeSelectOption value={7}>{t("reports.lastDays", { n: 7 })}</NativeSelectOption>
           <NativeSelectOption value={30}>{t("reports.lastDays", { n: 30 })}</NativeSelectOption>
         </NativeSelect>
