@@ -40,6 +40,8 @@ export class VerificationRepository {
         id: true,
         category: true,
         active: true,
+        // Every change that needs a new check (re-check, details edited, drift, replaced, sent back) moves it.
+        updatedAt: true,
         sha256: true,
         capturedAt: true,
         createdAt: true,
@@ -70,13 +72,15 @@ export class VerificationRepository {
   }
 
   /**
-   * Saves the verdict (section 6.4 step 7), unless the photo was replaced, sent back or its job left an editable status
-   * while it was being checked. Doesn't bump the job revision. True when saved.
+   * Saves the verdict (section 6.4 step 7), unless the photo changed while it was being checked (`seenAt` is its
+   * updatedAt when the check began: replaced, sent back, set to re-check after an edit) or its job left an editable
+   * status. Doesn't bump the job revision. True when saved.
    */
-  record(photoId: string, run: RunRecord) {
+  record(photoId: string, seenAt: Date, run: RunRecord) {
     // Up to three checks per instance finish together; their serializable saves can abort each other, so each retries.
     return serializable(this.prisma, async (tx) => {
-      const current = await tx.verifiPhoto.findUniqueOrThrow({ where: { id: photoId }, select: { active: true, job: { select: { status: true } }, ...SENT_BACK } });
+      const current = await tx.verifiPhoto.findUniqueOrThrow({ where: { id: photoId }, select: { active: true, updatedAt: true, job: { select: { status: true } }, ...SENT_BACK } });
+      if (current.updatedAt.getTime() !== seenAt.getTime()) return false;
       if (!current.active || current.decisions.length || !(EDITABLE as readonly string[]).includes(current.job.status)) return false;
       await tx.verifiVerificationRun.create({ data: { photoId, ...run } });
       await tx.verifiPhoto.update({ where: { id: photoId }, data: { status: run.status, nextCheckAt: null, checkAttempts: 0 } });

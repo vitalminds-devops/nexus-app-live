@@ -167,6 +167,28 @@ describe('VeriFi verification (M7)', () => {
     }
   });
 
+  it('discards a result when the installation details changed while it was being checked, and checks the photo again', async () => {
+    const job = await startedJob({ serial: 'ZTEG1234' });
+    const id = await upload(job.id);
+    const gate = deferred<void>();
+    const answer = fake.answer;
+    fake.answer = async (code) => {
+      await gate.promise;
+      return answer(code);
+    };
+    const running = service.verify(id);
+    await vi.waitFor(() => expect(fake.calls.length).toBeGreaterThan(0));
+    // Mid-check, the technician corrects the modem serial: the check started against the old one.
+    const { revision } = await prisma.verifiJob.findUniqueOrThrow({ where: { id: job.id } });
+    await http().put(`/verifi/jobs/${job.id}/activation`).set('Authorization', a.auth.leader)
+      .send({ revision, activation: { napCode: 'NAP-9', portNumber: 3, modemSerial: 'OTHER99', bundleBoxSerial: 'BB' } }).expect(200);
+    gate.resolve();
+    expect(await running).toBe(false);
+    // No stale verdict: still pending for a check against the new serial, with no run shown on the job page.
+    expect(await photo(id)).toMatchObject({ status: 'PENDING', verifications: [] });
+    fake.answer = answer;
+  });
+
   it('checks at most three photos at once, and picks up every PENDING photo (so a restart recovers by itself)', async () => {
     const job = await startedJob();
     const ids = [];
