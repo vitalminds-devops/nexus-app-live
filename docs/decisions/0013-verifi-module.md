@@ -219,6 +219,11 @@ VeriFi, the standalone installation photo verification app, is retired. It is re
       - **The Team map** needs coordinates Nexus doesn't have (§ 2).
       - **Vira** is optional and costs Claude usage.
     - **Serial scan** (owner): a separate commit after the admin screens pass their gates (§ 24).
+    - **Follow-ups before merge (owner, 2026-12-16):**
+      - `GET verifi/jobs` also returns `counts { all, inProgress, approved }` for the same search and filters, ignoring only the status tab; Validation shows them on its tabs.
+      - Home shows "Today at a glance" (today's jobs, SARs to sign, retakes, photos to upload) in one four-column card.
+      - The M13–M15 screen text is in the `en`/`tl` files (group `screens`).
+      - The overview and dashboard read all open jobs' SARs in one query (`SarRecordsPort.findMany`) instead of one per job.
 24. **Serial scan (M15, owner 2026-12-16).** A Scan button next to the modem and bundle box serials on the installation details.
     - **Reader:** the browser's own `BarcodeDetector` where it reads these formats (Chrome on Android). Otherwise the `barcode-detector` ponyfill over `zxing-wasm` (iPhones, desktops).
     - **The WASM** (`/verifi/zxing/zxing_reader.wasm`, about 1 MB):
