@@ -202,6 +202,23 @@ VeriFi, the standalone installation photo verification app, is retired. It is re
     - **Fix found in testing:** VeriFi now also sends Nexus's queued SAR saves (`useSarSync` in the VeriFi shell). VeriFi's sign-out counts photos and signed SARs together, syncs both with "Sync now", and deletes both only on the explicit delete.
     - **Validation** (`/verifi/validation`) and **History** (`/verifi/history`, approved): started jobs with search, status and service-type filters, and paging, kept on the phone per filter.
     - **Profile** (`/verifi/profile`): the phone's photo queue (Sync pending photos, Retry now for one photo, Discard after confirming) and the app language (English / Tagalog). Account settings stay Nexus's.
+23. **Admin screens and the management API (M15, 2026-12-16).**
+    - **API** (`ManagementController`, section 7):
+      - `GET verifi/requirements` and `GET verifi/dashboard`: both roles. The dashboard counts today's dispatches, SARs not yet completed, and photos to retake (the technician's own; an admin's is tenant-wide).
+      - Admins only (`VERIFI` A):
+        - `GET verifi/review?status=PASSED|PENDING|RETAKE&page`: active photos from the last 7 days, newest first.
+        - `GET verifi/reports?days=7|30`: per technician, jobs submitted, photos, first-try pass rate, own retakes (admin-requested ones excluded) and admin send-backs, plus the steps retaken most. The counting is the pure `domain/reports.ts`.
+        - `GET verifi/admin/overview`: job progress (not started, taking photos, SAR signed, with retakes, completed), photos per day for 14 days in the tenant's timezone, all-time totals, and the AI's state, pass rate and token use this month.
+      - All read-only and tenant-scoped.
+    - **Screens:** `/verifi/admin` (Overview), `/verifi/admin/review` and `/verifi/admin/reports`, with an Admin tab for VeriFi admins only.
+      - Review sends a photo back with a 5–500 character reason (section 6.7); the technician sees it on the job page.
+      - Reports downloads its table as CSV (RFC 4180 quoting).
+      - Users, settings and the audit log stay Nexus's own screens.
+    - **Deferred by the owner (not built):**
+      - **The retention job** waits for a company-approved retention period.
+      - **The Team map** needs coordinates Nexus doesn't have (§ 2).
+      - **Vira** is optional and costs Claude usage.
+    - **Serial scan** (owner): a separate commit after the admin screens pass their gates (§ 24).
 
 ## Consequences
 
