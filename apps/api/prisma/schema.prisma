@@ -172,55 +172,60 @@ model Tenant {
   // Branding (0006): the current logo, one of the tenant's files (owner TENANT, kind TENANT_LOGO).
   logoFile  File? @relation("TenantLogo", fields: [logoFileId], references: [id])
 
-  users            User[]                         @relation("TenantUsers")
-  roleRestrictions RoleModuleRestriction[]
-  customers        Customer[]
-  jobOrders        JobOrder[]
+  users                    User[]                         @relation("TenantUsers")
+  roleRestrictions         RoleModuleRestriction[]
+  customers                Customer[]
+  jobOrders                JobOrder[]
   serviceAcceptanceReports ServiceAcceptanceReport[]
-  jobOrderHistory  JobOrderStatusHistory[]
-  numberSequences  NumberSequence[]
-  legacyIds        LegacyIdMap[]
-  plans            Plan[]
-  salesSources     SalesSource[]
-  ispProviders     IspProvider[]
-  salesTeams       SalesTeam[]
-  externalAgents   ExternalAgent[]
-  leads            Lead[]
-  files            File[]                         @relation("TenantFiles")
-  crews            Crew[]
-  dispatches       JobOrderDispatch[]
-  contactAttempts  JobOrderContactAttempt[]
-  remarkClasses    RemarkClassification[]
-  modemPullOuts    ModemPullOut[]
-  units            Unit[]
-  categories       Category[]
-  materials        Material[]
-  stockLocations   StockLocation[]
-  stockBalances    StockBalance[]
-  stockMovements   StockMovement[]
-  serials          Serial[]
-  reels            Reel[]
-  deliveries       Delivery[]
-  transfers        Transfer[]
-  usages           Usage[]
-  stockAdjustments StockAdjustment[]
-  tools            Tool[]
-  toolDeclarations ToolDeclaration[]
-  terminations     TerminatedSubscriberRecovery[]
-  logOptions       LogOption[]
-  commLogs         CommunicationLog[]
-  outboundCalls    OutboundCallLog[]
-  surveyCalls      SurveyCallLog[]
-  cxLogs           CustomerExperienceLog[]
-  inquiries        Inquiry[]
-  outages          Outage[]
-  payments         Payment[]
-  ibasImports      IbasImport[]
-  ibasRows         IbasAuditRow[]
-  collectionDays   DailyCollectionSummary[]
-  targets          ActivationTarget[]
-  reportJobs       ReportJob[]
-  auditLog         AuditLog[]
+  jobOrderHistory          JobOrderStatusHistory[]
+  numberSequences          NumberSequence[]
+  legacyIds                LegacyIdMap[]
+  plans                    Plan[]
+  salesSources             SalesSource[]
+  ispProviders             IspProvider[]
+  salesTeams               SalesTeam[]
+  externalAgents           ExternalAgent[]
+  leads                    Lead[]
+  files                    File[]                         @relation("TenantFiles")
+  crews                    Crew[]
+  dispatches               JobOrderDispatch[]
+  contactAttempts          JobOrderContactAttempt[]
+  remarkClasses            RemarkClassification[]
+  modemPullOuts            ModemPullOut[]
+  units                    Unit[]
+  categories               Category[]
+  materials                Material[]
+  stockLocations           StockLocation[]
+  stockBalances            StockBalance[]
+  stockMovements           StockMovement[]
+  serials                  Serial[]
+  reels                    Reel[]
+  deliveries               Delivery[]
+  transfers                Transfer[]
+  usages                   Usage[]
+  stockAdjustments         StockAdjustment[]
+  tools                    Tool[]
+  toolDeclarations         ToolDeclaration[]
+  terminations             TerminatedSubscriberRecovery[]
+  logOptions               LogOption[]
+  commLogs                 CommunicationLog[]
+  outboundCalls            OutboundCallLog[]
+  surveyCalls              SurveyCallLog[]
+  cxLogs                   CustomerExperienceLog[]
+  inquiries                Inquiry[]
+  outages                  Outage[]
+  payments                 Payment[]
+  ibasImports              IbasImport[]
+  ibasRows                 IbasAuditRow[]
+  collectionDays           DailyCollectionSummary[]
+  targets                  ActivationTarget[]
+  reportJobs               ReportJob[]
+  auditLog                 AuditLog[]
+
+  verifiJobs      VerifiJob[]
+  verifiPhotos    VerifiPhoto[]
+  verifiDecisions VerifiReviewDecision[]
+  verifiAiUsage   VerifiAiUsage[]
 
   @@map("tenants")
 }
@@ -263,102 +268,108 @@ model User {
   refreshTokens RefreshToken[]
 
   // Back-relations for audit columns on other tables.
-  usersCreated          User[]                         @relation("UserCreatedBy")
-  usersUpdated          User[]                         @relation("UserUpdatedBy")
-  tenantsCreated        Tenant[]                       @relation("TenantCreatedBy")
-  tenantsUpdated        Tenant[]                       @relation("TenantUpdatedBy")
+  usersCreated          User[]                            @relation("UserCreatedBy")
+  usersUpdated          User[]                            @relation("UserUpdatedBy")
+  tenantsCreated        Tenant[]                          @relation("TenantCreatedBy")
+  tenantsUpdated        Tenant[]                          @relation("TenantUpdatedBy")
   restrictionsCreated   RoleModuleRestriction[]
-  customersCreated      Customer[]                     @relation("CustomerCreatedBy")
-  customersUpdated      Customer[]                     @relation("CustomerUpdatedBy")
-  customersAssigned     Customer[]                     @relation("CustomerAssignedTo")
-  jobOrdersCreated      JobOrder[]                     @relation("JobOrderCreatedBy")
-  jobOrdersUpdated      JobOrder[]                     @relation("JobOrderUpdatedBy")
-  jobOrdersAsAgent      JobOrder[]                     @relation("JobOrderAgent")
-  jobOrdersVerified     JobOrder[]                     @relation("JobOrderVerifiedBy")
-  jobOrdersValidated    JobOrder[]                     @relation("JobOrderValidatedBy")
-  jobOrdersConfirmed    JobOrder[]                     @relation("JobOrderConfirmedBy")
+  customersCreated      Customer[]                        @relation("CustomerCreatedBy")
+  customersUpdated      Customer[]                        @relation("CustomerUpdatedBy")
+  customersAssigned     Customer[]                        @relation("CustomerAssignedTo")
+  jobOrdersCreated      JobOrder[]                        @relation("JobOrderCreatedBy")
+  jobOrdersUpdated      JobOrder[]                        @relation("JobOrderUpdatedBy")
+  jobOrdersAsAgent      JobOrder[]                        @relation("JobOrderAgent")
+  jobOrdersVerified     JobOrder[]                        @relation("JobOrderVerifiedBy")
+  jobOrdersValidated    JobOrder[]                        @relation("JobOrderValidatedBy")
+  jobOrdersConfirmed    JobOrder[]                        @relation("JobOrderConfirmedBy")
   jobOrderHistory       JobOrderStatusHistory[]
   auditLog              AuditLog[]
-  salesTeam             SalesTeam?                     @relation("SalesTeamMembers", fields: [salesTeamId], references: [id])
-  plansCreated          Plan[]                         @relation("PlanCreatedBy")
-  plansUpdated          Plan[]                         @relation("PlanUpdatedBy")
-  salesSourcesCreated   SalesSource[]                  @relation("SalesSourceCreatedBy")
-  salesSourcesUpdated   SalesSource[]                  @relation("SalesSourceUpdatedBy")
-  ispProvidersCreated   IspProvider[]                  @relation("IspProviderCreatedBy")
-  ispProvidersUpdated   IspProvider[]                  @relation("IspProviderUpdatedBy")
-  salesTeamsCreated     SalesTeam[]                    @relation("SalesTeamCreatedBy")
-  salesTeamsUpdated     SalesTeam[]                    @relation("SalesTeamUpdatedBy")
-  externalAgentsCreated ExternalAgent[]                @relation("ExternalAgentCreatedBy")
-  externalAgentsUpdated ExternalAgent[]                @relation("ExternalAgentUpdatedBy")
-  leadsAsAgent          Lead[]                         @relation("LeadAgent")
-  leadsCreated          Lead[]                         @relation("LeadCreatedBy")
-  leadsUpdated          Lead[]                         @relation("LeadUpdatedBy")
-  filesCreated          File[]                         @relation("FileCreatedBy")
-  filesUpdated          File[]                         @relation("FileUpdatedBy")
-  crewsCreated          Crew[]                         @relation("CrewCreatedBy")
-  crewsUpdated          Crew[]                         @relation("CrewUpdatedBy")
-  crewsLed              Crew[]                         @relation("CrewLeader")
-  crewsDriven           Crew[]                         @relation("CrewDriver")
+  salesTeam             SalesTeam?                        @relation("SalesTeamMembers", fields: [salesTeamId], references: [id])
+  plansCreated          Plan[]                            @relation("PlanCreatedBy")
+  plansUpdated          Plan[]                            @relation("PlanUpdatedBy")
+  salesSourcesCreated   SalesSource[]                     @relation("SalesSourceCreatedBy")
+  salesSourcesUpdated   SalesSource[]                     @relation("SalesSourceUpdatedBy")
+  ispProvidersCreated   IspProvider[]                     @relation("IspProviderCreatedBy")
+  ispProvidersUpdated   IspProvider[]                     @relation("IspProviderUpdatedBy")
+  salesTeamsCreated     SalesTeam[]                       @relation("SalesTeamCreatedBy")
+  salesTeamsUpdated     SalesTeam[]                       @relation("SalesTeamUpdatedBy")
+  externalAgentsCreated ExternalAgent[]                   @relation("ExternalAgentCreatedBy")
+  externalAgentsUpdated ExternalAgent[]                   @relation("ExternalAgentUpdatedBy")
+  leadsAsAgent          Lead[]                            @relation("LeadAgent")
+  leadsCreated          Lead[]                            @relation("LeadCreatedBy")
+  leadsUpdated          Lead[]                            @relation("LeadUpdatedBy")
+  filesCreated          File[]                            @relation("FileCreatedBy")
+  filesUpdated          File[]                            @relation("FileUpdatedBy")
+  crewsCreated          Crew[]                            @relation("CrewCreatedBy")
+  crewsUpdated          Crew[]                            @relation("CrewUpdatedBy")
+  crewsLed              Crew[]                            @relation("CrewLeader")
+  crewsDriven           Crew[]                            @relation("CrewDriver")
   crewMemberships       CrewMember[]
-  dispatchesLed         JobOrderDispatch[]             @relation("DispatchLeader")
-  dispatchesDriven      JobOrderDispatch[]             @relation("DispatchDriver")
-  dispatchesCreated     JobOrderDispatch[]             @relation("DispatchCreatedBy")
-  dispatchesUpdated     JobOrderDispatch[]             @relation("DispatchUpdatedBy")
+  dispatchesLed         JobOrderDispatch[]                @relation("DispatchLeader")
+  dispatchesDriven      JobOrderDispatch[]                @relation("DispatchDriver")
+  dispatchesCreated     JobOrderDispatch[]                @relation("DispatchCreatedBy")
+  dispatchesUpdated     JobOrderDispatch[]                @relation("DispatchUpdatedBy")
   sarRevisions          ServiceAcceptanceReportRevision[]
   dispatchMemberships   JobOrderDispatchMember[]
   contactAttempts       JobOrderContactAttempt[]
-  remarkClassCreated    RemarkClassification[]         @relation("RemarkClassificationCreatedBy")
-  remarkClassUpdated    RemarkClassification[]         @relation("RemarkClassificationUpdatedBy")
-  pullOutsCreated       ModemPullOut[]                 @relation("ModemPullOutCreatedBy")
-  pullOutsUpdated       ModemPullOut[]                 @relation("ModemPullOutUpdatedBy")
-  unitsCreated          Unit[]                         @relation("UnitCreatedBy")
-  unitsUpdated          Unit[]                         @relation("UnitUpdatedBy")
-  categoriesCreated     Category[]                     @relation("CategoryCreatedBy")
-  categoriesUpdated     Category[]                     @relation("CategoryUpdatedBy")
-  materialsCreated      Material[]                     @relation("MaterialCreatedBy")
-  materialsUpdated      Material[]                     @relation("MaterialUpdatedBy")
-  locationsCreated      StockLocation[]                @relation("StockLocationCreatedBy")
-  locationsUpdated      StockLocation[]                @relation("StockLocationUpdatedBy")
+  remarkClassCreated    RemarkClassification[]            @relation("RemarkClassificationCreatedBy")
+  remarkClassUpdated    RemarkClassification[]            @relation("RemarkClassificationUpdatedBy")
+  pullOutsCreated       ModemPullOut[]                    @relation("ModemPullOutCreatedBy")
+  pullOutsUpdated       ModemPullOut[]                    @relation("ModemPullOutUpdatedBy")
+  unitsCreated          Unit[]                            @relation("UnitCreatedBy")
+  unitsUpdated          Unit[]                            @relation("UnitUpdatedBy")
+  categoriesCreated     Category[]                        @relation("CategoryCreatedBy")
+  categoriesUpdated     Category[]                        @relation("CategoryUpdatedBy")
+  materialsCreated      Material[]                        @relation("MaterialCreatedBy")
+  materialsUpdated      Material[]                        @relation("MaterialUpdatedBy")
+  locationsCreated      StockLocation[]                   @relation("StockLocationCreatedBy")
+  locationsUpdated      StockLocation[]                   @relation("StockLocationUpdatedBy")
   stockMovements        StockMovement[]
-  serialsCreated        Serial[]                       @relation("SerialCreatedBy")
-  serialsUpdated        Serial[]                       @relation("SerialUpdatedBy")
-  reelsCreated          Reel[]                         @relation("ReelCreatedBy")
-  reelsUpdated          Reel[]                         @relation("ReelUpdatedBy")
-  deliveriesCreated     Delivery[]                     @relation("DeliveryCreatedBy")
-  deliveriesUpdated     Delivery[]                     @relation("DeliveryUpdatedBy")
-  transfersCreated      Transfer[]                     @relation("TransferCreatedBy")
-  transfersUpdated      Transfer[]                     @relation("TransferUpdatedBy")
-  usagesCreated         Usage[]                        @relation("UsageCreatedBy")
-  usagesUpdated         Usage[]                        @relation("UsageUpdatedBy")
-  usagesReversed        Usage[]                        @relation("UsageReversedBy")
+  serialsCreated        Serial[]                          @relation("SerialCreatedBy")
+  serialsUpdated        Serial[]                          @relation("SerialUpdatedBy")
+  reelsCreated          Reel[]                            @relation("ReelCreatedBy")
+  reelsUpdated          Reel[]                            @relation("ReelUpdatedBy")
+  deliveriesCreated     Delivery[]                        @relation("DeliveryCreatedBy")
+  deliveriesUpdated     Delivery[]                        @relation("DeliveryUpdatedBy")
+  transfersCreated      Transfer[]                        @relation("TransferCreatedBy")
+  transfersUpdated      Transfer[]                        @relation("TransferUpdatedBy")
+  usagesCreated         Usage[]                           @relation("UsageCreatedBy")
+  usagesUpdated         Usage[]                           @relation("UsageUpdatedBy")
+  usagesReversed        Usage[]                           @relation("UsageReversedBy")
   stockAdjustments      StockAdjustment[]
-  toolsCreated          Tool[]                         @relation("ToolCreatedBy")
-  toolsUpdated          Tool[]                         @relation("ToolUpdatedBy")
-  toolDeclarations      ToolDeclaration[]              @relation("ToolDeclarationTechnician")
-  declarationsCreated   ToolDeclaration[]              @relation("ToolDeclarationCreatedBy")
-  declarationsUpdated   ToolDeclaration[]              @relation("ToolDeclarationUpdatedBy")
+  toolsCreated          Tool[]                            @relation("ToolCreatedBy")
+  toolsUpdated          Tool[]                            @relation("ToolUpdatedBy")
+  toolDeclarations      ToolDeclaration[]                 @relation("ToolDeclarationTechnician")
+  declarationsCreated   ToolDeclaration[]                 @relation("ToolDeclarationCreatedBy")
+  declarationsUpdated   ToolDeclaration[]                 @relation("ToolDeclarationUpdatedBy")
   terminationsCreated   TerminatedSubscriberRecovery[]
-  logOptionsCreated     LogOption[]                    @relation("LogOptionCreatedBy")
-  logOptionsUpdated     LogOption[]                    @relation("LogOptionUpdatedBy")
-  commLogsCreated       CommunicationLog[]             @relation("CommunicationLogCreatedBy")
-  commLogsUpdated       CommunicationLog[]             @relation("CommunicationLogUpdatedBy")
+  logOptionsCreated     LogOption[]                       @relation("LogOptionCreatedBy")
+  logOptionsUpdated     LogOption[]                       @relation("LogOptionUpdatedBy")
+  commLogsCreated       CommunicationLog[]                @relation("CommunicationLogCreatedBy")
+  commLogsUpdated       CommunicationLog[]                @relation("CommunicationLogUpdatedBy")
   outboundCalls         OutboundCallLog[]
   surveyCalls           SurveyCallLog[]
   cxLogs                CustomerExperienceLog[]
   inquiries             Inquiry[]
-  outagesCreated        Outage[]                       @relation("OutageCreatedBy")
-  outagesUpdated        Outage[]                       @relation("OutageUpdatedBy")
-  paymentsCollected     Payment[]                      @relation("PaymentCollector")
-  paymentsCreated       Payment[]                      @relation("PaymentCreatedBy")
-  paymentsUpdated       Payment[]                      @relation("PaymentUpdatedBy")
+  outagesCreated        Outage[]                          @relation("OutageCreatedBy")
+  outagesUpdated        Outage[]                          @relation("OutageUpdatedBy")
+  paymentsCollected     Payment[]                         @relation("PaymentCollector")
+  paymentsCreated       Payment[]                         @relation("PaymentCreatedBy")
+  paymentsUpdated       Payment[]                         @relation("PaymentUpdatedBy")
   ibasImports           IbasImport[]
-  summariesVerified     DailyCollectionSummary[]       @relation("SummaryVerifiedBy")
-  summariesApproved     DailyCollectionSummary[]       @relation("SummaryApprovedBy")
-  summariesCreated      DailyCollectionSummary[]       @relation("SummaryCreatedBy")
-  summariesUpdated      DailyCollectionSummary[]       @relation("SummaryUpdatedBy")
-  targetsCreated        ActivationTarget[]             @relation("ActivationTargetCreatedBy")
-  targetsUpdated        ActivationTarget[]             @relation("ActivationTargetUpdatedBy")
+  summariesVerified     DailyCollectionSummary[]          @relation("SummaryVerifiedBy")
+  summariesApproved     DailyCollectionSummary[]          @relation("SummaryApprovedBy")
+  summariesCreated      DailyCollectionSummary[]          @relation("SummaryCreatedBy")
+  summariesUpdated      DailyCollectionSummary[]          @relation("SummaryUpdatedBy")
+  targetsCreated        ActivationTarget[]                @relation("ActivationTargetCreatedBy")
+  targetsUpdated        ActivationTarget[]                @relation("ActivationTargetUpdatedBy")
   reportJobs            ReportJob[]
+
+  verifiJobsCreated      VerifiJob[]            @relation("VerifiJobCreatedBy")
+  verifiJobsUpdated      VerifiJob[]            @relation("VerifiJobUpdatedBy")
+  verifiPhotosCreated    VerifiPhoto[]          @relation("VerifiPhotoCreatedBy")
+  verifiPhotosUpdated    VerifiPhoto[]          @relation("VerifiPhotoUpdatedBy")
+  verifiDecisionsCreated VerifiReviewDecision[]
 
   @@index([tenantId, role])
   @@map("users")
@@ -552,6 +563,8 @@ model JobOrder {
   usages          Usage[]
   commLog         CommunicationLog?
   surveys         SurveyCallLog[]
+
+  verifiJob VerifiJob?
 
   @@unique([tenantId, joNumber])
   @@index([tenantId, status, type])
@@ -841,12 +854,15 @@ model File {
   createdBy User   @relation("FileCreatedBy", fields: [createdById], references: [id])
   updatedBy User   @relation("FileUpdatedBy", fields: [updatedById], references: [id])
 
-  ibasImport IbasImport?
-  reportJob  ReportJob?
-  logoOf     Tenant?     @relation("TenantLogo")
+  ibasImport           IbasImport?
+  reportJob            ReportJob?
+  logoOf               Tenant?                          @relation("TenantLogo")
   sarEngineerSignature ServiceAcceptanceReportRevision? @relation("SarEngineerSignature")
   sarCustomerSignature ServiceAcceptanceReportRevision? @relation("SarCustomerSignature")
   sarPdf               ServiceAcceptanceReportRevision? @relation("SarPdf")
+
+  verifiPhoto          VerifiPhoto? @relation("VerifiPhotoFile")
+  verifiPhotoThumbnail VerifiPhoto? @relation("VerifiPhotoThumbnail")
 
   @@index([ownerType, ownerId])
   @@map("files")
@@ -1885,4 +1901,174 @@ model PsgcLocation {
 
   @@index([parentCode, name])
   @@map("psgc_locations")
+}
+
+// ---------------------------------------------------------------------------
+// VeriFi photo verification (docs/verifi/verifi-rebuild.md § 8, decision 0013).
+// Only VeriFi-only state lives here: customer, address, plan, NAP, port, serials,
+// dispatch status and the SAR are read from the job order and the Nexus SAR.
+// ---------------------------------------------------------------------------
+
+enum VerifiJobStatus {
+  ASSIGNED
+  IN_PROGRESS
+  RETAKE_REQUIRED
+  APPROVED
+}
+
+enum VerifiVerificationStatus {
+  PENDING
+  PASSED
+  FAILED
+  RETAKE_REQUIRED
+}
+
+/// VeriFi's workspace for one job order. Created by the first technician who opens it (created_by).
+model VerifiJob {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  tenantId         String          @map("tenant_id") @db.Uuid
+  jobOrderId       String          @unique @map("job_order_id") @db.Uuid
+  /// What decided the steps when the job was opened (a repair keeps fewer steps).
+  installationType String          @map("installation_type")
+  scenarios        Json
+  /// Activation details typed by the technician, until FOC Installed writes them to the job order.
+  activation       Json?
+  status           VerifiJobStatus @default(ASSIGNED)
+  revision         Int             @default(0)
+  approvedAt       DateTime?       @map("approved_at") @db.Timestamptz(3)
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById      String          @map("created_by") @db.Uuid
+  updatedById      String          @map("updated_by") @db.Uuid
+
+  tenant       Tenant                 @relation(fields: [tenantId], references: [id])
+  jobOrder     JobOrder               @relation(fields: [jobOrderId], references: [id])
+  createdBy    User                   @relation("VerifiJobCreatedBy", fields: [createdById], references: [id])
+  updatedBy    User                   @relation("VerifiJobUpdatedBy", fields: [updatedById], references: [id])
+  requirements VerifiJobRequirement[]
+  photos       VerifiPhoto[]
+  decisions    VerifiReviewDecision[]
+
+  @@index([tenantId, status, approvedAt])
+  @@map("verifi_jobs")
+}
+
+/// The job's snapshot of each step: guideline changes never alter an opened job.
+model VerifiJobRequirement {
+  jobId     String  @map("job_id") @db.Uuid
+  code      String
+  /// Requirement + version.
+  snapshot  Json
+  minPhotos Int     @map("min_photos")
+  optional  Boolean
+
+  job VerifiJob @relation(fields: [jobId], references: [id])
+
+  @@id([jobId, code])
+  @@map("verifi_job_requirements")
+}
+
+model VerifiPhoto {
+  id               String                   @id @default(uuid(7)) @db.Uuid
+  tenantId         String                   @map("tenant_id") @db.Uuid
+  jobId            String                   @map("job_id") @db.Uuid
+  category         String
+  /// Generated on the phone and reused on every retry, so a replayed upload is stored once.
+  clientId         String                   @map("client_id") @db.Uuid
+  fileId           String                   @unique @map("file_id") @db.Uuid
+  thumbnailFileId  String                   @unique @map("thumbnail_file_id") @db.Uuid
+  sha256           String
+  width            Int
+  height           Int
+  active           Boolean                  @default(true)
+  replacesId       String?                  @map("replaces_id") @db.Uuid
+  purgedAt         DateTime?                @map("purged_at") @db.Timestamptz(3)
+  capturedAt       DateTime                 @map("captured_at") @db.Timestamptz(3)
+  latitude         Float?
+  longitude        Float?
+  locationAccuracy Float?                   @map("location_accuracy")
+  scannedText      String?                  @map("scanned_text")
+  status           VerifiVerificationStatus @default(PENDING)
+  createdAt        DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// The verification worker changes status without a user; updated_by stays the last person.
+  updatedAt        DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById      String                   @map("created_by") @db.Uuid
+  updatedById      String                   @map("updated_by") @db.Uuid
+
+  tenant        Tenant                  @relation(fields: [tenantId], references: [id])
+  job           VerifiJob               @relation(fields: [jobId], references: [id])
+  file          File                    @relation("VerifiPhotoFile", fields: [fileId], references: [id])
+  thumbnailFile File                    @relation("VerifiPhotoThumbnail", fields: [thumbnailFileId], references: [id])
+  replaces      VerifiPhoto?            @relation("VerifiPhotoReplaces", fields: [replacesId], references: [id])
+  replacedBy    VerifiPhoto[]           @relation("VerifiPhotoReplaces")
+  createdBy     User                    @relation("VerifiPhotoCreatedBy", fields: [createdById], references: [id])
+  updatedBy     User                    @relation("VerifiPhotoUpdatedBy", fields: [updatedById], references: [id])
+  verifications VerifiVerificationRun[]
+  decisions     VerifiReviewDecision[]
+
+  @@unique([tenantId, clientId])
+  @@index([jobId, category, active])
+  @@index([sha256])
+  // The verification worker picks up PENDING photos (decision 0013 § 6).
+  @@index([status, createdAt])
+  @@map("verifi_photos")
+}
+
+/// Append-only: one row per completed check, with the values it was checked against.
+model VerifiVerificationRun {
+  id            String                   @id @default(uuid(7)) @db.Uuid
+  photoId       String                   @map("photo_id") @db.Uuid
+  provider      String
+  model         String
+  ruleVersion   Int                      @map("rule_version")
+  promptVersion String                   @map("prompt_version")
+  status        VerifiVerificationStatus
+  summary       String
+  suggestion    String?
+  findings      Json
+  extracted     Json?
+  /// Serial, NAP, port and plan as they were when checked.
+  expected      Json
+  createdAt     DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  photo VerifiPhoto @relation(fields: [photoId], references: [id])
+
+  @@index([photoId, createdAt])
+  @@map("verifi_verification_runs")
+}
+
+/// Append-only: an administrator sending a photo back for a retake.
+model VerifiReviewDecision {
+  id          String                   @id @default(uuid(7)) @db.Uuid
+  tenantId    String                   @map("tenant_id") @db.Uuid
+  jobId       String                   @map("job_id") @db.Uuid
+  photoId     String                   @map("photo_id") @db.Uuid
+  decision    VerifiVerificationStatus
+  reason      String
+  createdAt   DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdById String                   @map("created_by") @db.Uuid
+
+  tenant    Tenant      @relation(fields: [tenantId], references: [id])
+  job       VerifiJob   @relation(fields: [jobId], references: [id])
+  photo     VerifiPhoto @relation(fields: [photoId], references: [id])
+  createdBy User        @relation(fields: [createdById], references: [id])
+
+  @@index([jobId, createdAt])
+  @@map("verifi_review_decisions")
+}
+
+/// Append-only: tokens per AI call, including calls that produced no verdict. Feeds the monthly budget display.
+model VerifiAiUsage {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  purpose      String
+  model        String
+  inputTokens  Int      @map("input_tokens")
+  outputTokens Int      @map("output_tokens")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, createdAt])
+  @@map("verifi_ai_usage")
 }
