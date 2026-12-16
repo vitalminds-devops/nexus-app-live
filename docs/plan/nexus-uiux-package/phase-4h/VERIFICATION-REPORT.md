@@ -1,9 +1,18 @@
 # Nexus UI/UX Phase 04H settings and tenant administration verification
 
-**Status: Submitted for owner review. Hosted checks pending at the time of writing.** The owner-authorized merge will record final approval.
+**Status: Merged on 16 December 2026, Asia/Manila. VERIFIED.** The owner-authorized merge records final approval.
 - The 4H findings were reproduced on the baseline and fixed. They are UX-07, UX-11, DESIGN-SYSTEM §11 field errors and two axe rules, with UX-03, UX-06, UX-08 and UX-09 checked. §3 lists them as H1–H7.
 - The independent review found no Critical issue. Its Important finding (a failed background refetch discarded unsaved Tenant settings edits) and five Minors were fixed with RED-first regressions. Its follow-up rated the slice ready to merge (§7).
+- Every mandatory gate passed on the merged revision.
 - The open candidates in §9 are outside this slice.
+
+Closeout:
+- **Merge.** `nodexmon` merged [PR #42](https://github.com/vitalminds-devops/nexus-app-live/pull/42), final head `fcc7f84`, as squash merge `d68639a` at 04:52 UTC. Both have tree `bcfef2e`, so the merged content equals the tested head.
+- **PR gates.** All eight jobs passed on the final head ([run 49711764482](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49711764482)):
+  - the `check` job (13m48s), with 248 of 248 browser tests and no flaky test, 237 API E2E tests and 69 unit tests;
+  - all seven Compose rehearsals.
+- **Post-merge check.** The push check on `main` at `d68639a` passed ([run 49721794710](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49721794710)): 248 of 248 browser tests with no flaky test, 237 API E2E tests and 69 unit tests. The PR-only Compose matrix is skipped on push.
+- **Cleanup.** After the merge, the disposable PostgreSQL cluster (port 55548) was stopped. The evidence root, which held its data, the git-excluded probe files and this session's Playwright MCP files were removed. Nothing listens on 55548, 3100 or 3101, and the shared server on 5432 was not touched.
 
 ## 1. Identity and scope
 
@@ -112,7 +121,8 @@ All Playwright runs use `CI=1` (fresh API build and `next build`, no server reus
 | Reviewer follow-up: the related specs and 5 probes | `b5cd2ca` | 32 passed (`review/followup-run.log`) |
 | API E2E | `b5cd2ca` | Not rerun: no API or shared source changed after `d20f853` |
 | Full local browser suite | — | Not run because of host memory (as in 4C–4G). The hosted `check` job runs it. |
-| Hosted `check` and seven Compose rehearsals | Final PR head | Pending |
+| Hosted `check` and seven Compose rehearsals | Final PR head `fcc7f84` | All eight passed. Browser suite 248 of 248, no flaky test; 237 API E2E; 69 unit ([run 49711764482](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49711764482)). |
+| `main` push check | `d68639a` | Passed: 248 of 248 browser tests, 237 API E2E and 69 unit tests ([run 49721794710](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49721794710)) |
 
 ## 6. Interactive browser and visual evidence
 
@@ -179,7 +189,7 @@ The reviewer declined to judge H7's visual result and the axe reruns (code only)
 
 - **Docs.** [Progress report](../../PROGRESS-REPORT.md), [Design system §6](../../../design/DESIGN-SYSTEM.md#6-components), [Web UI plan](../../WEB-UI.md#ui-7-settings), [Slice plan](../../../superpowers/plans/2026-12-15-uiux-phase-04h-settings-tenants.md).
 - **Provenance.** No primitive changed. Alert Dialog, Alert, Button (including `variant="link"`), Card, Table and Native Select are used as generated.
-- **Pull request and CI.** Pending.
+- **Pull request and CI.** [PR #42](https://github.com/vitalminds-devops/nexus-app-live/pull/42). All eight jobs passed on the final head `fcc7f84`. It was merged as `d68639a`, and the `main` push check passed.
 
 ## 9. Remaining gaps
 
@@ -194,8 +204,8 @@ The reviewer declined to judge H7's visual result and the axe reruns (code only)
 | Axe `region` on shell elements at 1440 | Candidate, pre-existing shell | Phase 5 |
 | Screen readers, real devices, Firefox and Safari, tablet widths | Unverified | Phase 5 |
 | G24 interaction and CI timing | Not measured like-for-like. Only local spec durations are available (§5). No timing claim is made. | Phase 6 |
-| Local Compose and the full local browser suite | Blocked locally (no Docker, low memory) | Hosted runs |
+| Local Compose and the full local browser suite | Blocked locally (no Docker, low memory) | Covered by the hosted runs (§5) |
 
 ## 10. Recommendation
 
-Submit the PR for the owner's review once the hosted checks pass. Slice 4H is ready for an owner-authorized merge within the recorded coverage. Phase 4 completion still needs the coverage register reconciled across all slices.
+The owner-authorized merge of PR #42 records final approval, and every mandatory gate passed on the merged revision. The slice is VERIFIED within the recorded coverage. The candidates in §9 carry forward to an owner decision or Phase 5. Phase 4 completion still needs the coverage register reconciled across all slices, and the next step waits for the owner's instruction.
