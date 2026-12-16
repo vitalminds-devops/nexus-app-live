@@ -4,6 +4,7 @@ import { VerifiJobAccessService } from '../access/verifi-job-access.service.js';
 import { VerifiConflict, VerifiInvalid, VerifiNotFound } from '../domain/errors.js';
 import { activationChanged, isEditable, scenarioEffects } from '../domain/job-edits.js';
 import { jobRequirements } from '../domain/job-requirements.js';
+import { requiredDownloadMbps } from '../domain/plan-speed.js';
 import { AUDIT_PORT, type AuditPort } from '../ports/audit.port.js';
 import type { VerifiUser } from '../ports/current-user.port.js';
 import { JOB_ORDERS_PORT, type JobOrdersPort } from '../ports/job-orders.port.js';
@@ -99,6 +100,8 @@ export class JobsService {
         modemSerial: activation?.modemSerial ?? jobOrder.modemSerial,
         bundleBoxSerial: activation?.bundleBoxSerial ?? jobOrder.bundleBoxSerial,
       },
+      // The speed-test target's base (decision 0013 § 12); null when the plan has no speed recorded.
+      requiredDownloadMbps: requiredDownloadMbps(jobOrder) || null,
       retakeLimit: this.config.retakeLimitEnabled ? MAX_RETAKES : null,
     };
   }

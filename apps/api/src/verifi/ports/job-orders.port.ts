@@ -35,6 +35,8 @@ export interface JobOrderDetails {
   customerName: string;
   address: string;
   plan: string | null;
+  /** The plan's download speed; 0 when not recorded (decision 0013 § 12). */
+  planMbps: number;
   napCode: string | null;
   portNumber: number | null;
   modemSerial: string | null;
@@ -46,6 +48,13 @@ export interface JobOrderDetails {
   sar: { id: string; number: string } | null;
 }
 
+export interface VerificationFacts {
+  napCode: string;
+  portNumber: string;
+  modemSerial: string;
+  planMbps: number;
+}
+
 /** Nexus job orders and dispatches, always within the caller's tenant. Grows with M8 (dispatch status). */
 export interface JobOrdersPort {
   /** Null when the job order doesn't exist in the caller's tenant (or is deleted). */
@@ -54,6 +63,13 @@ export interface JobOrdersPort {
   details(user: VerifiUser, jobOrderId: string): Promise<JobOrderDetails | null>;
   /** `technicianId` null lists every team's dispatches (admins). `date` defaults to today in the tenant's timezone. */
   listDispatches(user: VerifiUser, technicianId: string | null, date: string | undefined, page: number): Promise<DispatchPage>;
+  /**
+   * What a photo is checked against, read when it is verified (section 6.4 step 3): the job order's current NAP code
+   * (installed wins over planned), port, modem serial and plan speed. Null when the job order is gone.
+   */
+  verificationFacts(tenantId: string, jobOrderId: string): Promise<VerificationFacts | null>;
+  /** The same values for many job orders at once, by job order id (the worker's re-check of changed job orders). */
+  verificationFactsMany(jobOrderIds: string[]): Promise<Map<string, VerificationFacts>>;
   /** Leader of one of the job order's dispatches, or a member. A driver alone doesn't count. */
   isAssigned(jobOrderId: string, technicianId: string): Promise<boolean>;
 }

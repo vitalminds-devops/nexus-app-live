@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   Header,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
@@ -44,6 +45,14 @@ export class PhotosController {
     @UploadedFile() file: Express.Multer.File | undefined,
   ) {
     return this.photos.upload(id, user, body, file);
+  }
+
+  // Both technicians and admins may ask for a photo to be checked again (section 7).
+  @Permission('VERIFI', 'R')
+  @Post('photos/:id/verify')
+  @HttpCode(200)
+  verify(@Param('id', ParseUUIDPipe) id: string, @CurrentVerifiUser() user: VerifiUser) {
+    return this.photos.recheck(id, user);
   }
 
   @Permission('VERIFI', 'R')

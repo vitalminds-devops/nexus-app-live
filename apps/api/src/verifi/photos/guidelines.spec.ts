@@ -1,13 +1,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
-import { GUIDELINES_DIR } from './photos.service.js';
+import { GUIDELINE_FILES, GUIDELINES_DIR } from '../shared/guidelines.js';
 
 const API_ROOT = resolve(import.meta.dirname, '../../..');
 
 describe('guideline images', () => {
   it('resolve to apps/api/resources/verifi/guidelines, with all 14 images', () => {
     expect(relative(API_ROOT, GUIDELINES_DIR).replaceAll('\\', '/')).toBe('resources/verifi/guidelines');
-    expect(readdirSync(GUIDELINES_DIR).filter((f) => f.endsWith('.png'))).toHaveLength(14);
+    expect(readdirSync(GUIDELINES_DIR).filter((f) => f.endsWith('.png')).sort()).toEqual(Object.values(GUIDELINE_FILES).sort());
   });
 
   // src/verifi/photos and dist/verifi/photos are both three levels below the API root, which is /app in the image.

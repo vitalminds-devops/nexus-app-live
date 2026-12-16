@@ -17,4 +17,6 @@ export interface FilesPort {
   discard(tenantId: string, ids: string[]): Promise<void>;
   /** A job's file as a download. */
   open(jobId: string, fileId: string): Promise<StreamableFile>;
+  /** A job's file bytes (the verification worker reads the photo). */
+  read(jobId: string, fileId: string): Promise<Buffer>;
 }

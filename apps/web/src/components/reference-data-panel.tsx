@@ -40,6 +40,10 @@ interface FieldSpec {
   type: "text" | "number" | "bool" | "multi" | "select";
   max?: number;
   optional?: boolean;
+  /** Number fields: the smallest whole number accepted (default 0). */
+  min?: number;
+  /** Number fields: left empty on edit, the value is cleared (sent as null) instead of kept. */
+  clearable?: boolean;
   /** Chosen when creating, shown but not changeable on edit. */
   fixed?: boolean;
   hint?: string;
@@ -127,6 +131,15 @@ const SPECS: Spec[] = [
         hint: "Sales points for targets; empty for none.",
       },
       {
+        key: "downloadMbps",
+        label: "Download speed (Mbps)",
+        type: "number",
+        optional: true,
+        min: 1,
+        clearable: true,
+        hint: "VeriFi checks speed tests against it; empty if not recorded.",
+      },
+      {
         key: "requiredKycKinds",
         label: "Required KYC documents",
         type: "multi",
@@ -138,6 +151,7 @@ const SPECS: Spec[] = [
       { head: "Family", cell: (r) => text(r, "family") },
       nameCol,
       { head: "Points", cell: (r) => text(r, "points") || "—" },
+      { head: "Download (Mbps)", cell: (r) => text(r, "downloadMbps") || "—" },
       {
         head: "KYC",
         cell: (r) =>
@@ -568,7 +582,7 @@ function ReferenceForm({ spec, row, onDone }: { spec: Spec; row: Row | null; onD
 
   const str = (k: string) => (typeof values[k] === "string" ? (values[k] as string).trim() : "");
   const bad = (f: FieldSpec) => {
-    if (f.type === "number") return str(f.key) !== "" && !/^\d{1,9}$/.test(str(f.key));
+    if (f.type === "number") return str(f.key) !== "" && (!/^\d{1,9}$/.test(str(f.key)) || Number(str(f.key)) < (f.min ?? 0));
     if (f.type === "text" || f.type === "select") return !f.optional && str(f.key) === "";
     return false;
   };
@@ -583,6 +597,7 @@ function ReferenceForm({ spec, row, onDone }: { spec: Spec; row: Row | null; onD
         if (f.type === "bool" || f.type === "multi") body[f.key] = v;
         else if (f.type === "number") {
           if (str(f.key) !== "") body[f.key] = Number(str(f.key));
+          else if (row && f.clearable) body[f.key] = null;
         } else if (str(f.key) !== "") body[f.key] = str(f.key);
         else if (row && f.optional) body[f.key] = null; // clears the step or team
       }
@@ -668,7 +683,7 @@ function ReferenceForm({ spec, row, onDone }: { spec: Spec; row: Row | null; onD
             ) : (
               <Input id={id} inputMode={f.type === "number" ? "numeric" : undefined} maxLength={f.max} value={String(values[f.key])} onChange={(e) => set(f.key, e.target.value)} />
             )}
-            {f.type === "number" && bad(f) && <p className="text-xs text-destructive">Enter a whole number, 0 or more.</p>}
+            {f.type === "number" && bad(f) && <p className="text-xs text-destructive">Enter a whole number, {f.min ?? 0} or more.</p>}
             {f.hint && <p className="text-xs text-muted-foreground">{f.hint}</p>}
           </Field>
         );
