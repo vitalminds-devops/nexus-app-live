@@ -72,4 +72,4 @@
 - [x] Lint, typecheck, unit, API E2E (on `nexus_test_phase04h_api`) and the CI-equivalent build.
 - [x] DESIGN-SYSTEM §6 Confirm dialog list, WEB-UI UI-7, phase-4h report, checklist, coverage, progress report.
 - [x] Independent review by a fresh agent; fix findings; follow-up.
-- [ ] Push, open the PR, watch the eight hosted jobs.
+- [x] Push, open the PR, watch the eight hosted jobs: PR #42, all eight passed on the final head, merged as `d68639a`.

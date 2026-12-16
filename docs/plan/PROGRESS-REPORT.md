@@ -161,7 +161,7 @@ An independent reviewer found no critical issues. Its two important findings wer
 
 ## UI/UX modernization, Phase 04H
 
-**16 December 2026 · Settings and tenant administration, submitted for owner review.** Hosted checks are pending on the pull request.
+**16 December 2026 · Settings and tenant administration, merged.** The owner merged [PR #42](https://github.com/vitalminds-devops/nexus-app-live/pull/42) as `d68639a` after the standard check (248 browser tests) and all seven Compose rehearsals passed on the final head ([PR checks](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49711764482)). The post-merge check on `main` also passed ([main check](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/49721794710)).
 - **Confirmations.** Resetting a user's password and deactivating a user both sign the user out at once, and a reset password cannot be restored. Removing the tenant logo shows the Nexus logo to everyone in the tenant. All three now ask first, like tenant deactivation. Reactivating stays one click.
 - **One request per action.** Three quick presses of Create user, Create tenant or a reference list's Create sent three requests. The server refused the duplicates, but each now sends one. Removing the logo sent three requests; it now sends one.
 - **Failed reads.** The users list showed an empty table when its read failed, and the tenants list a blank one. Tenant and Role access showed a message with no way to retry, and the province list showed nothing. Each now shows the error with Retry. A failed background refresh no longer discards unsaved Tenant settings.
