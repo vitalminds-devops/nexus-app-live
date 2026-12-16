@@ -4,10 +4,11 @@ export type { VerifiRole };
 
 export interface VerifiUser {
   id: string;
+  /** Null only for a Super Administrator, who works across tenants. */
   tenantId: string | null;
   name: string;
   role: VerifiRole;
-  /** Null for an ADMIN; a TECHNICIAN without one is refused. */
+  /** The user's own id for a TECHNICIAN (Nexus technicians are users); null for an ADMIN. */
   technicianId: string | null;
 }
 

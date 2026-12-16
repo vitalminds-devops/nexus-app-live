@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { VerifiAccessModule } from './access/verifi-access.module.js';
 import { VerifiDispatchModule } from './dispatch/dispatch.module.js';
 import { VerifiJobsModule } from './jobs/jobs.module.js';
 import { VerifiManagementModule } from './management/management.module.js';
@@ -10,6 +11,7 @@ import { VerifiVerificationModule } from './verification/verification.module.js'
 /** VeriFi photo verification (docs/verifi/verifi-rebuild.md). Ports are bound to adapters as each milestone adds one. */
 @Module({
   imports: [
+    VerifiAccessModule,
     VerifiJobsModule,
     VerifiPhotosModule,
     VerifiVerificationModule,

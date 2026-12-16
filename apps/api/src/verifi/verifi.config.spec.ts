@@ -1,4 +1,6 @@
+import { Global, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { loadVerifiConfig, VERIFI_CONFIG } from './verifi.config.js';
 import { VerifiModule } from './verifi.module.js';
 
@@ -47,16 +49,21 @@ describe('loadVerifiConfig', () => {
   });
 });
 
+// VerifiModule's other providers need the database; these tests only start it.
+@Global()
+@Module({ providers: [{ provide: PrismaService, useValue: {} }], exports: [PrismaService] })
+class NoDatabase {}
+
 describe('VerifiModule startup', () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it('fails to start on an invalid VERIFI_* value', async () => {
     vi.stubEnv('VERIFI_MAX_UPLOAD_MB', '99');
-    await expect(Test.createTestingModule({ imports: [VerifiModule] }).compile()).rejects.toThrow(/VERIFI_MAX_UPLOAD_MB/);
+    await expect(Test.createTestingModule({ imports: [NoDatabase, VerifiModule] }).compile()).rejects.toThrow(/VERIFI_MAX_UPLOAD_MB/);
   });
 
   it('provides the config when valid', async () => {
-    const app = await Test.createTestingModule({ imports: [VerifiModule] }).compile();
+    const app = await Test.createTestingModule({ imports: [NoDatabase, VerifiModule] }).compile();
     expect(app.get(VERIFI_CONFIG).maxUploadMb).toBe(15);
   });
 });

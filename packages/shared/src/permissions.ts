@@ -18,6 +18,7 @@ export const MODULES = [
   'NETWORK',
   'REPORTS',
   'SETTINGS',
+  'VERIFI',
 ] as const;
 
 export type Module = (typeof MODULES)[number];
@@ -127,6 +128,8 @@ const MATRIX: Record<Module, Partial<Record<Role, string>>> = {
     VIEWER: 'R',
   },
   SETTINGS: { SUPER_ADMIN: 'RCU', ADMIN: 'RCU', SALES_SUPPORT: 'RC' },
+  // Photo verification (0013 § 7). `all` readers are VeriFi admins (review, send back = A); `own` is a technician's assigned jobs.
+  VERIFI: { SUPER_ADMIN: 'RA', ADMIN: 'RA', DISPATCH: 'RA', TECHNICIAN: 'R:own C:own U:own' },
 };
 
 /** The scope a role has for an action on a module, from the static matrix. `null` = denied. */

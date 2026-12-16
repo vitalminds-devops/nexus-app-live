@@ -20,9 +20,9 @@ export const testEnv: Env = {
   s3: { bucket: 'test', accessKeyId: 'test', secretAccessKey: 'test' },
 };
 
-export async function createApp(extraControllers: Type[] = [], env: Partial<Env> = {}): Promise<INestApplication> {
+export async function createApp(extraControllers: Type[] = [], env: Partial<Env> = {}, extraImports: Type[] = []): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({
-    imports: [AppModule.forRoot({ ...testEnv, ...env })],
+    imports: [AppModule.forRoot({ ...testEnv, ...env }), ...extraImports],
     controllers: extraControllers,
   })
     // Uploads go to memory; S3 itself is the storage library's concern.

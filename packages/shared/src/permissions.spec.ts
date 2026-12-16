@@ -20,6 +20,18 @@ describe('permissionScope', () => {
     for (const m of MODULES) expect(permissionScope('SUPER_ADMIN', m, 'R')).toBe('all');
   });
 
+  it('gives VeriFi admin to SUPER_ADMIN, ADMIN and DISPATCH and own-scoped work to TECHNICIAN (0013)', () => {
+    for (const role of ['SUPER_ADMIN', 'ADMIN', 'DISPATCH'] as const) {
+      expect(permissionScope(role, 'VERIFI', 'R')).toBe('all');
+      expect(permissionScope(role, 'VERIFI', 'A')).toBe('all');
+      expect(permissionScope(role, 'VERIFI', 'C')).toBeNull();
+    }
+    for (const a of ['R', 'C', 'U'] as const) expect(permissionScope('TECHNICIAN', 'VERIFI', a)).toBe('own');
+    expect(permissionScope('TECHNICIAN', 'VERIFI', 'A')).toBeNull();
+    for (const role of ['SALES_SUPPORT', 'SALES_AGENT', 'BC_OFFICER', 'INVENTORY_STAFF', 'VIEWER'] as const)
+      expect(permissionScope(role, 'VERIFI', 'R')).toBeNull();
+  });
+
   it('lets inventory staff record recoveries but not edit them', () => {
     expect(permissionScope('INVENTORY_STAFF', 'TERMINATED_SUBSCRIBERS', 'C')).not.toBeNull();
     expect(permissionScope('INVENTORY_STAFF', 'TERMINATED_SUBSCRIBERS', 'U')).toBeNull();
