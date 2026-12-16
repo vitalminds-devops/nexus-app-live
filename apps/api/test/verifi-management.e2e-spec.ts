@@ -81,6 +81,16 @@ describe('VeriFi management: requirements, dashboard, review, reports, overview 
     await get(a.auth.admin, '/reports?days=14').expect(400);
   });
 
+  it('counts a send-back in the window even when the photo was taken before it', async () => {
+    const job = await startedJob(a);
+    const old = await verifiPhoto(prisma, job, a.ids.member, 'POWER_NIU', 'PASSED');
+    await prisma.verifiPhoto.update({ where: { id: old.id }, data: { createdAt: new Date(Date.now() - 10 * 86_400_000) } });
+    await prisma.verifiReviewDecision.create({ data: { tenantId: a.id, jobId: job.id, photoId: old.id, decision: 'RETAKE_REQUIRED', reason: 'Blurred', createdById: a.ids.admin } });
+
+    const { technicians } = (await get(a.auth.admin, '/reports?days=7').expect(200)).body;
+    expect(technicians).toEqual([expect.objectContaining({ technicianId: a.ids.member, photos: 0, sentBack: 1 })]);
+  });
+
   it('overview counts job progress, photos and the AI state; the dashboard counts a technician\'s own work', async () => {
     await startedJob(a);
     const withPhotos = await startedJob(a);

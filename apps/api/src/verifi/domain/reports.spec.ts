@@ -12,6 +12,7 @@ const photo = (over: Partial<ReportPhoto>): ReportPhoto => ({
 
 describe('technician reports', () => {
   it('counts photos, first-try passes, own retakes, admin send-backs and submitted jobs per technician', () => {
+    // Ana's photo was sent back in the window but taken before it: she still gets a row for the send-back.
     const photos = [
       photo({}),
       photo({ status: 'RETAKE_REQUIRED', category: 'SPEED_TEST' }),
@@ -20,10 +21,12 @@ describe('technician reports', () => {
       photo({ category: 'MODEM_SERIAL', replacesId: 'p9', replacedWasSentBack: true }),
       photo({ technicianId: 'lia', technician: 'Lia Cruz', status: 'PENDING' }),
     ];
-    const rows = technicianReports(photos, [{ technicianId: 'teo' }, { technicianId: 'nobody' }], [{ technicianId: 'teo', technician: 'Teo Ramos' }]);
+    const decisions = [{ technicianId: 'teo', technician: 'Teo Ramos' }, { technicianId: 'ana', technician: 'Ana Diaz' }];
+    const rows = technicianReports(photos, decisions, [{ technicianId: 'teo', technician: 'Teo Ramos' }]);
     expect(rows).toEqual([
       { technicianId: 'teo', technician: 'Teo Ramos', jobsSubmitted: 1, photos: 4, firstTryPass: 0.5, retakes: 1, sentBack: 1 },
       { technicianId: 'lia', technician: 'Lia Cruz', jobsSubmitted: 0, photos: 1, firstTryPass: 0, retakes: 0, sentBack: 0 },
+      { technicianId: 'ana', technician: 'Ana Diaz', jobsSubmitted: 0, photos: 0, firstTryPass: null, retakes: 0, sentBack: 1 },
     ]);
   });
 

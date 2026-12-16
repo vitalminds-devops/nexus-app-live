@@ -60,7 +60,7 @@ export class ManagementRepository {
         where: { ...tenant(tenantId), createdAt: { gte: since } },
         select: { category: true, status: true, replacesId: true, createdBy: person, replaces: { select: { _count: { select: { decisions: true } } } } },
       }),
-      this.prisma.verifiReviewDecision.findMany({ where: { ...tenant(tenantId), createdAt: { gte: since } }, select: { photo: { select: { createdById: true } } } }),
+      this.prisma.verifiReviewDecision.findMany({ where: { ...tenant(tenantId), createdAt: { gte: since } }, select: { photo: { select: { createdBy: person } } } }),
       // An approved job's last change is its submit, so its updater is who submitted it.
       this.prisma.verifiJob.findMany({ where: { ...tenant(tenantId), status: 'APPROVED', approvedAt: { gte: since } }, select: { updatedBy: person } }),
     ]);
@@ -73,7 +73,7 @@ export class ManagementRepository {
         replacesId: p.replacesId,
         replacedWasSentBack: (p.replaces?._count.decisions ?? 0) > 0,
       })),
-      decisions: decisions.map((d) => ({ technicianId: d.photo.createdById })),
+      decisions: decisions.map((d) => ({ technicianId: d.photo.createdBy.id, technician: fullName(d.photo.createdBy) })),
       jobs: jobs.map((j) => ({ technicianId: j.updatedBy.id, technician: fullName(j.updatedBy) })),
     };
   }

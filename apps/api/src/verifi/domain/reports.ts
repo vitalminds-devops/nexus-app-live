@@ -14,8 +14,9 @@ export interface ReportPhoto {
 }
 
 export interface ReportDecision {
-  /** Whose photo an admin sent back. */
+  /** Whose photo an admin sent back (the photo may be older than the report's window). */
   technicianId: string;
+  technician: string;
 }
 
 export interface ReportJob {
@@ -50,10 +51,7 @@ export function technicianReports(photos: ReportPhoto[], decisions: ReportDecisi
       if (p.status === 'PASSED') r.firstPassed++;
     } else if (!p.replacedWasSentBack) r.retakes++;
   }
-  for (const d of decisions) {
-    const r = rows.get(d.technicianId);
-    if (r) r.sentBack++;
-  }
+  for (const d of decisions) row(d.technicianId, d.technician).sentBack++;
   for (const j of jobs) row(j.technicianId, j.technician).jobsSubmitted++;
   return [...rows.values()]
     .map(({ firsts, firstPassed, ...r }) => ({ ...r, firstTryPass: firsts ? firstPassed / firsts : null }))
