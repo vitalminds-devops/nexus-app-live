@@ -219,6 +219,16 @@ VeriFi, the standalone installation photo verification app, is retired. It is re
       - **The Team map** needs coordinates Nexus doesn't have (§ 2).
       - **Vira** is optional and costs Claude usage.
     - **Serial scan** (owner): a separate commit after the admin screens pass their gates (§ 24).
+24. **Serial scan (M15, owner 2026-12-16).** A Scan button next to the modem and bundle box serials on the installation details.
+    - **Reader:** the browser's own `BarcodeDetector` where it reads these formats (Chrome on Android). Otherwise the `barcode-detector` ponyfill over `zxing-wasm` (iPhones, desktops).
+    - **The WASM** (`/verifi/zxing/zxing_reader.wasm`, about 1 MB):
+      - Nexus serves it from `public/`, never from a CDN.
+      - It loads only when a scanner opens.
+      - The `/verifi` offline worker precaches it and refreshes it network-first.
+      - A unit test checks the committed file against the installed library's SHA-256, so it is updated with the library.
+    - **Typing stays available.** Scanned and typed serials are normalised the same way (uppercase letters and digits only) before saving.
+    - **New web dependencies (owner-approved):** `barcode-detector` 3.2.6, `zxing-wasm` 3.1.9.
+    - **Browser test:** the scanner opens and loads its reader from Nexus, and typed serials save normalised. The fake test camera can't show a barcode, so decoding itself isn't exercised in browser tests.
 
 ## Consequences
 
