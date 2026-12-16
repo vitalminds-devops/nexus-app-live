@@ -1134,6 +1134,8 @@
     "unsentTitle": "Photos not sent yet",
     "unsentBody": "{n} photo hasn't been sent yet. Sync it before signing out. | {n} photos haven't been sent yet. Sync them before signing out.",
     "syncNow": "Sync now",
-    "deleteAndSignOut": "Delete {n} unsent photo and sign out | Delete {n} unsent photos and sign out"
+    "deleteAndSignOut": "Delete {n} unsent photo and sign out | Delete {n} unsent photos and sign out",
+    "unsentWithSars": "{n} item hasn't been sent yet (photos or signed SARs). Sync it before signing out. | {n} items haven't been sent yet (photos and signed SARs). Sync them before signing out.",
+    "deleteItemsAndSignOut": "Delete {n} unsent item and sign out | Delete {n} unsent items and sign out"
   }
 }

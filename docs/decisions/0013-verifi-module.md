@@ -197,6 +197,11 @@ VeriFi, the standalone installation photo verification app, is retired. It is re
     - **Other changes:**
       - Upload checks no longer run in parallel inside their transaction: pg warned, and pg 9 refuses.
       - The browser-test API runs with `VERIFI_AI_ENABLED=false`; verdicts in tests are written to the test database.
+22. **SAR, Validation, Profile (M14, 2026-12-16).**
+    - **SAR** (`/verifi/jobs/[id]/sar`): Nexus's own `JobOrderSar` with M12A's drafts and queued saves. A notice above the form says the SAR must be submitted on the dispatch day, and after that only Dispatch can help. The job page links to it and shows its state.
+    - **Fix found in testing:** VeriFi now also sends Nexus's queued SAR saves (`useSarSync` in the VeriFi shell). VeriFi's sign-out counts photos and signed SARs together, syncs both with "Sync now", and deletes both only on the explicit delete.
+    - **Validation** (`/verifi/validation`) and **History** (`/verifi/history`, approved): started jobs with search, status and service-type filters, and paging, kept on the phone per filter.
+    - **Profile** (`/verifi/profile`): the phone's photo queue (Sync pending photos, Retry now for one photo, Discard after confirming) and the app language (English / Tagalog). Account settings stay Nexus's.
 
 ## Consequences
 

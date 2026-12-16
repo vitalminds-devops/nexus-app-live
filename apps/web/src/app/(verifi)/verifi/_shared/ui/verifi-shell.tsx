@@ -3,6 +3,7 @@
 import { WifiOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useSarSync } from "@/lib/offline/use-sar-sync";
 import { profileKey } from "../offline/profile";
 import { usePhotoSync, useVerifiServiceWorker } from "../offline/use-offline";
 import { useVerifiGate } from "./use-verifi-gate";
@@ -15,7 +16,10 @@ export function VerifiShell({ children }: { children: ReactNode }) {
   const t = useT();
   const gate = useVerifiGate();
   useVerifiServiceWorker();
-  usePhotoSync(gate.state === "ready" && !gate.user.offline ? profileKey(gate.user.userId, gate.user.tenantId) : null);
+  const sending = gate.state === "ready" && !gate.user.offline ? profileKey(gate.user.userId, gate.user.tenantId) : null;
+  usePhotoSync(sending);
+  // Signed SARs saved without signal inside VeriFi go out from here too (Nexus's queue, same user key: 0013 § 20).
+  useSarSync(gate.state === "ready" && gate.user.role === "TECHNICIAN" ? sending : null);
 
   return (
     <div className="verifi-area min-h-dvh flex-1 bg-muted">

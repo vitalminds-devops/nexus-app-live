@@ -1134,6 +1134,8 @@
     "unsentTitle": "Mga larawang hindi pa naipapadala",
     "unsentBody": "May {n} larawang hindi pa naipapadala. I-sync ito bago mag-sign out. | May {n} larawang hindi pa naipapadala. I-sync ang mga ito bago mag-sign out.",
     "syncNow": "I-sync ngayon",
-    "deleteAndSignOut": "Burahin ang {n} hindi pa naipapadalang larawan at mag-sign out | Burahin ang {n} hindi pa naipapadalang larawan at mag-sign out"
+    "deleteAndSignOut": "Burahin ang {n} hindi pa naipapadalang larawan at mag-sign out | Burahin ang {n} hindi pa naipapadalang larawan at mag-sign out",
+    "unsentWithSars": "May {n} hindi pa naipapadala (larawan o pirmadong SAR). I-sync ito bago mag-sign out. | May {n} hindi pa naipapadala (mga larawan at pirmadong SAR). I-sync ang mga ito bago mag-sign out.",
+    "deleteItemsAndSignOut": "Burahin ang {n} hindi pa naipapadala at mag-sign out | Burahin ang {n} hindi pa naipapadala at mag-sign out"
   }
 }

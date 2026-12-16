@@ -1,5 +1,5 @@
-import { ComingSoon } from "../_shared/ui/coming-soon";
+import { ProfileView } from "../_features/profile";
 
 export default function VerifiProfilePage() {
-  return <ComingSoon title="common.profile" />;
+  return <ProfileView />;
 }

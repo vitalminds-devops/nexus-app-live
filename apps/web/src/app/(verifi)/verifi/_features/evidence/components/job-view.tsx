@@ -85,6 +85,11 @@ export function JobView({ id }: { id: string }) {
               ? "The SAR is missing a signature."
               : t("jobPage.blockers.sar")}
         </p>
+        {technician && (
+          <Button asChild variant="outline" className="h-11">
+            <Link href={`/verifi/jobs/${j.id}/sar`}>Open SAR</Link>
+          </Button>
+        )}
       </section>
 
       {editable && (
