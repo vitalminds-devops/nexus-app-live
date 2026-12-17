@@ -107,6 +107,32 @@ describe('VeriFi submit and admin retake request (M10)', () => {
       }
     });
 
+    it('requires retry when a new SAR revision commits after submit starts', async () => {
+      const r = await repair();
+      const records = app.get<SarRecordsPort>(SAR_RECORDS_PORT, { strict: false });
+      const findLocked = records.findLocked.bind(records);
+      const reading = deferred<void>();
+      const resume = deferred<void>();
+      const paused = vi.spyOn(records, 'findLocked').mockImplementationOnce(async (...args) => {
+        reading.resolve();
+        await resume.promise;
+        return findLocked(...args);
+      });
+      const submitting = submit(a.auth.leader, r.id).then((res) => res.status);
+      try {
+        await reading.promise;
+        await http().put(`/job-orders/${r.jobOrderId}/sar`).set('Authorization', a.auth.leader).send(sarBody(1)).expect(200);
+      } finally {
+        resume.resolve();
+        paused.mockRestore();
+      }
+      expect(await submitting).toBe(409);
+      expect((await job(r.id)).status).toBe('IN_PROGRESS');
+      await submit(a.auth.leader, r.id).expect(200);
+      const log = await prisma.auditLog.findFirstOrThrow({ where: { action: 'verifi.JOB_SUBMITTED', entityId: r.id } });
+      expect(log.data).toMatchObject({ sarRevision: 2 });
+    });
+
     it('refuses a missing photo and a photo still being checked, but not one that failed its AI check', async () => {
       expect(await message(submit(a.auth.leader, (await repair({ photo: null })).id))).toBe('Missing evidence: Power meter at NIU.');
       expect(await message(submit(a.auth.leader, (await repair({ photo: 'PENDING' })).id))).toBe('Wait for photo checks to finish before submission.');

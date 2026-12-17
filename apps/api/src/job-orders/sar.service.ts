@@ -254,6 +254,9 @@ export class SarService {
               pdfFileId,
             },
           });
+          // VeriFi takes a share lock on this row using a serializable snapshot.
+          // Advance the row version so a snapshot from before this save must retry.
+          await tx.$executeRaw`UPDATE job_orders SET updated_at = updated_at WHERE id = ${id}::uuid AND tenant_id = ${job.tenantId}::uuid`;
           return reportView(report.number, saved);
         },
         { timeout: 20_000 },
