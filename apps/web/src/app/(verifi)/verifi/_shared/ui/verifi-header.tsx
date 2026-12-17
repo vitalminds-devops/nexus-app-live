@@ -14,6 +14,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { api } from "@/lib/api";
+import { discardSarSaves, syncSarSaves, unsentSarSaves } from "@/lib/offline/sar";
 import { useSession } from "@/lib/session";
 import { forgetUser, lastSignOut, profileKey } from "../offline/profile";
 import { discardPhotos, syncPhotos, unsentCount } from "../offline/queue";
@@ -46,19 +48,30 @@ function SignOut({ online }: { online: boolean }) {
   const { userId, tenantId } = useVerifiUser();
   const key = profileKey(userId, tenantId);
   const [unsent, setUnsent] = useState<number | null>(null);
+  const [sars, setSars] = useState(0);
   const [syncing, setSyncing] = useState(false);
   const [attention, setAttention] = useState(false);
+  // Photos and signed SARs both wait on the phone: neither is lost on sign-out without the user's choice.
+  const count = async () => {
+    setSars(await unsentSarSaves(key).catch(() => 0));
+    return unsentCount(key);
+  };
 
   async function syncNow() {
     setSyncing(true);
-    const result = await syncPhotos(key, uploadQueuedPhoto);
-    setAttention(result.kept > 0);
-    setUnsent(await unsentCount(key));
+    const photos = await syncPhotos(key, uploadQueuedPhoto);
+    const signed = await syncSarSaves(key, (save) => api("PUT", `/job-orders/${save.jobOrderId}/sar`, save.body)).catch(() => null);
+    setAttention(photos.kept > 0 || !signed || signed.refused > 0);
+    const left = await count();
+    setUnsent(left + (await unsentSarSaves(key).catch(() => 0)));
     setSyncing(false);
   }
 
   async function signOut(deletePhotos: boolean) {
-    if (deletePhotos) await discardPhotos(key);
+    if (deletePhotos) {
+      await discardPhotos(key);
+      await discardSarSaves(key).catch(() => undefined);
+    }
     const before = lastSignOut();
     await logout();
     // Nexus records a sign-out only when the server accepted it; otherwise its own banner offers a retry.
@@ -76,7 +89,7 @@ function SignOut({ online }: { online: boolean }) {
         disabled={!online}
         onClick={() => {
           setAttention(false);
-          void unsentCount(key).then(setUnsent);
+          void count().then(async (photos) => setUnsent(photos + (await unsentSarSaves(key).catch(() => 0))));
         }}
       >
         <LogOut />
@@ -87,7 +100,7 @@ function SignOut({ online }: { online: boolean }) {
             <>
               <AlertDialogHeader>
                 <AlertDialogTitle>{t("shell.unsentTitle")}</AlertDialogTitle>
-                <AlertDialogDescription>{t("shell.unsentBody", { n: unsent })}</AlertDialogDescription>
+                <AlertDialogDescription>{t(sars ? "shell.unsentWithSars" : "shell.unsentBody", { n: unsent })}</AlertDialogDescription>
                 {attention && <p className="text-sm text-destructive">{t("profile.syncAttention")}</p>}
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -99,7 +112,7 @@ function SignOut({ online }: { online: boolean }) {
                 </Button>
               </AlertDialogFooter>
               <AlertDialogAction className="h-11" variant="destructive" disabled={syncing} onClick={() => void signOut(true)}>
-                {t("shell.deleteAndSignOut", { n: unsent })}
+                {t(sars ? "shell.deleteItemsAndSignOut" : "shell.deleteAndSignOut", { n: unsent })}
               </AlertDialogAction>
             </>
           ) : (

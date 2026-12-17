@@ -38,15 +38,18 @@ export interface SyncResult {
 
 let running: Promise<SyncResult> | null = null;
 
-/** Sends the user's queued photos oldest first; only a photo the server accepted leaves the phone. One run at a time. */
-export function syncPhotos(userKey: string, upload: (photo: QueuedPhoto) => Promise<unknown>): Promise<SyncResult> {
-  running ??= send(userKey, upload).finally(() => (running = null));
+/**
+ * Sends the user's queued photos oldest first (or only `clientId`: Profile's "Retry now"); only a photo the server
+ * accepted leaves the phone. One run at a time.
+ */
+export function syncPhotos(userKey: string, upload: (photo: QueuedPhoto) => Promise<unknown>, clientId?: string): Promise<SyncResult> {
+  running ??= send(userKey, upload, clientId).finally(() => (running = null));
   return running;
 }
 
-async function send(userKey: string, upload: (photo: QueuedPhoto) => Promise<unknown>): Promise<SyncResult> {
+async function send(userKey: string, upload: (photo: QueuedPhoto) => Promise<unknown>, clientId?: string): Promise<SyncResult> {
   const result: SyncResult = { sent: 0, kept: 0, stopped: null };
-  for (const photo of await queuedPhotos(userKey)) {
+  for (const photo of (await queuedPhotos(userKey)).filter((p) => !clientId || p.clientId === clientId)) {
     try {
       await upload(photo);
       await discardPhoto(photo.clientId);

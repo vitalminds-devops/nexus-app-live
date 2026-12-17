@@ -1,5 +1,5 @@
-import { ComingSoon } from "../_shared/ui/coming-soon";
+import { ValidationView } from "../_features/validation";
 
 export default function VerifiValidationPage() {
-  return <ComingSoon title="misc.validation" />;
+  return <ValidationView />;
 }
