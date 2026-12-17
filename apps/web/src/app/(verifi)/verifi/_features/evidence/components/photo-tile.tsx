@@ -76,7 +76,7 @@ export function PhotoTile({
       )}
       {check?.suggestion && photo.status !== "PASSED" && (
         <p className="text-sm">
-          <span className="font-medium">How to fix: </span>
+          <span className="font-medium">{t("screens.howToFix")}</span>{" "}
           {check.suggestion}
         </p>
       )}
@@ -87,7 +87,7 @@ export function PhotoTile({
           </Button>
           {!sentBack && (
             <Button variant="outline" className="h-11" disabled={rechecking} onClick={onRecheck}>
-              Check again
+              {t("screens.checkAgain")}
             </Button>
           )}
         </div>

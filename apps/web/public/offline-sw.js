@@ -5,12 +5,16 @@
 // shortcut: static files from older builds stay cached until the version is bumped; bump it when the cache grows too big.
 const START = new URL(self.registration.scope).pathname.replace(/\/$/, "");
 const CACHE = `shell${START.replaceAll("/", "-")}-v1`;
+// VeriFi's barcode reader (owner, M15): precached so a scan works without signal, refreshed network-first so it always
+// matches the app's version of the library.
+const SCANNER = "/verifi/zxing/zxing_reader.wasm";
+const PRECACHE = START === "/verifi" ? [START, SCANNER] : [START];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.add(START))
+      .then((cache) => cache.addAll(PRECACHE))
       .then(() => self.skipWaiting()),
   );
 });
@@ -52,7 +56,8 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== "GET") return;
-  if (isPage(url, request)) event.respondWith(page(request, url));
+  if (isPage(url, request) || (url.origin === self.location.origin && url.pathname === SCANNER && PRECACHE.includes(SCANNER)))
+    event.respondWith(page(request, url));
   else if (isRsc(url, request)) event.respondWith(payload(request, url));
   else if (isStatic(url)) event.respondWith(asset(request));
 });

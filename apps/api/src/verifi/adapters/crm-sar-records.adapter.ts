@@ -48,6 +48,17 @@ export class CrmSarRecordsAdapter implements SarRecordsPort {
     return record(await this.prisma.serviceAcceptanceReport.findFirst({ where: { jobOrderId, ...(tenantId ? { tenantId } : {}) }, select: SELECT }));
   }
 
+  async findMany(tenantId: string | null, jobOrderIds: string[]) {
+    const found = new Map<string, SarRecord>();
+    if (!jobOrderIds.length) return found;
+    const sars = await this.prisma.serviceAcceptanceReport.findMany({ where: { jobOrderId: { in: jobOrderIds }, ...(tenantId ? { tenantId } : {}) }, select: SELECT });
+    for (const sar of sars) {
+      const r = record(sar);
+      if (r) found.set(sar.jobOrderId, r);
+    }
+    return found;
+  }
+
   async findLocked(tx: VerifiTx, tenantId: string | null, jobOrderId: string) {
     // Nexus's SAR save locks this row FOR UPDATE: a save in progress finishes first, a new one waits for tx.
     await tx.$queryRaw`SELECT id FROM job_orders WHERE id = ${jobOrderId}::uuid FOR SHARE`;

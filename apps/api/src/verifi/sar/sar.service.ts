@@ -25,6 +25,12 @@ export class SarService {
     };
   }
 
+  /** Many job orders' SAR states in one query (the admin overview and the dashboard), by job order id. */
+  async states(tenantId: string | null, jobOrderIds: string[]) {
+    const sars = await this.records.findMany(tenantId, jobOrderIds);
+    return new Map(jobOrderIds.map((id) => [id, sarState(sars.get(id) ?? null)] as const));
+  }
+
   /** The SAR as submit decides on it, read and share-locked inside submit's transaction (see SarRecordsPort.findLocked). */
   lockedRecord(tx: VerifiTx, tenantId: string | null, jobOrderId: string) {
     return this.records.findLocked(tx, tenantId, jobOrderId);

@@ -76,18 +76,18 @@ export function JobView({ id }: { id: string }) {
       <SiteConditions job={j} editable={editable} />
       <EvidenceList job={j} editable={editable} />
 
-      <section className="flex flex-col gap-2 rounded-xl border p-4" aria-label="SAR">
-        <h2 className="font-semibold">Service Acceptance Report</h2>
+      <section className="flex flex-col gap-2 rounded-xl border p-4" aria-label={t("screens.sar")}>
+        <h2 className="font-semibold">{t("screens.sarTitle")}</h2>
         <p className="text-sm text-muted-foreground">
           {j.sar.state === "COMPLETED"
-            ? `${j.sar.number} is completed and signed.`
+            ? t("screens.sarCompleted", { number: j.sar.number ?? "" })
             : j.sar.state === "UNSIGNED"
-              ? "The SAR is missing a signature."
+              ? t("screens.sarUnsigned")
               : t("jobPage.blockers.sar")}
         </p>
         {technician && (
           <Button asChild variant="outline" className="h-11">
-            <Link href={`/verifi/jobs/${j.id}/sar`}>Open SAR</Link>
+            <Link href={`/verifi/jobs/${j.id}/sar`}>{t("screens.openSar")}</Link>
           </Button>
         )}
       </section>
@@ -100,7 +100,7 @@ export function JobView({ id }: { id: string }) {
             </p>
           )}
           <Button className="h-11" disabled={submit.isPending} onClick={() => submit.mutate()}>
-            Submit installation
+            {t("screens.submitInstallation")}
           </Button>
         </div>
       )}

@@ -26,5 +26,8 @@ export const dispatches = (date: string | undefined, page = 1) => {
   return verifiApi<DispatchPage>("GET", `/dispatches?${query}`);
 };
 
+/** Home's counts (ManagementController): today's dispatches, SARs not yet completed, photos to retake. */
+export const dashboard = () => verifiApi<{ jobsToday: number; sarsToSign: number; retakes: number }>("GET", "/dashboard");
+
 /** Opens (and for a technician, creates) the VeriFi job of a job order. */
 export const openJob = (jobOrderId: string) => verifiApi<{ id: string }>("POST", `/job-orders/${jobOrderId}/open`);

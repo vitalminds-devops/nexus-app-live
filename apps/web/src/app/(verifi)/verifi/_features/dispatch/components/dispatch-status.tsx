@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CircleCheck, Clock } from "lucide-react";
 import { keptRead } from "../../../_shared/offline/kept";
 import { profileKey } from "../../../_shared/offline/profile";
-import { useVerifiUser } from "../../../_shared/ui/verifi-context";
+import { useT, useVerifiUser } from "../../../_shared/ui/verifi-context";
 import { dispatchStatus } from "../api";
 
 const label = (status: string) => JOB_ORDER_STATUS_LABEL[status as JobOrderStatus] ?? status;
@@ -15,6 +15,7 @@ const label = (status: string) => JOB_ORDER_STATUS_LABEL[status as JobOrderStatu
  * and which outcome Dispatch records when the work is done.
  */
 export function DispatchStatusPanel({ jobOrderId }: { jobOrderId: string }) {
+  const t = useT();
   const user = useVerifiUser();
   const status = useQuery({
     queryKey: ["verifi", "dispatch-status", jobOrderId],
@@ -25,12 +26,12 @@ export function DispatchStatusPanel({ jobOrderId }: { jobOrderId: string }) {
   if (!status.data) return null;
   const { completed, expectedOutcome } = status.data;
   return (
-    <section aria-label="Dispatch status" className="flex items-start gap-3 rounded-xl border p-4">
+    <section aria-label={t("screens.dispatchStatus")} className="flex items-start gap-3 rounded-xl border p-4">
       {completed ? <CircleCheck className="mt-0.5 size-5 shrink-0 text-success" aria-hidden /> : <Clock className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />}
       <div className="min-w-0 text-sm">
-        <p className="font-medium">Job order: {label(status.data.status)}</p>
+        <p className="font-medium">{t("screens.jobOrderStatus", { status: label(status.data.status) })}</p>
         <p className="text-muted-foreground">
-          {completed ? "Dispatch has recorded the outcome." : `When the work is done, Dispatch records ${label(expectedOutcome)}.`}
+          {completed ? t("screens.outcomeRecorded") : t("screens.outcomeExpected", { status: label(expectedOutcome) })}
         </p>
       </div>
     </section>

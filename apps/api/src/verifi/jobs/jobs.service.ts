@@ -75,11 +75,16 @@ export class JobsService {
   /** Started jobs: a technician's own team's, or every team's for an admin. */
   async list(user: VerifiUser, q: ListJobsQuery) {
     const technicianId = user.role === 'TECHNICIAN' ? user.technicianId : null;
-    const { total, rows } = await this.repo.list({ tenantId: user.tenantId, technicianId, ...q });
+    const { status: _tab, page: _page, ...filters } = q;
+    const [{ total, rows }, counts] = await Promise.all([
+      this.repo.list({ tenantId: user.tenantId, technicianId, ...q }),
+      this.repo.listCounts({ tenantId: user.tenantId, technicianId, ...filters }),
+    ]);
     return {
       page: q.page,
       pageSize: JOBS_PAGE_SIZE,
       total,
+      counts,
       rows: rows.map(({ jobOrder: jo, ...job }) => ({
         ...job,
         jobOrder: {

@@ -13,7 +13,7 @@ export function JobsView() {
     <section className="flex flex-col gap-4 p-4">
       <h1 className="text-xl font-semibold">{t("common.jobs")}</h1>
       <label className="flex flex-col gap-1 text-sm font-medium">
-        {t("jobs.pickDate", { date: date || "today" })}
+        {t("jobs.pickDate", { date: date || t("screens.today") })}
         <Input type="date" className="h-11" value={date} onChange={(e) => setDate(e.target.value)} />
       </label>
       <DispatchList date={date || undefined} />

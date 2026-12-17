@@ -15,7 +15,7 @@ export function SiteConditions({ job, editable }: { job: Job; editable: boolean 
   const scenarios = scenariosSchema.parse(job.scenarios ?? {});
   return (
     <fieldset className="flex flex-col gap-3 rounded-xl border p-4" disabled={!editable || save.isPending}>
-      <legend className="px-1 text-base font-semibold">Site conditions</legend>
+      <legend className="px-1 text-base font-semibold">{t("screens.siteConditions")}</legend>
       {KEYS.map((key) => (
         <label key={key} className="flex min-h-11 items-start gap-3">
           <Checkbox

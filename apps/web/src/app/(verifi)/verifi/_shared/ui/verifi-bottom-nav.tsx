@@ -1,24 +1,26 @@
 "use client";
 
-import { ClipboardCheck, House, ListChecks, UserRound, type LucideIcon } from "lucide-react";
+import { ClipboardCheck, House, ListChecks, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useT } from "./verifi-context";
+import { useT, useVerifiUser } from "./verifi-context";
 
-// Guide 9.1. The optional Team map waits for the owner's decision (M15); Admin arrives with its screens in M15.
+// Guide 9.1. The optional Team map is deferred (decision 0013 § 23); Admin shows for VeriFi admins only.
 const ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/verifi", label: "common.home", icon: House },
   { href: "/verifi/jobs", label: "common.jobs", icon: ListChecks },
   { href: "/verifi/validation", label: "misc.validation", icon: ClipboardCheck },
   { href: "/verifi/profile", label: "common.profile", icon: UserRound },
 ];
+const ADMIN = { href: "/verifi/admin", label: "common.admin", icon: ShieldCheck };
 
 export function VerifiBottomNav() {
   const t = useT();
   const pathname = usePathname();
+  const items = useVerifiUser().role === "ADMIN" ? [...ITEMS, ADMIN] : ITEMS;
   return (
     <nav aria-label={t("app.mainNavigation")} className="fixed inset-x-0 bottom-0 z-10 mx-auto flex max-w-md border-t bg-background pb-[env(safe-area-inset-bottom)]">
-      {ITEMS.map(({ href, label, icon: Icon }) => {
+      {items.map(({ href, label, icon: Icon }) => {
         const active = href === "/verifi" ? pathname === href : pathname.startsWith(href);
         return (
           <Link

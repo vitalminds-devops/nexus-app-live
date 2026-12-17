@@ -43,6 +43,12 @@ async function takePhoto(title: string) {
 
 test("a technician starts a repair from Home, sees the dispatch status read-only and records site conditions", async () => {
   await tech.goto("/verifi");
+  // Today at a glance: one compact card, four columns side by side.
+  const glance = tech.getByRole("region", { name: "Today at a glance" });
+  await expect(glance.getByRole("term")).toHaveText(["Today's jobs", "SARs to sign", "Retakes", "To upload"]);
+  await expect(glance.getByRole("definition").first()).toHaveText(/^\d+$/);
+  const tops = await glance.getByRole("term").evaluateAll((terms) => terms.map((term) => Math.round(term.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
   const card = tech.getByRole("article").filter({ hasText: "Maria Dela Cruz" });
   await card.getByRole("button", { name: /^Start: / }).click();
   await expect(tech).toHaveURL(/\/verifi\/jobs\/[0-9a-f-]+$/);
@@ -128,8 +134,8 @@ test("an Activation asks for its installation details, checks their format and s
   await details.getByRole("button", { name: "Save details" }).click();
   await expect(details).toContainText("Enter the port number.");
   await details.getByLabel("Port number").fill("7");
-  await details.getByLabel("Modem serial").fill("HWTC5A3C1002");
-  await details.getByLabel("Bundle box serial").fill("BB-0042");
+  await details.getByLabel("Modem serial", { exact: true }).fill("HWTC5A3C1002");
+  await details.getByLabel("Bundle box serial", { exact: true }).fill("BB-0042");
   await details.getByRole("button", { name: "Save details" }).click();
   await expect(details.getByLabel("Port number")).toHaveValue("7");
   await tech.reload();

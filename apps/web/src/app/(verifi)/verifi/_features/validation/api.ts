@@ -14,6 +14,8 @@ export interface StartedJobs {
   page: number;
   pageSize: number;
   total: number;
+  /** Server counts for the current search and service type. Older offline entries omit them. */
+  counts?: { all: number; inProgress: number; approved: number };
   rows: StartedJob[];
 }
 

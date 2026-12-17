@@ -16,6 +16,8 @@ export interface SarRecord {
 export interface SarRecordsPort {
   /** Null when no SAR was submitted for the job order (or it isn't in the caller's tenant). */
   find(tenantId: string | null, jobOrderId: string): Promise<SarRecord | null>;
+  /** Many job orders' SARs in one query, by job order id; job orders without one are absent. */
+  findMany(tenantId: string | null, jobOrderIds: string[]): Promise<Map<string, SarRecord>>;
   /**
    * The same, read inside `tx` with what it depends on share-locked (the job order row a SAR save locks, and the latest
    * revision's signature files), so a concurrent SAR save or signature removal can't slip in before `tx` commits.
