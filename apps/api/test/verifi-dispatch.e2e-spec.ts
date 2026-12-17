@@ -168,7 +168,7 @@ describe('VeriFi dispatch list and opening a job (M4)', () => {
       expect(log).toMatchObject({ tenantId: a.id, entity: 'verifi_job', entityId: first.id, createdById: a.ids.leader, data: { jobOrderId: jo } });
 
       const row = (await list(a.auth.leader).expect(200)).body.rows[0];
-      expect(row.verifiJob).toEqual({ id: first.id, status: 'ASSIGNED' });
+      expect(row.verifiJob).toEqual({ id: first.id, status: 'ASSIGNED', revision: 0, updatedAt: expect.any(String) });
     });
 
     it('snapshots repair vs installation steps, with SUPPORTING_DOCS needing no photo until a site condition is ticked', async () => {

@@ -92,6 +92,23 @@ export class PhotosRepository {
     return tx.verifiPhoto.create({ data: { ...photo, updatedById: photo.createdById }, select: PHOTO });
   }
 
+  /** What a retake request (section 6.7) checks, inside its transaction. */
+  forRetakeRequest(tx: VerifiTx, photoId: string) {
+    return tx.verifiPhoto.findUniqueOrThrow({
+      where: { id: photoId },
+      select: { active: true, category: true, status: true, jobId: true, job: { select: { id: true, tenantId: true, status: true, revision: true } }, _count: { select: { decisions: true } } },
+    });
+  }
+
+  /** Sends the photo back: RETAKE_REQUIRED, with the administrator's decision. The AI never overwrites it (M7). */
+  async sendBack(tx: VerifiTx, photo: { id: string; tenantId: string; jobId: string }, reason: string, adminId: string) {
+    await tx.verifiPhoto.update({ where: { id: photo.id }, data: { status: 'RETAKE_REQUIRED', nextCheckAt: null, updatedById: adminId } });
+    return tx.verifiReviewDecision.create({
+      data: { tenantId: photo.tenantId, jobId: photo.jobId, photoId: photo.id, decision: 'RETAKE_REQUIRED', reason, createdById: adminId },
+      select: { id: true, reason: true, createdAt: true },
+    });
+  }
+
   /** What a re-check needs to know about the photo (access already checked). */
   forRecheck(photoId: string) {
     return this.prisma.verifiPhoto.findUniqueOrThrow({

@@ -8,10 +8,13 @@ const p2034 = new Prisma.PrismaClientKnownRequestError('write conflict', { code:
 const commitConflict = Object.assign(new Error('TransactionWriteConflict'), { name: 'DriverAdapterError' });
 
 describe('serializable transactions', () => {
-  it('recognizes both forms of a serialization failure, and nothing else', () => {
-    expect([p2034, commitConflict].map(isSerializationFailure)).toEqual([true, true]);
+  it('recognizes every form of a serialization failure, and nothing else', () => {
+    // Inside a raw query (a FOR SHARE lock on a row changed since the transaction began): P2010 with SQLSTATE 40001.
+    const raw = (originalCode: string) =>
+      new Prisma.PrismaClientKnownRequestError('raw', { code: 'P2010', clientVersion: 'test', meta: { driverAdapterError: { cause: { originalCode } } } });
+    expect([p2034, commitConflict, raw('40001')].map(isSerializationFailure)).toEqual([true, true, true]);
     const unique = new Prisma.PrismaClientKnownRequestError('unique', { code: 'P2002', clientVersion: 'test' });
-    expect([unique, new Error('boom')].map(isSerializationFailure)).toEqual([false, false]);
+    expect([unique, raw('42601'), new Error('boom')].map(isSerializationFailure)).toEqual([false, false, false]);
   });
 
   it("answers a person's action with a 409, and retries background work", async () => {

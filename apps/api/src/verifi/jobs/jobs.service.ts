@@ -5,6 +5,7 @@ import { VerifiConflict, VerifiInvalid, VerifiNotFound } from '../domain/errors.
 import { activationChanged, isEditable, scenarioEffects } from '../domain/job-edits.js';
 import { jobRequirements } from '../domain/job-requirements.js';
 import { requiredDownloadMbps } from '../domain/plan-speed.js';
+import { submitBlocker } from '../domain/submit.js';
 import { AUDIT_PORT, type AuditPort } from '../ports/audit.port.js';
 import type { VerifiUser } from '../ports/current-user.port.js';
 import { JOB_ORDERS_PORT, type JobOrdersPort } from '../ports/job-orders.port.js';
@@ -154,6 +155,35 @@ export class JobsService {
       await this.record(tx, job.tenantId, user, 'JOB_ACTIVATION_SAVED', id, { before, after: body.activation });
     });
     return this.get(id, user);
+  }
+
+  /**
+   * Submit (section 6.6): approves the job once every required photo is in and checked, none is waiting on an
+   * administrator's retake, and the Nexus SAR is completed and signed (decision 0013 § 4, M9). Serializable.
+   */
+  async submit(id: string, user: VerifiUser) {
+    const { tenantId, jobOrderId } = await this.access.accessibleJob(id, user);
+    await this.repo.serializable(async (tx) => {
+      const job = await this.repo.forSubmit(tx, id);
+      // The Nexus SAR, read inside this transaction and share-locked until it commits: approval never rests on
+      // signatures removed or superseded in the meantime.
+      const sar = await this.sar.lockedRecord(tx, tenantId, jobOrderId);
+      const problem = submitBlocker({ ...job, sar });
+      if (problem) throw new VerifiInvalid(problem);
+      if (!(await this.repo.update(tx, id, job.revision, user.id, { status: 'APPROVED', approvedAt: new Date() })))
+        throw new VerifiConflict('Evidence changed. Refresh and submit again.');
+      await this.record(tx, tenantId, user, 'JOB_SUBMITTED', id, { jobOrderId, sarNumber: sar?.number ?? null, sarRevision: sar?.revision ?? null });
+    });
+    // Nothing runs after commit: no notifications (decision 0013 § 6) and no live push (clients poll, § 6).
+    return this.get(id, user);
+  }
+
+  /**
+   * An administrator's retake request reopens the job (section 6.7), inside the request's transaction: RETAKE_REQUIRED,
+   * no longer approved, revision bumped. False when the job changed since `job` was read.
+   */
+  recordRetakeRequest(tx: VerifiTx, job: { id: string; revision: number }, actorId: string) {
+    return this.repo.update(tx, job.id, job.revision, actorId, { status: 'RETAKE_REQUIRED', approvedAt: null });
   }
 
   /**

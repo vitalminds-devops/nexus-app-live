@@ -105,6 +105,26 @@ VeriFi, the standalone installation photo verification app, is retired. It is re
     - **No VeriFi SAR:** no tables (M2 created none; a test checks), no schema, no endpoints and no PDF code. The guide's A2 schema was never copied (M1).
     - **Nexus rule to know for M12A and M14:** a technician can open and submit the Nexus SAR only on the dispatch day, in the tenant's timezone. Dispatch and admins can read it any time.
 
+17. **Submit and admin retake request (M10).**
+    - **Submit** (`POST verifi/jobs/:id/submit`, technicians) runs in a serializable transaction. The pure rule is `domain/submit.ts`; each blocker has its own message:
+      - the job must be `IN_PROGRESS` / `RETAKE_REQUIRED`;
+      - the Nexus SAR must be `COMPLETED`;
+      - every required step needs enough active photos, none `PENDING` and none sent back by an admin.
+      A photo that failed its AI check does not block. On success the job is `APPROVED` with `approvedAt`, the revision is bumped (a mismatch is 409 "Evidence changed. Refresh and submit again."), and `verifi.JOB_SUBMITTED` is audited with the SAR revision it relied on.
+    - **SAR messages:** a missing SAR gives the guide's "Complete and sign the digital SAR before submission."; a SAR that lost a signature gives "The SAR is missing a signature. Correct the SAR and have both parties sign it again before submission." (new, owner-requested).
+    - **Retake request** (`POST verifi/photos/:id/request-retake`, VeriFi admins: `SUPER_ADMIN`, `ADMIN`, `DISPATCH` via `@Permission('VERIFI', 'A')`), body `{ reason }` (5–500 characters), serializable:
+      - the photo goes to `RETAKE_REQUIRED` with a review decision;
+      - the job goes to `RETAKE_REQUIRED`, no longer approved, revision bumped;
+      - `verifi.PHOTO_RETAKE_REQUESTED` is audited with the category, previous status and reason.
+      The AI never overwrites the photo (M7), and its retake isn't counted against the limit (M6).
+    - **New refusal messages:** "This photo was replaced by a newer one.", "This photo was already sent back.", "This job has no evidence to review yet.".
+    - **No notifications (§6):** the technician sees the reason on the job page (the photo's latest decision and the job's decisions). Nothing runs after commit, because there are no notifications and clients poll.
+
+18. **Live updates: M11 merged into M12 (owner, 2026-12-15).** Client polling through the data library's refetch interval: the job page every 10–15 s while photos are pending, lists on focus. The backend only had to expose change markers:
+    - the job page: `revision` and `updatedAt` on the job, and `updatedAt` on each photo (a verdict changes the photo, not the job revision, per A10);
+    - the Validation list: `revision` and `updatedAt`;
+    - the dispatch list: `revision` and `updatedAt` on each row's VeriFi job.
+
 ## Consequences
 
 - Ports kept: `CurrentUserPort`, `JobOrdersPort`, `SarRecordsPort` (narrowed in M9 to the SAR link and "completed and signed"), `FilesPort`, `AuditPort`, `VisionPort`.

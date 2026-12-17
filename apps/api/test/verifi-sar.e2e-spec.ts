@@ -1,44 +1,10 @@
 import type { INestApplication } from '@nestjs/common';
-import { PNG } from 'pngjs';
 import request from 'supertest';
 import { businessDay } from '../src/job-orders/numbers.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { SarService } from '../src/verifi/sar/sar.service.js';
 import { createApp, createSuperAdmin, resetDb } from './helpers.js';
-import { dispatchedJobOrder, verifiTenant, type VerifiTenant } from './verifi-fixtures.js';
-
-// A signature with visible ink, as the Nexus SAR test draws one.
-function signature(row: number) {
-  const image = new PNG({ width: 32, height: 24 });
-  image.data.fill(255);
-  for (let i = row * 128; i < row * 128 + 64; i += 4) image.data.fill(0, i, i + 3);
-  return `data:image/png;base64,${PNG.sync.write(image).toString('base64')}`;
-}
-
-/** A complete repair SAR, submitted through Nexus's own endpoint (the same payload the Nexus SAR tests use). */
-const sarBody = (revision = 0) => ({
-  expectedRevision: revision,
-  // Nexus refuses a revision that reuses the previous signatures, so each revision draws new ones.
-  engineerSignature: signature(1 + revision * 2),
-  customerSignature: signature(2 + revision * 2),
-  materials: [],
-  fields: {
-    description: 'Repair',
-    address_from: 'Calapan',
-    service_type: 'Fiber X',
-    service_activity_status: 'Completed',
-    completion_date: '2026-12-10',
-    service_provider_type: 'MSP',
-    field_engineers_name: 'Field crew',
-    service_provider_name: 'Nexus Test',
-    location_area: 'Oriental Mindoro',
-    assigned_engineer_name: 'Engineer Test',
-    client_name: 'Fe Field',
-    client_date_signed: '2026-12-10',
-    diagnostic_report: 'Low signal',
-    details_of_work_done: 'Replaced connector',
-  },
-});
+import { dispatchedJobOrder, sarBody, verifiTenant, type VerifiTenant } from './verifi-fixtures.js';
 
 describe('VeriFi and the Nexus SAR (M9)', () => {
   let app: INestApplication;
@@ -106,7 +72,7 @@ describe('VeriFi and the Nexus SAR (M9)', () => {
     // A signature no longer on record (soft-deleted file) no longer counts as signed.
     const revision = await prisma.serviceAcceptanceReportRevision.findFirstOrThrow({ where: { report: { jobOrderId } } });
     await prisma.file.update({ where: { id: revision.customerSignatureFileId }, data: { deletedAt: new Date() } });
-    expect(await service.submitBlocker(a.id, jobOrderId)).toBe('Complete and sign the digital SAR before submission.');
+    expect(await service.submitBlocker(a.id, jobOrderId)).toBe('The SAR is missing a signature. Correct the SAR and have both parties sign it again before submission.');
     expect((await service.summary(a.id, jobOrderId)).state).toBe('UNSIGNED');
     // Another tenant never sees it.
     expect((await service.summary(b.id, jobOrderId)).state).toBe('MISSING');

@@ -22,7 +22,7 @@ import { VerifiAuthGuard } from '../access/verifi-auth.guard.js';
 import type { VerifiUser } from '../ports/current-user.port.js';
 import { NoStoreInterceptor } from '../shared/no-store.interceptor.js';
 import { VerifiExceptionFilter } from '../shared/verifi-exception.filter.js';
-import { uploadBody, type UploadBody } from './photos.dto.js';
+import { retakeBody, uploadBody, type RetakeBody, type UploadBody } from './photos.dto.js';
 import { PhotosService } from './photos.service.js';
 
 // Multer's cap is the highest VERIFI_MAX_UPLOAD_MB allows; the service enforces the configured limit.
@@ -45,6 +45,18 @@ export class PhotosController {
     @UploadedFile() file: Express.Multer.File | undefined,
   ) {
     return this.photos.upload(id, user, body, file);
+  }
+
+  // VeriFi admins only (approve = send back): SUPER_ADMIN, ADMIN, DISPATCH (0013 § 7).
+  @Permission('VERIFI', 'A')
+  @Post('photos/:id/request-retake')
+  @HttpCode(200)
+  requestRetake(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentVerifiUser() user: VerifiUser,
+    @Body({ schema: retakeBody, pipes: [new StandardSchemaValidationPipe()] }) body: RetakeBody,
+  ) {
+    return this.photos.requestRetake(id, user, body);
   }
 
   // Both technicians and admins may ask for a photo to be checked again (section 7).

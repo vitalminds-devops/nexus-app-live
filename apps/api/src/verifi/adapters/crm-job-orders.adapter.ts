@@ -124,7 +124,7 @@ export class CrmJobOrdersAdapter implements JobOrdersPort {
               serviceCity: true,
               serviceProvince: true,
               customer: { select: { firstName: true, lastName: true } },
-              verifiJob: { select: { id: true, status: true } },
+              verifiJob: { select: { id: true, status: true, revision: true, updatedAt: true } },
               sar: { select: { id: true, number: true } },
             },
           },

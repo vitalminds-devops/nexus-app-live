@@ -10,8 +10,9 @@ describe('Nexus SAR state (decision 0013 § 4)', () => {
     expect(sarState(signed(false, true))).toBe('UNSIGNED');
   });
 
-  it('blocks submission until then, with the guide message', () => {
+  it('blocks submission until then, with its own message for a missing SAR and a missing signature', () => {
     expect(sarSubmitBlocker(signed(true, true))).toBeNull();
-    for (const sar of [null, signed(true, false)]) expect(sarSubmitBlocker(sar)).toBe('Complete and sign the digital SAR before submission.');
+    expect(sarSubmitBlocker(null)).toBe('Complete and sign the digital SAR before submission.');
+    expect(sarSubmitBlocker(signed(true, false))).toBe('The SAR is missing a signature. Correct the SAR and have both parties sign it again before submission.');
   });
 });
