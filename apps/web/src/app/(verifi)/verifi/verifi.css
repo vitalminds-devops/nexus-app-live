@@ -1,0 +1,34 @@
+/*
+ * VeriFi's colours (guide 9.1), set on the area's own element so they never reach Nexus pages. VeriFi is light only,
+ * as the old app was: every token the components use is set here, so Nexus's dark theme and a tenant's primary colour
+ * don't leak in. Values the guide doesn't give are Nexus's light ones.
+ */
+.verifi-area {
+  --background: #ffffff;
+  --foreground: #010736;
+  --card: #ffffff;
+  --card-foreground: #010736;
+  --popover: #ffffff;
+  --popover-foreground: #010736;
+  --primary: #010736;
+  --primary-foreground: #fcf1d0;
+  --secondary: #f4f5f8;
+  --secondary-foreground: #010736;
+  --muted: #f4f5f8;
+  --muted-foreground: #575e73;
+  --accent: #f4f5f8;
+  --accent-foreground: #010736;
+  --brand: #22396f;
+  --success: #067647;
+  --success-soft: #dcfce7;
+  --warning: #b54708;
+  --warning-soft: #fef3c7;
+  --destructive: #b42318;
+  --danger-soft: #fee2e2;
+  --border: #e5e7eb;
+  --input: #7c8695;
+  --ring: #22396f;
+  --radius: 0.75rem;
+  color-scheme: light;
+  color: var(--foreground);
+}

@@ -1121,5 +1121,19 @@
     "attempts": "{n} subok, huli {time}",
     "nextTry": "susunod na subok {time}",
     "sentAt": "Naipadala {time}"
+  },
+  "shell": {
+    "offlineBanner": "Offline · ipinapakita ang naka-save sa teleponong ito",
+    "noProfileTitle": "Offline ka",
+    "noProfile": "Walang naka-save na VeriFi sign-in sa teleponong ito. Kumonekta sa internet at mag-sign in.",
+    "signOutTitle": "Mag-sign out sa VeriFi?",
+    "signOutBody": "Mabubura sa teleponong ito ang mga naka-save na job.",
+    "signOutOffline": "Kumonekta sa internet para mag-sign out.",
+    "comingSoon": "Darating ang screen na ito sa susunod na update.",
+    "welcome": "Kumusta, {name}",
+    "unsentTitle": "Mga larawang hindi pa naipapadala",
+    "unsentBody": "May {n} larawang hindi pa naipapadala. I-sync ito bago mag-sign out. | May {n} larawang hindi pa naipapadala. I-sync ang mga ito bago mag-sign out.",
+    "syncNow": "I-sync ngayon",
+    "deleteAndSignOut": "Burahin ang {n} hindi pa naipapadalang larawan at mag-sign out | Burahin ang {n} hindi pa naipapadalang larawan at mag-sign out"
   }
 }

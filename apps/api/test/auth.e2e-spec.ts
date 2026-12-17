@@ -47,6 +47,15 @@ describe('auth (0005)', () => {
   const refreshCookie = (res: request.Response) =>
     ([] as string[]).concat(res.headers['set-cookie'] ?? []).find((c) => c.startsWith('nx_rt='))!;
 
+  it('lets only the web origin read responses, and of the extra headers only Date (the phone clock, VeriFi A18)', async () => {
+    const res = await http().get('/auth/me').set('Origin', 'http://localhost:3001').expect(401);
+    expect(res.headers['access-control-allow-origin']).toBe('http://localhost:3001');
+    expect(res.headers['access-control-expose-headers']).toBe('Date');
+    // The configured origin is always sent, never the caller's, so a browser on any other origin is refused.
+    const other = await http().get('/auth/me').set('Origin', 'http://evil.test').expect(401);
+    expect(other.headers['access-control-allow-origin']).toBe('http://localhost:3001');
+  });
+
   it('logs in by email or username, case-insensitive, and sets a locked-down refresh cookie', async () => {
     const user = await createUser(prisma, { tenantId, role: 'DISPATCH' });
 

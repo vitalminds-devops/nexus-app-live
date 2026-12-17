@@ -17,7 +17,7 @@ export class ApiError extends Error {
 
 // 0005: the access token lives in memory only; the refresh token is an HttpOnly cookie the browser sends to /auth.
 let accessToken: string | null = null;
-let refreshing: Promise<boolean> | null = null;
+let refreshing: Promise<RefreshOutcome> | null = null;
 let signingOut: Promise<void> | null = null;
 
 export function setAccessToken(token: string | null) {
@@ -29,18 +29,24 @@ interface Tokens {
   mustChangePassword: boolean;
 }
 
+/**
+ * How a refresh ended: `refused` only when the server said no (401/403); `unavailable` when it couldn't be asked or
+ * didn't answer properly (no signal, a timeout, a 5xx), so a phone without signal keeps its offline profile (0013 Q0013-3).
+ */
+export type RefreshOutcome = "ok" | "refused" | "unavailable";
+
 /** One refresh at a time: parallel 401s wait for the same call instead of each rotating the token. */
-export function refreshSession(): Promise<boolean> {
-  if (signingOut) return Promise.resolve(false);
+export function refreshSessionOutcome(): Promise<RefreshOutcome> {
+  if (signingOut) return Promise.resolve("refused");
   if (refreshing) return refreshing;
-  const request: Promise<boolean> = fetch(`${BASE}/auth/refresh`, { method: "POST", credentials: "include" })
-    .then(async (res) => {
+  const request: Promise<RefreshOutcome> = fetch(`${BASE}/auth/refresh`, { method: "POST", credentials: "include" })
+    .then(async (res): Promise<RefreshOutcome> => {
       const nextToken = res.ok ? ((await res.json()) as Tokens).accessToken : null;
-      if (refreshing !== request) return false;
+      if (refreshing !== request) return "refused";
       setAccessToken(nextToken);
-      return res.ok;
+      return res.ok ? "ok" : res.status === 401 || res.status === 403 ? "refused" : "unavailable";
     })
-    .catch(() => false)
+    .catch((): RefreshOutcome => "unavailable")
     .finally(() => {
       if (refreshing === request) refreshing = null;
     });
@@ -48,9 +54,17 @@ export function refreshSession(): Promise<boolean> {
   return request;
 }
 
+export const refreshSession = (): Promise<boolean> => refreshSessionOutcome().then((outcome) => outcome === "ok");
+
 type Body = object | FormData | undefined;
 
-async function send(method: string, path: string, body: Body): Promise<Response> {
+/** Per-call options: an abort signal (e.g. a timeout), and a look at each raw response (e.g. its Date header). */
+export interface CallOptions {
+  signal?: AbortSignal;
+  onResponse?: (res: Response) => void;
+}
+
+async function send(method: string, path: string, body: Body, options?: CallOptions): Promise<Response> {
   const headers: Record<string, string> = {};
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
   if (body !== undefined && !(body instanceof FormData)) headers["Content-Type"] = "application/json";
@@ -59,13 +73,17 @@ async function send(method: string, path: string, body: Body): Promise<Response>
     headers,
     credentials: "include",
     body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body),
+    signal: options?.signal,
+  }).then((res) => {
+    options?.onResponse?.(res);
+    return res;
   });
 }
 
 /** Calls the API; on 401 refreshes once and retries. Throws ApiError with the API's message. */
-export async function api<T>(method: string, path: string, body?: Body): Promise<T> {
-  let res = await send(method, path, body);
-  if (res.status === 401 && !path.startsWith("/auth/") && (await refreshSession())) res = await send(method, path, body);
+export async function api<T>(method: string, path: string, body?: Body, options?: CallOptions): Promise<T> {
+  let res = await send(method, path, body, options);
+  if (res.status === 401 && !path.startsWith("/auth/") && (await refreshSession())) res = await send(method, path, body, options);
   if (!res.ok) {
     const data = (await res.json().catch(() => ({}))) as { message?: string | string[]; code?: string };
     const message = Array.isArray(data.message) ? data.message.join(", ") : (data.message ?? res.statusText);

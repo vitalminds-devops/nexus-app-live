@@ -1,0 +1,72 @@
+// VeriFi's service worker (docs/verifi/verifi-rebuild.md § 9.6). Registered with scope /verifi, so it controls VeriFi
+// pages only. It keeps the area's pages and Next's static files for starts without signal. It never stores API
+// responses or photos: those come from the API's origin, and only /verifi page loads and /_next/static files are handled.
+// shortcut: static files from older builds stay cached until CACHE is renamed; rename it when the cache grows too big.
+const CACHE = "verifi-shell-v1";
+const START = "/verifi";
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((cache) => cache.add(START))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    (async () => {
+      for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+      await self.clients.claim();
+    })(),
+  );
+});
+
+const isPage = (url, request) => request.mode === "navigate" && (url.pathname === START || url.pathname.startsWith(`${START}/`));
+const isStatic = (url) => url.origin === self.location.origin && url.pathname.startsWith("/_next/static/");
+
+// The page sends the files it loaded before this worker controlled it.
+self.addEventListener("message", (event) => {
+  if (event.data?.type !== "verifi-cache" || !Array.isArray(event.data.urls)) return;
+  event.waitUntil(
+    caches.open(CACHE).then((cache) =>
+      Promise.all(
+        event.data.urls
+          .map((href) => new URL(href, self.location.origin))
+          .filter(isStatic)
+          .map((url) => cache.match(url.href).then((hit) => hit ?? cache.add(url.href).catch(() => undefined))),
+      ),
+    ),
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+  if (request.method !== "GET") return;
+  if (isPage(url, request)) event.respondWith(page(request, url));
+  else if (isStatic(url)) event.respondWith(asset(request));
+});
+
+/** Network first, so an online start always gets the current build; the last copy without signal. */
+async function page(request, url) {
+  const cache = await caches.open(CACHE);
+  try {
+    const response = await fetch(request);
+    if (response.ok && !response.redirected) await cache.put(url.pathname, response.clone());
+    return response;
+  } catch {
+    return (await cache.match(url.pathname)) ?? (await cache.match(START)) ?? Response.error();
+  }
+}
+
+/** Build files never change under the same name, so a cached copy is always right. */
+async function asset(request) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response.ok) await cache.put(request, response.clone());
+  return response;
+}

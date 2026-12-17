@@ -124,6 +124,40 @@ VeriFi, the standalone installation photo verification app, is retired. It is re
     - the job page: `revision` and `updatedAt` on the job, and `updatedAt` on each photo (a verdict changes the photo, not the job revision, per A10);
     - the Validation list: `revision` and `updatedAt`;
     - the dispatch list: `revision` and `updatedAt` on each row's VeriFi job.
+19. **Area shell and shared client code (M12, 2026-12-15).** The owner chose these:
+    - **Libraries:** `idb` for IndexedDB instead of Dexie, Vitest and `fake-indexeddb` in `apps/web` for the phone-code unit tests, and a hand-written service worker instead of a PWA library.
+    - **Nexus changes:** a VeriFi sidebar entry (module `VERIFI`, under Operations and for technicians under Field); `api()` takes an optional `{ signal, onResponse }`; a sign-out writes its time to `localStorage` (`nexus-signed-out-at`).
+    - **Browser tests:** `playwright.config.ts` reads `apps/api/.env` only when `TEST_DATABASE_URL` and `JWT_SECRET` aren't already set.
+
+    How it works:
+    - **Gate** (client side, because the session lives in the browser):
+      - VeriFi admins (`VERIFI` A) and technicians (`VERIFI` R, own scope) get in; anyone else goes to `/`, Nexus's landing page.
+      - A password change pending goes to `/change-password`.
+      - The admin area's own gate comes with M15.
+    - **Offline sign-in (Q0013-3, option A):**
+      - `refreshSessionOutcome()` tells `refused` (401/403) apart from `unavailable` (no signal, timeout, 5xx). The session's signed-out state carries `offline`, and `restore()` retries the refresh cookie.
+      - The area saves the profile (user id, name, VeriFi role, tenant, cookie expiry = last online start + 14 days) under `userId:tenantId`. No token is stored.
+      - Offline, the area opens with that profile when it hasn't expired and was saved after the browser's last sign-out. It retries the refresh when signal returns.
+      - **Unsent photos are kept, never lost silently (owner, 2026-12-15).** Each queued photo is stored under its owner's `userId:tenantId`. Only that user sees, sends or deletes it.
+      - A refusal, a sign-out or another user signing in forgets the saved profile and cached jobs, never photos. Another user's photos stay hidden and unsent until their owner signs in again; the new user gets no prompt.
+      - VeriFi's sign-out needs a connection. With unsent photos it shows their count and offers "Sync now" (the default) and Cancel. "Delete N unsent photos and sign out" is a separate destructive button.
+      - A sign-out from a Nexus page can't reach VeriFi's storage (Nexus may not import VeriFi). The photos simply stay under their owner.
+    - **Service worker:** `/verifi-sw.js` with scope `/verifi`, not the guide's `/verifi/verifi-sw.js` with scope `/verifi/`. The start page `/verifi` is outside a `/verifi/` scope, and a worker can't claim a scope above its own folder. No Nexus route starts with `/verifi`, so it still controls VeriFi pages only.
+      - It caches `/verifi` pages network-first, and `/_next/static` cache-first.
+      - It never stores API responses or photos: they are on the API's origin, or aren't page loads or build files.
+      - Pages hand it the files they loaded before it took over.
+      - It is registered only in production builds.
+    - **Manifest:** `/verifi/manifest.webmanifest`, scope `/verifi`.
+    - **Shared client code:**
+      - `api-client`: base `/verifi`, timeouts 20 s / 180 s, no answer = status 0, server clock from the Date header.
+      - `offline/`: profile, photo queue that keeps photos on 401 and network errors, sync on start, reconnect and every minute.
+      - `live/`: polling intervals (§ 18).
+      - `device/`: A18–A20 copied, with frame quality's pixel maths split out for tests.
+      - i18n: the old app's `en`/`tl` strings plus a `shell` group; the Tagalog of the new strings needs a native speaker's review.
+    - **Not yet:**
+      - The API doesn't expose `Date` to the web's origin (CORS), so the clock offset works only same-origin until it does. This is a Nexus API change to ask for before M13's capture.
+      - `/login` ignores a return address, so after signing in a technician opens VeriFi from the sidebar.
+      - The Team map (optional) and Admin tabs come with M15.
 
 ## Consequences
 

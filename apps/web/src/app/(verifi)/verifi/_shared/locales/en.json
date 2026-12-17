@@ -1121,5 +1121,19 @@
     "attempts": "{n} tries, last {time}",
     "nextTry": "next try {time}",
     "sentAt": "Sent {time}"
+  },
+  "shell": {
+    "offlineBanner": "Offline · showing what's saved on this phone",
+    "noProfileTitle": "You're offline",
+    "noProfile": "This phone has no saved VeriFi sign-in. Connect to the internet and sign in.",
+    "signOutTitle": "Sign out of VeriFi?",
+    "signOutBody": "Saved jobs are removed from this phone.",
+    "signOutOffline": "Connect to the internet to sign out.",
+    "comingSoon": "This screen arrives in a later update.",
+    "welcome": "Hello, {name}",
+    "unsentTitle": "Photos not sent yet",
+    "unsentBody": "{n} photo hasn't been sent yet. Sync it before signing out. | {n} photos haven't been sent yet. Sync them before signing out.",
+    "syncNow": "Sync now",
+    "deleteAndSignOut": "Delete {n} unsent photo and sign out | Delete {n} unsent photos and sign out"
   }
 }

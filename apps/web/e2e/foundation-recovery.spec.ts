@@ -81,9 +81,12 @@ test("staff with no accessible modules can return to sign in", async ({ browser,
     await admin.goto("/settings");
     await admin.getByRole("tab", { name: "Role access" }).click();
     await admin.getByRole("button", { name: /^Technician/ }).click();
-    const portal = admin.getByRole("switch", { name: /^Technician portal/i });
-    await portal.click();
-    await expect(portal).not.toBeChecked();
+    // Technicians' pages: their portal and VeriFi.
+    for (const label of [/^Technician portal/i, /^VeriFi photo verification/i]) {
+      const access = admin.getByRole("switch", { name: label });
+      await access.click();
+      await expect(access).not.toBeChecked();
+    }
 
     await page.goto("/login");
     await submitLogin(page, "tech", PASSWORD);
@@ -102,10 +105,12 @@ test("staff with no accessible modules can return to sign in", async ({ browser,
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await expect(page).toHaveURL(/\/login$/);
   } finally {
-    const portal = admin.getByRole("switch", { name: /^Technician portal/i });
-    if (await portal.count() && (await portal.getAttribute("aria-checked")) === "false") {
-      await portal.click();
-      await expect(portal).toBeChecked();
+    for (const label of [/^Technician portal/i, /^VeriFi photo verification/i]) {
+      const access = admin.getByRole("switch", { name: label });
+      if (await access.count() && (await access.getAttribute("aria-checked")) === "false") {
+        await access.click();
+        await expect(access).toBeChecked();
+      }
     }
     await admin.context().close();
   }

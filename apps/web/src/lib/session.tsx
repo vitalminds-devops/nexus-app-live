@@ -20,8 +20,12 @@ export interface Me {
 
 type Session =
   | { status: "loading" }
-  | { status: "anonymous" }
+  // `offline`: the server couldn't be asked, so this may still be a signed-in user without signal (0013 Q0013-3).
+  | { status: "anonymous"; offline?: boolean }
   | { status: "authenticated"; me: Me };
+
+/** localStorage key holding when this browser last signed out; offline areas stop trusting what they cached before it. */
+export const SIGNED_OUT_AT_KEY = "nexus-signed-out-at";
 
 interface SessionApi {
   session: Session;
@@ -32,6 +36,8 @@ interface SessionApi {
   changePassword(current: string, next: string): Promise<void>;
   logoutStatus: "idle" | "pending" | "failed";
   logout(): Promise<void>;
+  /** Tries the refresh cookie again, e.g. when signal returns after an offline start. */
+  restore(): Promise<void>;
   /** Reloads `me`, e.g. after the user's own tenant (name, colour, timezone) changed. */
   refreshMe(): Promise<void>;
 }
@@ -49,12 +55,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSession({ status: "authenticated", me: await client.api<Me>("GET", "/auth/me") });
   }, []);
 
+  const restore = useCallback(
+    () =>
+      client
+        .refreshSessionOutcome()
+        .then((outcome) => (outcome === "ok" ? loadMe() : setSession({ status: "anonymous", offline: outcome === "unavailable" })))
+        // `me` failed after a good refresh: only the server refusing it means signed out.
+        .catch((e: unknown) =>
+          setSession({ status: "anonymous", offline: !(e instanceof client.ApiError && (e.status === 401 || e.status === 403)) }),
+        ),
+    [loadMe],
+  );
+
   useEffect(() => {
-    client
-      .refreshSession()
-      .then((ok) => (ok ? loadMe() : setSession({ status: "anonymous" })))
-      .catch(() => setSession({ status: "anonymous" }));
-  }, [loadMe]);
+    void restore();
+  }, [restore]);
 
   const value = useMemo<SessionApi>(
     () => ({
@@ -76,6 +91,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           : current);
       },
       logoutStatus,
+      restore,
       logout: async () => {
         setLogoutStatus("pending");
         try {
@@ -86,12 +102,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
         // Cached data belongs to the user who signed out.
         queryClient.clear();
+        try {
+          localStorage.setItem(SIGNED_OUT_AT_KEY, String(Date.now()));
+        } catch {
+          // Storage blocked: nothing offline could have been cached either.
+        }
         setPickedTenant(null);
         setSession({ status: "anonymous" });
         setLogoutStatus("idle");
       },
     }),
-    [session, loadMe, logoutStatus, pickedTenant, queryClient],
+    [session, loadMe, restore, logoutStatus, pickedTenant, queryClient],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
