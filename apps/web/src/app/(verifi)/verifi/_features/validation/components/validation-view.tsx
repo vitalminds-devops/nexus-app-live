@@ -32,11 +32,17 @@ export function ValidationView({ history = false }: { history?: boolean }) {
   const [page, setPage] = useState(1);
   const filter: ListFilter = { page, q: search || undefined, status: status || undefined, serviceType: serviceType || undefined };
   const list = useQuery({
-    queryKey: ["verifi", "started", filter],
+    queryKey: ["verifi", "started", filter] as const,
     queryFn: () => keptRead(profileKey(user.userId, user.tenantId), `started:${JSON.stringify(filter)}`, () => startedJobs(filter)),
+    // Counts apply across status tabs and pages for the same search and service type.
+    placeholderData: (previous, previousQuery) => {
+      const previousFilter = previousQuery?.queryKey[2];
+      if (previousFilter?.q === filter.q && previousFilter?.serviceType === filter.serviceType) return previous;
+    },
     networkMode: "offlineFirst",
     ...listQueryOptions,
   });
+  const pageData = list.isPlaceholderData ? undefined : list.data;
   const reset = (apply: () => void) => {
     apply();
     setPage(1);
@@ -59,7 +65,7 @@ export function ValidationView({ history = false }: { history?: boolean }) {
             >
               {t(tab.label)}
               <span className="text-sm tabular-nums" aria-label={t("screens.tabCount", { tab: t(tab.label) })}>
-                {list.data ? list.data.counts[tab.count] : "–"}
+                {list.data?.counts?.[tab.count] ?? "–"}
               </span>
             </button>
           ))}
@@ -76,16 +82,16 @@ export function ValidationView({ history = false }: { history?: boolean }) {
         <p role="alert" className="text-sm text-destructive">
           {t("jobs.loadFailed")}
         </p>
-      ) : !list.data ? (
+      ) : !pageData ? (
         <Skeleton className="h-28" />
-      ) : !list.data.rows.length ? (
+      ) : !pageData.rows.length ? (
         <div className="rounded-xl border p-6 text-center">
           <p className="font-medium">{t("jobs.noMatch")}</p>
           <p className="text-sm text-muted-foreground">{t("jobs.tryDifferent")}</p>
         </div>
       ) : (
         <ul className="flex flex-col gap-3" aria-label={history ? t("screens.history") : t("misc.validation")}>
-          {list.data.rows.map((job) => (
+          {pageData.rows.map((job) => (
             <li key={job.id}>
               <Link href={`/verifi/jobs/${job.id}`} className="flex flex-col gap-1 rounded-xl border bg-card p-4">
                 <span className="flex items-start justify-between gap-2">
@@ -101,7 +107,7 @@ export function ValidationView({ history = false }: { history?: boolean }) {
           ))}
         </ul>
       )}
-      {list.data && list.data.total > list.data.page * list.data.pageSize && (
+      {pageData && pageData.total > pageData.page * pageData.pageSize && (
         <Button variant="outline" className="h-11" onClick={() => setPage((p) => p + 1)}>
           {t("jobs.more")}
         </Button>

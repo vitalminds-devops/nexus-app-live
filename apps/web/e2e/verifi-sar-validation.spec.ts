@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
-import { captureFailures, PASSWORD, resetAndSeed, sql, submitLogin, WEB } from "./support";
+import { API, captureFailures, PASSWORD, resetAndSeed, sql, submitLogin, WEB } from "./support";
 
 // VeriFi M14 at 390×844: the SAR inside VeriFi, submit, Validation and History, and the profile's photo queue.
 test.describe.configure({ mode: "serial" });
@@ -131,8 +131,8 @@ test("Validation lists started jobs with search and filters; History shows the a
   await expect(tech.getByLabel("All count")).toHaveText("1");
   expect(await counts()).toEqual(["1", "0", "1"]);
   await tech.getByRole("tab", { name: /^In progress/ }).click();
-  await expect(list).toBeHidden();
   expect(await counts()).toEqual(["1", "0", "1"]);
+  await expect(tech.getByText("No jobs match your search")).toBeVisible();
   await tech.getByRole("tab", { name: /^All/ }).click();
   await expect(list).toContainText("Maria Dela Cruz");
   await tech.getByRole("searchbox").fill("nobody-matches-this");
@@ -142,6 +142,29 @@ test("Validation lists started jobs with search and filters; History shows the a
 
   await tech.goto("/verifi/history");
   await expect(tech.getByRole("list", { name: "History" })).toContainText("Maria Dela Cruz");
+});
+
+test("Validation opens a cached job list saved before tab counts were added", async () => {
+  const jobsRequest = (url: URL) => url.origin === API && url.pathname === "/verifi/jobs";
+  let jobsUnavailable = false;
+  await tech.route(jobsRequest, async (route) => {
+    if (jobsUnavailable) return route.abort("internetdisconnected");
+    const response = await route.fetch();
+    const data = await response.json();
+    delete data.counts;
+    await route.fulfill({ response, json: data });
+  });
+  try {
+    await tech.goto("/verifi/validation");
+    const list = tech.getByRole("list", { name: "Validation" });
+    await expect(list).toContainText("Maria Dela Cruz");
+    jobsUnavailable = true;
+    await tech.reload();
+    await expect(list).toContainText("Maria Dela Cruz");
+    await expect(tech.getByLabel("All count")).toHaveText("–");
+  } finally {
+    await tech.unroute(jobsRequest);
+  }
 });
 
 test("the profile lists unsent photos, retries one and discards it after confirming", async () => {
