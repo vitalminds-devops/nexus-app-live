@@ -1,9 +1,10 @@
-// VeriFi's service worker (docs/verifi/verifi-rebuild.md § 9.6). Registered with scope /verifi, so it controls VeriFi
-// pages only. It keeps the area's pages and Next's static files for starts without signal. It never stores API
-// responses or photos: those come from the API's origin, and only /verifi page loads and /_next/static files are handled.
-// shortcut: static files from older builds stay cached until CACHE is renamed; rename it when the cache grows too big.
-const CACHE = "verifi-shell-v1";
-const START = "/verifi";
+// Nexus's offline service worker (decision 0013 §§ 19-20). Registered once per offline area, with that area's path as
+// its scope: /verifi (VeriFi, M12) and /today (technicians' Today page and SAR, M12A). No other Nexus page is ever
+// controlled. It keeps the area's pages and Next's static files for starts without signal. It never stores API responses
+// or photos: those come from the API's origin, and only the area's page loads and /_next/static files are handled.
+// shortcut: static files from older builds stay cached until the version is bumped; bump it when the cache grows too big.
+const START = new URL(self.registration.scope).pathname.replace(/\/$/, "");
+const CACHE = `shell${START.replaceAll("/", "-")}-v1`;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -17,7 +18,9 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+      // Only this area's older versions: the other area's worker keeps its own cache.
+      const AREA = CACHE.replace(/v1$/, "");
+      for (const key of await caches.keys()) if (key.startsWith(AREA) && key !== CACHE) await caches.delete(key);
       await self.clients.claim();
     })(),
   );
@@ -28,7 +31,7 @@ const isStatic = (url) => url.origin === self.location.origin && url.pathname.st
 
 // The page sends the files it loaded before this worker controlled it.
 self.addEventListener("message", (event) => {
-  if (event.data?.type !== "verifi-cache" || !Array.isArray(event.data.urls)) return;
+  if (event.data?.type !== "offline-cache" || !Array.isArray(event.data.urls)) return;
   event.waitUntil(
     caches.open(CACHE).then((cache) =>
       Promise.all(

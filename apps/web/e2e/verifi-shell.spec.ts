@@ -26,7 +26,7 @@ async function cachedForOffline(page: Page) {
   await expect
     .poll(() =>
       page.evaluate(async () => {
-        const cache = await caches.open("verifi-shell-v1");
+        const cache = await caches.open("shell-verifi-v1");
         const missing = [];
         for (const src of ["/verifi", ...[...document.scripts].map((s) => s.src).filter(Boolean)]) if (!(await cache.match(src))) missing.push(src);
         return missing;
@@ -110,13 +110,15 @@ test("a technician opens VeriFi from the sidebar into its own phone shell", asyn
   await expect(phone.getByRole("heading", { name: "Jobs" })).toBeVisible();
 });
 
-test("the service worker controls VeriFi pages and no Nexus page", async () => {
+test("the service worker controls VeriFi pages and, apart from Today (M12A), no Nexus page", async () => {
   await phone.goto("/verifi");
   await phone.waitForFunction(async () => (await navigator.serviceWorker.ready).active?.state === "activated");
   await phone.reload();
-  expect(await phone.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toBe(`${WEB}/verifi-sw.js`);
-  expect(await phone.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map((r) => r.scope))).toEqual([`${WEB}/verifi`]);
-  await phone.goto("/today");
+  expect(await phone.evaluate(() => navigator.serviceWorker.controller?.scriptURL)).toBe(`${WEB}/offline-sw.js`);
+  const scopes = await phone.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map((r) => r.scope));
+  expect(scopes).toContain(`${WEB}/verifi`);
+  expect(scopes.every((scope) => [`${WEB}/verifi`, `${WEB}/today`].includes(scope))).toBe(true);
+  await phone.goto("/tools");
   await expect(phone.getByRole("button", { name: "Open menu" })).toBeVisible();
   expect(await phone.evaluate(() => navigator.serviceWorker.controller)).toBeNull();
 });
@@ -125,7 +127,7 @@ test("after one visit, /verifi opens without signal from the phone's saved profi
   await phone.goto("/verifi");
   await expect(hello(phone, "Teo Ramos")).toBeVisible();
   await cachedForOffline(phone);
-  expect(await phone.evaluate(async () => (await (await caches.open("verifi-shell-v1")).keys()).filter((r) => !r.url.startsWith(location.origin)))).toEqual([]);
+  expect(await phone.evaluate(async () => (await (await caches.open("shell-verifi-v1")).keys()).filter((r) => !r.url.startsWith(location.origin)))).toEqual([]);
 
   await phone.context().setOffline(true);
   await phone.reload();

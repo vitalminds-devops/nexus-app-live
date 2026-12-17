@@ -1,6 +1,6 @@
 "use client";
 
-import { PanelLeftIcon } from "lucide-react";
+import { PanelLeftIcon, WifiOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { AppSidebar, PlatformTenantScope } from "@/components/app-sidebar";
@@ -12,6 +12,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { STAFF_DRAWER_QUERY } from "@/hooks/use-mobile";
+import { userKeyOf } from "@/lib/offline/db";
+import { useSarSync } from "@/lib/offline/use-sar-sync";
 import { useMe, useSession } from "@/lib/session";
 
 function DesktopSidebar() {
@@ -67,20 +69,37 @@ function ShellHeader() {
   );
 }
 
+/** The one Nexus page a technician can open without signal, from the profile saved on the phone (0013 § 20). */
+const OFFLINE_PAGE = "/today";
+
 /**
  * Signed-in area. The guard is for navigation only: the API rejects every call without a valid token anyway.
  * A user who still has to change their password goes there first (0005).
  */
 export function AppShell({ children }: { children: ReactNode }) {
-  const { session, logout, logoutStatus } = useSession();
+  const { session, logout, logoutStatus, restore } = useSession();
   const router = useRouter();
+  const offline = session.status === "offline";
+  // The offline state only exists in the browser, so the path is read there (usePathname would stop the catch-all
+  // page from pre-rendering). Offline, nothing navigates: other pages aren't on the phone.
+  const onOfflinePage = offline && typeof window !== "undefined" && window.location.pathname === OFFLINE_PAGE;
+  const signedIn = session.status === "authenticated" && session.me.role === "TECHNICIAN";
+  useSarSync(signedIn ? userKeyOf(session.me.id, session.me.tenantId) : null);
 
   useEffect(() => {
-    if (session.status === "anonymous") router.replace("/login");
+    if (session.status === "anonymous" || (session.status === "offline" && window.location.pathname !== OFFLINE_PAGE)) router.replace("/login");
     if (session.status === "authenticated" && session.me.mustChangePassword) router.replace("/change-password");
   }, [session, router]);
 
-  if (session.status !== "authenticated" || session.me.mustChangePassword) {
+  // Opened without signal: try the refresh cookie again as soon as the phone is back online.
+  useEffect(() => {
+    if (!offline) return;
+    const retry = () => void restore();
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [offline, restore]);
+
+  if (!(session.status === "authenticated" || onOfflinePage) || session.me.mustChangePassword) {
     return (
       <div className="flex min-h-screen">
         <div className="hidden w-64 shrink-0 bg-sidebar min-[1024px]:block" />
@@ -105,6 +124,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       <SidebarInset className="min-w-0 bg-canvas">
         <ShellHeader />
         <div className="min-w-0 flex-1 px-4 py-6 sm:px-6 md:py-8 lg:px-8">
+          {offline && (
+            <p role="status" className="mb-4 flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+              <WifiOff className="size-4 shrink-0" aria-hidden />
+              Offline. Showing what this phone saved; signed SARs are sent when you have signal.
+            </p>
+          )}
           {logoutStatus === "failed" && (
             <Alert variant="destructive" className="mb-4">
               <AlertTitle>Sign-out could not be confirmed</AlertTitle>
