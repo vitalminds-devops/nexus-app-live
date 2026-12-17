@@ -241,7 +241,8 @@ test("signing out with unsent photos offers Sync now; deleting them is a separat
   await expect(dialog).toContainText("Some photos still need attention.");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
-  expect(await stored(phone)).toEqual({ profiles: 1, photos: 1, jobs: 0 });
+  // Still signed in: the profile and the photo stay (Home's saved dispatches too, M13).
+  expect(await stored(phone)).toMatchObject({ profiles: 1, photos: 1 });
 
   await phone.getByRole("button", { name: "Sign out" }).click();
   await dialog.getByRole("button", { name: "Delete 1 unsent photo and sign out" }).click();

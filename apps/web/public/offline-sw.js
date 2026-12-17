@@ -26,7 +26,11 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-const isPage = (url, request) => request.mode === "navigate" && (url.pathname === START || url.pathname.startsWith(`${START}/`));
+const inArea = (url) => url.origin === self.location.origin && (url.pathname === START || url.pathname.startsWith(`${START}/`));
+const isPage = (url, request) => request.mode === "navigate" && inArea(url);
+// A dynamic page's server-component payload (fetched on load and on in-app navigation). It holds no user data: the
+// area reads that in the browser. Its `_rsc` value changes per request, so it is kept by path.
+const isRsc = (url, request) => request.mode !== "navigate" && inArea(url) && (request.headers.get("RSC") === "1" || url.searchParams.has("_rsc"));
 const isStatic = (url) => url.origin === self.location.origin && url.pathname.startsWith("/_next/static/");
 
 // The page sends the files it loaded before this worker controlled it.
@@ -49,6 +53,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET") return;
   if (isPage(url, request)) event.respondWith(page(request, url));
+  else if (isRsc(url, request)) event.respondWith(payload(request, url));
   else if (isStatic(url)) event.respondWith(asset(request));
 });
 
@@ -61,6 +66,19 @@ async function page(request, url) {
     return response;
   } catch {
     return (await cache.match(url.pathname)) ?? (await cache.match(START)) ?? Response.error();
+  }
+}
+
+/** Network first, like pages; without signal the last payload for that path. */
+async function payload(request, url) {
+  const cache = await caches.open(CACHE);
+  const key = `${url.pathname}?__rsc`;
+  try {
+    const response = await fetch(request);
+    if (response.ok) await cache.put(key, response.clone());
+    return response;
+  } catch {
+    return (await cache.match(key)) ?? Response.error();
   }
 }
 

@@ -1,5 +1,5 @@
-import { ComingSoon } from "../_shared/ui/coming-soon";
+import { JobsView } from "../_features/jobs";
 
 export default function VerifiJobsPage() {
-  return <ComingSoon title="common.jobs" />;
+  return <JobsView />;
 }

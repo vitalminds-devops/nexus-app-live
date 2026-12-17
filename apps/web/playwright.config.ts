@@ -35,6 +35,8 @@ export default defineConfig({
         COOKIE_DOMAIN: "localhost",
         UPLOADS_DIR: path.join(REPO, "apps/api/.e2e-uploads"),
         AUTH_RATE_LIMIT_MULTIPLIER: "50",
+        // Never call Claude from browser tests, whatever the developer's environment says; verdicts are written to the DB.
+        VERIFI_AI_ENABLED: "false",
         JWT_SECRET: jwtSecret,
       },
       // 401 counts as up for Playwright.
