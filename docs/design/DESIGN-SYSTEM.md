@@ -230,9 +230,61 @@ Copy the files into `apps/web/public/brand/` when the shell is built. Tenant log
 
 ## 11. Accessibility
 
-- WCAG 2.1 AA contrast for all text, including muted text on white (gray-500 on white passes at 14 px) and badge text on its soft background.
+- WCAG 2.2 AA is the target. Contrast for all text meets it, including muted text on white (gray-500 on white passes at 14 px) and badge text on its soft background.
 - Visible focus ring on every interactive element; the full app works by keyboard (tables: arrow keys move rows, space selects). Sequence controls (Move up and down on the dispatch board) keep focus on the moved row; at the group edge it moves to the row's other direction.
 - A consequential save dialog (close deal, job order move) cannot be dismissed while saving, guards against repeated submits before the next render, and after a refusal keeps focus inside the dialog. A dialog whose save moves its row closes after the list refreshes (a move waits at most 2 seconds) and returns focus to the row in its new place or a nearby row. A dialog opened from a menu item returns focus to that menu's button.
 - Icon-only buttons (`⋯`, `⇤`, the eye toggle) have an `aria-label`.
 - Charts have a text alternative: the legend values or a data table.
 - Form errors appear next to the field and are announced; the API's message is shown as is. Compose fields with Field, FieldLabel and FieldError, mark the input `aria-invalid` and reference the error with `aria-describedby`. Client checks cover only what the server refuses outright (an empty value) or never sees (a confirmation). A server refusal without a field code stays in the form Alert, and the field that receives focus references it. After a refused submit, focus returns to the form.
+
+## 12. Permanent UI governance
+
+This section is the standing policy for every change to `apps/web`. It makes the UI/UX modernization's rules permanent. The [master specification](../plan/nexus-uiux-package/MASTER-SPEC.md) and [agent protocol](../plan/nexus-uiux-package/AGENT-PROTOCOL.md) record why.
+
+### 12.1 shadcn policy
+
+- **Official only.** Radix Nova primitives from the official shadcn registry, official blocks and documented patterns are the single UI authority. No replacement or duplicate primitive, no alias wrapper that only renames one, no competing UI kit. Import Radix or Base UI only inside `src/components/ui/`.
+- **Generated files stay generated.** Do not edit `src/components/ui/*.tsx` for behavior or style. Adapt with supported props and variants, a feature composition, or a theme token in `globals.css`.
+- **Allowed without approval:** semantic HTML for layout and documents, `next/link`, ordinary Tailwind layout utilities, supported variants and sizes, hidden inputs and the hidden file input behind a Button, official dependencies (`radix-ui`, `@base-ui/react` for official Combobox, Lucide, Sonner, `next-themes`, CVA), tenant brand values read from data, and feature compositions of primitives. A business component is not a primitive.
+- **Specialized mechanics** with no shadcn equivalent stay, with shadcn around them: the SAR signature canvas (`sar-signature-pad.tsx`), the native colour input in the tenant form, the capture-stamp canvas and the barcode scanner. Where one trips a check it has an exception record in `apps/web/ui-governance.json`. Do not widen one into a general-purpose control.
+- **Choose by need.** Button, Input, Input Group, Field, Select or Combobox, Dialog or Alert Dialog, Sheet, Sidebar, Dropdown Menu, Table, Empty, Skeleton, Tooltip. Do not install the catalog. Never invent totals, filters, sorts or bulk actions the server does not support.
+
+### 12.2 Provenance and upgrades
+
+`apps/web/components.provenance.json` records, for each primitive, the registry URL, the SHA-256 of the registry JSON, the SHA-256 of the generated source after mechanical normalization (line endings and trailing newlines) and its dependencies. It is the pinned baseline. A hash of an arbitrary current file is not provenance.
+
+To add or upgrade a primitive:
+
+1. Copy `components.json`, `tsconfig.json` and `src/app/globals.css` to an empty fixture directory. Run `npx shadcn@<pinned> add <name> --view src/components/ui/<name>.tsx` there. Compare `--dry-run` file and dependency plans with the previous CLI when upgrading the CLI.
+2. Check the framework, React, Tailwind and Radix compatibility and the lockfile delta. Do not upgrade unrelated packages or switch preset.
+3. Install, then record the new hashes and dependencies in the manifest in the same commit. A primitive that differs from the generated output needs owner approval before it is recorded.
+4. If no compatible update exists, keep the pinned version and report the blocker.
+
+### 12.3 Automated checks
+
+`pnpm test:governance` is deterministic and offline. CI runs it first, in the `static` job.
+
+| Rule | Fails on |
+| --- | --- |
+| Generated provenance (`ui-provenance.test.mjs`) | A primitive whose normalized source differs from its recorded hash. |
+| `provenance-coverage` | A primitive with no manifest entry, a manifest entry with no file, or an entry missing source or hashes. |
+| `unapproved-dependency`, `forbidden-library` | A new web runtime dependency not in `approvedDependencies`, or a known competing UI kit imported or installed. |
+| `primitive-import` | `radix-ui`, `@radix-ui/*` or `@base-ui/react` imported outside `src/components/ui/`. |
+| `duplicate-primitive` | A file named like a primitive outside `ui/`, or an exported primitive name that does not compose the official component. |
+| `raw-control` | `<select>`, `<textarea>`, `<dialog>`, or an `<input>` that is not `hidden` or `file`. |
+| `color-literal`, `palette-class` | Hex, `rgb()`, `hsl()`, `oklch()` literals, Tailwind palette colours (`bg-red-500`) and arbitrary colour classes outside `globals.css`. Use a semantic token. |
+| `exception-record` | A malformed, wildcard, unused or exceeded exception. |
+
+Tests in `.github/scripts/ui-governance.test.mjs` hold a positive fixture for legitimate code and a negative fixture for every rule.
+
+**Exceptions** live only in `apps/web/ui-governance.json`. Each names one file, one rule, a maximum count, the reason and the owner approval. There is no pattern, directory or blanket ignore, and no inline disable comment. An exception exceeding its count or matching nothing fails the check. The owner approves a new or widened exception. An agent never approves its own. Changing `approvedDependencies` follows the same rule.
+
+**Known gaps.** The checks are guard rails, not a proof. They are text patterns, so they do not see a colour built at runtime, a class assembled from strings, an inline `style` that is not a literal, a native `<button>` used where Button fits, or a wrapper that renames a primitive without the exported name. Spacing, typography, call-site overrides that undo a variant, and misuse of a valid component stay with code review and the browser checks. `white`, `black` and `transparent` utilities are not flagged. The review must still ask: is there an official component for this?
+
+### 12.4 Evidence and review
+
+- **Frontend.** When UI behavior changes, drive the real app with Playwright against the isolated test API and database. Check light and dark, the affected viewports, keyboard and focus, and console errors. Look at the screenshots. A passing script alone is not evidence. Automated axe is not a certification.
+- **Backend.** Permissions, tenant isolation, business rules and transactions are proved by NestJS and Vitest tests against real PostgreSQL (`pnpm test:e2e`), not mocks. No unrelated backend refactor.
+- **Superpowers.** Plan, write the failing test first when the change is testable, debug systematically and verify before claiming done.
+- **Independent review.** A separate reviewer with fresh context checks the diff and the evidence before merge. Record who reviewed, what they found and what changed.
+- **Visual baselines.** Commit only reviewed baselines. Never update a snapshot to make CI pass.
