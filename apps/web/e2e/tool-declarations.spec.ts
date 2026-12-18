@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { buffer } from "node:stream/consumers";
-import { captureFailures, resetAndSeed, signIn, warehouseTab } from "./support";
+import { API, WEB, captureFailures, resetAndSeed, signIn, warehouseTab } from "./support";
 
 test.describe.configure({ mode: "serial" });
 captureFailures();
@@ -20,6 +20,34 @@ test.afterAll(async () => {
 
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489", "hex");
 const SECOND_PNG = Buffer.concat([PNG, Buffer.from("second evidence")]);
+
+test("a failed tools refresh disables the cached catalog", async () => {
+  await tech.goto("/tools");
+  const open = tech.getByRole("button", { name: "Declare tools" });
+  const dialog = tech.getByRole("dialog", { name: "Declare tools" });
+  const add = dialog.getByLabel("Add tool");
+  const cleaver = add.getByRole("option", { name: "Fiber cleaver" });
+  await open.click();
+  await expect(cleaver).toHaveCount(1);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await tech.clock.setFixedTime(new Date(Date.now() + 31_000));
+  const catalogUrl = API + "/tools";
+  await tech.route(catalogUrl, (route) => route.fulfill({
+    status: 503,
+    headers: { "Access-Control-Allow-Origin": WEB, "Access-Control-Allow-Credentials": "true" },
+    json: { message: "Tool catalog temporarily unavailable." },
+  }));
+  try {
+    await open.click();
+    await expect(dialog.getByRole("alert")).toContainText("Tool catalog temporarily unavailable.");
+    await expect(cleaver).toHaveCount(1);
+    await expect(add).toBeDisabled();
+  } finally {
+    await tech.unroute(catalogUrl);
+    await tech.clock.setFixedTime(new Date());
+    await tech.reload();
+  }
+});
 
 test("a technician declares a cleaver with one missing", async () => {
   await tech.goto("/tools");

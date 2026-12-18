@@ -8,6 +8,8 @@ Preserve the specialized handwritten signature canvas, separate engineer and cus
 
 Investigate a genuinely accessible, non-pointer method. The issue remains open pending approval of the design and business implications. Obtain explicit business approval for any change to signature semantics or evidence requirements. Typed names, checkboxes, generated signatures and acknowledgment text cannot silently substitute for handwritten signatures. Retaining the canvas leaves the keyboard barrier open.
 
+**18 December 2026 scope confirmation.** The owner accepted handwritten touchscreen signing by the technician and customer for Phase 05. Keyboard-only signing remains a known accessibility limitation and would require a separately approved workflow.
+
 ## 02 — Tablet navigation (UX-02 and UX-12, Phase 3)
 
 Use drawer-based staff navigation below **1024 CSS px** and the standard collapsible desktop sidebar at **1024 CSS px and above**. Use supported official shadcn Sidebar and Sheet composition. Keep existing routes, permissions, role destinations and phone-first technician workflows.

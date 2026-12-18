@@ -325,7 +325,7 @@ function DeclareForm({ savingRef, onDone }: { savingRef: RefObject<boolean>; onD
         <NativeSelect
           aria-label="Add tool"
           value=""
-          disabled={!tools.data || !unused.length}
+          disabled={tools.isError || !tools.data || !unused.length}
           onChange={(e) => e.target.value && setLines((ls) => [...ls, { toolId: e.target.value, counts: { good: "", defective: "", missing: "", returned: "" } }])}
           className="w-full! [&>select]:min-h-11"
         >

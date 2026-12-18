@@ -12,12 +12,28 @@ export function SarSignaturePad({ label, value, onChange, disabled, error }: {
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const active = useRef<number | null>(null);
+  const paintedValue = useRef("");
   const errorId = useId();
   const hintId = useId();
 
   useEffect(() => {
+    if (value === paintedValue.current) return;
+
     const element = canvas.current;
-    if (!value && element) element.getContext("2d")?.clearRect(0, 0, element.width, element.height);
+    const context = element?.getContext("2d");
+    if (!element || !context) return;
+
+    context.clearRect(0, 0, element.width, element.height);
+    paintedValue.current = "";
+    if (!value) return;
+
+    const image = new Image();
+    image.onload = () => {
+      context.drawImage(image, 0, 0);
+      paintedValue.current = value;
+    };
+    image.src = value;
+    return () => { image.onload = null; };
   }, [value]);
 
   function point(event: PointerEvent<HTMLCanvasElement>) {
@@ -27,7 +43,7 @@ export function SarSignaturePad({ label, value, onChange, disabled, error }: {
   }
 
   function begin(event: PointerEvent<HTMLCanvasElement>) {
-    if (disabled || active.current !== null || event.button !== 0) return;
+    if (disabled || value !== paintedValue.current || active.current !== null || event.button !== 0) return;
     const context = event.currentTarget.getContext("2d");
     if (!context) return;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -53,7 +69,9 @@ export function SarSignaturePad({ label, value, onChange, disabled, error }: {
   function end(event: PointerEvent<HTMLCanvasElement>) {
     if (active.current !== event.pointerId) return;
     active.current = null;
-    onChange(event.currentTarget.toDataURL("image/png"));
+    const signature = event.currentTarget.toDataURL("image/png");
+    paintedValue.current = signature;
+    onChange(signature);
   }
 
   return (
