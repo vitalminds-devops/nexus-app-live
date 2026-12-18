@@ -1,6 +1,6 @@
 # Nexus UI/UX Phase 06 verification report: governance and CI
 
-**Status: PARTIALLY VERIFIED.** The implementation passed every hosted gate on the tested head. The final reviewed head's hosted run, the owner's merge and the branch-protection settings are pending. A fresh reviewer did not re-review the fixes.
+**Status: PARTIALLY VERIFIED.** The implementation passed every hosted gate on the tested head. The owner merged PR #65 and the post-merge `main` run passed. Branch protection and CODEOWNERS remain owner actions, and a fresh reviewer did not re-review the fixes.
 
 ## 1. Identity and scope
 
@@ -72,5 +72,8 @@ The reviewer found no CI regression (triggers, steps, services, env, Compose job
 
 - **Owner decisions (made 2026-12-18):** approved the seven exceptions, kept VeriFi's light-only token file as an exception, and accepted decision 0014 as written.
 - **Admin actions, not changed:** `gh api` returned 404 for branch protection and an empty ruleset list for `main`, so no required checks appear configured (the token may lack permission to read them). Require `check` and the seven Compose rehearsal jobs, and add CODEOWNERS.
-- **Pending:** the final-head hosted run, the owner's merge and the post-merge `main` run belong in the closeout PR.
+- **Merge (verified with `gh` and git):** `nodexmon` merged PR #65 on 2026-12-18 07:01 UTC as squash commit `0bc75d3d5c6a3ac8eda155c465e3dc8abe4ff4e1`. The PR head `d51701d38cf6498d9eecd51fac5143654d8153aa` and the merge commit have the same tree (`40c7cb4ab379db4afe02746e8075de41484b0070`).
+- **Checks:** the PR run on `d51701d` passed all 11 jobs ([PR #65 check run 50242173898](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/50242173898)). The [post-merge main run 50244710711](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/50244710711) on `0bc75d3` passed Static (77 s), API E2E (215 s), Browser E2E (715 s) and `check`. The Compose matrix is skipped on push by design.
+- **Cleanup:** the work used no disposable database or storage. Temporary fixture files were deleted.
+- **Final status: PARTIALLY VERIFIED.** Open: a fresh review of the review fixes, and the owner's branch protection and CODEOWNERS.
 - **Housekeeping:** commit `faa60c4` also carried the owner's uncommitted edit of `prompts/kick-off.md` (Phase 03 to 06). It was staged by mistake.
