@@ -1,0 +1,73 @@
+{
+  "approvedDependencies": [
+    "@base-ui/react",
+    "@nexus/shared",
+    "@nexus/verifi-shared",
+    "@tanstack/react-query",
+    "barcode-detector",
+    "class-variance-authority",
+    "cn",
+    "idb",
+    "lucide-react",
+    "next",
+    "next-themes",
+    "radix-ui",
+    "react",
+    "react-dom",
+    "shadcn",
+    "sonner",
+    "tw-animate-css",
+    "zxing-wasm"
+  ],
+  "exceptions": [
+    {
+      "rule": "color-literal",
+      "file": "src/app/(app)/tenants/page.tsx",
+      "max": 1,
+      "reason": "Swatch fallback when a tenant has no brand colour yet; the value only previews data.",
+      "approval": "Recorded in the Phase 06 pull request; takes effect when the owner merges it. Phase 7 re-audits it."
+    },
+    {
+      "rule": "color-literal",
+      "file": "src/components/tenant-form.tsx",
+      "max": 2,
+      "reason": "Default brand value shown to the administrator and used while the colour input is invalid.",
+      "approval": "Recorded in the Phase 06 pull request; takes effect when the owner merges it. Phase 7 re-audits it."
+    },
+    {
+      "rule": "raw-control",
+      "file": "src/components/tenant-form.tsx",
+      "max": 1,
+      "reason": "Native colour picker. shadcn has no colour input; the input only edits the tenant primaryColor.",
+      "approval": "Recorded in the Phase 06 pull request; takes effect when the owner merges it. Phase 7 re-audits it."
+    },
+    {
+      "rule": "color-literal",
+      "file": "src/components/sar-signature-pad.tsx",
+      "max": 1,
+      "reason": "SAR signature canvas stroke. Canvas drawing cannot use CSS tokens and the signature is stored as ink on white (approved specialized mechanic, Phase 0 Decision 01).",
+      "approval": "Recorded in the Phase 06 pull request; takes effect when the owner merges it. Phase 7 re-audits it."
+    },
+    {
+      "rule": "color-literal",
+      "file": "src/app/(verifi)/verifi/_shared/device/capture-stamp.ts",
+      "max": 2,
+      "reason": "Colours burnt into the captured photo stamp on a canvas; independent of the page theme.",
+      "approval": "Recorded in the Phase 06 pull request; takes effect when the owner merges it. Phase 7 re-audits it."
+    },
+    {
+      "rule": "color-literal",
+      "file": "src/app/(verifi)/verifi/layout.tsx",
+      "max": 1,
+      "reason": "Browser chrome themeColor metadata takes a literal, not a token (VeriFi guide 9.1, decision 0013).",
+      "approval": "Recorded in the Phase 06 pull request; takes effect when the owner merges it. Phase 7 re-audits it."
+    },
+    {
+      "rule": "color-literal",
+      "file": "src/app/(verifi)/verifi/verifi.css",
+      "max": 24,
+      "reason": "VeriFi light-only brand token definitions scoped to .verifi-area (VeriFi guide 9.1, decision 0013). Aligning them with Nexus themes needs a separate owner decision.",
+      "approval": "Recorded in the Phase 06 pull request; takes effect when the owner merges it. Phase 7 re-audits it."
+    }
+  ]
+}
