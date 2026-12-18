@@ -1,6 +1,6 @@
 # Nexus UI/UX Phase 05 verification report
 
-**Status: PARTIALLY VERIFIED.** The targeted fixes have focused browser evidence and a fresh independent review. Authenticated WebKit reloading, physical devices, assistive technology, and the other limits in §9 remain open.
+**Status: PARTIALLY VERIFIED.** The targeted fixes have focused browser evidence and a fresh independent review. Physical devices, native Safari and broader accessibility coverage remain open. See sections 9 and 11.
 
 ## 1. Identity and prerequisites
 
@@ -81,13 +81,26 @@ Fresh reviewer `phase05_review` inspected the Git diff, matched screenshots and 
 
 | Gap | Status or prerequisite |
 | --- | --- |
-| UX-05 keyboard-only SAR signing | Blocked by the signature evidence decision. Current field forms retain the engineer and customer handwritten canvases. [Owner Decision 01](../phase-0/OWNER-DECISIONS.md#01--sar-signature-accessibility-ux-05-phase-4d) |
-| Phase 04D independent review | The previous slice remains partially verified. Its independent review was stopped before reporting. Phase 05 sampled current field behavior without completing the earlier slice's review. |
-| Assistive technology and physical devices | A live screen reader, real phone/tablet, and native Safari were unavailable. Browser engines and emulated touch do not establish these results. |
-| Authenticated WebKit coverage | The local production-port fixture redirected to sign-in on full-document navigation on both revisions. Independent same-document navigation through Warehouse to Serials worked, including native scrolling and pagination. Wider WebKit navigation and reload remain open. |
-| Open-menu axe and remaining contrast states | Older open-menu findings and the incomplete color-contrast states need dedicated verification. Current measurements cover the named settings hover and the recorded scans. |
+| UX-05 keyboard-only SAR signing | The owner accepted touchscreen signing for Phase 05. Keyboard-only signing remains a known limitation. The engineer and customer each sign on the field device. [Owner Decision 01](../phase-0/OWNER-DECISIONS.md#01--sar-signature-accessibility-ux-05-phase-4d) |
+| Phase 04D independent review | Completed in the follow-up. The reviewer reproduced a warm Tools catalog refusal issue and a later offline SAR draft display regression. [Independent review](../phase-4d/VERIFICATION-REPORT.md#18-december-follow-up) |
+| Assistive technology and physical devices | NVDA with Chrome covered representative navigation, table and SAR announcements. A physical phone, tablet and native Safari were unavailable. Wider assistive-technology coverage remains open. |
+| Authenticated WebKit coverage | The HTTP fixture reproduced the sign-in redirect. Over HTTPS, WebKit 27.2 stayed authenticated through direct navigation and reload on eight sampled routes and preserved a Viewer denial. Native Safari and wider combinations remain open. |
+| Open-menu axe and remaining contrast states | All 23 previously inconclusive tab-link contrast samples passed manual foreground/background measurement. Open account menus retained axe findings in both themes. See section 11. |
 | Remaining prior candidates | Settings reference-picker failure inside its editor, role navigation/list composition, Super Administrator timezone formatting, some dialog/refusal states and status announcements remain outside the verified sample. API/behavior changes and independently approved VeriFi styling require their own authorization. |
 
 ## 10. Owner handoff
 
 Phase 05 remains partially verified after the owner-authorized merge. The verification gaps and approved scope restrictions in section 9 remain open. Phase 06 requires the post-merge gate, a merged closeout and a separate owner instruction.
+
+## 11. Follow-up verification
+
+| Check | Observed result |
+| --- | --- |
+| Screen reader | NVDA 2026.3.2 with headed Chrome 158.0.8127.109 on Windows at 390 CSS px announced the Navigation dialog and close control, the named Serials table with its row and column structure, and both SAR signature instructions. Escape returned focus to the drawer opener. The sample covers these controls and announcements. |
+| Previously inconclusive contrast | All 23 visible links in the seven named Dark baseline states were scrolled into view and measured against their computed background. Ratios ranged from 10.56:1 to 16.76:1. All exceeded 4.5:1. |
+| Account menu | Chromium at 390 and 1440 CSS px in Light and Dark kept keyboard focus in the open menu and returned focus on Escape in all four cases. Axe reported the portaled menu outside a landmark in all four scans. The desktop scans also reported an aria-hidden focus finding and suppressed main and H1 landmarks while the modal menu was open. These findings remain open. |
+| Field regression fixes | The draft restores each signed PNG to its own canvas. Clearing one leaves the other intact. A failed warm catalog refetch now disables Add tool while retaining the cached options and error feedback. Both new assertions failed on the original behavior before the fixes. |
+| Authenticated WebKit | The isolated HTTP fixture returned 401 on refresh after sign-in. With loopback HTTPS and the same application cookie settings, WebKit 27.2 restored sessions on all 16 allowed direct-navigation and reload observations across eight Administrator and Technician routes. Viewer Settings correctly showed Access denied on direct navigation and reload. The three anonymous refresh responses remained 401. |
+| Final independent candidate | Independent production builds and 10 signature follow-up cases passed. A separate final six-case Chromium run passed the distinct-PNG reload, warm-cache error and Retry, declaration save, authenticated Inventory evidence and Viewer denial coverage. The candidate also passed the local production build and ESLint on the four changed TypeScript files. |
+
+The follow-up used a synthetic loopback PostgreSQL fixture and isolated upload storage. All six test listener ports were confirmed closed at the end of the run. The reviewer also stopped the separate test services and retained the inactive synthetic fixtures. Evidence includes the two WebKit JSON traces, the Chromium contrast and menu observations, and sanitized NVDA announcement excerpts. The Phase 05 closeout is on main as `1fd11f3`. [Closeout main CI](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/50226304674)

@@ -1,6 +1,6 @@
 # Nexus UI/UX Phase 04D technician field interfaces and SAR verification
 
-**Status: Merged on 14 December 2026, Asia/Manila. PARTIALLY VERIFIED.** The owner-authorized merge records final approval. Two items stay outstanding:
+**Status: Merged on 14 December 2026, Asia/Manila. PARTIALLY VERIFIED.** The owner-authorized merge records final approval. Two items were outstanding at merge. See the Phase 05 follow-up below for their current status.
 - The independent review was stopped before it reported (§7).
 - UX-05 keyboard signing stays **BLOCKED** under [Decision 01](../phase-0/OWNER-DECISIONS.md).
 
@@ -182,7 +182,15 @@ The protocol blocks VERIFIED without an independent review. It remains outstandi
 ## 10. Recommendation
 
 The owner-authorized merge of PR #34 records final approval, and every mandatory gate passed on the merged revision. The status stays PARTIALLY VERIFIED:
-- The independent review is outstanding. Run it on `2f56675` if the owner wants it.
+- The independent review was outstanding at merge. The 18 December follow-up below records the completed review.
 - UX-05 is blocked pending a business decision.
 
 The remaining gaps carry forward to Phase 5 or an owner decision. Slice 4E waits for the owner's instruction.
+
+## 18 December follow-up
+
+Fresh reviewer `phase04d_review` inspected the original Phase 04D changes and replayed field flows from main `1fd11f3`. The original squash tree matched the tested PR head. On isolated synthetic PostgreSQL, all 24 checked-in Chromium cases across `field-sar`, `offline-sar`, `sar`, `technician` and `tool-declarations` passed. The six SAR API E2E cases also passed. The reviewer verified keyboard material selection and replayed a real crew reassignment. An already-open technician sheet received a 404 for the SAR and showed no Create, Correct or Download actions after reassignment.
+
+Two additional probes failed on main. A warm Tools catalog remained selectable after a failed refetch, an uncovered Phase 04D refusal state. A SAR draft reopened with a stored signature and a blank canvas, a regression introduced later by the offline SAR work. The reviewer confirmed the signature fix in a ten-case follow-up, including a reload and clearing restored ink after editing the report. The warm catalog probe then passed with the candidate, including Retry and renewed selection. See the [Phase 05 follow-up](../phase-5/VERIFICATION-REPORT.md#11-follow-up-verification) for the fixes and final candidate tests.
+
+The owner confirmed that the technician and customer continue to sign on the touchscreen. The keyboard-only limitation is recorded under [Decision 01](../phase-0/OWNER-DECISIONS.md#01--sar-signature-accessibility-ux-05-phase-4d).

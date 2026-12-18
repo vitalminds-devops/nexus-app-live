@@ -47,13 +47,13 @@
 
 ## Review and delivery
 
-- [ ] Independent review: stopped before reporting. It must be rerun before this slice can be VERIFIED.
+- [x] The Phase 05 follow-up completed an independent review from current main. The verification report records the review, fixes and repeated checks.
 - [x] Docs and progress report updated in this PR.
 - [x] Focused commits. No merge, no push to `main`, and no 4E work.
 - [x] The owner-authorized merge by `nodexmon` records final approval. This closeout PR records the merge, the hosted results, the post-merge check and the cleanup.
 
 **Final status: Merged with owner approval. All mandatory gates passed. PARTIALLY VERIFIED.**
-- The independent review was stopped before reporting and remains outstanding.
-- UX-05 keyboard signing is BLOCKED pending a business decision under Decision 01.
+- The independent review is recorded in the follow-up. Physical-device verification remains open.
+- The owner accepted handwritten touchscreen signing for Phase 05. Keyboard-only signing remains a known limitation under Decision 01.
 
 **Owner decision:** approved by merge (PR #34).

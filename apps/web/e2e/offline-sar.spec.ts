@@ -24,12 +24,12 @@ async function openSar() {
   await sheet().getByRole("tab", { name: "SAR" }).click();
 }
 
-async function sign(pad: Locator) {
+async function sign(pad: Locator, invertStroke = false) {
   await pad.scrollIntoViewIfNeeded();
   const { x, y, width, height } = (await pad.boundingBox())!;
   const session = await pad.page().context().newCDPSession(pad.page());
   for (const [i, [dx, dy]] of [[0.15, 0.6], [0.3, 0.3], [0.45, 0.65], [0.7, 0.4]].entries())
-    await session.send("Input.dispatchTouchEvent", { type: i ? "touchMove" : "touchStart", touchPoints: [{ x: x + dx * width, y: y + dy * height }] });
+    await session.send("Input.dispatchTouchEvent", { type: i ? "touchMove" : "touchStart", touchPoints: [{ x: x + dx * width, y: y + (invertStroke ? 1 - dy : dy) * height }] });
   await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await session.detach();
 }
@@ -109,16 +109,33 @@ test("after one visit, Today and the SAR opened there open without signal", asyn
   await tech.keyboard.press("Escape");
 });
 
-test("a SAR draft survives closing and reloading", async () => {
+test("a SAR draft restores its details and both visible signatures after reloading", async () => {
   await tech.goto("/today");
   await openSar();
   await sheet().getByRole("button", { name: "Create SAR" }).click();
   await sheet().getByLabel("Other description", { exact: true }).fill("Kept on the phone");
+  const engineer = sheet().getByRole("img", { name: "Engineer signature" });
+  const customer = sheet().getByRole("img", { name: "Customer signature" });
+  const png = (pad: Locator) => pad.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL("image/png"));
+  const blank = await png(engineer);
+  await sign(engineer);
+  await sign(customer, true);
+  const engineerInk = await png(engineer);
+  const customerInk = await png(customer);
+  expect(engineerInk).not.toBe(blank);
+  expect(customerInk).not.toBe(blank);
+  expect(customerInk).not.toBe(engineerInk);
+  await tech.keyboard.press("Escape");
   await expect.poll(async () => (await stored()).sarDrafts).toBe(1);
   await tech.reload();
   await openSar();
   await sheet().getByRole("button", { name: "Create SAR" }).click();
   await expect(sheet().getByLabel("Other description", { exact: true })).toHaveValue("Kept on the phone");
+  await expect.poll(async () => (await png(engineer)) === engineerInk).toBe(true);
+  await expect.poll(async () => (await png(customer)) === customerInk).toBe(true);
+  await sheet().getByRole("button", { name: "Clear engineer signature" }).click();
+  await expect.poll(async () => (await png(engineer)) === blank).toBe(true);
+  await expect.poll(async () => (await png(customer)) === customerInk).toBe(true);
   await sheet().getByRole("button", { name: "Cancel" }).click();
 });
 
