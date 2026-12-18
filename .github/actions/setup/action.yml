@@ -1,0 +1,17 @@
+name: Set up Nexus workspace
+description: Node 24, pnpm with its store cached, frozen install, and the generated packages lint and typecheck need.
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+        cache: pnpm
+    - run: pnpm install --frozen-lockfile
+      shell: bash
+    # Generated code that lint, typecheck and the tests depend on.
+    - run: pnpm --filter @nexus/shared --filter @nexus/verifi-shared build
+      shell: bash
+    - run: pnpm --filter @nexus/api db:generate
+      shell: bash

@@ -30,3 +30,10 @@ Nest's packages are ESM only, and this project is ESM too: relative imports end 
 In this project, `src/main.ts` creates the app and listens on `PORT` (3000 by default), and `src/app.module.ts` is the root module that imports the others. Unit tests sit beside the code as `*.spec.ts`, e2e tests are in `test/`; Vitest runs them (`pnpm test`, `pnpm test:e2e`).
 
 When a task says how to test, follow it. When it says nothing, cover the behaviour you change with focused tests rather than adding broad e2e suites.
+
+## Nexus API rules
+
+- Follow the root [CLAUDE.md](../../CLAUDE.md) and [AGENTS.md](../../AGENTS.md): every endpoint guarded with `@Roles()` or `@Public()`, tenant scope from the caller never the client, business rules on the server, no hard deletes, migrations through `prisma migrate`.
+- A change to permissions, tenant isolation, a status transition, a financial value or a transaction comes with a Vitest test against real PostgreSQL in `test/` (`pnpm test:e2e`, which truncates `TEST_DATABASE_URL`: use a disposable database). Include the denial and the concurrent case.
+- UI work does not change API contracts. Raise a needed contract change with the owner.
+

@@ -21,9 +21,9 @@ Reconstruct your context from the repository.
 
 ## Assigned task
 
-PHASE: 03
+PHASE: 06
 
-PROMPT: `docs\plan\nexus-uiux-package\prompts\03-shell-navigation.md`
+PROMPT: `docs\plan\nexus-uiux-package\prompts\06-governance-ci.md`
 
 Follow the assigned prompt and all applicable master specification, agent protocol and owner-approved requirements.
 

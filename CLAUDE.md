@@ -70,6 +70,18 @@ Defined once in `packages/shared` and as a Prisma enum. Never redefine them else
 - Before porting a legacy feature, check its audit for listed defects (`docs/audit/*/TECHNICAL-DEBT.md`) and don't carry them over.
 - Open architecture questions are answered in `docs/decisions/` before code is written for them.
 
+## UI and verification policy
+
+Permanent rules for `apps/web`; the detail is in [DESIGN-SYSTEM.md § 12](docs/design/DESIGN-SYSTEM.md#12-permanent-ui-governance).
+
+- **Official shadcn Radix Nova only.** No replacement primitives, duplicate equivalents, alias wrappers or competing UI kits. Never edit `apps/web/src/components/ui/*`. Adapt with props, variants, compositions or `globals.css` tokens. Radix and Base UI are imported only inside `ui/`.
+- **Provenance.** `apps/web/components.provenance.json` is the pinned baseline of registry and generated hashes. Add or upgrade a primitive only by the documented procedure, with the manifest in the same commit.
+- **Enforced.** `pnpm test:governance` (provenance, unapproved dependencies and UI kits, duplicate primitives, native controls, hard-coded colours) runs in CI. Exceptions live only in `apps/web/ui-governance.json`: one file, one rule, a count, a reason, owner approval. Never add or widen one yourself, never disable a check inline, never edit a hash to make it pass.
+- **Escalate** to the owner: a primitive modification, a new exception, a new UI dependency, a new major navigation or workflow change.
+- **Frontend evidence.** A change to UI behavior is verified in a real browser (Playwright) against the isolated test API, in light and dark, with keyboard and focus checked and the screenshots inspected.
+- **Backend evidence.** Permissions, tenant isolation, business rules and transactions are proved by Vitest and PostgreSQL tests (`pnpm test:e2e`), not mocks.
+- **Process.** Use the Superpowers skills (plan, test first, systematic debugging, verification before completion) and get an independent review with fresh context before merge. Record real results only.
+
 ## Git workflow (trunk-based)
 
 - `main` is the only long-lived branch. Commit to it directly, or use a short-lived branch (a day or two) and merge it back.
@@ -92,6 +104,7 @@ pnpm install
 pnpm --filter @nexus/shared --filter @nexus/verifi-shared build  # shared packages must be built before api/web typecheck
 pnpm --filter @nexus/api db:generate     # Prisma client into apps/api/src/generated (gitignored)
 pnpm lint && pnpm typecheck && pnpm test # what CI runs, plus:
+pnpm test:governance                     # UI policy checks and their fixture tests (offline)
 pnpm test:e2e                            # API e2e against TEST_DATABASE_URL (truncates it)
 pnpm test:browser                        # warehouse browser tests (Playwright) against TEST_DATABASE_URL
 pnpm --filter @nexus/api db:migrate      # create/apply a migration (dev DB only)

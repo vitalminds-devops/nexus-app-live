@@ -234,3 +234,8 @@ Filtering and search always go to the server (CRM D16, D17: legacy lists were ca
 - **QUI-1 (answered 2026-11-22):** the login page shows `nexus-one-line-dark.svg`.
 - **QUI-2 (answered 2026-11-22): yes.** Customers get credit limit, payment terms, tax ID / VAT and assigned-to. Schema change and API come with UI-2 (customers).
 - **QUI-3 (answered 2026-11-22):** technician screens phone-first; everything else desktop-first and usable on a tablet.
+
+## 9. Governance
+
+UI rules are permanent and enforced. [DESIGN-SYSTEM.md § 12](../design/DESIGN-SYSTEM.md#12-permanent-ui-governance) holds the shadcn policy, the provenance procedure, the automated checks and the exception process. Every UI change in this plan follows it. `pnpm test:governance` runs locally and in CI. Browser behavior is verified in a real browser, and the full Playwright suite stays serial on one worker.
+

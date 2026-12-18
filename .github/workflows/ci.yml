@@ -6,7 +6,34 @@ on:
   pull_request:
 
 jobs:
-  check:
+  # The three jobs below run in parallel. "check" keeps its name for branch protection and fails unless all three pass.
+  static:
+    name: Static checks, unit tests and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: UI governance (generated shadcn provenance, prohibited primitives and libraries, token violations)
+        run: pnpm test:governance
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Production build
+        run: pnpm build
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:3000
+      - run: node --check .github/scripts/compose-smoke.mjs
+      - run: node --check .github/scripts/foundation-smoke.mjs
+      - run: node --check .github/scripts/sales-smoke.mjs
+      - run: node --check .github/scripts/dispatch-smoke.mjs
+      - run: node --check .github/scripts/business-center-smoke.mjs
+      - run: node --check .github/scripts/collections-smoke.mjs
+      - run: node --check .github/scripts/warehouse-smoke.mjs
+      - run: node --check .github/scripts/reporting-smoke.mjs
+      - run: node --check .github/scripts/ui-governance.mjs
+
+  api-e2e:
+    name: API E2E
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -22,34 +49,28 @@ jobs:
       TEST_DATABASE_URL: postgresql://nexus:nexus@localhost:5432/nexus_test
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Verify generated shadcn components
-        run: node --test .github/scripts/ui-provenance.test.mjs
-      # Generated code that lint and typecheck depend on.
-      - run: pnpm --filter @nexus/shared --filter @nexus/verifi-shared build
-      - run: pnpm --filter @nexus/api db:generate
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
+      - uses: ./.github/actions/setup
       - name: API E2E (including Foundation, Sales, Dispatch and Business Center PostgreSQL concurrency regressions)
         run: pnpm test:e2e
-      - name: Production build
-        run: pnpm build
+
+  browser:
+    name: Browser E2E
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18.1
         env:
-          NEXT_PUBLIC_API_URL: http://localhost:3000
-      - run: node --check .github/scripts/compose-smoke.mjs
-      - run: node --check .github/scripts/foundation-smoke.mjs
-      - run: node --check .github/scripts/sales-smoke.mjs
-      - run: node --check .github/scripts/dispatch-smoke.mjs
-      - run: node --check .github/scripts/business-center-smoke.mjs
-      - run: node --check .github/scripts/collections-smoke.mjs
-      - run: node --check .github/scripts/warehouse-smoke.mjs
-      - run: node --check .github/scripts/reporting-smoke.mjs
+          POSTGRES_USER: nexus
+          POSTGRES_PASSWORD: nexus
+          POSTGRES_DB: nexus_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U nexus" --health-interval 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://nexus:nexus@localhost:5432/nexus_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
       - name: Read Playwright version
         id: playwright
         run: echo "version=$(node -p "require('./apps/web/node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
@@ -63,11 +84,26 @@ jobs:
         env:
           JWT_SECRET: e2e-browser-secret-that-is-at-least-32-bytes
           CI: true
+      # Synthetic data only. Traces and screenshots are kept for a week.
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-report
           path: apps/web/playwright-report/
+          retention-days: 7
+
+  check:
+    name: check
+    if: always()
+    needs: [static, api-e2e, browser]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job to have passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "static, api-e2e, browser: $RESULTS"
+          [ "$RESULTS" = "success success success" ]
 
   foundation-compose:
     name: ${{ matrix.name }}
