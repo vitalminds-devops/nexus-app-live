@@ -25,7 +25,8 @@
 - [x] Fresh independent review of the implementation and evidence, including three-engine drawer and table follow-up. The Warehouse locator-only changes preserve all checks and passed their complete spec.
 - [ ] Complete manual WCAG 2.2 AA and assistive-technology pass. Physical device and full authenticated WebKit coverage remain open.
 - [ ] UX-05 non-pointer signing remains blocked under Decision 01. Phase 04D independent slice review remains outstanding.
-- [ ] Final hosted check and seven Compose rehearsals. See the phase PR for final-head results and the post-merge closeout for archival status.
-- [ ] Owner merge and main push check. Closeout follows the owner-authorized merge.
+- [x] The standard check and seven Compose rehearsals passed on `ab8616a5b41fa822b942166410190f935b20220a`, including 283 Browser E2E tests. [PR CI run](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/50216916482)
+- [x] Owner `nodexmon` merged [PR #62](https://github.com/vitalminds-devops/nexus-app-live/pull/62) as `c0b449f5959558cdbce0fc66609a5c9d49ed1943`. The merged tree matches the tested PR head.
+- [x] The post-merge standard check passed on the merge SHA, including 283 browser tests and 317 API E2E tests. [Main push run](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/50221619988)
 
-**Status:** PARTIALLY VERIFIED. Track the evidence limitations in the verification report. Owner decision pending.
+**Status** remains PARTIALLY VERIFIED after the owner-authorized merge. The verification report records the open coverage gaps and SAR signing decision.
