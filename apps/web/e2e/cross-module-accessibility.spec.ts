@@ -25,6 +25,13 @@ test("the serials table is named, reachable by Tab and scrolls by keyboard when 
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(serials).toHaveCount(0);
     await expect(page.getByRole("columnheader", { name: "Serial no." })).toBeVisible();
+    const pagination = page.getByRole("navigation", { name: "Pagination" });
+    const next = pagination.getByRole("button", { name: "Next" });
+    await locations.press("Tab");
+    await expect(next).toBeFocused();
+    await next.press("Enter");
+    await expect(pagination.getByText("Page 2")).toBeVisible();
+    await expect(page.getByRole("cell", { name: "HWTC5A3C1000", exact: true })).toBeAttached();
   } finally {
     await page.context().close();
   }
@@ -108,6 +115,24 @@ test("tenant primary buttons keep AA contrast on hover in both themes", async ({
         return contrastWithWhite(background);
       }).toBeGreaterThanOrEqual(4.5);
     }
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("the phone navigation drawer opens without sliding when reduced motion is requested", async ({ browser }) => {
+  const page = await signIn(browser, "admin", { width: 390, height: 844 });
+  try {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const open = page.getByRole("button", { name: "Open menu" });
+    await open.press("Enter");
+    const drawer = page.getByRole("dialog", { name: "Navigation" });
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toHaveCSS("animation-name", "none");
+    await expect(drawer).toHaveCSS("transition-property", "none");
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await expect(open).toBeFocused();
   } finally {
     await page.context().close();
   }

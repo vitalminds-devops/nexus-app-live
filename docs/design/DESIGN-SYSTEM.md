@@ -120,7 +120,7 @@ Font: **Geist** (already loaded in `apps/web/src/app/layout.tsx`), Geist Mono fo
 - **Search shortcut:** `⌘K` / `Ctrl+K`. The mockups show `⌘F`, which would replace the browser's find-in-page.
 - **Header row:** page title and description on the left. On the right, either the page's actions (Import, Export, New …) or the page's controls (date range).
 - **Side panel** (customers, inventory mockups): 360 px, separated by a border, for the selected row's details or for summary widgets. It scrolls on its own.
-- **Below 1024 CSS px:** staff navigation uses a slide-over Sheet with Open menu and Close navigation controls. Escape dismisses the drawer and focus returns to Open menu. At 1024 CSS px and above the collapsible Sidebar remains available. Detail regions can become sheets, and wide tables scroll inside their own region. The content canvas fits the viewport.
+- **Below 1024 CSS px:** staff navigation uses a slide-over Sheet with Open menu and Close navigation controls. Escape dismisses the drawer and focus returns to Open menu. When a user requests reduced motion, the drawer opens and closes without sliding. At 1024 CSS px and above the collapsible Sidebar remains available. Detail regions can become sheets, and wide tables scroll inside their own region. The content canvas fits the viewport.
 - **Tenant context:** Super Administrators retain Nexus branding. The selector identifies the selected tenant, with its name visible in compact and collapsed shell chrome. Modules that support tenant selection use the existing scoped requests. Other routes retain their platform-wide views. Tenant staff display their authenticated organization logo and approved primary color.
 
 ### 5.2 Auth layout (login mockup)

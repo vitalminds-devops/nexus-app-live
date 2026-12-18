@@ -45,7 +45,7 @@ function ShellHeader() {
         <SheetContent
           side="left"
           showCloseButton={false}
-          className="w-72 max-w-[calc(100%_-_2rem)] gap-0 border-sidebar-border bg-sidebar p-0 text-sidebar-foreground"
+          className="w-72 max-w-[calc(100%_-_2rem)] gap-0 border-sidebar-border bg-sidebar p-0 text-sidebar-foreground motion-reduce:animate-none! motion-reduce:transition-none"
           onCloseAutoFocus={(event) => {
             if (!window.matchMedia(STAFF_DRAWER_QUERY).matches) {
               event.preventDefault();
