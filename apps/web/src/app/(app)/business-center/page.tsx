@@ -57,7 +57,7 @@ export default function CommunicationLogsPage() {
         <NativeSelectOption value="">All statuses</NativeSelectOption>
         {COMMUNICATION_STATUSES.map((s) => <NativeSelectOption key={s} value={s}>{statuses[s]}</NativeSelectOption>)}
       </NativeSelect>
-      <LogTable list={list} cursor={cursor} empty="No communication logs match."
+      <LogTable label="Communication logs table" list={list} cursor={cursor} empty="No communication logs match."
         headings={["Customer", "Started", "Ended", "Channel", "Service / concern", "Action", "Status", "Job order", "Remarks", "Recorded by", ...(writable ? [""] : [])]}
         cells={(row) => [
           <CustomerCell key="customer" customer={row.customer} />,

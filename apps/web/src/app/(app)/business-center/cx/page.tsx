@@ -32,7 +32,7 @@ export default function CxLogsPage() {
   return (
     <>
       <PageHeader title="CX logs" actions={writable && <Button onClick={() => setCreating(true)}>New CX log</Button>} />
-      <LogTable list={list} cursor={cursor} empty="No CX logs recorded."
+      <LogTable label="CX logs table" list={list} cursor={cursor} empty="No CX logs recorded."
         headings={["Customer", "Category", "Survey", "Occurred", "Remarks", "Recorded by"]}
         cells={(row) => [
           <CustomerCell key="customer" customer={row.customer} />, row.category.name, row.surveyType ?? "—", dateTime(row.occurredAt, tz),

@@ -6,7 +6,8 @@ import { Field } from "@/components/customer-form";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ScrollableTable } from "@/components/scrollable-table";
 import { LoadError } from "@/components/warehouse/list-parts";
 import { api } from "@/lib/api";
 import { today } from "@/lib/format";
@@ -83,7 +84,7 @@ export function ReportingTable({ title, headings, rows, empty = "No data for thi
     <Card className="min-w-0 gap-3">
       <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
       <CardContent>
-        <Table aria-label={title}>
+        <ScrollableTable label={`${title} table`} aria-label={title}>
           <TableHeader><TableRow>{headings.map((heading) => <TableHead key={heading}>{heading || <span className="sr-only">Actions</span>}</TableHead>)}</TableRow></TableHeader>
           <TableBody>
             {rows.map(({ key, cells }) => (
@@ -91,7 +92,7 @@ export function ReportingTable({ title, headings, rows, empty = "No data for thi
             ))}
             {rows.length === 0 && <TableRow><TableCell colSpan={headings.length} className="py-8 text-center text-muted-foreground">{empty}</TableCell></TableRow>}
           </TableBody>
-        </Table>
+        </ScrollableTable>
       </CardContent>
     </Card>
   );

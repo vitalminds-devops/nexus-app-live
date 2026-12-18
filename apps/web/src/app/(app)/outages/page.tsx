@@ -52,7 +52,7 @@ function Outages() {
         <NativeSelectOption value="open">Open</NativeSelectOption>
         <NativeSelectOption value="resolved">Resolved</NativeSelectOption>
       </NativeSelect>
-      <LogTable list={list} cursor={cursor} empty="No outages match."
+      <LogTable label="Outages table" list={list} cursor={cursor} empty="No outages match."
         headings={["Area", "Type", "Status", "Started", "Resolved", "Remarks", ...(me.role === "SUPER_ADMIN" ? ["Tenant"] : []), ...(canEdit ? [""] : [])]}
         cells={(row) => [
           <Remarks key="area" value={row.area} />, labels[row.type],

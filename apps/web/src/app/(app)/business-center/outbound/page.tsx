@@ -62,7 +62,7 @@ function SubscriberList() {
 
 function SubscriberTable({ type, q, logCall }: { type: OutboundCallType; q: string; logCall?: (customer: Customer) => void }) {
   const { list, cursor } = useLogPage<Customer>("/customers", { status: type, q });
-  return <LogTable list={list} cursor={cursor} empty={`No ${type} subscribers match.`}
+  return <LogTable label="Outbound customers table" list={list} cursor={cursor} empty={`No ${type} subscribers match.`}
     headings={["Customer", "Mobile number", ...(logCall ? [""] : [])]}
     cells={(row) => [
       <CustomerCell key="customer" customer={row} />,
@@ -77,7 +77,7 @@ function CallHistory() {
   return (
     <section aria-label="Outbound call history">
       <h2 className="mb-3 text-lg font-semibold">Call history</h2>
-      <LogTable list={list} cursor={cursor} empty="No outbound calls recorded."
+      <LogTable label="Outbound call history table" list={list} cursor={cursor} empty="No outbound calls recorded."
         headings={["Customer", "Call type", "Outcome", "Call started", "Call ended", "Remarks", "Recorded by"]}
         cells={(row) => [
           <CustomerCell key="customer" customer={row.customer} />, row.callType, CALL_STATUS_LABEL[row.callStatus],

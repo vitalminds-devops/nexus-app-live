@@ -9,7 +9,8 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ScrollableTable } from "@/components/scrollable-table";
 import { LoadError } from "@/components/warehouse/list-parts";
 import { date, fullName } from "@/lib/format";
 import { can } from "@/lib/nav";
@@ -61,7 +62,7 @@ export default function RecoveriesPage() {
       ) : (
         <>
           <Card className="overflow-hidden p-0">
-            <Table className="min-w-[860px]">
+            <ScrollableTable label="Warehouse recoveries table" className="min-w-[860px]">
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-4">Customer</TableHead>
@@ -104,7 +105,7 @@ export default function RecoveriesPage() {
                   </TableRow>
                 )}
               </TableBody>
-            </Table>
+            </ScrollableTable>
           </Card>
           <CursorPager cursor={cursor} rows={list.data} />
         </>
