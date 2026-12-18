@@ -17,5 +17,6 @@
 - [x] Independent review run. Medium and low findings fixed or documented.
 - [ ] Fresh follow-up review of the fixes. Not performed.
 - [ ] Final-head hosted run, owner merge and post-merge `main` run. Pending, for the closeout PR.
-- [ ] Owner approval of the exceptions and decision 0014, required branch protection and CODEOWNERS. Owner actions.
+- [x] Owner approved the seven exceptions and accepted decision 0014 on 2026-12-18.
+- [ ] Required branch protection and CODEOWNERS. Owner actions.
 - N/A Interactive browser and visual evidence: no UI behavior changed.
