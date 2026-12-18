@@ -6,7 +6,7 @@ import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const UI = "src/components/ui/";
-const SOURCE = /\.(tsx?|css)$/;
+const SOURCE = /\.(tsx?|jsx?|mjs|css|scss)$/;
 const TEST_FILE = /\.(spec|test)\.[tj]sx?$/;
 
 // Competing UI kits. Everything else new must still be listed in approvedDependencies.
@@ -27,13 +27,13 @@ const kebab = (name) => name.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase();
 const PALETTE = "red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone";
 const PALETTE_CLASS = new RegExp(`(?<![\\w-])(?:[\\w-]+:)*(?:bg|text|border|ring|fill|stroke|from|to|via|outline|divide|shadow|decoration|accent|caret)-(?:${PALETTE})-\\d{2,3}(?![\\w-])`, "g");
 const ARBITRARY_COLOR = /(?<![\w-])(?:[\w-]+:)*(?:bg|text|border|ring|fill|stroke|from|to|via|outline|shadow)-\[(?:#|rgb|hsl|oklch|oklab|color-mix)[^\]]*\]/g;
-const COLOR_LITERAL = /(?<![\w&/#-])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])|(?<![\w-])(?:rgba?|hsla?|oklch|oklab|lab|lch)\(/g;
+const COLOR_LITERAL = /(?<![\w&/#-])(?<!(?:href|to)=["'])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])|(?<![\w-])(?:rgba?|hsla?|oklch|oklab|lab|lch)\(/g;
 const ALLOWED_INPUT_TYPES = new Set(["hidden", "file"]);
 
 /** Blank comments so a colour in prose is ignored; newlines stay so line numbers stay correct. */
 export function stripComments(source) {
   const blank = (m) => m.replace(/[^\n]/g, " ");
-  return source.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/(^|[^:\\])(\/\/.*)$/gm, (_, pre, c) => pre + " ".repeat(c.length));
+  return source.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/(^|\s)(\/\/.*)$/gm, (_, pre, c) => pre + " ".repeat(c.length));
 }
 
 const lineOf = (text, index) => text.slice(0, index).split("\n").length;
@@ -58,6 +58,9 @@ function checkProvenance(files, out) {
 function checkDependencies(files, config, out) {
   const pkg = JSON.parse(files["package.json"] ?? "{}");
   const approved = new Set(config.approvedDependencies);
+  for (const name of Object.keys(pkg.devDependencies ?? {})) {
+    if (FORBIDDEN_LIBRARIES.some((p) => p.test(name))) out.push({ rule: "forbidden-library", file: "package.json", line: 1, message: `${name} is a competing UI kit` });
+  }
   for (const name of Object.keys(pkg.dependencies ?? {})) {
     if (FORBIDDEN_LIBRARIES.some((p) => p.test(name))) out.push({ rule: "forbidden-library", file: "package.json", line: 1, message: `${name} is a competing UI kit` });
     else if (!approved.has(name)) out.push({ rule: "unapproved-dependency", file: "package.json", line: 1, message: `${name} is not in ui-governance.json approvedDependencies; a new runtime dependency needs owner approval` });
@@ -69,7 +72,7 @@ function checkSource(files, out) {
     if (!file.startsWith("src/") || !SOURCE.test(file) || TEST_FILE.test(file)) continue;
     const text = stripComments(raw);
     const inUi = file.startsWith(UI);
-    const isCss = file.endsWith(".css");
+    const isCss = /\.s?css$/.test(file);
     for (const m of text.matchAll(/\b(?:from|import)\s*\(?\s*["']([^"']+)["']/g)) {
       const spec = m[1];
       const line = lineOf(text, m.index);

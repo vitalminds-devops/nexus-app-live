@@ -39,6 +39,7 @@ export default function Page() {
 export function Field() { return <FormField /> }`,
     "src/lib/colors.ts": `// Not a literal: #ffffff and rgb(0 0 0) only appear in this comment.
 /* bg-red-500 too */ export const x = 1;`,
+    "src/lib/anchors.tsx": `<a href="#add">a</a><Link to='#face' />`,
     "src/lib/colors.spec.ts": `const c = "#ff0000"; rgba(1, 2, 3)`,
     "src/app/globals.css": ":root { --background: #fff; }",
   });
@@ -61,6 +62,10 @@ const negatives = {
   "a competing UI kit import": [repo({ "src/a.tsx": `import { Button } from "@chakra-ui/react";` }), "forbidden-library"],
   "a direct Radix import outside ui": [repo({ "src/a.tsx": `import { Dialog } from "radix-ui";` }), "primitive-import"],
   "a direct Base UI import outside ui": [repo({ "src/a.tsx": `import { Menu } from "@base-ui/react/menu";` }), "primitive-import"],
+  "a competing UI kit in devDependencies": [repo({ "package.json": JSON.stringify({ dependencies: { react: "1", next: "1" }, devDependencies: { antd: "1" } }) }), "forbidden-library"],
+  "a colour after // inside a string": [repo({ "src/a.tsx": `const s = "a//b"; const c = "#ff0000";` }), "color-literal"],
+  "a colour in a .jsx file": [repo({ "src/a.jsx": `const c = "#ff0000";` }), "color-literal"],
+  "a colour in a .scss file": [repo({ "src/a.scss": ".x { color: #fff; }" }), "color-literal"],
   "a hex colour": [repo({ "src/a.tsx": `const c = "#ff0000";` }), "color-literal"],
   "an rgb colour": [repo({ "src/a.tsx": "ctx.fillStyle = `rgb(0 0 0)`;" }), "color-literal"],
   "a colour in CSS": [repo({ "src/a.css": ".x { color: #fff; }" }), "color-literal"],
