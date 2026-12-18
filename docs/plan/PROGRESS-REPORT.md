@@ -1,6 +1,6 @@
 # Nexus progress report
 
-**Status as of 16 December 2026**
+**Status as of 18 December 2026**
 
 ## Executive summary
 
@@ -178,6 +178,12 @@ Local verification on the disposable database:
 - Axe found three fewer violations and no new ones. Two synthetic tenants showed no cross-tenant data while switching, and the branded tenant kept its colour in both themes.
 
 An independent reviewer found no critical issues. Its important finding, that a failed background refresh discarded unsaved Tenant settings, and five minor findings were fixed with new regressions. Its follow-up rated the slice ready to merge. [Verification report](nexus-uiux-package/phase-4h/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-4h/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-4h/ACCEPTANCE-CHECKLIST.md)
+
+## UI/UX modernization, Phase 05
+
+**18 December 2026 · Cross-module hardening, partially verified.** Keyboard users can reach and scroll named wide tables in Warehouse, Business center, Collections and Dashboard, and fitting tables do not add a tab stop. The desktop sidebar has a named landmark. Branded primary-button hover contrast on a valid near-threshold color improved from 3.15:1 to 5.57:1 in Light. The phone drawer respects reduced motion and returns focus after dismissal. Generated shadcn components, permission rules and API contracts stay intact.
+
+The interactive Chromium comparison covered nine role landings, eight denied routes and ten viewport and breakpoint sizes. A fresh reviewer independently checked Serials keyboard scrolling and pagination, and drawer motion and focus in Chromium, Firefox and WebKit. Physical devices, assistive technology and broader authenticated WebKit coverage remain open. Handwritten SAR signing still follows Decision 01. The phase PR carries the verification evidence and final-head hosted results. [Verification report](nexus-uiux-package/phase-5/VERIFICATION-REPORT.md) · [Coverage](nexus-uiux-package/phase-5/COVERAGE.md) · [Acceptance checklist](nexus-uiux-package/phase-5/ACCEPTANCE-CHECKLIST.md)
 
 ## Progress by phase
 
