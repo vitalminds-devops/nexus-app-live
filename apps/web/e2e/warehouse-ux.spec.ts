@@ -168,7 +168,7 @@ test("W6 the Stock panel retries failed balances", async () => {
   await unavailable(admin, /^\/stock\/balances$/);
   await admin.goto("/warehouse");
   await admin.getByRole("button", { name: "ONU-HG8145" }).click();
-  const panel = admin.getByRole("complementary");
+  const panel = admin.getByRole("main").getByRole("complementary");
   await expect(panel.getByText("Could not load balances.")).toBeVisible({ timeout: 15_000 });
   await admin.unrouteAll({ behavior: "ignoreErrors" });
   await panel.getByRole("button", { name: "Retry" }).click();
@@ -198,7 +198,7 @@ for (const { name, route, opener } of PANELS) {
     await admin.goto(route);
     const row = opener(admin);
     await row.click();
-    const panel = admin.getByRole("complementary");
+    const panel = admin.getByRole("main").getByRole("complementary");
     // Focus moves into the details on open.
     await expect.poll(() => panel.evaluate((el) => el.contains(document.activeElement))).toBe(true);
     await panel.getByRole("button", { name: "Close" }).click();
@@ -243,7 +243,7 @@ test("W7 Stock: closing a material that the search has hidden focuses the search
   const search = admin.getByLabel("Search materials");
   await search.fill("FC-");
   await expect(admin.getByRole("button", { name: "ONU-HG8145" })).toHaveCount(0);
-  await admin.getByRole("complementary").getByRole("button", { name: "Close" }).click();
+  await admin.getByRole("main").getByRole("complementary").getByRole("button", { name: "Close" }).click();
   await expect(search).toBeFocused();
 });
 
