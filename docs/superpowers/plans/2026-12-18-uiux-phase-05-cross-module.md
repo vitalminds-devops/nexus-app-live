@@ -18,7 +18,10 @@
 - [x] Exercise tenant switches, OS and explicit theme changes, field interactions, denied routes, recovery and error states. Record actual browser engines and the remaining hardware and assistive-technology gaps.
 - [x] Compare like-for-like interaction timings and visually inspect the before/after assets.
 - [x] Obtain independent review and verify its findings against the branch and evidence.
-- [ ] Run required hosted jobs and submit evidence to the owner. Record final-head status on the PR and closeout.
+- [x] Submitted evidence in [PR #62](https://github.com/vitalminds-devops/nexus-app-live/pull/62). The standard check and all seven Compose rehearsals passed on `ab8616a5b41fa822b942166410190f935b20220a`. [PR CI run](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/50216916482)
+- [x] Confirmed that owner `nodexmon` merged PR #62 as `c0b449f5959558cdbce0fc66609a5c9d49ed1943` with the tested PR head's tree.
+- [x] The post-merge standard check passed on the merge SHA, including 283 browser tests and 317 API E2E tests. [Main push run](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/50221619988)
+- [x] Confirmed shutdown of local test services. The verification report records retained synthetic fixture directories and evidence. The phase remains partially verified.
 
 ## Regression sequence
 

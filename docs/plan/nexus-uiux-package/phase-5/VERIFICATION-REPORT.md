@@ -46,7 +46,8 @@ Generated Radix Nova primitives and provenance inputs stay intact. The change us
 | `pnpm.cmd --filter @nexus/web exec playwright test -c <scratch>/red-green.config.cjs cross-module-accessibility.spec.ts` | Three baseline failures for region/landmark, then isolated RED at 3.15:1 for hover. The four initial regressions passed on the candidate. The later drawer-specific RED was reproduced before fixing state-selector specificity. All five regressions passed on the final application. |
 | Focused existing Playwright cases | The 76-test run passed 73 and found three ambiguous Warehouse detail locators after the sidebar landmark was added. Scoping the locators to main preserved the original focus, Retry and panel checks. The complete Warehouse spec reran with 17 of 17 passing (40.3 s). Scripts and uploads were isolated. |
 | Full API E2E, full browser suite and seven Compose rehearsals | Assigned to the hosted final-head CI. Local runs used affected browser specs, and Docker was unavailable locally. |
-| Hosted standard check and seven Compose rehearsals | Pending on the phase PR. Exact final-head results and owner merge follow the protocol's delivery and post-merge records. |
+| Hosted PR CI | The standard check and all seven Compose rehearsals passed on `ab8616a5b41fa822b942166410190f935b20220a`. Browser E2E passed 283 tests. Provenance, lint, type checking, unit tests, API E2E and production build also passed. [PR CI run](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/50216916482) |
+| Post-merge `main` CI | The standard check passed on `c0b449f5959558cdbce0fc66609a5c9d49ed1943`, including 283 browser tests and 317 API E2E tests. The Compose matrix runs on pull requests and was skipped for the main push. [Main push run](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/50221619988) |
 
 The scratch Playwright config connects to the inspected production build and real isolated API, uses one worker, and keeps seed/reset semantics in existing helpers. It does not replace the repository's hosted configuration.
 
@@ -74,7 +75,7 @@ Fresh reviewer `phase05_review` inspected the Git diff, matched screenshots and 
 
 ## 8. Delivery and evidence retention
 
-[Coverage ledger](COVERAGE.md) · [Acceptance checklist](ACCEPTANCE-CHECKLIST.md) · [Current progress report](../../PROGRESS-REPORT.md). The phase PR targets `main`. Owner merge and docs-only closeout remain pending. The PR carries selected reviewed synthetic screenshots, without live data or raw traces. Local retention includes browser matrices, screenshots, timing observations and targeted logs. Both web processes, the API and the disposable PostgreSQL cluster were stopped, and no listeners remained on their three ports. The local execution policy blocked deleting the inactive synthetic fixture and upload directories, so they remain in the scratch folder.
+[Coverage ledger](COVERAGE.md) · [Acceptance checklist](ACCEPTANCE-CHECKLIST.md) · [Current progress report](../../PROGRESS-REPORT.md). Owner `nodexmon` merged [PR #62](https://github.com/vitalminds-devops/nexus-app-live/pull/62) into `main` at 04:02:22 UTC on 18 December 2026 as `c0b449f5959558cdbce0fc66609a5c9d49ed1943`. The final PR head `ab8616a5b41fa822b942166410190f935b20220a` and merge commit share tree `69b84e5dd36f05acd50e78305bb82dae01a0e10a`. Git confirmed an empty diff between them. The PR carries selected reviewed synthetic screenshots, without live data or raw traces. Local retention includes browser matrices, screenshots, timing observations and targeted logs. Both web processes, the API and the disposable PostgreSQL cluster were stopped. The closeout confirmed that ports 3100, 3101 and 55495 had no listeners. The inactive synthetic database and upload directories remain in the scratch folder alongside the retained evidence.
 
 ## 9. Remaining gaps and decisions
 
@@ -89,4 +90,4 @@ Fresh reviewer `phase05_review` inspected the Git diff, matched screenshots and 
 
 ## 10. Owner handoff
 
-Review the partially verified phase, evidence and remaining scope restrictions. Phase 06 eligibility depends on the owner-authorized Phase 05 merge, its final hosted gates and post-merge documentation. A subsequent phase requires a separate instruction.
+Phase 05 remains partially verified after the owner-authorized merge. The verification gaps and approved scope restrictions in section 9 remain open. Phase 06 requires the post-merge gate, a merged closeout and a separate owner instruction.
