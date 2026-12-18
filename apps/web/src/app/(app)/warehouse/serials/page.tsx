@@ -10,7 +10,8 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ScrollableTable } from "@/components/scrollable-table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LoadError, MaterialLocationFilters } from "@/components/warehouse/list-parts";
 import { useRefs, useWarehouseQuery, type Reel, type Serial } from "@/lib/warehouse";
@@ -90,7 +91,7 @@ function Serials() {
       ) : (
         <>
           <Card className="overflow-hidden p-0">
-            <Table className="min-w-[640px]">
+            <ScrollableTable label="Serials table" className="min-w-[640px]">
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-4">Serial no.</TableHead>
@@ -119,7 +120,7 @@ function Serials() {
                   </TableRow>
                 )}
               </TableBody>
-            </Table>
+            </ScrollableTable>
           </Card>
           <CursorPager cursor={cursor} rows={list.data} />
         </>
@@ -145,7 +146,7 @@ function Reels() {
       ) : (
         <>
           <Card className="overflow-hidden p-0">
-            <Table className="min-w-[640px]">
+            <ScrollableTable label="Reels table" className="min-w-[640px]">
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-4">Reel no.</TableHead>
@@ -174,7 +175,7 @@ function Reels() {
                   </TableRow>
                 )}
               </TableBody>
-            </Table>
+            </ScrollableTable>
           </Card>
         </>
       )}

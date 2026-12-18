@@ -13,7 +13,8 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ScrollableTable } from "@/components/scrollable-table";
 import { Textarea } from "@/components/ui/textarea";
 import { InlineError, LoadError } from "@/components/warehouse/list-parts";
 import { api } from "@/lib/api";
@@ -60,10 +61,11 @@ export function useLogPage<T extends { id: string }>(path: string, filters: Para
   return { list, cursor };
 }
 
-export function LogTable<T extends { id: string }>({ list, cursor, headings, empty, cells }: {
+export function LogTable<T extends { id: string }>({ list, cursor, headings, empty, cells, label }: {
   list: UseQueryResult<T[], Error>;
   cursor: ReturnType<typeof useCursor>;
   headings: string[];
+  label: string;
   empty: string;
   cells: (row: T) => ReactNode[];
 }) {
@@ -72,7 +74,7 @@ export function LogTable<T extends { id: string }>({ list, cursor, headings, emp
     <div ref={region} tabIndex={-1} data-slot="log-table" className="outline-none">
       {list.isError ? <LoadError error={list.error} onRetry={() => { region.current?.focus(); void list.refetch(); }} /> : <>
       <Card className="overflow-hidden p-0">
-        <Table>
+        <ScrollableTable label={label}>
           <TableHeader>
             <TableRow>
               {headings.map((heading) => (
@@ -93,7 +95,7 @@ export function LogTable<T extends { id: string }>({ list, cursor, headings, emp
               <TableRow><TableCell colSpan={headings.length} className="py-12 text-center text-muted-foreground">{empty}</TableCell></TableRow>
             )}
           </TableBody>
-        </Table>
+        </ScrollableTable>
       </Card>
       <CursorPager cursor={cursor} rows={list.data} />
       </>}

@@ -82,7 +82,7 @@ function IbasDay({ day }: { day: string }) {
       )}
       <section aria-labelledby="ibas-rows">
         <h2 id="ibas-rows" className="mb-3 font-semibold">Imported rows</h2>
-        <LogTable list={list} cursor={cursor} empty="No IBAS rows for this day."
+        <LogTable label="IBAS rows table" list={list} cursor={cursor} empty="No IBAS rows for this day."
           headings={["Account", "Receipt", "Subscriber", "Collector", "Payment method", "Amount"]}
           cells={(row) => [
             row.accountNumber ?? "—",

@@ -61,7 +61,7 @@ export default function PaymentsPage() {
     <>
       <PageHeader title="Payments" actions={can(me, "COLLECTIONS", "C") &&
         <Button onClick={() => setEdit("new")}>New payment</Button>} />
-      <LogTable list={list} cursor={cursor} empty="No payments recorded."
+      <LogTable label="Payments table" list={list} cursor={cursor} empty="No payments recorded."
         headings={["OR number", "Customer", "Collected", "Payment type", "Amount", "Net amount", "IBAS code", "Collector", "Remarks", ...(writable ? [""] : [])]}
         cells={(row) => [
           <span key="or" className="font-medium">{row.orNumber}</span>,

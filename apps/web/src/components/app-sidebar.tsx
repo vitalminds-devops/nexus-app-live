@@ -211,7 +211,7 @@ export function AppSidebar({ mobile = false }: { mobile?: boolean }) {
     };
   }, []);
   return (
-    <Sidebar ref={mobile ? undefined : desktopRef} collapsible={mobile ? "none" : "icon"} className={mobile ? "w-full" : "flex"}>
+    <Sidebar role={mobile ? undefined : "complementary"} aria-label={mobile ? undefined : "Nexus sidebar"} ref={mobile ? undefined : desktopRef} collapsible={mobile ? "none" : "icon"} className={mobile ? "w-full" : "flex"}>
       <SidebarHeader className="gap-3 px-3 pt-5 pb-2">
         <div className="flex h-10 items-center justify-between group-data-[collapsible=icon]:justify-center">
           <TenantBrand dark className="h-7 w-auto group-data-[collapsible=icon]:hidden" />

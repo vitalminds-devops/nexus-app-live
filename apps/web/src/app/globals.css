@@ -140,6 +140,13 @@
   --chart-5: #fbbf24;
 }
 
+/* Keep white text readable on any approved brand, including colors close to 4.5:1. */
+@media (hover: hover) {
+  [data-tenant-brand] [data-slot="button"][data-variant="default"]:hover {
+    background-color: color-mix(in srgb, var(--primary) 88%, black);
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

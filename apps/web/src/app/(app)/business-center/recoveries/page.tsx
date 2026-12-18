@@ -35,7 +35,7 @@ function Recoveries() {
           <Button onClick={() => setRecording(true)}><Plus /> Record recovery</Button>
         )}
       />
-      <LogTable
+      <LogTable label="Business center recoveries table"
         list={list}
         cursor={cursor}
         headings={["Customer", "Serial", "Receiving location", "Pulled out", "Crew", "NAP", "Recorded by"]}

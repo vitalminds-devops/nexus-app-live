@@ -33,7 +33,7 @@ export default function InquiriesPage() {
   return (
     <>
       <PageHeader title="Inquiries" actions={writable && <Button onClick={() => setCreating(true)}>New inquiry</Button>} />
-      <LogTable list={list} cursor={cursor} empty="No inquiries recorded."
+      <LogTable label="Inquiries table" list={list} cursor={cursor} empty="No inquiries recorded."
         headings={["Name", "Type", "Concern", "Occurred", "Recorded by"]}
         cells={(row) => [
           row.customer ? <CustomerCell key="customer" customer={row.customer} /> : row.name,

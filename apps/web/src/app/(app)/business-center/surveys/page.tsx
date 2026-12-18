@@ -61,7 +61,7 @@ function EligibleJobs({ type }: { type: SurveyType }) {
   const writable = useCanWriteLogs();
   return (
     <>
-      <LogTable list={list} cursor={cursor} empty={`No job orders are eligible for ${type}.`}
+      <LogTable label="Eligible job orders table" list={list} cursor={cursor} empty={`No job orders are eligible for ${type}.`}
         headings={["Job order", "Customer", "Status", "Completed", ...(writable ? [""] : [])]}
         cells={(row) => [
           row.joNumber, <CustomerCell key="customer" customer={row.customer} />, JOB_ORDER_STATUS_LABEL[row.status], dateTime(row.completedAt, tz),
@@ -78,7 +78,7 @@ function SurveyHistory() {
   return (
     <section aria-label="Survey history">
       <h2 className="mb-3 text-lg font-semibold">Survey history</h2>
-      <LogTable list={list} cursor={cursor} empty="No surveys recorded."
+      <LogTable label="Survey history table" list={list} cursor={cursor} empty="No surveys recorded."
         headings={["Job order", "Customer", "Survey", "Outcome", "Call started", "Call ended", "Ratings", "Client remarks", "Remarks", "Recorded by"]}
         cells={(row) => [
           row.jobOrder.joNumber, <CustomerCell key="customer" customer={row.customer} />, row.type, CALL_STATUS_LABEL[row.callStatus],

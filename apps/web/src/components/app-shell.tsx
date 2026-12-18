@@ -119,7 +119,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     ...(brand && { "--primary": brand, "--primary-foreground": "var(--tenant-primary-foreground)" }),
   } as CSSProperties;
   return (
-    <SidebarProvider style={style} className="[&>[data-slot=sidebar]]:block">
+    <SidebarProvider style={style} data-tenant-brand={brand ? "" : undefined} className="[&>[data-slot=sidebar]]:block">
       <DesktopSidebar />
       <SidebarInset className="min-w-0 bg-canvas">
         <ShellHeader />
