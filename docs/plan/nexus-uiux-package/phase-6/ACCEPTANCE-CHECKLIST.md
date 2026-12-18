@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Phase | 06, governance and CI |
-| Baseline / tested head / PR | `25404b3` / `faa60c4` / [PR #65](https://github.com/vitalminds-devops/nexus-app-live/pull/65) |
+| Baseline / tested head / PR | `25404b3` / `faa60c4`, merged head `d51701d`, merge `0bc75d3` / [PR #65](https://github.com/vitalminds-devops/nexus-app-live/pull/65) |
 | Evidence | [Verification report](VERIFICATION-REPORT.md) · [Coverage](COVERAGE.md) |
 
 - [x] Repository rules, spec, protocol and prior phases read. Owner-merged prerequisites (#62, #63, #64) and a passing `main` check verified. The Phase 05 closeout was already merged.
@@ -16,7 +16,7 @@
 - [x] Timings compared with the baseline. No wall-clock gain claimed.
 - [x] Independent review run. Medium and low findings fixed or documented.
 - [ ] Fresh follow-up review of the fixes. Not performed.
-- [ ] Final-head hosted run, owner merge and post-merge `main` run. Pending, for the closeout PR.
+- [x] Owner merged PR #65 as `0bc75d3`. The PR run on `d51701d` and the post-merge `main` run passed. Merged tree equals the PR head tree.
 - [x] Owner approved the seven exceptions and accepted decision 0014 on 2026-12-18.
 - [ ] Required branch protection and CODEOWNERS. Owner actions.
 - N/A Interactive browser and visual evidence: no UI behavior changed.
