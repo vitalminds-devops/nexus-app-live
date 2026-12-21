@@ -30,10 +30,19 @@ const ARBITRARY_COLOR = /(?<![\w-])(?:[\w-]+:)*(?:bg|text|border|ring|fill|strok
 const COLOR_LITERAL = /(?<![\w&/#-])(?<!(?:href|to)=["'])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])|(?<![\w-])(?:rgba?|hsla?|oklch|oklab|lab|lch)\(/g;
 const ALLOWED_INPUT_TYPES = new Set(["hidden", "file"]);
 
-/** Blank comments so a colour in prose is ignored; newlines stay so line numbers stay correct. */
-export function stripComments(source) {
+/**
+ * Blank comments so a colour in prose is ignored; newlines stay so line numbers stay correct.
+ * `keepQuoted` keeps a `//` that may sit in a string, for checks where extra text can only add findings.
+ * Checks that read text as evidence of compliance use the strict form, so a kept comment never satisfies them.
+ */
+export function stripComments(source, keepQuoted = true) {
   const blank = (m) => m.replace(/[^\n]/g, " ");
-  return source.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/(^|\s)(\/\/.*)$/gm, (_, pre, c) => pre + " ".repeat(c.length));
+  return source.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/(^|\s)(\/\/.*)$/gm, (all, pre, c, offset, text) => {
+    const before = text.slice(text.lastIndexOf("\n", offset) + 1, offset + pre.length);
+    // shortcut: quote parity on the line, not a tokenizer; it can only over-report in the keepQuoted form.
+    const open = (q) => before.split(q).length % 2 === 0;
+    return keepQuoted && (open('"') || open("'") || open("`")) ? all : pre + " ".repeat(c.length);
+  });
 }
 
 const lineOf = (text, index) => text.slice(0, index).split("\n").length;
@@ -46,6 +55,7 @@ function checkProvenance(files, out) {
   const manifest = JSON.parse(files["components.provenance.json"] ?? "{}");
   const registered = new Set(Object.keys(manifest.components ?? {}));
   const present = new Set(Object.keys(files).filter((f) => f.startsWith(UI) && f.endsWith(".tsx")).map((f) => basename(f, ".tsx")));
+  for (const f of Object.keys(files)) if (f.startsWith(UI) && !f.endsWith(".tsx")) out.push({ rule: "provenance-coverage", file: f, line: 1, message: `${UI} holds only generated .tsx primitives` });
   for (const name of present) if (!registered.has(name)) out.push({ rule: "provenance-coverage", file: `${UI}${name}.tsx`, line: 1, message: "primitive has no entry in components.provenance.json; generate it with the pinned shadcn CLI and record it, never hash the file as-is" });
   for (const name of registered) if (!present.has(name)) out.push({ rule: "provenance-coverage", file: "components.provenance.json", line: 1, message: `manifest entry ${name} has no file in ${UI}` });
   for (const [name, entry] of Object.entries(manifest.components ?? {})) {
@@ -71,6 +81,7 @@ function checkSource(files, out) {
   for (const [file, raw] of Object.entries(files)) {
     if (!file.startsWith("src/") || !SOURCE.test(file) || TEST_FILE.test(file)) continue;
     const text = stripComments(raw);
+    const strict = stripComments(raw, false);
     const inUi = file.startsWith(UI);
     const isCss = /\.s?css$/.test(file);
     for (const m of text.matchAll(/\b(?:from|import)\s*\(?\s*["']([^"']+)["']/g)) {
@@ -85,16 +96,16 @@ function checkSource(files, out) {
     scan(file, text, "palette-class", PALETTE_CLASS, "Tailwind palette colour; use a semantic token", out);
     scan(file, text, "palette-class", ARBITRARY_COLOR, "arbitrary colour class; use a semantic token", out);
     scan(file, text, "raw-control", /<(?:select|textarea|dialog)\b/g, "native control; compose the official shadcn component", out);
-    for (const m of text.matchAll(/<input\b[\s\S]*?\/>/g)) {
+    for (const m of strict.matchAll(/<input\b[\s\S]*?\/>/g)) {
       const type = m[0].match(/\btype=(?:"([^"]+)"|\{?["'`]([^"'`]+)["'`]\}?)/);
       const value = type?.[1] ?? type?.[2];
-      if (!ALLOWED_INPUT_TYPES.has(value)) out.push({ rule: "raw-control", file, line: lineOf(text, m.index), message: `native <input type=${value ?? "?"}>; only hidden and file mechanics are allowed, otherwise use Input` });
+      if (!ALLOWED_INPUT_TYPES.has(value)) out.push({ rule: "raw-control", file, line: lineOf(strict, m.index), message: `native <input type=${value ?? "?"}>; only hidden and file mechanics are allowed, otherwise use Input` });
     }
     const family = (name) => `${UI}${kebab(name)}`;
     const base = basename(file).replace(/\.[^.]+$/, "");
     if (PRIMITIVE_NAMES.some((n) => kebab(n) === base)) out.push({ rule: "duplicate-primitive", file, line: 1, message: `${base} duplicates an official primitive name outside ${UI}` });
     for (const m of text.matchAll(/export\s+(?:default\s+)?(?:function|const|class)\s+([A-Z]\w*)/g)) {
-      if (PRIMITIVE_NAMES.includes(m[1]) && !text.includes(`@/${family(m[1]).replace("src/", "")}`)) out.push({ rule: "duplicate-primitive", file, line: lineOf(text, m.index), message: `${m[1]} is exported without composing ${family(m[1])}` });
+      if (PRIMITIVE_NAMES.includes(m[1]) && !strict.includes(`@/${family(m[1]).replace("src/", "")}`)) out.push({ rule: "duplicate-primitive", file, line: lineOf(text, m.index), message: `${m[1]} is exported without composing ${family(m[1])}` });
     }
   }
 }
@@ -106,6 +117,7 @@ function applyExceptions(violations, config, files) {
   const exceptions = config.exceptions ?? [];
   exceptions.forEach((e, i) => {
     for (const key of ["rule", "file", "max", "reason", "approval"]) if (e[key] === undefined || e[key] === "") out.push({ rule: "exception-record", file: "ui-governance.json", line: 1, message: `exception ${i} lacks ${key}` });
+    if (!Number.isInteger(e.max) || e.max < 0) out.push({ rule: "exception-record", file: "ui-governance.json", line: 1, message: `exception ${i} max must be a whole number` });
     if (/[*?]/.test(e.file ?? "")) out.push({ rule: "exception-record", file: "ui-governance.json", line: 1, message: `exception ${i} must name one file, not a pattern` });
     if (!(e.file in files)) out.push({ rule: "exception-record", file: "ui-governance.json", line: 1, message: `exception ${i} names ${e.file}, which does not exist` });
   });

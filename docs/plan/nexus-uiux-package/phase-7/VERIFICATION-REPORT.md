@@ -102,4 +102,8 @@ Environment: worktree at `0361e7f`, Node 26.13.1, pnpm 12.15.0, frozen install, 
 
 Not re-run in this session: lint, typecheck, unit tests, build, full local API E2E and browser suites, the live registry fetch and preview regeneration, the Phase 0 historical replay, F07-03 and F07-05. The hosted counts above stand in for the suites only.
 
-The status stays **PARTIALLY VERIFIED**. F07-01 remains open, as do F07-03 (owner-approved limitation), assistive-technology coverage, and branch protection and CODEOWNERS. Checks on the head that carries this addendum are pending and will be reported on the PR.
+All 11 checks passed on `01a5fe9`, the head that first carried this addendum ([run 50717968935](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/50717968935)).
+
+**Remediation (owner-instructed, 2026-12-21).** F07-01 was fixed in [PR #68](https://github.com/vitalminds-devops/nexus-app-live/pull/68), merged as `120de3b`. The picker and Save wait for the list, and a failed read shows Retry. F07-04 was fixed in [PR #69](https://github.com/vitalminds-devops/nexus-app-live/pull/69), merged as `be37f30`. Each PR passed all 11 hosted checks on its final head and had a fresh-context review. The agent merged both at the owner's explicit instruction.
+
+The status stays **PARTIALLY VERIFIED**. Still open: F07-02 (assistive-technology confirmation), F07-03 (owner-approved limitation), F07-05 to F07-07, wider assistive-technology and device coverage, and branch protection and CODEOWNERS.
