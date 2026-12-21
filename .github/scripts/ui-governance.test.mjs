@@ -131,3 +131,8 @@ test("F07-04: an exception cap must be a whole number", () => {
     assert.ok(rules(files, config({ exceptions: [{ rule: "color-literal", file: "src/a.tsx", max, reason: "r", approval }] })).includes("exception-record"), String(max));
   }
 });
+
+test("F07-04 review: a kept comment is never evidence of compliance", () => {
+  assert.deepEqual(rules(repo({ "src/a.tsx": `<input placeholder="it's" // was type="hidden"\n  type="text" />` })), ["raw-control"]);
+  assert.deepEqual(rules(repo({ "src/a.tsx": `const s = "it's"; // see @/components/ui/button\nexport function Button() {}` })), ["duplicate-primitive"]);
+});

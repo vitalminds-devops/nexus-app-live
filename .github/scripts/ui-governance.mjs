@@ -30,14 +30,18 @@ const ARBITRARY_COLOR = /(?<![\w-])(?:[\w-]+:)*(?:bg|text|border|ring|fill|strok
 const COLOR_LITERAL = /(?<![\w&/#-])(?<!(?:href|to)=["'])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])|(?<![\w-])(?:rgba?|hsla?|oklch|oklab|lab|lch)\(/g;
 const ALLOWED_INPUT_TYPES = new Set(["hidden", "file"]);
 
-/** Blank comments so a colour in prose is ignored; newlines stay so line numbers stay correct. */
-export function stripComments(source) {
+/**
+ * Blank comments so a colour in prose is ignored; newlines stay so line numbers stay correct.
+ * `keepQuoted` keeps a `//` that may sit in a string, for checks where extra text can only add findings.
+ * Checks that read text as evidence of compliance use the strict form, so a kept comment never satisfies them.
+ */
+export function stripComments(source, keepQuoted = true) {
   const blank = (m) => m.replace(/[^\n]/g, " ");
   return source.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/(^|\s)(\/\/.*)$/gm, (all, pre, c, offset, text) => {
     const before = text.slice(text.lastIndexOf("\n", offset) + 1, offset + pre.length);
-    // shortcut: quote parity on the line, not a tokenizer; a `//` that may sit in a string is kept, which can only over-report.
+    // shortcut: quote parity on the line, not a tokenizer; it can only over-report in the keepQuoted form.
     const open = (q) => before.split(q).length % 2 === 0;
-    return open('"') || open("'") || open("`") ? all : pre + " ".repeat(c.length);
+    return keepQuoted && (open('"') || open("'") || open("`")) ? all : pre + " ".repeat(c.length);
   });
 }
 
@@ -77,6 +81,7 @@ function checkSource(files, out) {
   for (const [file, raw] of Object.entries(files)) {
     if (!file.startsWith("src/") || !SOURCE.test(file) || TEST_FILE.test(file)) continue;
     const text = stripComments(raw);
+    const strict = stripComments(raw, false);
     const inUi = file.startsWith(UI);
     const isCss = /\.s?css$/.test(file);
     for (const m of text.matchAll(/\b(?:from|import)\s*\(?\s*["']([^"']+)["']/g)) {
@@ -91,16 +96,16 @@ function checkSource(files, out) {
     scan(file, text, "palette-class", PALETTE_CLASS, "Tailwind palette colour; use a semantic token", out);
     scan(file, text, "palette-class", ARBITRARY_COLOR, "arbitrary colour class; use a semantic token", out);
     scan(file, text, "raw-control", /<(?:select|textarea|dialog)\b/g, "native control; compose the official shadcn component", out);
-    for (const m of text.matchAll(/<input\b[\s\S]*?\/>/g)) {
+    for (const m of strict.matchAll(/<input\b[\s\S]*?\/>/g)) {
       const type = m[0].match(/\btype=(?:"([^"]+)"|\{?["'`]([^"'`]+)["'`]\}?)/);
       const value = type?.[1] ?? type?.[2];
-      if (!ALLOWED_INPUT_TYPES.has(value)) out.push({ rule: "raw-control", file, line: lineOf(text, m.index), message: `native <input type=${value ?? "?"}>; only hidden and file mechanics are allowed, otherwise use Input` });
+      if (!ALLOWED_INPUT_TYPES.has(value)) out.push({ rule: "raw-control", file, line: lineOf(strict, m.index), message: `native <input type=${value ?? "?"}>; only hidden and file mechanics are allowed, otherwise use Input` });
     }
     const family = (name) => `${UI}${kebab(name)}`;
     const base = basename(file).replace(/\.[^.]+$/, "");
     if (PRIMITIVE_NAMES.some((n) => kebab(n) === base)) out.push({ rule: "duplicate-primitive", file, line: 1, message: `${base} duplicates an official primitive name outside ${UI}` });
     for (const m of text.matchAll(/export\s+(?:default\s+)?(?:function|const|class)\s+([A-Z]\w*)/g)) {
-      if (PRIMITIVE_NAMES.includes(m[1]) && !text.includes(`@/${family(m[1]).replace("src/", "")}`)) out.push({ rule: "duplicate-primitive", file, line: lineOf(text, m.index), message: `${m[1]} is exported without composing ${family(m[1])}` });
+      if (PRIMITIVE_NAMES.includes(m[1]) && !strict.includes(`@/${family(m[1]).replace("src/", "")}`)) out.push({ rule: "duplicate-primitive", file, line: lineOf(text, m.index), message: `${m[1]} is exported without composing ${family(m[1])}` });
     }
   }
 }
