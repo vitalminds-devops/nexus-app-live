@@ -329,7 +329,8 @@ test("Retry in a row menu keeps keyboard focus in the menu", async () => {
   await retry.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menuitem", { name: "Dispatched", exact: true })).toBeVisible();
-  expect(await page.evaluate(() => !!document.activeElement?.closest("[role=menu]"))).toBe(true);
+  // The menu focuses its first item a frame after the refetch renders, so wait for it.
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest("[role=menu]"))).toBe(true);
   await page.keyboard.press("Escape");
 });
 
