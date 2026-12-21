@@ -235,7 +235,7 @@ export function JobOrderActions({ jo, onMove, button }: { jo: JobOrderSummary; o
               onSelect={(e) => {
                 e.preventDefault();
                 const menuEl = (e.target as HTMLElement).closest<HTMLElement>('[role="menu"]');
-                void transitions.refetch().then(() => requestAnimationFrame(() => menuEl?.querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])')?.focus()));
+                void transitions.refetch().then(() => requestAnimationFrame(() => menuEl?.querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])')?.focus() ?? menuEl?.focus()));
               }}
             >
               Retry

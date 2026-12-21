@@ -132,7 +132,8 @@ export default function TenantsPage() {
                 </TableCell>
                 <TableCell className="hidden lg:table-cell">{date(t.createdAt)}</TableCell>
                 <TableCell className="pr-3 text-right">
-                  <DropdownMenu modal={false}>
+                  {/* Stays modal like the tenant switcher: Manage users switches tenant, and Deactivate opens its dialog straight from the menu. */}
+                  <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="ghost" size="icon" id={`tenant-actions-${t.id}`} aria-label={`Actions for ${t.name}`}>
                         <MoreHorizontal />
