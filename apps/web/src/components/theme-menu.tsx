@@ -15,7 +15,7 @@ export function ThemeMenu({ className }: { className?: string }) {
   const { theme, setTheme } = useTheme();
 
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button aria-label="Change theme" className={className} variant="ghost" size="icon">
           <Sun aria-hidden className="dark:hidden" />

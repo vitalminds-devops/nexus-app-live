@@ -137,3 +137,45 @@ test("the phone navigation drawer opens without sliding when reduced motion is r
     await page.context().close();
   }
 });
+
+// F07-02: a modal menu set aria-hidden on the page around it, so axe reported aria-hidden-focus and a missing main landmark.
+test("an open menu leaves the page exposed and keeps keyboard focus in the menu", async ({ browser }) => {
+  const page = await signIn(browser, "admin");
+  try {
+    for (const [path, trigger] of [
+      ["/dashboard", page.getByRole("button", { name: /Administrator$/ })],
+      ["/dashboard", page.getByRole("button", { name: "Change theme" })],
+      ["/settings", page.getByRole("button", { name: /^Actions for / }).first()],
+    ] as const) {
+      await page.goto(path);
+      await trigger.click();
+      await expect(page.getByRole("menu")).toBeVisible();
+      // getByRole skips aria-hidden content: the landmark must stay in the accessibility tree.
+      await expect(page.getByRole("main")).toHaveCount(1);
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Tab");
+      await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[role="menu"]'))).toBe(true);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toBeHidden();
+      await expect(trigger).toBeFocused();
+    }
+  } finally {
+    await page.context().close();
+  }
+
+  // The phone account menu sits in the navigation drawer, itself a modal dialog.
+  const phone = await signIn(browser, "admin", { width: 390, height: 844 });
+  try {
+    await phone.getByRole("button", { name: "Open menu" }).click();
+    const account = phone.getByRole("button", { name: /Administrator$/ });
+    await account.click();
+    await expect(phone.getByRole("menu")).toBeVisible();
+    await phone.keyboard.press("ArrowDown");
+    await expect.poll(() => phone.evaluate(() => !!document.activeElement?.closest('[role="menu"]'))).toBe(true);
+    await phone.keyboard.press("Escape");
+    await expect(account).toBeFocused();
+    await phone.getByRole("menuitem", { name: "Change password" }).count().then((n) => expect(n).toBe(0));
+  } finally {
+    await phone.context().close();
+  }
+});

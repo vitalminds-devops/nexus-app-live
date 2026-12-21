@@ -162,7 +162,7 @@ export function UsersPanel() {
                   </TableCell>
                   <TableCell className="hidden lg:table-cell">{u.lastLoginAt ? dateTime(u.lastLoginAt, tz) : "Never"}</TableCell>
                   <TableCell className="pr-3 text-right">
-                    <DropdownMenu>
+                    <DropdownMenu modal={false}>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="icon" id={actionsId(u)} aria-label={`Actions for ${fullName(u)}`}>
                           <MoreHorizontal />

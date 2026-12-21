@@ -114,6 +114,7 @@ function TenantSwitcher() {
   const current = tenants.find((t) => t.id === tenantId);
   const label = current?.name ?? (tenantId ? (isPending ? "Loading tenant" : "Tenant unavailable") : "Choose a tenant");
   return (
+    // Stays modal, unlike the other menus (DESIGN-SYSTEM § 6 Data table): non-modal, switching tenant on Reports hung the page.
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <SidebarMenuButton aria-label={label} aria-describedby="tenant-switcher-description" tooltip={!isMobile && state === "collapsed" ? label : undefined} className={`${ROW} border border-sidebar-border group-data-[collapsible=icon]:border-0`}>
@@ -148,7 +149,7 @@ function UserMenu() {
   return (
     <>
     {signOut.dialog}
-    <DropdownMenu>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <SidebarMenuButton
           tooltip={!isMobile && state === "collapsed" ? `${me.firstName} ${me.lastName}` : undefined}

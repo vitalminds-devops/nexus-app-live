@@ -97,7 +97,7 @@ export function CrewsPanel() {
                 </TableCell>
                 {canEdit && (
                   <TableCell className="pr-3 text-right">
-                    <DropdownMenu>
+                    <DropdownMenu modal={false}>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="icon" aria-label={`Actions for ${c.name}`}>
                           <MoreHorizontal />
