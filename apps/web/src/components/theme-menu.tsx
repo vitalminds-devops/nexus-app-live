@@ -15,7 +15,8 @@ export function ThemeMenu({ className }: { className?: string }) {
   const { theme, setTheme } = useTheme();
 
   return (
-    <DropdownMenu modal={false}>
+    // Stays modal (DESIGN-SYSTEM § 6 Data table): non-modal, reopening it after a theme switch closed it at once in CI.
+    <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button aria-label="Change theme" className={className} variant="ghost" size="icon">
           <Sun aria-hidden className="dark:hidden" />

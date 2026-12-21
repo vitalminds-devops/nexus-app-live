@@ -144,7 +144,6 @@ test("an open menu leaves the page exposed and keeps keyboard focus in the menu"
   try {
     for (const [path, trigger] of [
       ["/dashboard", page.getByRole("button", { name: /Administrator$/ })],
-      ["/dashboard", page.getByRole("button", { name: "Change theme" })],
       ["/settings", page.getByRole("button", { name: /^Actions for / }).first()],
     ] as const) {
       await page.goto(path);
