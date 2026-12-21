@@ -32,7 +32,7 @@ The grouped visits share the same authenticated shell and viewport. A page headi
 | UX-04 | Setup nested tabs scroll inside their strip. Phase 05 added named table regions where wide read-only tables overflow. |
 | UX-05 | Owner kept handwritten engineer and customer signatures. Offline restoration and correction have regression evidence. Keyboard-only signing is still unavailable pending business approval of an accessible signing workflow. |
 | UX-06 | Settings and Dispatch gate reads and provide role-appropriate recovery. The device or shell only hides unavailable actions. The server enforces access. Technician job orders keep their own-scope grant. |
-| UX-07 | Customers distinguish loading, failed and empty reads. Confirmed earlier recoveries in other modules are tested by slice. Settings dependent reference options reproduced a P1 failure in the browser. See F07-01. |
+| UX-07 | Customers distinguish loading, failed and empty reads. Confirmed earlier recoveries in other modules are tested by slice. Settings dependent reference options reproduced a P1 failure in the browser. See F07-01. On re-verification, an untouched Edit save kept the stored team. |
 | UX-08 | Light, Dark and System remain on auth and the staff shell. VeriFi retains the owner-approved light-only policy. |
 | UX-09 | All 28 installed primitives match pinned Radix Nova previews. The seven approved exceptions remain in the reviewed tree. Styled native navigation buttons and governance enforcement gaps remain visible in review. |
 | UX-10 | Customer edit and dismiss targets have distinct hit areas in the existing regression. The 390 px replay measured zero overlap and confirmed return focus on current main. |

@@ -27,5 +27,6 @@
 ## Review and delivery
 
 - [x] Independent reviewers reviewed governance, coverage and test assertions. Findings and evidence are recorded.
-- [ ] Delivery PR checks, including all seven hosted Compose rehearsals, on the final head.
+- [x] A separate session re-checked the report on 2026-12-21. It reproduced F07-01, F07-02 and F07-04, and narrowed F07-01's edit risk with a database read-back. See [§ 8](VERIFICATION-REPORT.md#8-re-verification-addendum).
+- [ ] Delivery PR checks, including all seven hosted Compose rehearsals, on the final head. All 11 passed on `0361e7f` ([run 50255535980](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/50255535980)). The head with the addendum is pending.
 - [ ] Final owner decision and subsequent docs-only closeout with merge and post-merge evidence.
