@@ -686,7 +686,7 @@ function ReferenceForm({ spec, row, onDone }: { spec: Spec; row: Row | null; onD
           return (
             <fieldset key={f.key} className="space-y-2">
               <legend className="text-sm font-medium">{f.label}</legend>
-              {options.length === 0 ? (
+              {unready(f) ? null : options.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{f.source ? "Nothing to pick yet." : ""}</p>
               ) : (
                 <div className="grid gap-2 sm:grid-cols-2">

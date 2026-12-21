@@ -387,4 +387,11 @@ test("F07-01: a reference form whose picker list fails offers Retry and holds sa
   await expect(dialog).toBeHidden();
   const agents = await api<{ lastName: string; salesTeamId: string | null }[]>("admin", "GET", "/external-agents?includeInactive=true");
   expect(agents.find((a) => a.lastName === "Fresh")?.salesTeamId).toBe(team.id);
+
+  // Once the list is back, Edit shows the stored team instead of "None".
+  await admin.getByRole("button", { name: "Edit Pia" }).click();
+  const loaded = admin.getByRole("dialog", { name: "Edit external agent" });
+  await expect(loaded.getByLabel("Sales team (optional)")).toBeEnabled();
+  await expect(loaded.getByLabel("Sales team (optional)").locator("option:checked")).toHaveText("Picker Team");
+  await admin.keyboard.press("Escape");
 });
