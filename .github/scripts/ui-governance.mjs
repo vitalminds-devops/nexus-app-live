@@ -33,7 +33,12 @@ const ALLOWED_INPUT_TYPES = new Set(["hidden", "file"]);
 /** Blank comments so a colour in prose is ignored; newlines stay so line numbers stay correct. */
 export function stripComments(source) {
   const blank = (m) => m.replace(/[^\n]/g, " ");
-  return source.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/(^|\s)(\/\/.*)$/gm, (_, pre, c) => pre + " ".repeat(c.length));
+  return source.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/(^|\s)(\/\/.*)$/gm, (all, pre, c, offset, text) => {
+    const before = text.slice(text.lastIndexOf("\n", offset) + 1, offset + pre.length);
+    // shortcut: quote parity on the line, not a tokenizer; a `//` that may sit in a string is kept, which can only over-report.
+    const open = (q) => before.split(q).length % 2 === 0;
+    return open('"') || open("'") || open("`") ? all : pre + " ".repeat(c.length);
+  });
 }
 
 const lineOf = (text, index) => text.slice(0, index).split("\n").length;
@@ -46,6 +51,7 @@ function checkProvenance(files, out) {
   const manifest = JSON.parse(files["components.provenance.json"] ?? "{}");
   const registered = new Set(Object.keys(manifest.components ?? {}));
   const present = new Set(Object.keys(files).filter((f) => f.startsWith(UI) && f.endsWith(".tsx")).map((f) => basename(f, ".tsx")));
+  for (const f of Object.keys(files)) if (f.startsWith(UI) && !f.endsWith(".tsx")) out.push({ rule: "provenance-coverage", file: f, line: 1, message: `${UI} holds only generated .tsx primitives` });
   for (const name of present) if (!registered.has(name)) out.push({ rule: "provenance-coverage", file: `${UI}${name}.tsx`, line: 1, message: "primitive has no entry in components.provenance.json; generate it with the pinned shadcn CLI and record it, never hash the file as-is" });
   for (const name of registered) if (!present.has(name)) out.push({ rule: "provenance-coverage", file: "components.provenance.json", line: 1, message: `manifest entry ${name} has no file in ${UI}` });
   for (const [name, entry] of Object.entries(manifest.components ?? {})) {
@@ -106,6 +112,7 @@ function applyExceptions(violations, config, files) {
   const exceptions = config.exceptions ?? [];
   exceptions.forEach((e, i) => {
     for (const key of ["rule", "file", "max", "reason", "approval"]) if (e[key] === undefined || e[key] === "") out.push({ rule: "exception-record", file: "ui-governance.json", line: 1, message: `exception ${i} lacks ${key}` });
+    if (!Number.isInteger(e.max) || e.max < 0) out.push({ rule: "exception-record", file: "ui-governance.json", line: 1, message: `exception ${i} max must be a whole number` });
     if (/[*?]/.test(e.file ?? "")) out.push({ rule: "exception-record", file: "ui-governance.json", line: 1, message: `exception ${i} must name one file, not a pattern` });
     if (!(e.file in files)) out.push({ rule: "exception-record", file: "ui-governance.json", line: 1, message: `exception ${i} names ${e.file}, which does not exist` });
   });

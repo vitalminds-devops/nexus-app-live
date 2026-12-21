@@ -112,3 +112,22 @@ test("reports the line of a violation and ignores comments without shifting line
   const [v] = check(repo({ "src/a.tsx": source }), config());
   assert.equal(v.line, 5);
 });
+
+test("F07-04: a colour after a quoted // is still found, while a real trailing comment is ignored", () => {
+  assert.deepEqual(rules(repo({ "src/a.tsx": `const s = " //"; const c = "#ff0000";` })), ["color-literal"]);
+  assert.deepEqual(rules(repo({ "src/a.tsx": "const t = `a //`; const c = `#00ff00`;" })), ["color-literal"]);
+  assert.deepEqual(rules(repo({ "src/a.tsx": `const s = "x"; // was #ff0000` })), []);
+});
+
+test("F07-04: the primitive directory holds only generated .tsx files", () => {
+  for (const name of ["rogue.ts", "rogue.jsx", "rogue.css"]) {
+    assert.ok(rules(repo({ [`src/components/ui/${name}`]: "export const Rogue = 1" })).includes("provenance-coverage"), name);
+  }
+});
+
+test("F07-04: an exception cap must be a whole number", () => {
+  const files = repo({ "src/a.tsx": `const a = "#111111"; const b = "#222222";` });
+  for (const max of ["many", "2", 1.5, -1, null]) {
+    assert.ok(rules(files, config({ exceptions: [{ rule: "color-literal", file: "src/a.tsx", max, reason: "r", approval }] })).includes("exception-record"), String(max));
+  }
+});
