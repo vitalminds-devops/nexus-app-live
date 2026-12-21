@@ -209,7 +209,7 @@ export function JobOrderActions({ jo, onMove, button }: { jo: JobOrderSummary; o
   const canRelease = jo.holdReason !== null && canManageJobOrderHold(role, jo.holdReason);
 
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
+    <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         {button ? (
           <Button>
@@ -229,8 +229,17 @@ export function JobOrderActions({ jo, onMove, button }: { jo: JobOrderSummary; o
           <>
             {/* A label, not a disabled item: the message stays at full contrast. */}
             <DropdownMenuLabel className="font-normal whitespace-normal text-destructive">{transitions.error.message}</DropdownMenuLabel>
-            {/* preventDefault keeps the menu open for the moves that load. */}
-            <DropdownMenuItem onSelect={(e) => { e.preventDefault(); void transitions.refetch(); }}>Retry</DropdownMenuItem>
+            {/* preventDefault keeps the menu open for the moves that load. Retry leaves with the error and the menu is not
+                modal (no focus trap), so focus the first item that replaced it. */}
+            <DropdownMenuItem
+              onSelect={(e) => {
+                e.preventDefault();
+                const menuEl = (e.target as HTMLElement).closest<HTMLElement>('[role="menu"]');
+                void transitions.refetch().then(() => requestAnimationFrame(() => menuEl?.querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])')?.focus() ?? menuEl?.focus()));
+              }}
+            >
+              Retry
+            </DropdownMenuItem>
           </>
         )}
         {transitions.data?.map((t) => (

@@ -261,7 +261,7 @@ function LeadsTab() {
                   {/* Same row menu as the job order queues. */}
                   <TableCell className="pr-3 text-right" onClick={(e) => e.stopPropagation()}>
                     {(jo || canCreate || canEdit) && (
-                      <DropdownMenu>
+                      <DropdownMenu modal={false}>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon" aria-label={`Actions for ${fullName(lead.customer)}`}>
                             <MoreHorizontal />
