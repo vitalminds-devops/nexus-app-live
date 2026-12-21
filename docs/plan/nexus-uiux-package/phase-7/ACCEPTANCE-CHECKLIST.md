@@ -28,5 +28,6 @@
 
 - [x] Independent reviewers reviewed governance, coverage and test assertions. Findings and evidence are recorded.
 - [x] A separate session re-checked the report on 2026-12-21. It reproduced F07-01, F07-02 and F07-04, and narrowed F07-01's edit risk with a database read-back. See [§ 8](VERIFICATION-REPORT.md#8-re-verification-addendum).
-- [ ] Delivery PR checks, including all seven hosted Compose rehearsals, on the final head. All 11 passed on `0361e7f` ([run 50255535980](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/50255535980)). The head with the addendum is pending.
-- [ ] Final owner decision and subsequent docs-only closeout with merge and post-merge evidence.
+- [x] Delivery PR checks, including all seven hosted Compose rehearsals, on the final head. All 11 passed on the final head `6c4857f` ([run 50726354365](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/50726354365)), and earlier on `0361e7f` and `01a5fe9`.
+- [x] Merged on 2026-12-21 as `3342c3e`. The agent merged it at the owner's explicit instruction, an exception to the rule that agents do not merge their own PRs. The post-merge `main` run passed. This closeout records the evidence.
+- [ ] Final acceptance of the audit. The status stays PARTIALLY VERIFIED; see the open items in the report.

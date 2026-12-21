@@ -107,3 +107,19 @@ All 11 checks passed on `01a5fe9`, the head that first carried this addendum ([r
 **Remediation (owner-instructed, 2026-12-21).** F07-01 was fixed in [PR #68](https://github.com/vitalminds-devops/nexus-app-live/pull/68), merged as `120de3b`. The picker and Save wait for the list, and a failed read shows Retry. F07-04 was fixed in [PR #69](https://github.com/vitalminds-devops/nexus-app-live/pull/69), merged as `be37f30`. Each PR passed all 11 hosted checks on its final head and had a fresh-context review. The agent merged both at the owner's explicit instruction.
 
 The status stays **PARTIALLY VERIFIED**. Still open: F07-02 (assistive-technology confirmation), F07-03 (owner-approved limitation), F07-05 to F07-07, wider assistive-technology and device coverage, and branch protection and CODEOWNERS.
+
+## 9. Post-merge closeout
+
+Each fact below was checked with `gh` and git on 2026-12-21. All three PRs were squash-merged under the `nodexmon` account by the agent at the owner's explicit instruction in session. Project rules normally reserve merging for the owner.
+
+| PR | Final head and PR run | Merge commit | Tree equality | Post-merge `main` run |
+| --- | --- | --- | --- | --- |
+| [#69](https://github.com/vitalminds-devops/nexus-app-live/pull/69) F07-04 | `5a33725`, 11 of 11 passed, [run 50724359847](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/50724359847) | `be37f30` | Equal (`9b2915a`) | Passed, [run 50726147025](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/50726147025) |
+| [#68](https://github.com/vitalminds-devops/nexus-app-live/pull/68) F07-01 | `b888537`, 11 of 11 passed, [run 50723637577](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/50723637577) | `120de3b` | Not equal by design: branched before #69 merged. The combined tree passed `pnpm test:governance` locally (66 of 66) before the merge. | Passed, [run 50726242452](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/50726242452) |
+| [#67](https://github.com/vitalminds-devops/nexus-app-live/pull/67) audit | `6c4857f` (main merged in, docs-only diff), 11 of 11 passed, [run 50726354365](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/50726354365) | `3342c3e` | Equal (`c48cd82`) | Passed (Static, API E2E, Browser E2E, `check`), [run 50727960034](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/50727960034) |
+
+The Compose matrix is skipped on `main` push by workflow design. It passed on each PR head.
+
+Cleanup: the disposable PostgreSQL cluster on 55611 was stopped and its data directory deleted. Ports 3100, 3101 and 55611 had no listeners. The temporary worktrees and branches were removed, and throwaway probe specs were never committed.
+
+**Final status: PARTIALLY VERIFIED.** F07-01 and F07-04 are remediated. Still open: F07-02 (assistive-technology confirmation), F07-03 (owner-approved limitation), F07-05 to F07-07, wider assistive-technology and device coverage, and branch protection and CODEOWNERS (owner or admin action).
