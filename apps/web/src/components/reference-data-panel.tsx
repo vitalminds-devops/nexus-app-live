@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Field } from "@/components/customer-form";
 import { StatusBadge } from "@/components/status-badge";
 import { NativeSelect, NativeSelectOption, NativeSelectOptGroup } from "@/components/ui/native-select";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -586,7 +587,38 @@ function ReferenceForm({ spec, row, onDone }: { spec: Spec; row: Row | null; onD
     if (f.type === "text" || f.type === "select") return !f.optional && str(f.key) === "";
     return false;
   };
-  const valid = !spec.fields.some(bad);
+  // A picker whose list hasn't loaded would show "None" for a stored choice: hold it and saving until the list is there.
+  const unready = (f: FieldSpec) => {
+    const list = f.source && sourceLists[f.source.path];
+    return !!list && (list.isLoading || (list.isError && !list.data));
+  };
+  const valid = !spec.fields.some(bad) && !spec.fields.some(unready);
+  const sourceError = (f: FieldSpec) => {
+    const list = f.source && sourceLists[f.source.path];
+    if (!list || !list.isError || list.data) return null;
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>Could not load the options for {f.label}</AlertTitle>
+        <AlertDescription>
+          <p>{list.error.message}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-1"
+            disabled={list.isFetching}
+            onClick={() => {
+              // Retry leaves with the alert: keep focus in the form.
+              document.getElementById(`ref-${spec.fields[0].key}`)?.focus();
+              void list.refetch();
+            }}
+          >
+            Retry
+          </Button>
+        </AlertDescription>
+      </Alert>
+    );
+  };
 
   const save = useMutation({
     mutationFn: () => {
@@ -666,13 +698,14 @@ function ReferenceForm({ spec, row, onDone }: { spec: Spec; row: Row | null; onD
                 </div>
               )}
               {f.hint && <p className="text-xs text-muted-foreground">{f.hint}</p>}
+              {sourceError(f)}
             </fieldset>
           );
         }
         return (
           <Field key={f.key} label={f.optional && f.type !== "number" ? `${f.label} (optional)` : f.label} htmlFor={id}>
             {f.type === "select" ? (
-              <NativeSelect id={id} value={String(values[f.key])} onChange={(e) => set(f.key, e.target.value)} disabled={!!row && f.fixed} className="w-full!">
+              <NativeSelect id={id} value={String(values[f.key])} onChange={(e) => set(f.key, e.target.value)} disabled={(!!row && f.fixed) || unready(f)} className="w-full!">
                 <NativeSelectOption value="">{f.optional ? "None" : "Select"}</NativeSelectOption>
                 {options.map(([v, l]) => (
                   <NativeSelectOption key={v} value={v}>
@@ -685,6 +718,7 @@ function ReferenceForm({ spec, row, onDone }: { spec: Spec; row: Row | null; onD
             )}
             {f.type === "number" && bad(f) && <p className="text-xs text-destructive">Enter a whole number, {f.min ?? 0} or more.</p>}
             {f.hint && <p className="text-xs text-muted-foreground">{f.hint}</p>}
+            {sourceError(f)}
           </Field>
         );
       })}

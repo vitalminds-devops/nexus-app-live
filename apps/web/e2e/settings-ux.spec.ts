@@ -352,3 +352,39 @@ test("review: a taken email marks the Email field", async () => {
   await expect(email).toBeFocused();
   await admin.keyboard.press("Escape");
 });
+
+test("F07-01: a reference form whose picker list fails offers Retry and holds saving until it loads", async () => {
+  const team = await api<{ id: string }>("admin", "POST", "/sales-teams", { name: "Picker Team" });
+  await api("admin", "POST", "/external-agents", { firstName: "Pia", lastName: "Picker", salesTeamId: team.id });
+  const fail = await failReads(admin, /^\/sales-teams$/);
+  await openSettings(admin, "Reference data");
+  await admin.getByRole("button", { name: "External agents", exact: true }).click();
+
+  // Edit: the stored team can't be shown, so the picker and Save wait for the list.
+  await admin.getByRole("button", { name: "Edit Pia" }).click();
+  const edit = admin.getByRole("dialog", { name: "Edit external agent" });
+  await expect(edit.getByRole("alert").filter({ hasText: "Could not load the options for Sales team" })).toBeVisible();
+  await expect(edit.getByLabel("Sales team (optional)")).toBeDisabled();
+  await expect(edit.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  await admin.keyboard.press("Escape");
+
+  await admin.getByRole("button", { name: "New external agent" }).click();
+  const dialog = admin.getByRole("dialog", { name: "New external agent" });
+  await dialog.getByLabel("First name").fill("Nia");
+  await dialog.getByLabel("Last name").fill("Fresh");
+  const alert = dialog.getByRole("alert").filter({ hasText: "Could not load the options for Sales team" });
+  await expect(alert).toBeVisible();
+  await expect(dialog.getByLabel("Sales team (optional)")).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Create" })).toBeDisabled();
+  expect(fail.failed()).toBeGreaterThan(0);
+
+  await fail.restore();
+  await alert.getByRole("button", { name: "Retry" }).click();
+  await expect(alert).toBeHidden();
+  await expect(dialog.getByLabel("First name")).toBeFocused();
+  await dialog.getByLabel("Sales team (optional)").selectOption({ label: "Picker Team" });
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(dialog).toBeHidden();
+  const agents = await api<{ lastName: string; salesTeamId: string | null }[]>("admin", "GET", "/external-agents?includeInactive=true");
+  expect(agents.find((a) => a.lastName === "Fresh")?.salesTeamId).toBe(team.id);
+});
