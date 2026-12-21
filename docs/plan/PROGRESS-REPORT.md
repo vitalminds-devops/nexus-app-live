@@ -211,6 +211,8 @@ Local PostgreSQL API E2E passed all 317 cases. The local serial Chromium suite h
 
 **22 December 2026 · Post-merge `main` failed; theme menu made modal again.** Browser E2E on `8320702` failed ([run 50841818204](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/50841818204)): the `theme.spec.ts` test "a branded tenant keeps readable primary colors and can switch themes on mobile" timed out on both attempts. The trace shows the non-modal theme menu reopening and closing about 3 ms later, so the Light item was never there to click. The test had not failed in any of the 40 earlier failed runs checked. At the owner's choice the theme menu is modal again, and the open-menu accessibility test no longer covers it. F07-02 stays partial: five menus are non-modal, while the tenant switcher, the Tenants row menu and the theme menu still hide `main` while open. The root cause of the dismissal is not found.
 
+**22 December 2026 · `main` green again; flaky Retry test fixed.** [PR #72](https://github.com/vitalminds-devops/nexus-app-live/pull/72) merged as `8ecefa2` after all 11 checks passed on `4f23424`, and the post-merge `main` run passed ([run 50917895124](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/50917895124)). The re-run of run 50841818204 had also failed `job-orders-dispatch.spec.ts` "Retry in a row menu keeps keyboard focus in the menu" on both attempts. The failure snapshot shows the Dispatched item focused inside the menu: the menu moves focus one animation frame after the refetch renders, and the test read focus once, before that frame. The test now polls for focus; the app is unchanged.
+
 ## Progress by phase
 
 | Phase | Delivered | Remaining before operational use |
