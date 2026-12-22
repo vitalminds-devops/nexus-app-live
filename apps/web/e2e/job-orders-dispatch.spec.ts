@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { API, PASSWORD, WEB, captureFailures, resetAndSeedDispatch, signIn } from "./support";
+import { API, PASSWORD, WEB, captureFailures, pickDay, resetAndSeedDispatch, signIn } from "./support";
 
 // UI/UX Phase 04C: read recovery, focus and duplicate-submit protection in job orders and Dispatch.
 captureFailures();
@@ -122,7 +122,7 @@ test("the dispatch dialog reports a failed crews read and recovers", async () =>
 test("keyboard reordering keeps focus on the moved row", async () => {
   const [a, b] = await dispatched(3, 2);
   await page.goto("/dispatch");
-  await page.getByLabel("Dispatch day").fill(future(3).day);
+  await pickDay(page, "Dispatch day", future(3).day);
   const up = page.getByRole("button", { name: `Move ${b.joNumber} up` });
   await up.focus();
   const saved = page.waitForResponse((r) => r.request().method() === "PUT" && new URL(r.url()).pathname === "/dispatches/sequence");
@@ -140,7 +140,7 @@ test("keyboard reordering keeps focus on the moved row", async () => {
 test("the group dialog returns focus to its button", async () => {
   const [jo] = await dispatched(5, 1);
   await page.goto("/dispatch");
-  await page.getByLabel("Dispatch day").fill(future(5).day);
+  await pickDay(page, "Dispatch day", future(5).day);
   const button = page.getByRole("button", { name: `Set group for ${jo.joNumber}` });
   const dialog = page.getByRole("dialog", { name: "Municipality group" });
   await button.click();
@@ -158,7 +158,7 @@ test("the group dialog returns focus to its button", async () => {
 test("a refused reorder reloads the board", async () => {
   const [a, b] = await dispatched(4, 2);
   await page.goto("/dispatch");
-  await page.getByLabel("Dispatch day").fill(future(4).day);
+  await pickDay(page, "Dispatch day", future(4).day);
   await expect(page.getByRole("button", { name: `Move ${b.joNumber} up` })).toBeEnabled();
   // Another dispatcher moves a to the next day.
   const [attempt] = await call<{ id: string; crew: { id: string } }[]>("GET", `/job-orders/${a.id}/dispatches`, auth);
@@ -369,7 +369,7 @@ test("a failed background reload keeps the crew dialog's edits", async ({ browse
 test("after a refused reorder focus stays on the row's controls", async () => {
   const [a, b] = await dispatched(9, 2);
   await page.goto("/dispatch");
-  await page.getByLabel("Dispatch day").fill(future(9).day);
+  await pickDay(page, "Dispatch day", future(9).day);
   const [attempt] = await call<{ id: string; crew: { id: string } }[]>("GET", `/job-orders/${a.id}/dispatches`, auth);
   await call("PUT", `/job-orders/${a.id}/dispatch`, auth, { crewId: attempt.crew.id, expectedDispatchId: attempt.id, dispatchedAt: future(10).at });
   await page.getByRole("button", { name: `Move ${b.joNumber} up` }).focus();

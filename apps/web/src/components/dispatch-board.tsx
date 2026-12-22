@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, MapPin, Tag } from "luci
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/customer-form";
+import { DatePicker } from "@/components/date-picker";
 import { JobOrderSheet } from "@/components/job-order-sheet";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -68,7 +69,7 @@ export function DispatchBoard() {
     // The same direction, else the other (at the group's edge), else the row's group button (alone on the day), else the day picker.
     const target = [move(m.by), move(m.by === -1 ? 1 : -1)].find((b) => b && !b.disabled)
       ?? document.querySelector<HTMLButtonElement>(`button[aria-label="Set group for ${m.joNumber}"]`)
-      ?? document.querySelector<HTMLInputElement>('input[aria-label="Dispatch day"]');
+      ?? document.querySelector<HTMLButtonElement>('button[aria-label^="Dispatch day"]');
     target?.focus();
   }, [board.data, board.isFetching, reorder.isPending]);
 
@@ -94,7 +95,7 @@ export function DispatchBoard() {
           <Button variant="outline" size="icon" aria-label="Previous day" onClick={() => setDay(addDays(day, -1))}>
             <ChevronLeft />
           </Button>
-          <Input type="date" aria-label="Dispatch day" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="h-9 w-auto" />
+          <DatePicker label="Dispatch day" value={day} onChange={setDay} />
           <Button variant="outline" size="icon" aria-label="Next day" onClick={() => setDay(addDays(day, 1))}>
             <ChevronRight />
           </Button>
@@ -133,7 +134,11 @@ export function DispatchBoard() {
                 (r.municipalityGroup ?? UNGROUPED) !== g ? null : (
                   <div key={r.id} className="flex items-start gap-3 px-4 py-3 hover:bg-muted">
                     <span className="mt-0.5 w-6 shrink-0 text-right text-sm font-semibold text-muted-foreground tabular-nums">{r.sequence ?? "–"}</span>
-                    <button type="button" onClick={() => setOpen(r.jobOrder.id)} className="min-w-0 flex-1 text-left">
+                    <Button
+                      variant="ghost"
+                      onClick={() => setOpen(r.jobOrder.id)}
+                      className="h-auto min-w-0 flex-1 flex-col items-stretch justify-start gap-0 whitespace-normal p-0 text-left font-normal hover:bg-transparent"
+                    >
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-medium">{fullName(r.jobOrder.customer)}</span>
                         <StatusBadge tone={JOB_ORDER_STATUS_TONE[r.jobOrder.status]}>{JOB_ORDER_STATUS_LABEL[r.jobOrder.status]}</StatusBadge>
@@ -150,7 +155,7 @@ export function DispatchBoard() {
                         {dateTime(r.dispatchedAt, tz)}
                       </div>
                       {r.remarks && <p className="mt-2 rounded-md bg-muted px-3 py-1.5 text-sm">{r.remarks}</p>}
-                    </button>
+                    </Button>
                     {canEdit && (
                       <div className="flex shrink-0 items-center gap-1">
                         <Button variant="ghost" size="icon" aria-label={`Set group for ${r.jobOrder.joNumber}`} onClick={() => setGrouping(r)}>

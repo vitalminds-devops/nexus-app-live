@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { API, PASSWORD, WEB, captureFailures, resetAndSeed, resetAndSeedDispatch, signIn } from "./support";
+import { API, PASSWORD, WEB, captureFailures, pickDay, resetAndSeed, resetAndSeedDispatch, signIn } from "./support";
 
 captureFailures();
 test.use({ actionTimeout: 10_000 });
@@ -182,8 +182,8 @@ test("Dispatch restores keyboard order and groups and retries the selected day",
   }
   await staff.clock.install();
   await staff.goto("/dispatch");
-  const picker = staff.getByLabel("Dispatch day");
-  await picker.fill(day);
+  const picker = staff.getByRole("button", { name: /^Dispatch day/ });
+  await pickDay(staff, "Dispatch day", day);
   for (const [i, number] of numbers.entries()) {
     await staff.getByRole("button", { name: `Set group for ${number}` }).click();
     const dialog = staff.getByRole("dialog", { name: "Municipality group" });
@@ -206,7 +206,7 @@ test("Dispatch restores keyboard order and groups and retries the selected day",
   expect((await sequence).ok()).toBe(true);
   await assertOrder();
   await staff.reload();
-  await picker.fill(day);
+  await pickDay(staff, "Dispatch day", day);
   await assertOrder();
 
   const url = `**/dispatches?date=${day}`;
@@ -216,7 +216,7 @@ test("Dispatch restores keyboard order and groups and retries the selected day",
     await expect(calapan).toHaveCount(0);
     await expect(naujan).toHaveCount(0);
     await expect(staff.getByText("No dispatches on this day.")).toHaveCount(0);
-    await expect(picker).toHaveValue(day);
+    await expect(picker).toHaveAccessibleName(new RegExp(new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }).format(new Date(day))));
     await staff.unroute(url);
     const read = staff.waitForResponse((response) => new URL(response.url()).searchParams.get("date") === day && response.ok());
     await alert.getByRole("button", { name: "Retry" }).click();
@@ -228,12 +228,12 @@ test("Dispatch restores keyboard order and groups and retries the selected day",
   }) : route.fallback());
   await failRead();
   await staff.reload();
-  await picker.fill(day);
+  await pickDay(staff, "Dispatch day", day);
   await retry();
   await staff.getByRole("button", { name: "Next day" }).click();
   await expect(staff.getByText("No dispatches on this day.")).toBeVisible();
   await staff.clock.fastForward(31_000);
   await failRead();
-  await picker.fill(day);
+  await pickDay(staff, "Dispatch day", day);
   await retry();
 });

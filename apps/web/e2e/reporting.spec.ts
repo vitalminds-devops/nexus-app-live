@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { API, PASSWORD, REPO, captureFailures, resetAndSeed, signIn } from "./support";
+import { API, PASSWORD, REPO, captureFailures, pickDay, resetAndSeed, signIn } from "./support";
 
 captureFailures();
 
@@ -27,16 +27,16 @@ test("dashboard dates use tenant days and dashboard tabs use module permissions"
   try {
     await sales.clock.setFixedTime(new Date("2026-11-30T17:00:00Z"));
     await sales.goto("/dashboard");
-    await expect(sales.getByLabel("From", { exact: true })).toHaveValue("2026-12-01");
-    await expect(sales.getByLabel("To", { exact: true })).toHaveValue("2026-12-01");
+    await expect(sales.getByLabel("From", { exact: true })).toHaveText("Dec 1, 2026");
+    await expect(sales.getByLabel("To", { exact: true })).toHaveText("Dec 1, 2026");
     await expect(sales.getByRole("tablist", { name: "Dashboards" }).getByRole("tab")).toHaveText(["Sales"]);
     await expect(sales.getByText("Your assigned sales activity")).toBeVisible();
     await expect(sales.getByRole("table", { name: "Activation targets vs actual" })).toHaveCount(0);
 
-    await sales.getByLabel("From", { exact: true }).fill("2026-12-02");
+    await pickDay(sales, sales.getByLabel("From", { exact: true }), "2026-12-02");
     await sales.getByRole("button", { name: "Apply range" }).click();
     await expect(sales.getByRole("main").getByRole("alert")).toContainText("end date on or after");
-    await sales.getByLabel("From", { exact: true }).fill("2026-11-01");
+    await pickDay(sales, sales.getByLabel("From", { exact: true }), "2026-11-01");
     const aggregate = sales.waitForResponse((response) => {
       const url = new URL(response.url());
       return url.pathname === "/dashboards/sales" && url.searchParams.get("from") === "2026-11-01" && url.searchParams.get("to") === "2026-12-01";

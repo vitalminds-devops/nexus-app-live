@@ -6,6 +6,7 @@ import { Camera, Plus, Trash2, X } from "lucide-react";
 import { useRef, useState, type FormEvent, type RefObject } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/customer-form";
+import { DatePicker } from "@/components/date-picker";
 import { PageHeader } from "@/components/page-header";
 import { COUNT_LABEL, COUNTS, DeclarationFiles, DeclarationItems, DECLARATIONS_KEY, type Count } from "@/components/tool-declaration";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -293,7 +294,7 @@ function DeclareForm({ savingRef, onDone }: { savingRef: RefObject<boolean>; onD
           </NativeSelect>
         </Field>
         <Field label="Issue date (optional)" htmlFor="decl-issue">
-          <Input id="decl-issue" type="date" className="h-11" value={issueDate} onChange={(e) => setIssueDate(e.target.value)} />
+          <DatePicker id="decl-issue" value={issueDate} onChange={setIssueDate} clearable className="h-11 w-full" />
         </Field>
       </div>
 

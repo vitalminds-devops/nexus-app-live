@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { API, PASSWORD, captureFailures, resetAndSeed, signIn } from "./support";
+import { API, PASSWORD, captureFailures, pickDay, resetAndSeed, signIn } from "./support";
 
 captureFailures();
 
@@ -18,7 +18,7 @@ const csv = {
 
 async function selectDay(page: Page, section: "ibas" | "reconciliation") {
   await page.goto(`/collections/${section}`);
-  await page.getByLabel("Collection day").fill(day);
+  await pickDay(page, "Collection day", day);
 }
 
 test("Collections supports payment, import and reconciliation with separate sign-off users", async ({ browser, request }) => {
@@ -98,7 +98,7 @@ test("Collections supports payment, import and reconciliation with separate sign
     await admin.getByRole("alertdialog", { name: "Approve this collection day?" }).getByRole("button", { name: "Approve day" }).click();
     await expect(admin.getByText("Approved · locked")).toBeVisible();
     await admin.reload();
-    await admin.getByLabel("Collection day").fill(day);
+    await pickDay(admin, "Collection day", day);
     await expect(admin.getByText("Approved · locked")).toBeVisible();
     await expect(admin.getByText("Matched against the receipt.")).toBeVisible();
     await expect(admin.getByText(/^Verified by Bea Reyes/)).toBeVisible();

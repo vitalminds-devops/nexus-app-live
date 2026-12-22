@@ -127,3 +127,16 @@ export async function signIn(browser: Browser, username: Username, viewport = { 
 export function warehouseTab(page: Page, name: string) {
   return page.getByRole("navigation", { name: "Warehouse" }).getByRole("link", { name, exact: true });
 }
+
+/** Chooses a `YYYY-MM-DD` day in a DatePicker (its button name starts with `label`, or pass the trigger): opens its popover, pages to the month and clicks the day. */
+export async function pickDay(page: Page, label: string | Locator, day: string) {
+  await (typeof label === "string" ? page.getByRole("button", { name: new RegExp(`^${label}`) }) : label).click();
+  const target = page.locator(`[data-day="${day}"] button`);
+  // The 11th cell is in the second week, so it is always inside the month on show.
+  const shown = page.locator('[data-slot="popover-content"] [data-day]').nth(10);
+  for (let i = 0; i < 24 && !(await target.isVisible()); i++) {
+    const earlier = day < ((await shown.getAttribute("data-day")) ?? day);
+    await page.getByRole("button", { name: earlier ? /previous month/i : /next month/i }).click();
+  }
+  await target.click();
+}

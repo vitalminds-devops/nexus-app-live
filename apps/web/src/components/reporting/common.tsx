@@ -3,9 +3,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useId, type ReactNode } from "react";
 import { Field } from "@/components/customer-form";
+import { DatePicker } from "@/components/date-picker";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ScrollableTable } from "@/components/scrollable-table";
 import { LoadError } from "@/components/warehouse/list-parts";
@@ -54,10 +54,10 @@ export function DateRangeFields({ initial }: { initial: DateRange }) {
   return (
     <>
       <Field label="From" htmlFor={`${id}-from`}>
-        <Input id={`${id}-from`} name="from" type="date" max="9999-12-31" defaultValue={initial.from} required />
+        <DatePicker id={`${id}-from`} name="from" defaultValue={initial.from} className="w-full" />
       </Field>
       <Field label="To" htmlFor={`${id}-to`}>
-        <Input id={`${id}-to`} name="to" type="date" max="9999-12-31" defaultValue={initial.to} required />
+        <DatePicker id={`${id}-to`} name="to" defaultValue={initial.to} className="w-full" />
       </Field>
     </>
   );

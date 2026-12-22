@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { AddressFields } from "@/components/address-fields";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { DatePicker } from "@/components/date-picker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -126,7 +127,7 @@ export function CustomerForm({
             <Input id="email" name="email" type="email" defaultValue={v("email")} />
           </Field>
           <Field label="Birthday" htmlFor="birthday" className="sm:col-span-2">
-            <Input id="birthday" name="birthday" type="date" defaultValue={v("birthday").slice(0, 10)} />
+            <DatePicker id="birthday" name="birthday" defaultValue={v("birthday").slice(0, 10)} clearable years={[1900, new Date().getFullYear()]} className="w-full" />
           </Field>
           <AddressFields value={customer} className="sm:col-span-3" />
           {customer && (

@@ -15,7 +15,7 @@ import { useMe } from "@/lib/session";
 
 // Same underline tabs as the pipeline and dispatch pages.
 const tabClass =
-  "h-11 flex-none gap-2 rounded-none px-3 text-muted-foreground data-active:text-foreground group-data-horizontal/tabs:after:bottom-[-1px]";
+  "h-11 flex-none gap-2 rounded-none px-3 text-muted-foreground data-active:border-transparent data-active:text-foreground group-data-horizontal/tabs:after:bottom-[-1px]";
 
 /**
  * Settings (UI-7): users, the tenant itself, role access and reference data.
@@ -36,8 +36,8 @@ export default function SettingsPage() {
     <>
       <PageHeader title="Settings" description="Who can sign in to this tenant, what each role can open, the lists behind the pickers, and how the tenant looks and works." />
       <Tabs defaultValue={users ? "users" : tenant ? "tenant" : "reference"} className="gap-6">
-        <div className="overflow-x-auto border-b">
-          <TabsList variant="line" aria-label="Settings sections" className="h-11 gap-0 p-0">
+        <div className="overflow-x-auto overflow-y-hidden border-b">
+          <TabsList variant="line" aria-label="Settings sections" className="group-data-horizontal/tabs:h-11 gap-0 p-0">
             {users && (
               <TabsTrigger value="users" className={tabClass}>
                 <UserCog aria-hidden /> Users

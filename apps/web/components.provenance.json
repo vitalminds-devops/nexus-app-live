@@ -49,6 +49,19 @@
       ],
       "registryDependencies": []
     },
+    "calendar": {
+      "source": "https://ui.shadcn.com/r/styles/radix-nova/calendar.json",
+      "registrySha256": "3644b2838d31649ce5d1c7d6bd76dd4c49fcbd101683e7cbcbf162a7c35b0b49",
+      "generatedSha256": "4bb35838a3330e2b8f3e3611ad5160d3c0bbf708eed8f8250269f401f9615f17",
+      "dependencies": [
+        "cn",
+        "react-day-picker",
+        "date-fns"
+      ],
+      "registryDependencies": [
+        "button"
+      ]
+    },
     "card": {
       "source": "https://ui.shadcn.com/r/styles/radix-nova/card.json",
       "registrySha256": "acf04c936ab6b613ed761067d8c2963508ba0f009f2accf2565aa5c3aeb4c06a",
@@ -156,6 +169,15 @@
       "source": "https://ui.shadcn.com/r/styles/radix-nova/native-select.json",
       "registrySha256": "b7768152ec197d3f9c7b4ae12e0f6bdc7de69dc1522e9ddcebb3062346a81d58",
       "generatedSha256": "7e4807ac73ecc48c8b44ae09244c262f6c048d834d64e16401ed985f29ed7179",
+      "dependencies": [
+        "cn"
+      ],
+      "registryDependencies": []
+    },
+    "popover": {
+      "source": "https://ui.shadcn.com/r/styles/radix-nova/popover.json",
+      "registrySha256": "2d61356c065868ee9ef6b98ab280665ec5bca65eb6b9d9d92217df92d7578784",
+      "generatedSha256": "4b1a8aa8819b069f663434c1225e8cddb994723320f13a73be6e468d5338edf8",
       "dependencies": [
         "cn"
       ],

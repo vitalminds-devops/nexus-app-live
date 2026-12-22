@@ -21,7 +21,7 @@ type Tab = (typeof TABS)[number];
 
 // Same underline tabs as the pipeline page.
 const tabClass =
-  "h-11 flex-none gap-2 rounded-none px-3 text-muted-foreground data-active:text-foreground group-data-horizontal/tabs:after:bottom-[-1px]";
+  "h-11 flex-none gap-2 rounded-none px-3 text-muted-foreground data-active:border-transparent data-active:text-foreground group-data-horizontal/tabs:after:bottom-[-1px]";
 
 /** Dispatch (UI-3): the day's board and the crews that go out. */
 export default function DispatchPage() {
@@ -59,8 +59,8 @@ function Dispatch() {
         }
       />
       <Tabs value={tab} onValueChange={(v) => router.replace(`?tab=${v}`, { scroll: false })} className="gap-6">
-        <div className="overflow-x-auto border-b">
-          <TabsList variant="line" aria-label="Dispatch views" className="h-11 gap-0 p-0">
+        <div className="overflow-x-auto overflow-y-hidden border-b">
+          <TabsList variant="line" aria-label="Dispatch views" className="group-data-horizontal/tabs:h-11 gap-0 p-0">
             <TabsTrigger value="board" className={tabClass}>
               <CalendarDays aria-hidden /> Board
             </TabsTrigger>

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
-import { API, PASSWORD, WEB, captureFailures, resetAndSeed, signIn } from "./support";
+import { API, PASSWORD, WEB, captureFailures, pickDay, resetAndSeed, signIn } from "./support";
 
 // UI/UX Phase 04G regressions (docs/superpowers/plans/2026-12-15-uiux-phase-04g-collections-reporting.md).
 captureFailures();
@@ -68,7 +68,7 @@ async function clickThrice(button: Locator) {
 
 async function openDay(page: Page, day: string) {
   await page.goto("/collections/reconciliation");
-  await page.getByLabel("Collection day").fill(day);
+  await pickDay(page, "Collection day", day);
 }
 
 const focusedText = (page: Page) => page.evaluate(() => document.activeElement === document.body ? "BODY" : document.activeElement?.textContent?.trim());
@@ -104,7 +104,7 @@ test("C1: reconciliation save, evidence and Verify send one request each", async
 
 test("C1: an IBAS import and an Excel report are requested once per submit", async () => {
   await care.goto("/collections/ibas");
-  await care.getByLabel("Collection day").fill("2026-11-21");
+  await pickDay(care, "Collection day", "2026-11-21");
   await care.getByLabel("IBAS CSV file").setInputFiles(csv);
   const imports = requests(care, "POST", "/ibas-imports");
   await submitThrice(care.locator("form").filter({ has: care.getByLabel("IBAS CSV file") }));
