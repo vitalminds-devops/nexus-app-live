@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { API, WEB, captureFailures, resetAndSeed, signIn, warehouseTab } from "./support";
+import { API, WEB, captureFailures, clearDay, pickDay, resetAndSeed, signIn, warehouseTab } from "./support";
 
 test.describe.configure({ mode: "serial" });
 captureFailures();
@@ -30,6 +30,7 @@ for (const scheme of ["light", "dark"] as const) {
     const sheet = page.getByRole("dialog");
     await expect(sheet).toContainText(ISSUE);
     await expect(sheet).toContainText(/HWTC5A3C/); // Geist Mono serials
+    await expect(sheet).toContainText("Transfers can't be edited");
     await expect(page).toHaveURL(/\?open=/);
     await page.screenshot({ path: test.info().outputPath(`transfers-${scheme}.png`), fullPage: true });
     await page.keyboard.press("Escape");
@@ -45,6 +46,18 @@ test("filters narrow the rows and an empty result says so", async () => {
   await page.getByLabel("From location").selectOption({ label: "Crew Alpha" });
   await expect(page.getByText("No transfer matches these filters.")).toBeVisible();
   await page.getByLabel("From location").selectOption({ label: "Main warehouse" });
+  await expect(rows).toHaveCount(2);
+  // Dates: after the seeded transfers, or before them, nothing matches; clearing brings them back.
+  const empty = page.getByText("No transfer matches these filters.");
+  const fromDate = page.getByRole("button", { name: /^From date/ });
+  const toDate = page.getByRole("button", { name: /^To date/ });
+  await pickDay(page, fromDate, "2027-06-15");
+  await expect(empty).toBeVisible();
+  await clearDay(fromDate);
+  await expect(rows).toHaveCount(2);
+  await pickDay(page, toDate, "2025-06-15");
+  await expect(empty).toBeVisible();
+  await clearDay(toDate);
   await expect(rows).toHaveCount(2);
 });
 
@@ -72,9 +85,12 @@ test("a deep link opens the sheet and Escape returns focus to its row", async ()
 
 test("a failed list shows the error with Retry", async () => {
   await unavailable(page, /^\/transfers$/);
-  await page.goto("/warehouse/transfers");
-  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
-  await page.unroute((u) => u.origin === API);
+  try {
+    await page.goto("/warehouse/transfers");
+    await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  } finally {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  }
 });
 
 test("viewers have no New transfer button", async ({ browser }) => {
