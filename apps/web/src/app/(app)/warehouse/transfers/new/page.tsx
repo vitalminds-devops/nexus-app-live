@@ -168,7 +168,7 @@ export default function NewTransferPage() {
 
   const save = useMutation({
     mutationFn: () =>
-      api("POST", "/transfers", {
+      api<{ id: string }>("POST", "/transfers", {
         fromLocationId: from,
         toLocationId: to,
         remarks: remarks.trim(),
@@ -179,15 +179,15 @@ export default function NewTransferPage() {
           return { materialId: i.materialId, quantity: Number(i.quantity) };
         }),
       }),
-    onSuccess: () => {
-      for (const path of ["/stock/summary", "/stock/balances", "/stock/movements", "/serials", "/reels"]) void qc.invalidateQueries({ queryKey: [path] });
+    onSuccess: (t) => {
+      for (const path of ["/stock/summary", "/stock/balances", "/stock/movements", "/serials", "/reels", "/transfers"]) void qc.invalidateQueries({ queryKey: [path] });
       // cacheComponents keeps this page alive after navigating away; start the next transfer empty.
       setFrom("");
       setTo("");
       setRemarks("");
       setItems([]);
       toast.success("Transfer saved");
-      router.push("/warehouse/movements");
+      router.push(`/warehouse/transfers?open=${t.id}`);
     },
     onError: (e) => {
       toast.error(e instanceof ApiError ? e.message : "Could not save the transfer");

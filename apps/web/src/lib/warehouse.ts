@@ -110,6 +110,30 @@ export interface DeliveryDetail extends Omit<Delivery, "createdBy"> {
   files: (Omit<FileMeta, "kind"> & { kind: "DELIVERY_DOCUMENT" })[];
 }
 
+export interface Transfer {
+  id: string;
+  tenantId: string;
+  fromLocationId: string;
+  toLocationId: string;
+  remarks: string;
+  createdAt: string;
+  fromLocation: { name: string };
+  toLocation: { name: string };
+  createdBy: Name;
+}
+
+/** `GET /transfers/:id`: the lines it moved (quantity is positive). */
+export interface TransferDetail extends Transfer {
+  lines: {
+    id: string;
+    materialId: string;
+    quantity: number;
+    material: { code: string; description: string };
+    serial: { serialNo: string; macAddress: string | null } | null;
+    reel: { reelNo: string } | null;
+  }[];
+}
+
 export const RECOVERIES_PATH = "/terminated-subscriber-recoveries";
 
 export interface Recovery {

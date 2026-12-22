@@ -179,3 +179,17 @@ export async function moveCard(page: Page, joNumber: string, to: "earlier" | "la
   await page.keyboard.press("Space");
   await expect(announcement).toContainText("dropped");
 }
+
+export async function apiCall<T>(method: string, path: string, token?: string, body?: unknown): Promise<T> {
+  const res = await fetch(API + path, { method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  return (await res.json()) as T;
+}
+export const tokenFor = async (login: string) => (await apiCall<{ accessToken: string }>("POST", "/auth/login", undefined, { login, password: PASSWORD })).accessToken;
+
+/** Submits a form three times before React can re-render. */
+export const triple = (form: Locator) => form.evaluate((f: HTMLFormElement) => { f.requestSubmit(); f.requestSubmit(); f.requestSubmit(); });
+export function counter(page: Page, method: string, path: RegExp) {
+  const seen: string[] = [];
+  page.on("request", (r) => r.method() === method && r.url().startsWith(API) && path.test(new URL(r.url()).pathname) && seen.push(r.url()));
+  return seen;
+}

@@ -50,11 +50,11 @@ test("scanned serials are checked at the source", async () => {
   await expect(row(pageA, "hwtc5a3c1007")).not.toHaveAttribute("data-problem");
 });
 
-test("saving without the bad rows lands on Movements", async () => {
+test("saving without the bad rows lands on the saved transfer", async () => {
   await pageA.getByRole("button", { name: "Remove HWTC5A3C1001" }).click();
   await pageA.getByRole("button", { name: "Remove HWTC5A3C1003" }).click();
   await pageA.getByRole("button", { name: "Save transfer" }).click();
-  await expect(pageA).toHaveURL(/\/warehouse\/movements$/);
+  await expect(pageA).toHaveURL(/\/warehouse\/transfers\?open=/);
   await expect(pageA.getByText("Transfer saved", { exact: true })).toBeVisible();
   // The saved unit shows on Movements (out of Main warehouse, into Crew Alpha).
   await expect(visible(pageA.getByRole("row").filter({ hasText: "HWTC5A3C1006" })).first()).toBeVisible();
@@ -72,7 +72,7 @@ test("a unit moved from another tab is flagged on save", async () => {
   await startTransfer(pageB, ONU);
   await scan(pageB, "HWTC5A3C1008");
   await pageB.getByRole("button", { name: "Save transfer" }).click();
-  await expect(pageB).toHaveURL(/\/warehouse\/movements$/);
+  await expect(pageB).toHaveURL(/\/warehouse\/transfers\?open=/);
 
   await pageA.getByRole("button", { name: "Save transfer" }).click();
   await expect(row(pageA, "HWTC5A3C1008")).toContainText("At Crew Alpha");
@@ -94,6 +94,10 @@ test("a bulk quantity above Available warns and is refused", async () => {
 
 test("New transfer starts empty after a save", async () => {
   // pageB saved last; reach the form by client-side navigation, where the page stays mounted.
+  // The saved transfer's sheet is open over the page.
+  await expect(pageB.getByRole("dialog")).toBeVisible();
+  await pageB.keyboard.press("Escape");
+  await expect(pageB.getByRole("dialog")).toBeHidden();
   await warehouseTab(pageB, "Stock").click();
   await visible(pageB.getByRole("link", { name: "New transfer" })).click();
   await expect(pageB).toHaveURL(/\/warehouse\/transfers\/new$/);

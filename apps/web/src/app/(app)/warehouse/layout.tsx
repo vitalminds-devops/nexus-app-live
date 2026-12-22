@@ -24,6 +24,7 @@ export default function WarehouseLayout({ children }: { children: ReactNode }) {
     { href: "/warehouse", label: "Stock", allowed: true },
     { href: "/warehouse/serials", label: "Serials & reels", allowed: true },
     { href: "/warehouse/deliveries", label: "Deliveries", allowed: true },
+    { href: "/warehouse/transfers", label: "Transfers", allowed: true },
     { href: "/warehouse/movements", label: "Movements", allowed: true },
     { href: "/warehouse/usage", label: "Usage", allowed: can(me, "USAGE", "R") },
     { href: "/warehouse/recoveries", label: "Recoveries", allowed: can(me, "TERMINATED_SUBSCRIBERS", "R") },
