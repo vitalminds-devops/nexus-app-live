@@ -221,6 +221,10 @@ Verified locally: root lint, typecheck and unit tests (9 + 13 + 39 + 138) passed
 
 Open: the tab strip shows the stock shadcn keyboard-focus border on a tab right after a mouse click, because Radix focuses it programmatically; it is in `ui/tabs.tsx`, predates this work and was left alone. Hosted CI, an independent review and a check of the other roles' screens have not happened; only the Dispatch role was audited.
 
+**22 December 2026 · Dispatch board redesigned as cards with drag-and-drop ordering. Local verification only, no pull request or hosted CI yet.** Each dispatch is now a card: run position, customer and status, address, crew and time, and a "Set group" chip. The whole card opens the job order. Cards are reordered by dragging a handle within their municipality group (a card cannot be dropped into another group), or by keyboard: Space to pick up, arrow keys to move, Space to drop, Escape to cancel, with spoken announcements. The up and down buttons are gone. This adds `@dnd-kit/core`, `@dnd-kit/sortable` and `@dnd-kit/utilities` to `approvedDependencies`, added at the owner's request for drag-and-drop; formal confirmation of the three packages is still open. The new order is applied in the same render that ends the drag, which removed a one-frame lag before the card landed in its slot. A defect found while testing real mouse input was fixed: the card's click area collapsed to its title because the button's press effect moved the click overlay.
+
+Verified locally: root lint, typecheck and unit tests passed, `pnpm test:governance` passed 68 of 68, and 29 of 29 browser specs passed for Dispatch, job orders, technician and roles; three specs now drive the keyboard drag. A real mouse drag saved with status 200, kept focus on the dragged card's handle, and the order held after a reload. The full browser suite was not re-run for this change. Touch dragging was not tested on a device. Open: a drop onto another group does nothing, because the server keeps each group's order separately.
+
 ## Progress by phase
 
 | Phase | Delivered | Remaining before operational use |

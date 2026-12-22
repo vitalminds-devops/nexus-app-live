@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { API, PASSWORD, WEB, captureFailures, pickDay, resetAndSeed, resetAndSeedDispatch, signIn } from "./support";
+import { API, PASSWORD, WEB, captureFailures, pickDay, resetAndSeed, resetAndSeedDispatch, signIn, moveCard } from "./support";
 
 captureFailures();
 test.use({ actionTimeout: 10_000 });
@@ -197,12 +197,8 @@ test("Dispatch restores keyboard order and groups and retries the selected day",
     await expect(calapan.getByRole("button").filter({ hasText: /VIS-/ })).toHaveText([new RegExp(numbers[1]), new RegExp(numbers[0])]);
     await expect(naujan.getByRole("button").filter({ hasText: /VIS-/ })).toContainText(numbers[2]);
   };
-  await expect(calapan.getByRole("button", { name: `Move ${numbers[0]} up` })).toBeDisabled();
-  await expect(calapan.getByRole("button", { name: `Move ${numbers[1]} down` })).toBeDisabled();
-  const up = calapan.getByRole("button", { name: `Move ${numbers[1]} up` });
-  await up.focus();
   const sequence = staff.waitForResponse((response) => response.request().method() === "PUT" && new URL(response.url()).pathname === "/dispatches/sequence");
-  await staff.keyboard.press("Enter");
+  await moveCard(staff, numbers[1], "earlier");
   expect((await sequence).ok()).toBe(true);
   await assertOrder();
   await staff.reload();

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { API, PASSWORD, WEB, captureFailures, pickDay, resetAndSeedDispatch, signIn, pickDateTime } from "./support";
+import { API, PASSWORD, WEB, captureFailures, pickDay, resetAndSeedDispatch, signIn, pickDateTime, moveCard } from "./support";
 
 // UI/UX Phase 04C: read recovery, focus and duplicate-submit protection in job orders and Dispatch.
 captureFailures();
@@ -123,18 +123,17 @@ test("keyboard reordering keeps focus on the moved row", async () => {
   const [a, b] = await dispatched(3, 2);
   await page.goto("/dispatch");
   await pickDay(page, "Dispatch day", future(3).day);
-  const up = page.getByRole("button", { name: `Move ${b.joNumber} up` });
-  await up.focus();
+  const order = () => page.getByRole("button", { name: /^Reorder / }).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+  await expect.poll(order).toEqual([`Reorder ${a.joNumber}`, `Reorder ${b.joNumber}`]);
   const saved = page.waitForResponse((r) => r.request().method() === "PUT" && new URL(r.url()).pathname === "/dispatches/sequence");
-  await page.keyboard.press("Enter");
+  await moveCard(page, b.joNumber, "earlier");
   expect((await saved).ok()).toBe(true);
-  // b is now first: its Move up is disabled, so focus moves to its Move down.
-  await expect(page.getByRole("button", { name: `Move ${b.joNumber} up` })).toBeDisabled();
-  await expect(page.getByRole("button", { name: `Move ${b.joNumber} down` })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: `Move ${a.joNumber} up` })).toBeDisabled();
-  await expect(page.getByRole("button", { name: `Move ${b.joNumber} down` })).toBeDisabled();
-  await expect(page.getByRole("button", { name: `Move ${b.joNumber} up` })).toBeFocused();
+  // b is now first and its handle keeps the focus.
+  await expect.poll(order).toEqual([`Reorder ${b.joNumber}`, `Reorder ${a.joNumber}`]);
+  await expect(page.getByRole("button", { name: `Reorder ${b.joNumber}` })).toBeFocused();
+  await moveCard(page, b.joNumber, "later");
+  await expect.poll(order).toEqual([`Reorder ${a.joNumber}`, `Reorder ${b.joNumber}`]);
+  await expect(page.getByRole("button", { name: `Reorder ${b.joNumber}` })).toBeFocused();
 });
 
 test("the group dialog returns focus to its button", async () => {
@@ -159,12 +158,12 @@ test("a refused reorder reloads the board", async () => {
   const [a, b] = await dispatched(4, 2);
   await page.goto("/dispatch");
   await pickDay(page, "Dispatch day", future(4).day);
-  await expect(page.getByRole("button", { name: `Move ${b.joNumber} up` })).toBeEnabled();
+  await expect(page.getByRole("button", { name: `Reorder ${b.joNumber}` })).toBeVisible();
   // Another dispatcher moves a to the next day.
   const [attempt] = await call<{ id: string; crew: { id: string } }[]>("GET", `/job-orders/${a.id}/dispatches`, auth);
   await call("PUT", `/job-orders/${a.id}/dispatch`, auth, { crewId: attempt.crew.id, expectedDispatchId: attempt.id, dispatchedAt: future(5).at });
   const refused = page.waitForResponse((r) => r.request().method() === "PUT" && new URL(r.url()).pathname === "/dispatches/sequence");
-  await page.getByRole("button", { name: `Move ${b.joNumber} up` }).click();
+  await moveCard(page, b.joNumber, "earlier");
   expect((await refused).status()).toBe(400);
   await expect(page.getByRole("button", { name: `Set group for ${a.joNumber}` })).toHaveCount(0);
   await expect(page.getByRole("button", { name: `Set group for ${b.joNumber}` })).toBeVisible();
@@ -372,11 +371,10 @@ test("after a refused reorder focus stays on the row's controls", async () => {
   await pickDay(page, "Dispatch day", future(9).day);
   const [attempt] = await call<{ id: string; crew: { id: string } }[]>("GET", `/job-orders/${a.id}/dispatches`, auth);
   await call("PUT", `/job-orders/${a.id}/dispatch`, auth, { crewId: attempt.crew.id, expectedDispatchId: attempt.id, dispatchedAt: future(10).at });
-  await page.getByRole("button", { name: `Move ${b.joNumber} up` }).focus();
-  await page.keyboard.press("Enter");
+  await moveCard(page, b.joNumber, "earlier");
   await expect(page.getByRole("button", { name: `Set group for ${a.joNumber}` })).toHaveCount(0);
-  // b is alone on the day: both Move buttons are disabled, so focus goes to its group button.
-  await expect(page.getByRole("button", { name: `Set group for ${b.joNumber}` })).toBeFocused();
+  // b is alone on the day after the reload: focus returns to its handle.
+  await expect(page.getByRole("button", { name: `Reorder ${b.joNumber}` })).toBeFocused();
 });
 
 test("a failed attachment removal keeps focus in the confirmation and sends one request", async () => {

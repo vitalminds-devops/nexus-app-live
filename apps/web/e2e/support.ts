@@ -161,3 +161,16 @@ export async function clearDay(trigger: Locator) {
   await trigger.click();
   await trigger.page().getByRole("button", { name: "Clear", exact: true }).click();
 }
+
+/** Moves a dispatch card one place by keyboard, as a screen-reader user would: Space picks up, an arrow key moves, Space drops. */
+export async function moveCard(page: Page, joNumber: string, to: "earlier" | "later") {
+  // Two columns from 1280 px wide: neighbours are then side by side, otherwise one above the other.
+  const wide = (page.viewportSize()?.width ?? 0) >= 1280;
+  const key = wide ? (to === "earlier" ? "ArrowLeft" : "ArrowRight") : to === "earlier" ? "ArrowUp" : "ArrowDown";
+  await page.getByRole("button", { name: `Reorder ${joNumber}` }).focus();
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(150);
+  await page.keyboard.press(key);
+  await page.waitForTimeout(250);
+  await page.keyboard.press("Space");
+}

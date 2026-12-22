@@ -1,6 +1,9 @@
 {
   "approvedDependencies": [
     "@base-ui/react",
+    "@dnd-kit/core",
+    "@dnd-kit/sortable",
+    "@dnd-kit/utilities",
     "@nexus/shared",
     "@nexus/verifi-shared",
     "@tanstack/react-query",
