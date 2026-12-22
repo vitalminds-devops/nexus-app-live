@@ -21,9 +21,9 @@ Reconstruct your context from the repository.
 
 ## Assigned task
 
-PHASE: 06
+PHASE: 07
 
-PROMPT: `docs\plan\nexus-uiux-package\prompts\06-governance-ci.md`
+PROMPT: `docs\plan\nexus-uiux-package\prompts\07-independent-final-audit.md`
 
 Follow the assigned prompt and all applicable master specification, agent protocol and owner-approved requirements.
 
