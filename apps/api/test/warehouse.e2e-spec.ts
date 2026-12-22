@@ -861,4 +861,56 @@ describe('warehouse (Phase 4, 0008)', () => {
       await http().get('/usages').set('Authorization', agent).expect(403);
     });
   });
+
+  describe('transfer history', () => {
+    it('lists transfers newest first and opens one with its lines', async () => {
+      await stockCrew();
+      const second = await id(post(stock, '/transfers', { fromLocationId: crewLoc, toLocationId: main, remarks: 'Return', items: [{ materialId: connector, quantity: 5 }] }));
+      const list = await get(stock, '/transfers');
+      expect(list.map((t: any) => t.remarks)).toEqual(['Return', 'Issue to crew']);
+      expect(list[0]).toMatchObject({ fromLocation: { name: 'Crew 1 van' }, toLocation: { name: 'Main' }, createdBy: { firstName: 'Test' } });
+      const detail = await get(viewer, `/transfers/${list[1].id}`);
+      expect(detail.lines).toHaveLength(4); // SN-A, SN-B, R-1, connectors: each once, not in and out
+      expect(detail.lines.map((l: any) => l.quantity).sort((a: number, b: number) => a - b)).toEqual([1, 1, 40, 2000]);
+      expect(detail.lines.find((l: any) => l.serial?.serialNo === 'SN-A').serial.macAddress).toBe('AA:01');
+      expect(detail.lines.find((l: any) => l.reel).reel.reelNo).toBe('R-1');
+      expect((await get(stock, `/transfers/${second}`)).lines).toHaveLength(1);
+    });
+
+    it('filters by location, by tenant-local day, and pages by cursor', async () => {
+      await stockCrew();
+      const back = await id(post(stock, '/transfers', { fromLocationId: crewLoc, toLocationId: main, remarks: 'Return', items: [{ materialId: connector, quantity: 5 }] }));
+      const out = (await get(stock, `/transfers?fromLocationId=${main}`)).map((t: any) => t.remarks);
+      expect(out).toEqual(['Issue to crew']);
+      expect((await get(stock, `/transfers?toLocationId=${main}`)).map((t: any) => t.remarks)).toEqual(['Return']);
+      expect(await get(stock, `/transfers?fromLocationId=${main}&toLocationId=${main}`)).toEqual([]);
+
+      // Asia/Manila is UTC+8: 17:00 UTC on Nov 30 is Dec 1 local.
+      await prisma.tenant.updateMany({ data: { timezone: 'Asia/Manila' } });
+      await prisma.transfer.update({ where: { id: back }, data: { createdAt: new Date('2026-11-30T17:00:00Z') } });
+      expect((await get(stock, '/transfers?from=2026-12-01&to=2026-12-01')).map((t: any) => t.id)).toContain(back);
+      expect((await get(stock, '/transfers?from=2026-11-30&to=2026-11-30')).map((t: any) => t.id)).not.toContain(back);
+
+      const [first] = await get(stock, '/transfers?limit=1');
+      const page2 = await get(stock, `/transfers?limit=1&after=${first.id}`);
+      expect(page2).toHaveLength(1);
+      expect([first.remarks, page2[0].remarks]).toEqual(['Return', 'Issue to crew']);
+      expect(await get(stock, `/transfers?limit=1&after=${page2[0].id}`)).toEqual([]);
+    });
+
+    it('requires warehouse read, stays in the tenant, and shows no rolled-back transfer', async () => {
+      await stockCrew();
+      const agent = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'SALES_AGENT' }));
+      await http().get('/transfers').expect(401);
+      await http().get('/transfers').set('Authorization', agent).expect(403);
+      expect(await get(adminB, '/transfers')).toEqual([]);
+      const t = (await get(stock, '/transfers'))[0].id;
+      await http().get(`/transfers/${t}`).set('Authorization', adminB).expect(404);
+      await http().get('/transfers').set('Authorization', root).expect(400); // super admin must name the tenant
+      expect(await get(root, `/transfers?tenantId=${tenantA}`)).toHaveLength(1);
+      // A transfer that fails halfway leaves no header row to list.
+      await post(stock, '/transfers', { fromLocationId: crewLoc, toLocationId: main, remarks: 'Bad', items: [{ materialId: connector, quantity: 5 }, { materialId: connector, quantity: 500 }] }).expect(409);
+      expect(await get(stock, '/transfers')).toHaveLength(1);
+    });
+  });
 });

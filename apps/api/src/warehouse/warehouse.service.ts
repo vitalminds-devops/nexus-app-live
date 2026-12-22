@@ -30,6 +30,7 @@ import type {
   SerialLookupDto,
   SerialsQuery,
   StockQuery,
+  TransfersQuery,
   UsagesQuery,
 } from './warehouse.dto.js';
 
@@ -486,6 +487,48 @@ export class WarehouseService {
       });
       return adjustment;
     });
+  }
+
+  /** Transfer documents, newest first; from/to are tenant-local days. */
+  async transfers(user: AuthUser, q: TransfersQuery) {
+    const scope = tenantRead(user, q.tenantId);
+    const where: Prisma.TransferWhereInput[] = [scope];
+    if (q.after) where.push({ id: { lt: q.after } });
+    if (q.from || q.to) {
+      const [start, end] = await Promise.all([
+        q.from ? this.localMidnight(scope.tenantId, q.from, 0) : undefined,
+        q.to ? this.localMidnight(scope.tenantId, q.to, 1) : undefined,
+      ]);
+      where.push({ createdAt: { gte: start, lt: end } });
+    }
+    return this.prisma.transfer.findMany({
+      where: { AND: where, fromLocationId: q.fromLocationId, toLocationId: q.toLocationId },
+      include: { fromLocation: { select: { name: true } }, toLocation: { select: { name: true } }, createdBy: NAME },
+      orderBy: { id: 'desc' },
+      take: Math.min(q.limit ?? 50, 200),
+    });
+  }
+
+  /** A transfer with its lines: the TRANSFER_OUT movements, so each item shows once (quantity positive). */
+  async transferById(user: AuthUser, id: string) {
+    const transfer = await this.prisma.transfer.findFirst({
+      where: { AND: [{ id }, tenantWhere(user)] },
+      include: { fromLocation: { select: { name: true } }, toLocation: { select: { name: true } }, createdBy: NAME },
+    });
+    if (!transfer) throw new NotFoundException();
+    const movements = await this.prisma.stockMovement.findMany({
+      where: { sourceType: 'TRANSFER', sourceId: id, type: 'TRANSFER_OUT' },
+      include: {
+        material: { select: { code: true, description: true } },
+        serial: { select: { serialNo: true, macAddress: true } },
+        reel: { select: { reelNo: true } },
+      },
+      orderBy: { id: 'asc' },
+    });
+    return {
+      ...transfer,
+      lines: movements.map((m) => ({ id: m.id, materialId: m.materialId, quantity: -m.quantity, material: m.material, serial: m.serial, reel: m.reel })),
+    };
   }
 
   /** A delivery with its lines (the movements it posted) and documents. */

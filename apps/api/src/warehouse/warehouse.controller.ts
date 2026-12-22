@@ -18,6 +18,7 @@ import {
   SerialLookupDto,
   SerialsQuery,
   StockQuery,
+  TransfersQuery,
   UsagesQuery,
 } from './warehouse.dto.js';
 import { WarehouseService } from './warehouse.service.js';
@@ -38,6 +39,18 @@ export class WarehouseController {
   @Post('transfers')
   transfer(@CurrentUser() user: AuthUser, @Body() dto: CreateTransferDto) {
     return this.warehouse.transfer(user, dto);
+  }
+
+  @Permission('WAREHOUSE', 'R')
+  @Get('transfers')
+  transfers(@CurrentUser() user: AuthUser, @Query() q: TransfersQuery) {
+    return this.warehouse.transfers(user, q);
+  }
+
+  @Permission('WAREHOUSE', 'R')
+  @Get('transfers/:id')
+  transferById(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.warehouse.transferById(user, id);
   }
 
   @Permission('WAREHOUSE', 'U')

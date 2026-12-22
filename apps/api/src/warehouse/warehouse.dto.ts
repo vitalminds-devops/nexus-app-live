@@ -128,6 +128,17 @@ export class UsagesQuery {
   @IsOptional() @IsUUID() tenantId?: string;
 }
 
+export class TransfersQuery {
+  @IsOptional() @IsUUID() tenantId?: string;
+  @IsOptional() @IsUUID() fromLocationId?: string;
+  @IsOptional() @IsUUID() toLocationId?: string;
+  /** Tenant-local days, like UsagesQuery. */
+  @IsOptional() @Matches(DAY) from?: string;
+  @IsOptional() @Matches(DAY) to?: string;
+  @IsOptional() @IsUUID() after?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(200) limit?: number;
+}
+
 export class SerialsQuery extends MovementsQuery {
   @IsOptional() @IsIn(SERIAL_STATUSES) status?: SerialStatus;
   @IsOptional() @IsString() @MaxLength(100) serialNo?: string;
