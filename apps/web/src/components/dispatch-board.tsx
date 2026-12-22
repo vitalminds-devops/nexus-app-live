@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type Announcements, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ChevronDown, ChevronLeft, ChevronRight, GripVertical, MapPin, Tag, UsersRound } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, GripVertical, MapPin, Tag, UsersRound, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/customer-form";
@@ -25,7 +25,7 @@ import { useReturnFocus } from "@/lib/focus";
 import { dateTime, fullName } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
-import type { DispatchRow } from "@/lib/types";
+import type { Crew, DispatchRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const UNGROUPED = "Not grouped";
@@ -46,7 +46,7 @@ function addDays(day: string, n: number) {
  * the order the crews go out. Cards are reordered by dragging their handle within a group; the handle also
  * works by keyboard (Space picks up, arrow keys move, Space drops, Escape cancels) (DESIGN-SYSTEM § 7).
  */
-export function DispatchBoard() {
+export function DispatchBoard({ crewId, onClearCrew }: { crewId?: string | null; onClearCrew?: () => void }) {
   const me = useMe();
   const qc = useQueryClient();
   const tz = me.tenant?.timezone;
@@ -54,6 +54,7 @@ export function DispatchBoard() {
   const [open, setOpen] = useState<string | null>(null);
   const [grouping, setGrouping] = useState<DispatchRow | null>(null);
   const canEdit = can(me, "DISPATCH", "U");
+  const crews = useQuery({ queryKey: ["crews", { showInactive: false }], queryFn: () => api<Crew[]>("GET", "/crews"), enabled: !!crewId });
   const board = useQuery({ queryKey: ["dispatches", day], queryFn: () => api<DispatchRow[]>("GET", `/dispatches?date=${day}`) });
 
   // The order just dropped, shown until the server answers. Local state, not the query cache: it must land in the same
@@ -90,7 +91,9 @@ export function DispatchBoard() {
   const rows = pending && pending.length === saved.length && pending.every((id) => saved.some((r) => r.id === id))
     ? pending.map((id) => saved.find((r) => r.id === id)!)
     : saved;
-  const groups = [...new Set(rows.map((r) => r.municipalityGroup ?? UNGROUPED))];
+  // A crew filter only hides cards: places and the saved order still come from the whole day.
+  const visible = crewId ? rows.filter((r) => r.crew?.id === crewId) : rows;
+  const groups = [...new Set(visible.map((r) => r.municipalityGroup ?? UNGROUPED))];
   const groupOf = (r: DispatchRow) => r.municipalityGroup ?? UNGROUPED;
   const sensors = useSensors(
     // A short drag distance keeps a click on the card (open the order) from starting a drag.
@@ -148,14 +151,24 @@ export function DispatchBoard() {
             Today
           </Button>
         )}
+        {crewId && (
+          <Button variant="secondary" size="sm" onClick={onClearCrew} aria-label="Show every crew">
+            <UsersRound /> {crews.data?.find((x) => x.id === crewId)?.name ?? "One crew"} <X />
+          </Button>
+        )}
         <span className="ml-auto text-sm text-muted-foreground tabular-nums">
-          {board.data && !board.isError ? `${rows.length} ${rows.length === 1 ? "dispatch" : "dispatches"}` : ""}
+          {board.data && !board.isError ? `${visible.length} ${visible.length === 1 ? "dispatch" : "dispatches"}` : ""}
         </span>
       </div>
 
       {board.isPending && <Skeleton className="h-48 w-full" />}
       {board.isError && (
         <LoadError error={board.error?.message ? board.error : new Error("Could not load the dispatch board.")} onRetry={() => void board.refetch()} />
+      )}
+      {board.data && !board.isError && crewId && rows.length > 0 && visible.length === 0 && (
+        <Card className="py-16 text-center text-muted-foreground">
+          <p>This crew has no dispatches on this day.</p>
+        </Card>
       )}
       {board.data && !board.isError && rows.length === 0 && (
         <Card className="py-16 text-center text-muted-foreground">
@@ -168,26 +181,28 @@ export function DispatchBoard() {
         <div className="space-y-8">
           {groups.map((g) => {
             const run = rows.filter((r) => groupOf(r) === g);
+            const shown = crewId ? run.filter((r) => r.crew?.id === crewId) : run;
             return (
               <section key={g} aria-label={g}>
                 <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
                   <MapPin className="size-4 text-muted-foreground" aria-hidden />
                   {g}
                   <Badge variant="secondary" className="tabular-nums">
-                    {run.length}
+                    {shown.length}
                   </Badge>
                 </h2>
-                <SortableContext items={run.map((r) => r.id)} strategy={rectSortingStrategy}>
+                <SortableContext items={shown.map((r) => r.id)} strategy={rectSortingStrategy}>
                   <div className="grid gap-3 xl:grid-cols-2">
-                    {run.map((r, i) => (
+                    {shown.map((r) => (
                       <DispatchCard
                         key={r.id}
                         row={r}
-                        place={i + 1}
+                        place={run.indexOf(r) + 1}
                         total={run.length}
                         group={g}
                         ungrouped={g === UNGROUPED}
                         canEdit={canEdit}
+                        canDrag={canEdit && !crewId}
                         tz={tz}
                         onOpen={() => setOpen(r.jobOrder.id)}
                         onGroup={() => setGrouping(r)}
@@ -207,18 +222,20 @@ export function DispatchBoard() {
 }
 
 /** One dispatch on the board: its place in the run, the order and where it goes, and (for staff who can edit) the handle that drags it. */
-function DispatchCard({ row: r, place, total, group, ungrouped, canEdit, tz, onOpen, onGroup }: {
+function DispatchCard({ row: r, place, total, group, ungrouped, canEdit, canDrag, tz, onOpen, onGroup }: {
   row: DispatchRow;
   place: number;
   total: number;
   group: string;
   ungrouped: boolean;
   canEdit: boolean;
+  /** Dragging reorders the whole day, so it is off while the board is filtered to one crew. */
+  canDrag: boolean;
   tz?: string;
   onOpen: () => void;
   onGroup: () => void;
 }) {
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: r.id, disabled: !canEdit });
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: r.id, disabled: !canDrag });
   const address = [r.jobOrder.serviceStreet, r.jobOrder.serviceBarangay, r.jobOrder.serviceCity].filter(Boolean).join(", ");
   return (
     <Card
@@ -232,7 +249,7 @@ function DispatchCard({ row: r, place, total, group, ungrouped, canEdit, tz, onO
       <div className="flex items-start gap-3">
         {/* Run order: the place in this group's list, with the handle that changes it. */}
         <div className="relative z-10 -ml-1.5 flex shrink-0 flex-col items-center gap-0.5">
-          {canEdit && (
+          {canDrag && (
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button

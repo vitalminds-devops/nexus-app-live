@@ -91,6 +91,26 @@ describe('dispatch and field (Phase 3)', () => {
       expect((await http().get('/crews').set('Authorization', adminB).expect(200)).body).toEqual([]);
       await http().patch(`/crews/${id}`).set('Authorization', adminB).send({ name: 'Y' }).expect(404);
     });
+
+    it("counts each crew's dispatches for today's business day, and only its own", async () => {
+      const busy = await crew();
+      const idle = await crew();
+      // Two dispatches today and one in two days: only today's count.
+      for (const dispatchedAt of [soon(), soon(), new Date(Date.now() + 2 * DAY).toISOString()]) {
+        await move(await newJo(), { to: 'DISPATCHED', dispatchedAt, crewId: busy }).expect(200);
+      }
+      const load = (body: { id: string; dispatchesToday: number; dispatchesOpenToday: number }[], id: string) => body.find((c) => c.id === id);
+      let list = (await get('/crews')).body;
+      expect(load(list, busy)).toMatchObject({ dispatchesToday: 2, dispatchesOpenToday: 2 });
+      expect(load(list, idle)).toMatchObject({ dispatchesToday: 0, dispatchesOpenToday: 0 });
+      // One of today's visits ends: it still counts for the day, but is no longer out.
+      const today = await prisma.jobOrderDispatch.findFirstOrThrow({ where: { crewId: busy, dispatchDate: new Date(manilaDay(new Date())) } });
+      await prisma.jobOrderDispatch.update({ where: { id: today.id }, data: { endedAt: new Date(), statusAtEnd: 'RESOLVED' } });
+      list = (await get('/crews')).body;
+      expect(load(list, busy)).toMatchObject({ dispatchesToday: 2, dispatchesOpenToday: 1 });
+      // Another tenant never sees the crew, so never its load.
+      expect((await get('/crews', adminB)).body).toEqual([]);
+    });
   });
 
   describe('dispatching', () => {

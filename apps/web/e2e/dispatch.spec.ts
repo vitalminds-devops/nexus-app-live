@@ -233,3 +233,58 @@ test("Dispatch restores keyboard order and groups and retries the selected day",
   await pickDay(staff, "Dispatch day", day);
   await retry();
 });
+
+test("Crews shows each crew's people, today's load and what it carries", async ({ browser }) => {
+  test.setTimeout(60_000);
+  await resetAndSeedDispatch();
+  const staff = await signIn(browser, "dispatch");
+  await staff.goto("/dispatch");
+  await staff.getByRole("tab", { name: "Crews" }).click();
+  const card = (name: string) => staff.locator('[data-slot="card"]').filter({ has: staff.getByRole("heading", { name }) });
+  const alpha = card("Crew Alpha");
+  await expect(alpha).toContainText("Leader");
+  await expect(alpha).toContainText("Teo Ramos");
+  await expect(alpha).toContainText("No driver assigned");
+  await expect(alpha).toContainText("Members (1)");
+  await expect(alpha.getByRole("listitem").filter({ hasText: "Lia Cruz" })).toHaveCount(1);
+  // The dispatch fixture puts five of today's visits on Crew Alpha: four have ended, one is still out.
+  await expect(alpha).toContainText("Today · 1 out · 4 done");
+  // Its stock location holds what the fixture transferred to it and has not used.
+  await expect(alpha.getByRole("listitem").filter({ hasText: "GPON ONU modem" })).toContainText("3");
+  const bravo = card("Crew Bravo");
+  await expect(bravo).toContainText("Rene Santos");
+  await expect(bravo).toContainText("No dispatches today");
+  await expect(bravo).toContainText("No stock location set.");
+  // A just-clicked tab keeps no heavy focus box.
+  expect(await staff.getByRole("tab", { name: "Crews" }).evaluate((t) => getComputedStyle(t).outlineStyle)).toBe("none");
+});
+
+test("a crew that cannot take today's dispatches says why", async ({ browser }) => {
+  test.setTimeout(60_000);
+  await resetAndSeedDispatch();
+  const staff = await signIn(browser, "dispatch");
+  const api = await dispatchApi(staff);
+  await api("/crews", { name: "Crew Empty" });
+  await staff.goto("/dispatch?tab=crews");
+  const empty = staff.locator('[data-slot="card"]').filter({ has: staff.getByRole("heading", { name: "Crew Empty" }) });
+  await expect(empty).toContainText("Needs a leader and a member");
+  // A complete crew shows no such warning.
+  await expect(staff.locator('[data-slot="card"]').filter({ has: staff.getByRole("heading", { name: "Crew Alpha" }) })).not.toContainText("Needs a");
+});
+
+test("a crew's load opens the Board filtered to that crew, without reordering", async ({ browser }) => {
+  test.setTimeout(60_000);
+  await resetAndSeedDispatch();
+  const staff = await signIn(browser, "dispatch");
+  await staff.goto("/dispatch?tab=crews");
+  await staff.getByRole("link", { name: /Crew Alpha: .* today\. Show them on the Board/ }).click();
+  await expect(staff).toHaveURL(/tab=board&crew=/);
+  const chip = staff.getByRole("button", { name: "Show every crew" });
+  await expect(chip).toContainText("Crew Alpha");
+  await expect(staff.getByText("5 dispatches")).toBeVisible();
+  // Reordering the whole day from a filtered view would mislead, so the handles are off.
+  await expect(staff.getByRole("button", { name: /^Reorder / })).toHaveCount(0);
+  await chip.click();
+  await expect(staff).toHaveURL(/tab=board$/);
+  await expect(staff.getByRole("button", { name: /^Reorder / })).toHaveCount(5);
+});

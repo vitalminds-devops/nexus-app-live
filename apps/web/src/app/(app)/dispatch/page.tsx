@@ -21,7 +21,7 @@ type Tab = (typeof TABS)[number];
 
 // Same underline tabs as the pipeline page.
 const tabClass =
-  "h-11 flex-none gap-2 rounded-none px-3 text-muted-foreground data-active:border-transparent data-active:text-foreground group-data-horizontal/tabs:after:bottom-[-1px]";
+  "h-11 flex-none gap-2 rounded-none px-3 text-muted-foreground data-active:border-transparent data-active:text-foreground focus-visible:border-transparent focus-visible:ring-inset focus-visible:outline-none group-data-horizontal/tabs:after:bottom-[-1px]";
 
 /** Dispatch (UI-3): the day's board and the crews that go out. */
 export default function DispatchPage() {
@@ -41,6 +41,7 @@ function Dispatch() {
   const params = useSearchParams();
   const counts = useJobOrderCounts();
   const param = params.get("tab");
+  const crewId = params.get("crew");
   const tab: Tab = TABS.includes(param as Tab) ? (param as Tab) : "board";
   const waiting = counts.data?.FOR_DISPATCH;
 
@@ -70,7 +71,7 @@ function Dispatch() {
           </TabsList>
         </div>
         <TabsContent value="board">
-          <DispatchBoard />
+          <DispatchBoard crewId={crewId} onClearCrew={() => router.replace("?tab=board", { scroll: false })} />
         </TabsContent>
         <TabsContent value="crews">
           <CrewsPanel />
