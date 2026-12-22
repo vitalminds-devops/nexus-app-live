@@ -98,6 +98,10 @@ export interface Crew {
   leader: Person | null;
   driver: Person | null;
   members: { user: Person }[];
+  stockLocationId: string | null;
+  /** Dispatch rows for today's business day, and the ones still out; only the crews list returns them. */
+  dispatchesToday?: number;
+  dispatchesOpenToday?: number;
 }
 
 /** One row of the dispatch board (GET /dispatches?date=): a job order's attempt on that day, with its crew snapshot. */

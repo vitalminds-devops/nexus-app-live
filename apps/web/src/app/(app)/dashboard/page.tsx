@@ -86,7 +86,7 @@ function DashboardContent({ scope, available }: { scope: ReportingScope; availab
       </form>
       {error && <div className="mb-5"><FormError>{error}</FormError></div>}
       <Tabs key={available.map(({ id }) => id).join()} defaultValue={available[0].id} className="gap-5">
-        <div className="overflow-x-auto border-b">
+        <div className="overflow-x-auto overflow-y-hidden border-b">
           <TabsList variant="line" aria-label="Dashboards">
             {available.map(({ id, label }) => <TabsTrigger key={id} value={id}>{label}</TabsTrigger>)}
           </TabsList>

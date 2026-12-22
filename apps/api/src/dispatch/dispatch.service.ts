@@ -41,12 +41,30 @@ const BOARD_ORDER: Prisma.JobOrderDispatchOrderByWithRelationInput[] = [
 export class DispatchService {
   constructor(private readonly prisma: PrismaService) {}
 
-  listCrews(user: AuthUser, includeInactive = false) {
-    return this.prisma.crew.findMany({
+  /**
+   * Crews with `dispatchesToday` (their dispatch rows for today's business day in their own tenant's timezone) and
+   * `dispatchesOpenToday` (the ones not yet ended: still out).
+   */
+  async listCrews(user: AuthUser, includeInactive = false) {
+    const crews = await this.prisma.crew.findMany({
       where: { AND: [this.crewScope(user)], isActive: includeInactive ? undefined : true },
       include: CREW_INCLUDE,
       orderBy: { name: 'asc' },
     });
+    // One grouped count per tenant: a platform administrator sees crews of several timezones.
+    const tenants = await this.prisma.tenant.findMany({ where: { id: { in: [...new Set(crews.map((c) => c.tenantId))] } }, select: { id: true, timezone: true } });
+    const total = new Map<string, number>();
+    const open = new Map<string, number>();
+    await Promise.all(tenants.map(async ({ id: tenantId, timezone }) => {
+      const where = { tenantId, crewId: { in: crews.filter((c) => c.tenantId === tenantId).map((c) => c.id) }, dispatchDate: new Date(businessDay(new Date(), timezone)) };
+      const count = async (extra: Prisma.JobOrderDispatchWhereInput, into: Map<string, number>) => {
+        for (const g of await this.prisma.jobOrderDispatch.groupBy({ by: ['crewId'], where: { ...where, ...extra }, _count: { _all: true } })) {
+          if (g.crewId) into.set(g.crewId, g._count._all);
+        }
+      };
+      await Promise.all([count({}, total), count({ endedAt: null }, open)]);
+    }));
+    return crews.map((c) => ({ ...c, dispatchesToday: total.get(c.id) ?? 0, dispatchesOpenToday: open.get(c.id) ?? 0 }));
   }
 
   async createCrew(user: AuthUser, dto: CreateCrewDto) {

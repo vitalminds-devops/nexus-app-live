@@ -15,6 +15,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AddressFields } from "@/components/address-fields";
 import { Field } from "@/components/customer-form";
+import { DateTimePicker } from "@/components/date-picker";
 import { CustomerPicker } from "@/components/customer-picker";
 import { KycFiles, useKycFiles } from "@/components/kyc-files";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -205,7 +206,7 @@ function NewJobOrderForm({ fixed, onDone, onCreated }: { fixed?: Customer; onDon
       )}
       <div className="space-y-1.5">
         <Label htmlFor="jo-schedule">Schedule (optional)</Label>
-        <Input id="jo-schedule" name="schedule" type="datetime-local" />
+        <DateTimePicker id="jo-schedule" name="schedule" clearable />
       </div>
       <Field label="Remarks for dispatch" htmlFor="jo-remarks">
         <Textarea id="jo-remarks" name="dispatchRemarks" maxLength={2000} placeholder="What the crew needs to know: the concern, access, contact person" />

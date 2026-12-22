@@ -231,7 +231,7 @@ Copy the files into `apps/web/public/brand/` when the shell is built. Tenant log
 ## 11. Accessibility
 
 - WCAG 2.2 AA is the target. Contrast for all text meets it, including muted text on white (gray-500 on white passes at 14 px) and badge text on its soft background.
-- Visible focus ring on every interactive element; the full app works by keyboard (tables: arrow keys move rows, space selects). Sequence controls (Move up and down on the dispatch board) keep focus on the moved row; at the group edge it moves to the row's other direction.
+- Visible focus ring on every interactive element; the full app works by keyboard (tables: arrow keys move rows, space selects). The dispatch board is reordered by dragging a card's handle within its municipality group. The handle also works by keyboard (Space picks up, arrow keys move, Space drops, Escape cancels) and announces each move; after a drop, focus stays on the dragged card's handle.
 - A consequential save dialog (close deal, job order move) cannot be dismissed while saving, guards against repeated submits before the next render, and after a refusal keeps focus inside the dialog. A dialog whose save moves its row closes after the list refreshes (a move waits at most 2 seconds) and returns focus to the row in its new place or a nearby row. A dialog opened from a menu item returns focus to that menu's button.
 - Icon-only buttons (`⋯`, `⇤`, the eye toggle) have an `aria-label`.
 - Charts have a text alternative: the legend values or a data table.

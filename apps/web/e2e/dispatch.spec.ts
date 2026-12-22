@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { API, PASSWORD, WEB, captureFailures, resetAndSeed, resetAndSeedDispatch, signIn } from "./support";
+import { API, PASSWORD, WEB, captureFailures, pickDay, resetAndSeed, resetAndSeedDispatch, signIn, moveCard } from "./support";
 
 captureFailures();
 test.use({ actionTimeout: 10_000 });
@@ -182,8 +182,8 @@ test("Dispatch restores keyboard order and groups and retries the selected day",
   }
   await staff.clock.install();
   await staff.goto("/dispatch");
-  const picker = staff.getByLabel("Dispatch day");
-  await picker.fill(day);
+  const picker = staff.getByRole("button", { name: /^Dispatch day/ });
+  await pickDay(staff, "Dispatch day", day);
   for (const [i, number] of numbers.entries()) {
     await staff.getByRole("button", { name: `Set group for ${number}` }).click();
     const dialog = staff.getByRole("dialog", { name: "Municipality group" });
@@ -197,16 +197,12 @@ test("Dispatch restores keyboard order and groups and retries the selected day",
     await expect(calapan.getByRole("button").filter({ hasText: /VIS-/ })).toHaveText([new RegExp(numbers[1]), new RegExp(numbers[0])]);
     await expect(naujan.getByRole("button").filter({ hasText: /VIS-/ })).toContainText(numbers[2]);
   };
-  await expect(calapan.getByRole("button", { name: `Move ${numbers[0]} up` })).toBeDisabled();
-  await expect(calapan.getByRole("button", { name: `Move ${numbers[1]} down` })).toBeDisabled();
-  const up = calapan.getByRole("button", { name: `Move ${numbers[1]} up` });
-  await up.focus();
   const sequence = staff.waitForResponse((response) => response.request().method() === "PUT" && new URL(response.url()).pathname === "/dispatches/sequence");
-  await staff.keyboard.press("Enter");
+  await moveCard(staff, numbers[1], "earlier");
   expect((await sequence).ok()).toBe(true);
   await assertOrder();
   await staff.reload();
-  await picker.fill(day);
+  await pickDay(staff, "Dispatch day", day);
   await assertOrder();
 
   const url = `**/dispatches?date=${day}`;
@@ -216,7 +212,7 @@ test("Dispatch restores keyboard order and groups and retries the selected day",
     await expect(calapan).toHaveCount(0);
     await expect(naujan).toHaveCount(0);
     await expect(staff.getByText("No dispatches on this day.")).toHaveCount(0);
-    await expect(picker).toHaveValue(day);
+    await expect(picker).toHaveAccessibleName(new RegExp(new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }).format(new Date(day))));
     await staff.unroute(url);
     const read = staff.waitForResponse((response) => new URL(response.url()).searchParams.get("date") === day && response.ok());
     await alert.getByRole("button", { name: "Retry" }).click();
@@ -228,12 +224,67 @@ test("Dispatch restores keyboard order and groups and retries the selected day",
   }) : route.fallback());
   await failRead();
   await staff.reload();
-  await picker.fill(day);
+  await pickDay(staff, "Dispatch day", day);
   await retry();
   await staff.getByRole("button", { name: "Next day" }).click();
   await expect(staff.getByText("No dispatches on this day.")).toBeVisible();
   await staff.clock.fastForward(31_000);
   await failRead();
-  await picker.fill(day);
+  await pickDay(staff, "Dispatch day", day);
   await retry();
+});
+
+test("Crews shows each crew's people, today's load and what it carries", async ({ browser }) => {
+  test.setTimeout(60_000);
+  await resetAndSeedDispatch();
+  const staff = await signIn(browser, "dispatch");
+  await staff.goto("/dispatch");
+  await staff.getByRole("tab", { name: "Crews" }).click();
+  const card = (name: string) => staff.locator('[data-slot="card"]').filter({ has: staff.getByRole("heading", { name }) });
+  const alpha = card("Crew Alpha");
+  await expect(alpha).toContainText("Leader");
+  await expect(alpha).toContainText("Teo Ramos");
+  await expect(alpha).toContainText("No driver assigned");
+  await expect(alpha).toContainText("Members (1)");
+  await expect(alpha.getByRole("listitem").filter({ hasText: "Lia Cruz" })).toHaveCount(1);
+  // The dispatch fixture puts five of today's visits on Crew Alpha: four have ended, one is still out.
+  await expect(alpha).toContainText("Today · 1 out · 4 done");
+  // Its stock location holds what the fixture transferred to it and has not used.
+  await expect(alpha.getByRole("listitem").filter({ hasText: "GPON ONU modem" })).toContainText("3");
+  const bravo = card("Crew Bravo");
+  await expect(bravo).toContainText("Rene Santos");
+  await expect(bravo).toContainText("No dispatches today");
+  await expect(bravo).toContainText("No stock location set.");
+  // A just-clicked tab keeps no heavy focus box.
+  expect(await staff.getByRole("tab", { name: "Crews" }).evaluate((t) => getComputedStyle(t).outlineStyle)).toBe("none");
+});
+
+test("a crew that cannot take today's dispatches says why", async ({ browser }) => {
+  test.setTimeout(60_000);
+  await resetAndSeedDispatch();
+  const staff = await signIn(browser, "dispatch");
+  const api = await dispatchApi(staff);
+  await api("/crews", { name: "Crew Empty" });
+  await staff.goto("/dispatch?tab=crews");
+  const empty = staff.locator('[data-slot="card"]').filter({ has: staff.getByRole("heading", { name: "Crew Empty" }) });
+  await expect(empty).toContainText("Needs a leader and a member");
+  // A complete crew shows no such warning.
+  await expect(staff.locator('[data-slot="card"]').filter({ has: staff.getByRole("heading", { name: "Crew Alpha" }) })).not.toContainText("Needs a");
+});
+
+test("a crew's load opens the Board filtered to that crew, without reordering", async ({ browser }) => {
+  test.setTimeout(60_000);
+  await resetAndSeedDispatch();
+  const staff = await signIn(browser, "dispatch");
+  await staff.goto("/dispatch?tab=crews");
+  await staff.getByRole("link", { name: /Crew Alpha: .* today\. Show them on the Board/ }).click();
+  await expect(staff).toHaveURL(/tab=board&crew=/);
+  const chip = staff.getByRole("button", { name: "Show every crew" });
+  await expect(chip).toContainText("Crew Alpha");
+  await expect(staff.getByText("5 dispatches")).toBeVisible();
+  // Reordering the whole day from a filtered view would mislead, so the handles are off.
+  await expect(staff.getByRole("button", { name: /^Reorder / })).toHaveCount(0);
+  await chip.click();
+  await expect(staff).toHaveURL(/tab=board$/);
+  await expect(staff.getByRole("button", { name: /^Reorder / })).toHaveCount(5);
 });

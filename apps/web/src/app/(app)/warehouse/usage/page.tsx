@@ -5,6 +5,7 @@ import { Search, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useDeferredValue, useEffect, useRef, useState, type ReactNode } from "react";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
+import { DatePicker } from "@/components/date-picker";
 import { JobOrderSheet } from "@/components/job-order-sheet";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
@@ -104,8 +105,8 @@ function UsageList() {
             />
           </div>
           <MaterialLocationFilters materialId={materialId} locationId={locationId} onMaterial={(v) => setFilter("materialId", v)} onLocation={(v) => setFilter("locationId", v)} />
-          <Input type="date" aria-label="From date" value={from} max={to || undefined} onChange={(e) => setFilter("from", e.target.value)} className="h-10 w-auto bg-background" />
-          <Input type="date" aria-label="To date" value={to} min={from || undefined} onChange={(e) => setFilter("to", e.target.value)} className="h-10 w-auto bg-background" />
+          <DatePicker label="From date" placeholder="From" value={from} max={to || undefined} onChange={(v) => setFilter("from", v)} clearable className="h-10 bg-background" />
+          <DatePicker label="To date" placeholder="To" value={to} min={from || undefined} onChange={(v) => setFilter("to", v)} clearable className="h-10 bg-background" />
           <Label className="flex items-center gap-2 text-sm font-normal">
             <Checkbox checked={reversed} onCheckedChange={(v) => setFilter("reversed", v === true ? "1" : "")} /> Show reversed
           </Label>

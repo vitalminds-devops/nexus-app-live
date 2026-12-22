@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/customer-form";
+import { DateTimePicker } from "@/components/date-picker";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -129,6 +130,16 @@ export function TransitionDialog({ jo, transition, onClose, fallbackFocus }: {
     }
     const form = new FormData(e.currentTarget);
     const text = (name: string) => String(form.get(name) ?? "").trim() || undefined;
+    // The day pickers have no native `required`: name an empty required one here, before the server refuses it.
+    const missing = [
+      askSchedule && (needs("installationSchedule") || !jo.installationSchedule) && !text("installationSchedule") && "Installation schedule",
+      askCompleted && needs("completedAt") && !text("completedAt") && "Completed",
+      needs("activatedAt") && !text("activatedAt") && DATE_FIELDS.activatedAt,
+    ].find(Boolean);
+    if (missing) {
+      setError(`Choose the ${String(missing).toLowerCase()} day and time.`);
+      return;
+    }
     const port = text("napPortNumber");
     saving.current = true;
     save.mutate({
@@ -230,19 +241,19 @@ export function TransitionDialog({ jo, transition, onClose, fallbackFocus }: {
                   </>
                 )}
                 <Field label="Dispatch day and time" htmlFor="dispatchedAt">
-                  <Input id="dispatchedAt" name="dispatchedAt" type="datetime-local" defaultValue={nowLocalInput()} required />
+                  <DateTimePicker id="dispatchedAt" name="dispatchedAt" defaultValue={nowLocalInput()} />
                 </Field>
                 <p className="text-xs text-muted-foreground">A crew with a leader and members is required when the dispatch day is today or earlier.</p>
               </>
             )}
             {askSchedule && (
               <Field label="Installation schedule" htmlFor="installationSchedule">
-                <Input id="installationSchedule" name="installationSchedule" type="datetime-local" required={needs("installationSchedule") || !jo.installationSchedule} />
+                <DateTimePicker id="installationSchedule" name="installationSchedule" clearable={!(needs("installationSchedule") || !jo.installationSchedule)} />
               </Field>
             )}
             {askCompleted && (
               <Field label={needs("completedAt") ? "Completed" : "Completed (if not recorded yet)"} htmlFor="completedAt">
-                <Input id="completedAt" name="completedAt" type="datetime-local" required={needs("completedAt")} />
+                <DateTimePicker id="completedAt" name="completedAt" clearable={!needs("completedAt")} />
               </Field>
             )}
             {needs("planId") && (
@@ -300,7 +311,7 @@ export function TransitionDialog({ jo, transition, onClose, fallbackFocus }: {
               ))}
             {needs("activatedAt") && (
               <Field label={DATE_FIELDS.activatedAt} htmlFor="activatedAt">
-                <Input id="activatedAt" name="activatedAt" type="datetime-local" required />
+                <DateTimePicker id="activatedAt" name="activatedAt" />
               </Field>
             )}
             {dispatching ? (

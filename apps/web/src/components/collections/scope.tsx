@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from "react";
 import { Field } from "@/components/customer-form";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/date-picker";
 
 export const CollectionsScope = createContext<{ tenantId?: string; timezone: string } | null>(null);
 
@@ -16,7 +16,7 @@ export function CollectionDate({ day, onChange }: { day: string; onChange: (day:
   return (
     <div className="mb-4 max-w-48">
       <Field label="Collection day" htmlFor="collection-day">
-        <Input id="collection-day" type="date" value={day} onChange={(event) => onChange(event.target.value)} />
+        <DatePicker id="collection-day" value={day} onChange={onChange} className="w-full" />
       </Field>
     </div>
   );

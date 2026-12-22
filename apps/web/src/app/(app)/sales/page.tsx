@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AddressFields, type AddressErrors } from "@/components/address-fields";
+import { DatePicker, DateTimePicker } from "@/components/date-picker";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { Field } from "@/components/customer-form";
 import { CustomerPicker } from "@/components/customer-picker";
@@ -53,7 +54,7 @@ const TABS = ["leads", ...QUEUES.map((q) => q.status)] as const;
 type Tab = (typeof TABS)[number];
 
 const tabClass =
-  "h-11 flex-none gap-2 rounded-none px-3 text-muted-foreground data-active:text-foreground group-data-horizontal/tabs:after:bottom-[-1px]";
+  "h-11 flex-none gap-2 rounded-none px-3 text-muted-foreground data-active:border-transparent data-active:text-foreground group-data-horizontal/tabs:after:bottom-[-1px]";
 
 /** Sales pipeline (CRM F1–F4): leads, close deal, and the verification → validation → confirmation queues (0002). */
 export default function PipelinePage() {
@@ -96,8 +97,8 @@ function Pipeline() {
       />
       <Tabs value={tab} onValueChange={select} className="gap-6">
         {/* Scrolls inside itself on phones; the page never scrolls sideways (DESIGN-SYSTEM § 5.1). */}
-        <div className="overflow-x-auto border-b">
-          <TabsList variant="line" aria-label="Pipeline views" className="h-11 gap-0 p-0">
+        <div className="overflow-x-auto overflow-y-hidden border-b">
+          <TabsList variant="line" aria-label="Pipeline views" className="group-data-horizontal/tabs:h-11 gap-0 p-0">
             <TabsTrigger value="leads" className={tabClass}>
               <Users aria-hidden /> Leads
             </TabsTrigger>
@@ -514,7 +515,7 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
                 <Input id="mobileNumber" name="mobileNumber" inputMode="tel" />
               </Field>
               <Field label="Birthday" htmlFor="birthday">
-                <Input id="birthday" name="birthday" type="date" />
+                <DatePicker id="birthday" name="birthday" clearable years={[1900, new Date().getFullYear()]} className="w-full" />
               </Field>
               <AddressFields />
             </div>
@@ -719,10 +720,10 @@ function CloseDealDialog({ lead, onClose, onClosed }: { lead: Lead; onClose: () 
             <Input id="installationType" name="installationType" required maxLength={100} placeholder="e.g. New installation" />
           </Field>
           <Field label="Closed at" htmlFor="closedDealAt">
-            <Input id="closedDealAt" name="closedDealAt" type="datetime-local" required defaultValue={nowLocalInput()} />
+            <DateTimePicker id="closedDealAt" name="closedDealAt" defaultValue={nowLocalInput()} />
           </Field>
           <Field label="Installation schedule (optional)" htmlFor="installationSchedule">
-            <Input id="installationSchedule" name="installationSchedule" type="datetime-local" />
+            <DateTimePicker id="installationSchedule" name="installationSchedule" clearable />
           </Field>
           <label className="flex items-center gap-2 self-end pb-2 text-sm">
             <Checkbox checked={complementary} onCheckedChange={(v) => setComplementary(v === true)} /> Complementary

@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { test, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 export const WEB = "http://localhost:3101";
 export const API = "http://localhost:3100";
@@ -126,4 +126,56 @@ export async function signIn(browser: Browser, username: Username, viewport = { 
 
 export function warehouseTab(page: Page, name: string) {
   return page.getByRole("navigation", { name: "Warehouse" }).getByRole("link", { name, exact: true });
+}
+
+/** Chooses a `YYYY-MM-DD` day in a DatePicker (its button name starts with `label`, or pass the trigger): opens its popover, pages to the month and clicks the day. */
+export async function pickDay(page: Page, label: string | Locator, day: string) {
+  await (typeof label === "string" ? page.getByRole("button", { name: new RegExp(`^${label}`) }) : label).click();
+  const target = page.locator(`[data-day="${day}"] button`);
+  // The 11th cell is in the second week, so it is always inside the month on show.
+  const shown = page.locator('[data-slot="popover-content"] [data-day]').nth(10);
+  for (let i = 0; i < 24 && !(await target.isVisible()); i++) {
+    const earlier = day < ((await shown.getAttribute("data-day")) ?? day);
+    await page.getByRole("button", { name: earlier ? /previous month/i : /next month/i }).click();
+  }
+  await target.click();
+}
+
+/** Chooses a `YYYY-MM-DDTHH:mm` value in a DateTimePicker (pass its day button, or the label its name starts with). */
+export async function pickDateTime(page: Page, label: string | Locator, value: string) {
+  const [day, time] = value.split("T");
+  const trigger = typeof label === "string" ? page.getByRole("button", { name: new RegExp(`^${label}`) }) : label;
+  await pickDay(page, trigger, day);
+  const [hour, minute] = time.split(":").map(Number);
+  const pick = async (name: string, option: string) => {
+    await trigger.locator("xpath=..").getByRole("combobox", { name }).click();
+    await page.getByRole("option", { name: option, exact: true }).click();
+  };
+  await pick("Hour", String(hour % 12 || 12));
+  await pick("Minute", String(minute).padStart(2, "0"));
+  await pick("AM or PM", hour >= 12 ? "PM" : "AM");
+}
+
+/** Empties an optional day in a DatePicker or DateTimePicker with its Clear action. */
+export async function clearDay(trigger: Locator) {
+  await trigger.click();
+  await trigger.page().getByRole("button", { name: "Clear", exact: true }).click();
+}
+
+/** Moves a dispatch card one place by keyboard, as a screen-reader user would: Space picks up, an arrow key moves, Space drops. */
+export async function moveCard(page: Page, joNumber: string, to: "earlier" | "later") {
+  // Two columns from 1280 px wide: neighbours are then side by side, otherwise one above the other.
+  const wide = (page.viewportSize()?.width ?? 0) >= 1280;
+  const key = wide ? (to === "earlier" ? "ArrowLeft" : "ArrowRight") : to === "earlier" ? "ArrowUp" : "ArrowDown";
+  // dnd-kit announces every step in its live region: wait for each one instead of sleeping.
+  const announcement = page.locator('[role="status"][id^="DndLiveRegion"]');
+  await page.getByRole("button", { name: `Reorder ${joNumber}` }).focus();
+  await page.keyboard.press("Space");
+  // The region keeps only the latest message: "Picked up …" is replaced at once by "… is over place N".
+  await expect(announcement).toContainText(/Picked up|is over/);
+  const before = (await announcement.textContent()) ?? "";
+  await page.keyboard.press(key);
+  await expect(announcement).not.toHaveText(before);
+  await page.keyboard.press("Space");
+  await expect(announcement).toContainText("dropped");
 }

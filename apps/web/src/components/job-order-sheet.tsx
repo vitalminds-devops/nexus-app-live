@@ -204,13 +204,13 @@ export function JobOrderSheet({ id, onClose, fallbackFocus }: { id: string | nul
         ) : (
           // key: a different job order opens on Overview.
           <Tabs key={j.id} defaultValue="overview" className="gap-0">
-            <TabsList variant="line" aria-label="Job order records" className="h-11 w-full justify-start gap-0 overflow-x-auto border-b px-4 py-0">
-              <TabsTrigger value="overview" className="flex-none px-3">Overview</TabsTrigger>
-              <TabsTrigger value="dispatches" className="flex-none px-3">Dispatches</TabsTrigger>
-              {can(me, "CONTACT_ATTEMPTS", "R") && <TabsTrigger value="calls" className="flex-none px-3">Calls</TabsTrigger>}
-              <TabsTrigger value="files" className="flex-none px-3">Files</TabsTrigger>
-              {can(me, "TECHNICIAN_PORTAL", "R") && <TabsTrigger value="sar" className="flex-none px-3">SAR</TabsTrigger>}
-              {j.type === "MODEM_PULL_OUT" && <TabsTrigger value="pull-out" className="flex-none px-3">Pull-out</TabsTrigger>}
+            <TabsList variant="line" aria-label="Job order records" className="group-data-horizontal/tabs:h-11 w-full justify-start gap-0 overflow-x-auto overflow-y-hidden border-b px-4 py-0 [scrollbar-width:none]">
+              <TabsTrigger value="overview" className="flex-none px-3 data-active:border-transparent group-data-horizontal/tabs:after:bottom-[-1px]">Overview</TabsTrigger>
+              <TabsTrigger value="dispatches" className="flex-none px-3 data-active:border-transparent group-data-horizontal/tabs:after:bottom-[-1px]">Dispatches</TabsTrigger>
+              {can(me, "CONTACT_ATTEMPTS", "R") && <TabsTrigger value="calls" className="flex-none px-3 data-active:border-transparent group-data-horizontal/tabs:after:bottom-[-1px]">Calls</TabsTrigger>}
+              <TabsTrigger value="files" className="flex-none px-3 data-active:border-transparent group-data-horizontal/tabs:after:bottom-[-1px]">Files</TabsTrigger>
+              {can(me, "TECHNICIAN_PORTAL", "R") && <TabsTrigger value="sar" className="flex-none px-3 data-active:border-transparent group-data-horizontal/tabs:after:bottom-[-1px]">SAR</TabsTrigger>}
+              {j.type === "MODEM_PULL_OUT" && <TabsTrigger value="pull-out" className="flex-none px-3 data-active:border-transparent group-data-horizontal/tabs:after:bottom-[-1px]">Pull-out</TabsTrigger>}
             </TabsList>
             <TabsContent value="overview">
               <div className="space-y-8 px-6 py-6">

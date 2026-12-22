@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/date-picker";
 import { useT } from "../../../_shared/ui/verifi-context";
 import { DispatchList } from "./dispatch-list";
 
@@ -14,7 +14,7 @@ export function JobsView() {
       <h1 className="text-xl font-semibold">{t("common.jobs")}</h1>
       <label className="flex flex-col gap-1 text-sm font-medium">
         {t("jobs.pickDate", { date: date || t("screens.today") })}
-        <Input type="date" className="h-11" value={date} onChange={(e) => setDate(e.target.value)} />
+        <DatePicker value={date} onChange={setDate} clearable className="h-11 w-full" />
       </label>
       <DispatchList date={date || undefined} />
     </section>

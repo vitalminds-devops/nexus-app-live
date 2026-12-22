@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { API, PASSWORD, captureFailures, resetAndSeed, signIn } from "./support";
+import { API, PASSWORD, captureFailures, pickDay, resetAndSeed, signIn, pickDateTime } from "./support";
 
 captureFailures();
 
@@ -18,7 +18,7 @@ const csv = {
 
 async function selectDay(page: Page, section: "ibas" | "reconciliation") {
   await page.goto(`/collections/${section}`);
-  await page.getByLabel("Collection day").fill(day);
+  await pickDay(page, "Collection day", day);
 }
 
 test("Collections supports payment, import and reconciliation with separate sign-off users", async ({ browser, request }) => {
@@ -47,7 +47,7 @@ test("Collections supports payment, import and reconciliation with separate sign
     await payment.getByLabel("Customer", { exact: true }).fill("Maria");
     await payment.getByRole("option", { name: /^Maria Dela Cruz/ }).click();
     await payment.getByLabel("OR number").fill("OR-UI6");
-    await payment.getByLabel("Collected at (local time)").fill(`${day}T10:00`);
+    await pickDateTime(payment.page(), payment.getByLabel("Collected at (local time)"), `${day}T10:00`);
     await payment.getByLabel("Amount (PHP)", { exact: true }).fill("1120.00");
     await payment.getByLabel("Withholding tax (EWT)").selectOption("2");
     await expect(payment.getByRole("status")).toHaveText("₱1,100.00");
@@ -98,7 +98,7 @@ test("Collections supports payment, import and reconciliation with separate sign
     await admin.getByRole("alertdialog", { name: "Approve this collection day?" }).getByRole("button", { name: "Approve day" }).click();
     await expect(admin.getByText("Approved · locked")).toBeVisible();
     await admin.reload();
-    await admin.getByLabel("Collection day").fill(day);
+    await pickDay(admin, "Collection day", day);
     await expect(admin.getByText("Approved · locked")).toBeVisible();
     await expect(admin.getByText("Matched against the receipt.")).toBeVisible();
     await expect(admin.getByText(/^Verified by Bea Reyes/)).toBeVisible();

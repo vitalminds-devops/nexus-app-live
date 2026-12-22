@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { API, captureFailures, resetAndSeed, signIn } from "./support";
+import { API, captureFailures, resetAndSeed, signIn, pickDateTime } from "./support";
 
 captureFailures();
 test.use({ actionTimeout: 10_000 });
@@ -415,7 +415,7 @@ test("a KYC-gated lead reaches activation through the Sales queues", async ({ br
     await expect(rowFor(cx, jo.joNumber)).toContainText("For callback");
     const schedule = localTime(60);
     const confirmed = responseTo(cx, "POST", `/job-orders/${jo.id}/transitions`);
-    await move(cx, jo.joNumber, "For dispatch", (dialog) => dialog.getByLabel("Installation schedule").fill(schedule));
+    await move(cx, jo.joNumber, "For dispatch", (dialog) => pickDateTime(dialog.page(), dialog.getByLabel("Installation schedule"), schedule));
     expect(await (await confirmed).json()).toMatchObject({
       status: "FOR_DISPATCH",
       installationSchedule: new Date(schedule).toISOString(),
@@ -463,12 +463,12 @@ test("a KYC-gated lead reaches activation through the Sales queues", async ({ br
     await move(dispatch, jo.joNumber, "Dispatched", async (dialog) => {
       await dialog.getByLabel("Leader", { exact: true }).selectOption({ label: "Teo Ramos · Crew Alpha" });
       await expect(dialog.getByRole("checkbox", { name: "Lia Cruz" })).toBeChecked();
-      await dialog.getByLabel("Dispatch day and time").fill(localTime(1));
+      await pickDateTime(dialog.page(), dialog.getByLabel("Dispatch day and time"), localTime(1));
     });
 
     await dispatch.goto("/job-orders?status=DISPATCHED");
     await move(dispatch, jo.joNumber, "Activated", async (dialog) => {
-      await dialog.getByLabel(/^Completed/).fill(localTime(2));
+      await pickDateTime(dialog.page(), dialog.getByLabel(/^Completed/), localTime(2));
       await dialog.getByLabel("NAP code", { exact: true }).fill("NAP-PHASE2");
       await dialog.getByLabel("NAP port", { exact: true }).fill("2");
       await dialog.getByLabel("Modem serial number").fill("MODEM-PHASE2-001");
@@ -476,7 +476,7 @@ test("a KYC-gated lead reaches activation through the Sales queues", async ({ br
       await dialog.getByLabel("Converge JO number").fill("CV-PHASE2-001");
       await dialog.getByLabel("Order number", { exact: true }).fill("ORDER-PHASE2-001");
       await dialog.getByLabel("Customer account number").fill("ACC-PHASE2-001");
-      await dialog.getByLabel("Activated", { exact: true }).fill(localTime(3));
+      await pickDateTime(dialog.page(), dialog.getByLabel("Activated", { exact: true }), localTime(3));
     });
     await dispatch.goto("/job-orders?status=ACTIVATED");
     await expect(rowFor(dispatch, jo.joNumber)).toHaveCount(1);

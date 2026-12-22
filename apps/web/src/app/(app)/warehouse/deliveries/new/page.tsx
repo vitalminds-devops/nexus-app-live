@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/customer-form";
+import { DatePicker } from "@/components/date-picker";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -193,7 +194,7 @@ export default function NewDeliveryPage() {
               </NativeSelect>
             </Field>
             <Field label="Delivery date" htmlFor="dl-date">
-              <Input id="dl-date" type="date" required value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} />
+              <DatePicker id="dl-date" value={deliveryDate} onChange={setDeliveryDate} className="w-full" />
             </Field>
             <Field label="MRF no." htmlFor="dl-mrf">
               <Input id="dl-mrf" maxLength={50} value={mrfNumber} onChange={(e) => setMrfNumber(e.target.value)} />
