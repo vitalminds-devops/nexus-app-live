@@ -4,6 +4,7 @@ import { contrastWithWhite, MIN_BRAND_CONTRAST } from "@nexus/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
 import { Field } from "@/components/customer-form";
+import { TimePicker } from "@/components/date-picker";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -65,10 +66,10 @@ export function useTenantForm(tenant?: Tenant) {
         </Field>
         <div className="grid grid-cols-2 gap-4">
           <Field label="Leads from (optional)" htmlFor="leadWindowStart">
-            <Input id="leadWindowStart" name="leadWindowStart" type="time" defaultValue={hhmm(tenant?.leadWindowStart)} />
+            <TimePicker id="leadWindowStart" name="leadWindowStart" defaultValue={hhmm(tenant?.leadWindowStart)} clearable />
           </Field>
           <Field label="Leads until (optional)" htmlFor="leadWindowEnd">
-            <Input id="leadWindowEnd" name="leadWindowEnd" type="time" defaultValue={hhmm(tenant?.leadWindowEnd)} />
+            <TimePicker id="leadWindowEnd" name="leadWindowEnd" defaultValue={hhmm(tenant?.leadWindowEnd)} clearable />
           </Field>
         </div>
       </div>

@@ -6,12 +6,12 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { toast } from "sonner";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { Field } from "@/components/customer-form";
+import { DateTimePicker } from "@/components/date-picker";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ScrollableTable } from "@/components/scrollable-table";
@@ -228,7 +228,7 @@ export function DateField({ name, label, value, required, now }: {
   const showZone = me.tenant?.timezone !== inputZone;
   return (
     <Field label={label} htmlFor={id}>
-      <Input id={id} name={name} type="datetime-local" required={required} defaultValue={value ? toLocalInput(value) : now ? nowLocalInput() : ""} />
+      <DateTimePicker id={id} name={name} clearable={!required} defaultValue={value ? toLocalInput(value) : now ? nowLocalInput() : ""} />
       {showZone && <span className="text-xs text-muted-foreground">{inputZone}</span>}
     </Field>
   );

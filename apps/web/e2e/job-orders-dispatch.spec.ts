@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { API, PASSWORD, WEB, captureFailures, pickDay, resetAndSeedDispatch, signIn } from "./support";
+import { API, PASSWORD, WEB, captureFailures, pickDay, resetAndSeedDispatch, signIn, pickDateTime } from "./support";
 
 // UI/UX Phase 04C: read recovery, focus and duplicate-submit protection in job orders and Dispatch.
 captureFailures();
@@ -177,7 +177,7 @@ test("a move that takes the row out of the list returns focus to the list", asyn
   await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
   await page.getByRole("menuitem", { name: "Dispatched", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: `${jo.joNumber} → Dispatched` });
-  await dialog.getByLabel("Dispatch day and time").fill(`${future(6).day}T09:00`);
+  await pickDateTime(dialog.page(), dialog.getByLabel("Dispatch day and time"), `${future(6).day}T09:00`);
   await dialog.getByRole("button", { name: "Move to Dispatched" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("button", { name: `Open ${jo.joNumber}` })).toHaveCount(0);
@@ -204,7 +204,7 @@ test("the transition dialog sends one request, stays open while saving and focus
     await held;
     await route.continue();
   });
-  await dialog.getByLabel("Dispatch day and time").fill(`${future(7).day}T09:00`);
+  await pickDateTime(dialog.page(), dialog.getByLabel("Dispatch day and time"), `${future(7).day}T09:00`);
   await dialog.evaluate((el) => {
     const form = el.querySelector("form")!;
     form.requestSubmit();
@@ -292,7 +292,7 @@ test("a committed move closes the dialog even when the lists cannot refresh", as
   await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
   await page.getByRole("menuitem", { name: "Dispatched", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: `${jo.joNumber} → Dispatched` });
-  await dialog.getByLabel("Dispatch day and time").fill(`${future(8).day}T09:00`);
+  await pickDateTime(dialog.page(), dialog.getByLabel("Dispatch day and time"), `${future(8).day}T09:00`);
   // Every list read after the move hangs.
   await page.route((url) => url.origin === API && url.pathname.startsWith("/job-orders") && !url.pathname.endsWith("/transitions"), () => {});
   await dialog.getByRole("button", { name: "Move to Dispatched" }).click();

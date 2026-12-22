@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AddressFields, type AddressErrors } from "@/components/address-fields";
-import { DatePicker } from "@/components/date-picker";
+import { DatePicker, DateTimePicker } from "@/components/date-picker";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { Field } from "@/components/customer-form";
 import { CustomerPicker } from "@/components/customer-picker";
@@ -720,10 +720,10 @@ function CloseDealDialog({ lead, onClose, onClosed }: { lead: Lead; onClose: () 
             <Input id="installationType" name="installationType" required maxLength={100} placeholder="e.g. New installation" />
           </Field>
           <Field label="Closed at" htmlFor="closedDealAt">
-            <Input id="closedDealAt" name="closedDealAt" type="datetime-local" required defaultValue={nowLocalInput()} />
+            <DateTimePicker id="closedDealAt" name="closedDealAt" defaultValue={nowLocalInput()} />
           </Field>
           <Field label="Installation schedule (optional)" htmlFor="installationSchedule">
-            <Input id="installationSchedule" name="installationSchedule" type="datetime-local" />
+            <DateTimePicker id="installationSchedule" name="installationSchedule" clearable />
           </Field>
           <label className="flex items-center gap-2 self-end pb-2 text-sm">
             <Checkbox checked={complementary} onCheckedChange={(v) => setComplementary(v === true)} /> Complementary

@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, X } from "lucide-react";
 import { useState, type ChangeEvent } from "react";
 import type { DropdownProps, Matcher } from "react-day-picker";
 import { Button } from "@/components/ui/button";
@@ -93,12 +93,13 @@ export function DatePicker({ value, defaultValue = "", onChange, label, id, name
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar
           mode="single"
+          required
           selected={selected}
           defaultMonth={selected}
           autoFocus
           disabled={disabled}
           {...(years ? { captionLayout: "dropdown" as const, startMonth: new Date(years[0], 0), endMonth: new Date(years[1], 11), components: { Dropdown: CaptionSelect } } : {})}
-          onSelect={(d) => d && set(format(d))}
+          onSelect={(d) => set(format(d))}
         />
         {clearable && current && (
           <div className="border-t p-2">
@@ -109,5 +110,106 @@ export function DatePicker({ value, defaultValue = "", onChange, label, id, name
         )}
       </PopoverContent>
     </Popover>
+  );
+}
+
+const HOURS = Array.from({ length: 12 }, (_, i) => String(i + 1));
+const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, "0"));
+
+/** `HH:mm` (24 h) as the 12 h parts the Selects show. */
+function parts(time: string) {
+  if (!time) return { h: "", m: "", p: "" };
+  const [h, m] = time.split(":").map(Number);
+  return { h: String(h % 12 || 12), m: String(m).padStart(2, "0"), p: h >= 12 ? "PM" : "AM" };
+}
+
+function join(h: string, m: string, p: string) {
+  return `${String((Number(h) % 12) + (p === "PM" ? 12 : 0)).padStart(2, "0")}:${m}`;
+}
+
+interface TimePickerProps {
+  /** Controlled `HH:mm` (24 h), "" for none. Leave out and use `defaultValue` inside a form. */
+  value?: string;
+  defaultValue?: string;
+  onChange?: (time: string) => void;
+  /** Submits the time with the form (a hidden input). */
+  name?: string;
+  /** Goes on the hour Select, so a `<Label htmlFor>` names the field. */
+  id?: string;
+  clearable?: boolean;
+  disabled?: boolean;
+  className?: string;
+}
+
+/** A time of day as shadcn Selects (hour, minute, AM/PM), submitted as `HH:mm`. Choosing one part fills the rest with 9:00 AM. */
+export function TimePicker({ value, defaultValue = "", onChange, name, id, clearable, disabled, className }: TimePickerProps) {
+  const [inner, setInner] = useState(defaultValue);
+  const current = value ?? inner;
+  const t = parts(current);
+  const set = (time: string) => {
+    setInner(time);
+    onChange?.(time);
+  };
+  const change = (patch: Partial<typeof t>) => set(join(patch.h ?? (t.h || "9"), patch.m ?? (t.m || "00"), patch.p ?? (t.p || "AM")));
+  const select = (key: "h" | "m" | "p", items: string[], label: string, triggerId?: string) => (
+    <Select value={t[key]} onValueChange={(v) => change({ [key]: v })} disabled={disabled}>
+      <SelectTrigger id={triggerId} aria-label={triggerId ? undefined : label} className="w-auto gap-1 tabular-nums">
+        <SelectValue placeholder="--" />
+      </SelectTrigger>
+      <SelectContent className="max-h-60">
+        {items.map((item) => (
+          <SelectItem key={item} value={item}>
+            {item}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+  return (
+    <div className={cn("flex items-center gap-1", className)}>
+      {name && <input type="hidden" name={name} value={current} />}
+      {select("h", HOURS, "Hour", id)}
+      <span aria-hidden className="text-muted-foreground">:</span>
+      {select("m", MINUTES, "Minute")}
+      {select("p", ["AM", "PM"], "AM or PM")}
+      {clearable && current && (
+        <Button type="button" variant="ghost" size="icon" aria-label="Clear time" onClick={() => set("")}>
+          <X />
+        </Button>
+      )}
+    </div>
+  );
+}
+
+interface DateTimePickerProps {
+  /** Controlled `YYYY-MM-DDTHH:mm` (what a datetime-local input held), "" for none. */
+  value?: string;
+  defaultValue?: string;
+  onChange?: (value: string) => void;
+  name?: string;
+  /** Goes on the day button, so a `<Label htmlFor>` names the field. */
+  id?: string;
+  /** Earliest day (`YYYY-MM-DD` or a full value); the time is not limited. */
+  min?: string;
+  clearable?: boolean;
+  className?: string;
+}
+
+/** A day and a time of day: DatePicker plus TimePicker, in the `YYYY-MM-DDTHH:mm` form the datetime-local input used. */
+export function DateTimePicker({ value, defaultValue = "", onChange, name, id, min, clearable, className }: DateTimePickerProps) {
+  const [inner, setInner] = useState(defaultValue);
+  const current = value ?? inner;
+  const [day = "", time = ""] = current.split("T");
+  const set = (d: string, t: string) => {
+    const next = d ? `${d}T${t || "09:00"}` : "";
+    setInner(next);
+    onChange?.(next);
+  };
+  return (
+    <div className={cn("flex flex-wrap items-center gap-2", className)}>
+      {name && <input type="hidden" name={name} value={current} />}
+      <DatePicker id={id} value={day} onChange={(d) => set(d, time)} min={min?.slice(0, 10)} clearable={clearable} className="min-w-40 flex-1" />
+      <TimePicker value={time} onChange={(t) => set(day, t)} disabled={!day} />
+    </div>
   );
 }

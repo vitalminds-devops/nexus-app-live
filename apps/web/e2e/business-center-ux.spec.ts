@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
-import { API, PASSWORD, WEB, captureFailures, resetAndSeed, signIn } from "./support";
+import { API, PASSWORD, WEB, captureFailures, resetAndSeed, signIn, pickDateTime, clearDay } from "./support";
 
 // UI/UX Phase 04F regressions (docs/superpowers/plans/2026-12-15-uiux-phase-04f-business-center.md).
 captureFailures();
@@ -95,12 +95,12 @@ test("B1: a refused outage save can be corrected and saved with exactly one more
   await care.getByRole("button", { name: "New outage" }).click();
   const dialog = care.getByRole("dialog", { name: "New outage" });
   await dialog.getByLabel("Affected area").fill("B1 refused area");
-  await dialog.getByLabel("Started", { exact: true }).fill("2026-11-20T08:00");
-  await dialog.getByLabel("Resolved", { exact: true }).fill("2026-11-19T08:00");
+  await pickDateTime(dialog.page(), dialog.getByLabel("Started", { exact: true }), "2026-11-20T08:00");
+  await pickDateTime(dialog.page(), dialog.getByLabel("Resolved", { exact: true }), "2026-11-19T08:00");
   await submitThrice(dialog);
   await expect(dialog.getByText("resolvedAt cannot be earlier than startedAt")).toBeVisible();
   expect(posts).toHaveLength(1);
-  await dialog.getByLabel("Resolved", { exact: true }).fill("");
+  await clearDay(dialog.getByLabel("Resolved", { exact: true }));
   await submitThrice(dialog);
   await expect(dialog).toBeHidden();
   expect(posts).toHaveLength(2);
@@ -173,7 +173,7 @@ test("B3: a saved row that leaves its list returns focus to the list filter", as
   const row = care.getByRole("row").filter({ hasText: "B3 open area" });
   await row.getByRole("button", { name: "Edit outage" }).click();
   const dialog = care.getByRole("dialog", { name: "Edit outage" });
-  await dialog.getByLabel("Resolved", { exact: true }).fill("2026-11-20T09:00");
+  await pickDateTime(dialog.page(), dialog.getByLabel("Resolved", { exact: true }), "2026-11-20T09:00");
   // A slow list refresh: focus must not land on the row that is about to leave the Open list.
   await care.route(`${API}/outages?*`, async (route) => { await new Promise((done) => setTimeout(done, 800)); await route.fallback(); });
   await dialog.getByRole("button", { name: "Save", exact: true }).click();

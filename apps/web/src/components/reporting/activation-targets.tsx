@@ -7,6 +7,7 @@ import { LogDialog, LogForm, text } from "@/components/business-center/common";
 import { Field } from "@/components/customer-form";
 import { ReportingTable, ReportingTenant, type ReportingScope } from "@/components/reporting/common";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LoadError } from "@/components/warehouse/list-parts";
@@ -14,6 +15,8 @@ import { api } from "@/lib/api";
 import { qs, today } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 type Target = { id: string; month: string; planFamily: string; source: JobOrderSource; target: number };
 const path = "/activation-targets";
@@ -98,7 +101,14 @@ function TargetEditor({ target, year, month, tenantId, close }: {
         }}>
         {!target && <>
           <Field label="Month" htmlFor={`${id}-month`}>
-            <Input id={`${id}-month`} name="month" type="month" min={`${year}-01`} max={`${year}-12`} defaultValue={month} required />
+            <Select name="month" defaultValue={month} required>
+              <SelectTrigger id={`${id}-month`} className="w-full">
+                <SelectValue placeholder="Choose a month" />
+              </SelectTrigger>
+              <SelectContent>
+                {MONTHS.map((name, i) => <SelectItem key={name} value={`${year}-${String(i + 1).padStart(2, "0")}`}>{name} {year}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </Field>
           <Field label="Plan family" htmlFor={`${id}-family`}>
             <NativeSelect id={`${id}-family`} name="family" className="w-full!" defaultValue="" required>

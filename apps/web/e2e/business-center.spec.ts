@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
-import { API, PASSWORD, captureFailures, resetAndSeed, signIn } from "./support";
+import { API, PASSWORD, captureFailures, resetAndSeed, signIn, pickDateTime } from "./support";
 
 test.describe.configure({ mode: "serial" });
 captureFailures();
@@ -210,12 +210,12 @@ test("BC resolves an outage while Dispatch and Viewer have read-only access", as
   await care.getByRole("button", { name: "New outage" }).click();
   let dialog = care.getByRole("dialog", { name: "New outage" });
   await dialog.getByLabel("Affected area").fill("West service area");
-  await dialog.getByLabel("Started", { exact: true }).fill("2026-11-20T08:00");
+  await pickDateTime(dialog.page(), dialog.getByLabel("Started", { exact: true }), "2026-11-20T08:00");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   const row = care.getByRole("row").filter({ hasText: "West service area" });
   await row.getByRole("button", { name: "Edit outage" }).click();
   dialog = care.getByRole("dialog", { name: "Edit outage" });
-  await dialog.getByLabel("Resolved", { exact: true }).fill("2026-11-20T09:00");
+  await pickDateTime(dialog.page(), dialog.getByLabel("Resolved", { exact: true }), "2026-11-20T09:00");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(row).toHaveCount(0);
   await care.getByLabel("Outage status").selectOption("resolved");

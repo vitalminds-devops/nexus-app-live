@@ -6,6 +6,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { CustomerPicker } from "@/components/customer-picker";
 import { Field } from "@/components/customer-form";
+import { DateTimePicker } from "@/components/date-picker";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -206,7 +207,7 @@ function RecordForm({ source, onDone }: { source: Source; onDone: () => void }) 
         )}
       </Field>
       <Field label="Pulled out" htmlFor="rec-when">
-        <Input id="rec-when" type="datetime-local" value={pulledOutAt} onChange={(e) => setPulledOutAt(e.target.value)} />
+        <DateTimePicker id="rec-when" value={pulledOutAt} onChange={setPulledOutAt} clearable />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Crew name" htmlFor="rec-crew">

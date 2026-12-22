@@ -7,6 +7,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ChangeDispatchCrewDialog } from "@/components/change-dispatch-crew-dialog";
 import { Field } from "@/components/customer-form";
+import { DateTimePicker } from "@/components/date-picker";
 import { StatusBadge } from "@/components/status-badge";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -197,10 +198,10 @@ function LogCallForm({ jo, onDone }: { jo: JobOrderDetail; onDone: () => void })
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Started" htmlFor="call-started">
-          <Input id="call-started" type="datetime-local" required value={startedAt} onChange={(e) => setStartedAt(e.target.value)} />
+          <DateTimePicker id="call-started" value={startedAt} onChange={setStartedAt} />
         </Field>
         <Field label="Ended (optional)" htmlFor="call-ended">
-          <Input id="call-ended" type="datetime-local" value={endedAt} min={startedAt} onChange={(e) => setEndedAt(e.target.value)} aria-invalid={endsEarly} />
+          <DateTimePicker id="call-ended" value={endedAt} min={startedAt} onChange={setEndedAt} clearable />
         </Field>
       </div>
       {endsEarly && (
@@ -476,7 +477,7 @@ function PullOutForm({ jo, record, onDone }: { jo: JobOrderDetail; record: Modem
       </div>
       {received && <p className="text-xs text-muted-foreground">The serial was set when the warehouse received the unit.</p>}
       <Field label="Visited" htmlFor="po-visited">
-        <Input id="po-visited" type="datetime-local" value={visitedAt} onChange={(e) => setVisitedAt(e.target.value)} />
+        <DateTimePicker id="po-visited" value={visitedAt} onChange={setVisitedAt} clearable />
       </Field>
       <Field label="Special instruction" htmlFor="po-instruction">
         <Textarea id="po-instruction" maxLength={2000} value={specialInstruction} onChange={(e) => setSpecialInstruction(e.target.value)} />

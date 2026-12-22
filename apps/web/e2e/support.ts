@@ -140,3 +140,24 @@ export async function pickDay(page: Page, label: string | Locator, day: string) 
   }
   await target.click();
 }
+
+/** Chooses a `YYYY-MM-DDTHH:mm` value in a DateTimePicker (pass its day button, or the label its name starts with). */
+export async function pickDateTime(page: Page, label: string | Locator, value: string) {
+  const [day, time] = value.split("T");
+  const trigger = typeof label === "string" ? page.getByRole("button", { name: new RegExp(`^${label}`) }) : label;
+  await pickDay(page, trigger, day);
+  const [hour, minute] = time.split(":").map(Number);
+  const pick = async (name: string, option: string) => {
+    await trigger.locator("xpath=..").getByRole("combobox", { name }).click();
+    await page.getByRole("option", { name: option, exact: true }).click();
+  };
+  await pick("Hour", String(hour % 12 || 12));
+  await pick("Minute", String(minute).padStart(2, "0"));
+  await pick("AM or PM", hour >= 12 ? "PM" : "AM");
+}
+
+/** Empties an optional day in a DatePicker or DateTimePicker with its Clear action. */
+export async function clearDay(trigger: Locator) {
+  await trigger.click();
+  await trigger.page().getByRole("button", { name: "Clear", exact: true }).click();
+}
