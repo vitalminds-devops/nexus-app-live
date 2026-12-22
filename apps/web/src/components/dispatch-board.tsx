@@ -153,7 +153,7 @@ export function DispatchBoard({ crewId, onClearCrew }: { crewId?: string | null;
         )}
         {crewId && (
           <Button variant="secondary" size="sm" onClick={onClearCrew} aria-label="Show every crew">
-            <UsersRound /> {crews.data?.find((x) => x.id === crewId)?.name ?? "One crew"} <X />
+            <UsersRound /> {rows.find((r) => r.crew?.id === crewId)?.crew?.name ?? crews.data?.find((x) => x.id === crewId)?.name ?? "One crew"} <X />
           </Button>
         )}
         <span className="ml-auto text-sm text-muted-foreground tabular-nums">
