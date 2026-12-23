@@ -1,19 +1,26 @@
 "use client";
 
 import { SERIAL_STATUSES, SERIAL_STATUS_LABEL, SERIAL_STATUS_TONE } from "@nexus/shared";
-import { Search } from "lucide-react";
+import { MoreHorizontal, Search } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ScrollableTable } from "@/components/scrollable-table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AdjustDialog } from "@/components/warehouse/adjust-dialog";
+import { FixSerialDialog } from "@/components/warehouse/fix-serial-dialog";
 import { LoadError, MaterialLocationFilters } from "@/components/warehouse/list-parts";
+import { useAfterMenuCloses } from "@/lib/focus";
+import { can } from "@/lib/nav";
+import { useMe } from "@/lib/session";
 import { useRefs, useWarehouseQuery, type Reel, type Serial } from "@/lib/warehouse";
 
 export default function SerialsPage() {
@@ -46,7 +53,33 @@ function Loading({ cols }: { cols: number }) {
   ));
 }
 
+/** A row's "Actions for <label>" menu. The chosen dialog opens after the menu has handed focus back to this button. */
+function ActionsMenu({ label, items }: { label: string; items: { text: string; run: () => void }[] }) {
+  const menu = useAfterMenuCloses();
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={`Actions for ${label}`}>
+          <MoreHorizontal />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" onCloseAutoFocus={menu.onCloseAutoFocus}>
+        {items.map((i) => (
+          <DropdownMenuItem key={i.text} onSelect={menu.select(i.run)}>
+            {i.text}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function Serials() {
+  const me = useMe();
+  const canFix = can(me, "WAREHOUSE", "U");
+  const cols = canFix ? 6 : 5;
+  const [fixing, setFixing] = useState<Serial | null>(null);
+  const [writingOff, setWritingOff] = useState<Serial | null>(null);
   const refs = useRefs();
   const cursor = useCursor();
   const [search, setSearch] = useState("");
@@ -91,30 +124,48 @@ function Serials() {
       ) : (
         <>
           <Card className="overflow-hidden p-0">
-            <ScrollableTable label="Serials table" className="min-w-[640px]">
+            <ScrollableTable label="Serials table" className="min-w-[760px]">
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-4">Serial no.</TableHead>
+                  <TableHead>MAC address</TableHead>
                   <TableHead>Material</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="pr-4">Location</TableHead>
+                  <TableHead className={canFix ? undefined : "pr-4"}>Location</TableHead>
+                  {canFix && (
+                    <TableHead className="w-12 pr-4">
+                      <span className="sr-only">Actions</span>
+                    </TableHead>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {list.isPending && <Loading cols={4} />}
+                {list.isPending && <Loading cols={cols} />}
                 {list.data?.map((s) => (
                   <TableRow key={s.id}>
                     <TableCell className="pl-4 font-mono text-[13px]">{s.serialNo}</TableCell>
+                    <TableCell className="font-mono text-[13px]">{s.macAddress ?? <span className="font-sans text-muted-foreground">—</span>}</TableCell>
                     <TableCell>{refs.materials.get(s.materialId)?.code ?? "—"}</TableCell>
                     <TableCell>
                       <StatusBadge tone={SERIAL_STATUS_TONE[s.status]}>{SERIAL_STATUS_LABEL[s.status]}</StatusBadge>
                     </TableCell>
-                    <TableCell className="pr-4">{s.locationId ? (refs.locations.get(s.locationId)?.name ?? "—") : "Installed"}</TableCell>
+                    <TableCell className={canFix ? undefined : "pr-4"}>{s.locationId ? (refs.locations.get(s.locationId)?.name ?? "—") : "Installed"}</TableCell>
+                    {canFix && (
+                      <TableCell className="pr-4 text-right">
+                        <ActionsMenu
+                          label={s.serialNo}
+                          items={[
+                            { text: "Fix serial or MAC", run: () => setFixing(s) },
+                            ...(s.status === "GOOD" ? [{ text: "Write off", run: () => setWritingOff(s) }] : []),
+                          ]}
+                        />
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
                 {list.data?.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={4} className="py-12 text-center text-muted-foreground">
+                    <TableCell colSpan={cols} className="py-12 text-center text-muted-foreground">
                       {filtered ? "No serial matches these filters." : "No serials yet."}
                     </TableCell>
                   </TableRow>
@@ -125,11 +176,17 @@ function Serials() {
           <CursorPager cursor={cursor} rows={list.data} />
         </>
       )}
+      {fixing && <FixSerialDialog serial={fixing} open onOpenChange={(o) => !o && setFixing(null)} />}
+      {writingOff && <AdjustDialog open onOpenChange={(o) => !o && setWritingOff(null)} kind="SERIAL_WRITE_OFF" serial={writingOff} />}
     </>
   );
 }
 
 function Reels() {
+  const me = useMe();
+  const canSet = can(me, "WAREHOUSE", "U");
+  const cols = canSet ? 5 : 4;
+  const [setting, setSetting] = useState<Reel | null>(null);
   const refs = useRefs();
   const [materialId, setMaterialId] = useState("");
   const [locationId, setLocationId] = useState("");
@@ -152,24 +209,34 @@ function Reels() {
                   <TableHead className="pl-4">Reel no.</TableHead>
                   <TableHead>Material</TableHead>
                   <TableHead>Location</TableHead>
-                  <TableHead className="pr-4 text-right">Remaining</TableHead>
+                  <TableHead className={canSet ? "text-right" : "pr-4 text-right"}>Remaining</TableHead>
+                  {canSet && (
+                    <TableHead className="w-12 pr-4">
+                      <span className="sr-only">Actions</span>
+                    </TableHead>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {list.isPending && <Loading cols={4} />}
+                {list.isPending && <Loading cols={cols} />}
                 {list.data?.map((r) => (
                   <TableRow key={r.id}>
                     <TableCell className="pl-4 font-mono text-[13px]">{r.reelNo}</TableCell>
                     <TableCell>{refs.materials.get(r.materialId)?.code ?? "—"}</TableCell>
                     <TableCell>{refs.locations.get(r.locationId)?.name ?? "—"}</TableCell>
-                    <TableCell className="pr-4 text-right tabular-nums">
+                    <TableCell className={canSet ? "text-right tabular-nums" : "pr-4 text-right tabular-nums"}>
                       {r.remainingMeters} m <span className="text-muted-foreground">of {r.totalMeters} m</span>
                     </TableCell>
+                    {canSet && (
+                      <TableCell className="pr-4 text-right">
+                        <ActionsMenu label={r.reelNo} items={[{ text: "Set remaining", run: () => setSetting(r) }]} />
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
                 {list.data?.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={4} className="py-12 text-center text-muted-foreground">
+                    <TableCell colSpan={cols} className="py-12 text-center text-muted-foreground">
                       {materialId || locationId ? "No reel matches these filters." : "No reels yet."}
                     </TableCell>
                   </TableRow>
@@ -179,6 +246,7 @@ function Reels() {
           </Card>
         </>
       )}
+      {setting && <AdjustDialog open onOpenChange={(o) => !o && setSetting(null)} kind="REEL_SET" reel={setting} />}
     </>
   );
 }

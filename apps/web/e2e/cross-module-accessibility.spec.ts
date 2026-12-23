@@ -27,8 +27,10 @@ test("the serials table is named, reachable by Tab and scrolls by keyboard when 
     await expect(page.getByRole("columnheader", { name: "Serial no." })).toBeVisible();
     const pagination = page.getByRole("navigation", { name: "Pagination" });
     const next = pagination.getByRole("button", { name: "Next" });
+    // Staff have a row actions button on every row, so the first one follows the filters; the pager is reached from there.
     await locations.press("Tab");
-    await expect(next).toBeFocused();
+    await expect(page.getByRole("button", { name: /^Actions for / }).first()).toBeFocused();
+    await next.focus();
     await next.press("Enter");
     await expect(pagination.getByText("Page 2")).toBeVisible();
     await expect(page.getByRole("cell", { name: "HWTC5A3C1000", exact: true })).toBeAttached();
