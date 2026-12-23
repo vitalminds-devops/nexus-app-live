@@ -1,6 +1,6 @@
 # Nexus progress report
 
-**Status as of 22 December 2026**
+**Status as of 23 December 2026**
 
 ## Executive summary
 
@@ -316,6 +316,21 @@ The Phase 6 Compose rehearsal now also checks approved-day payment creation, edi
 The API tests read all 15 generated XLSX workbooks and check file cleanup after a worker failure. Chromium checks the persisted failed state and target editing roles. The Phase 7 Compose rehearsal exercises representative private exports and dashboard totals from a clean synthetic tenant. Launch acceptance remains open for the selected reports and dashboards, role restrictions, target values, and staging workbook comparisons. [Phase 7 plan](../superpowers/plans/2026-12-12-phase-7-reporting.md) · [Reporting launch acceptance](REPORTING-CUTOVER.md#launch-acceptance-record)
 
 **Post-remediation verification, 13 December 2026.** Reporting remains **Complete** for the documented clean-tenant scope at `ef08893110a3eb00b3d2d1891c121f6694baae79`. The PostgreSQL suite now exercises recovery of an abandoned report claim while leaving a fresh claim active. Standard CI includes the full production build and Reporting smoke syntax check. All seven hosted Compose rehearsals passed on a checkout with the same Git tree as audited main. Docker was unavailable locally. [Verification commands and results](REPORTING-CUTOVER.md#post-remediation-regression-verification) · [Hosted Compose run](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/48997167982)
+
+## Warehouse corrections, transfers history and Overview (PR 1)
+
+**23 December 2026 · Built on branch `feat/parity-pr1-warehouse-corrections`, not yet merged, with two known issues.** Warehouse staff can list and open past transfers, correct serialized and reel stock (write off a serial, add a found serial, set a reel's remaining meters), fix a serial's number or MAC, reverse a wrongly entered delivery, and see a Warehouse Overview. Nothing is edited or deleted: a mistake is corrected by another document, stock cannot go negative and a reversal that cannot be fully undone is refused with the blocking lines named ([decision 0015](../decisions/0015-stock-corrections.md)). Three additive migrations, each with a `down.sql`, ship with it. The Overview (low and zero stock against an optional reorder level in Setup, stock by location, usage, open exceptions) is tables and counts only, with no charts and no team points, deliberately, so the legacy warehouse dashboard is **partial** in [`LEGACY-PARITY.md`](LEGACY-PARITY.md). Nobody has exercised any of it by hand in staging.
+
+Local verification on the branch, against the isolated `nexus_test` database:
+- Install from the frozen lockfile, build, lint (no errors, one unused-import warning in `warehouse-ux.spec.ts`), type check, 140 API unit tests and 39 web unit tests passed. UI governance: 68 checks passed.
+- 21 API end-to-end files, 354 tests, passed in one run.
+- Browser tests: the full run gave 297 passed, 7 failed and 24 not run. Re-running the failed files, five of the seven passed (one VeriFi test failed twice in a chunk and passed run alone). Two failures are real and reproducible, see below. The four new Warehouse specs (transfers history, corrections, delivery reversal, Overview) passed, 39 tests, in light and dark. Their screenshots were opened and inspected.
+
+**Remaining before merge:**
+- `usage.spec.ts` ("the undone serial is back at Crew Alpha") and `recoveries.spec.ts` ("the recovered serial is Terminated at Main warehouse") fail: the Serials table gained a MAC column and both tests read the old column positions. 8 later tests in those two files did not run and have no passing result. The tests need updating.
+- A usage reversal after a reel's remaining meters were raised with a reel correction returns 500 (database check `reels_meters_in_range`) instead of a clear refusal.
+- A reversal, a multi-item transfer and a usage can in rare cases wait on each other's locks and one fails with 500 instead of 409. The database rolls back cleanly. The same pattern existed before this change.
+- The final whole-branch review is still pending. Hosted checks, the owner's merge and the post-merge check go into a docs-only follow-up.
 
 ## What happens next
 

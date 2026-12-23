@@ -6,6 +6,7 @@
 
 - The legacy side comes from the frozen audits in [`docs/audit/crm`](../audit/crm/FEATURES.md) and [`docs/audit/inventory`](../audit/inventory/FEATURES.md). Feature ids (F1, F2, …) are theirs.
 - The Nexus side comes from reading the API controllers and services, the web screens, the permission matrix in `packages/shared`, the [decisions](../decisions/) and [`PROGRESS-REPORT.md`](PROGRESS-REPORT.md). **Nothing was run.** `BUILT` means the code exists, not that it behaves correctly.
+- **Updated 23 December 2026 for PR 1** (transfers history, stock corrections, delivery reversal, Warehouse Overview): those rows describe the branch code, verified by automated tests only. No "Checked by hand" box was ticked for them.
 - Five findings were checked a second time by reading the code and are marked **(checked)**: the missing duplicate-customer warning, create-only transfers, bulk-only adjustments, no warehouse dashboard, and the missing stock importer. Everything else is one reader's finding.
 - It does not cover Nexus-only modules such as VeriFi, and it does not compare data volumes or reports row by row.
 
@@ -73,9 +74,9 @@ Not in the CRM audit's scope and so not compared: `ibas_data`, churn, the Main D
 | F4 Serial against CRM-subscriber cross-check | PARTIAL | Serials link to the customer and job order while installed; no cross-check report. | [ ] |
 | F5 Deliveries (serials, reels, bulk) | BUILT | Limited to warehouse locations. | [ ] |
 | F5 Delivery attachments | BUILT | Private, authenticated downloads. | [ ] |
-| F5 Delivery edit, delete or reversal | **NOT FOUND** | Legacy had none either. A correction is an adjustment, and adjustments are bulk only (below). | n/a |
-| Stock adjustments | **PARTIAL** | **(checked)** Bulk materials only: the API rejects serialized and reel materials. No direct path to correct those. | [ ] |
-| F6 Transfers | **PARTIAL** | **(checked)** Create only (`POST /transfers`, Warehouse → New transfer). No list or detail screen; past transfers appear only in Movements. | [ ] |
+| F5 Delivery edit, delete or reversal | **REPLACED** | A delivery is never edited. A wrongly entered one is undone by a reversal document with a reason, refused with the blocking lines named when stock has moved ([0015](../decisions/0015-stock-corrections.md)). Not exercised by hand in staging. | [ ] |
+| Stock adjustments | BUILT | Kinds: count (bulk), serial write-off, serial found, reel set; plus a serial number or MAC fix ([0015](../decisions/0015-stock-corrections.md)). | [ ] |
+| F6 Transfers | BUILT | Warehouse → Transfers lists past transfers and opens each one; New transfer lands on its sheet. | [ ] |
 | F11 Usage on a job order | BUILT | Locks and stock checks; one live usage per job order. | [ ] |
 | F11 Undo usage | BUILT | A reversal with a reason, not a delete. | [ ] |
 | F11 Modem swap | BUILT | | [ ] |
@@ -91,7 +92,7 @@ Not in the CRM audit's scope and so not compared: `ibas_data`, churn, the Main D
 | F19 Inventory summary as Excel | DEFERRED | Listed as open in the Phase 4 follow-up. | n/a |
 | F19 Stock balances and movements as Excel | BUILT | New reports, not copies of the legacy ones. | [ ] |
 | F19 The other legacy operational Excel reports | PARTIAL | Modem pull-outs, job orders and dispatch results exist. The liquidation workbook and combined workbook are deferred. | [ ] |
-| F18 Warehouse dashboard (charts and team points) | **NOT FOUND** | **(checked)** The dashboards service has no stock or usage content. | n/a |
+| F18 Warehouse dashboard (charts and team points) | **PARTIAL** | Warehouse → Overview (`GET dashboards/warehouse`) shows tables and counts only. No charts and no team points, deliberately. | [ ] |
 | F14 NAP audit and ports | DEFERRED | | n/a |
 | F1 to F3 Staff, user admin, partners and technicians | BUILT | [0005](../decisions/0005-auth.md), [0011](../decisions/0011-teams-and-workforce.md). Not checked in depth. | [ ] |
 | F7 to F10, F16, F17 Dispatch queues, technician portal, SAR | BUILT | Delivered in Phase 3; only skimmed. The OSP task fields `osp_task_1..11` are deferred. | [ ] |
@@ -120,7 +121,7 @@ Confirmed in code or in a decision unless noted.
 
 1. **No legacy data arrives.** There is no importer for the CRM or for stock. The progress report says the first tenant starts clean, while `WAREHOUSE-CUTOVER.md` still lists an opening-balance importer as pending. Testers will key materials, locations and serials by hand or use `apps/api/scripts/seed-warehouse-demo.mjs`.
 2. **Deferred by plan:** the NAP registry, map and import; IBAS XLSX upload; the combined legacy workbook, the liquidation template, sales-agent attendance and forecast charts.
-3. **Warehouse screens:** no transfers list or detail; no adjustment for serialized or reel stock; no delivery edit or reversal; no warehouse dashboard; no inventory summary Excel; no declaration exports.
+3. **Warehouse screens:** the warehouse dashboard is tables and counts only (no charts, no team points); no inventory summary Excel; no declaration exports.
 4. **CRM behaviour:** the duplicate-client warning is documented but has no code; the OMD and CX roles are merged, so expect questions about who sees which queue; outages lose the affected-NAP field.
 5. **Acceptance:** the staging rehearsal is still the next step, and business sign-off by Dispatch, Finance, Business Center and Inventory is pending ([progress report](PROGRESS-REPORT.md)).
 
@@ -128,8 +129,8 @@ Confirmed in code or in a decision unless noted.
 
 - [ ] Launch with a clean database, or load legacy stock? If stock, who builds and rehearses the importer?
 - [ ] Which deferred items block launch: NAP registry, IBAS XLSX, the legacy workbooks?
-- [ ] Add a transfers list and detail screen?
-- [ ] Add adjustments for serialized and reel stock, or confirm bulk-only is intended?
+- [x] Add a transfers list and detail screen? Built.
+- [x] Add adjustments for serialized and reel stock, or confirm bulk-only is intended? Built ([0015](../decisions/0015-stock-corrections.md)).
 - [ ] Implement the duplicate-client warning that [0007](../decisions/0007-customer-identity.md) describes, or amend the decision?
 - [ ] Which Warehouse reports must exist on day one?
 
