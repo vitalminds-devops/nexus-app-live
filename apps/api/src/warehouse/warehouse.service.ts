@@ -358,6 +358,12 @@ export class WarehouseService {
             if (done.count !== 1) throw new ConflictException('An installed serial has changed since; reverse by hand');
           }
           if (m.reelId) {
+            // A reel set up since the usage can't take the meters back: refuse cleanly rather than trip the length CHECK.
+            const [r] = await tx.$queryRaw<{ reel_no: string; remaining_meters: number; total_meters: number }[]>`
+              SELECT reel_no, remaining_meters, total_meters FROM reels WHERE id = ${m.reelId}::uuid FOR UPDATE`;
+            if (r && r.remaining_meters - m.quantity > r.total_meters) {
+              throw new ConflictException(`Reel ${r.reel_no} has ${r.remaining_meters} of ${r.total_meters} m; undoing ${-m.quantity} m would exceed its length. If its meters were already corrected, set it to ${r.remaining_meters + m.quantity} m first, then undo the usage.`);
+            }
             const restored = await tx.reel.updateMany({
               where: { id: m.reelId, tenantId: jo.tenantId, materialId: m.materialId, locationId: m.locationId },
               data: { remainingMeters: { increment: -m.quantity }, updatedById: user.id },
@@ -764,7 +770,7 @@ export class WarehouseService {
         const data = { deletedAt: now, updatedById: user.id };
         if ((await tx.serial.updateMany({ where: { id: { in: serialIds }, status: 'GOOD', locationId, deletedAt: null }, data })).count !== serialIds.length) throw changed();
         if ((await tx.reel.updateMany({ where: { id: { in: reelIds }, locationId, deletedAt: null }, data })).count !== reelIds.length) throw changed();
-        for (const l of lines) {
+        for (const l of [...lines].sort((a, b) => a.materialId.localeCompare(b.materialId))) { // fixed lock order across reversals
           await move(tx, {
             tenantId, type: 'DELIVERY_REVERSAL', materialId: l.materialId, locationId, quantity: -l.quantity,
             serialId: l.serialId ?? undefined, reelId: l.reelId ?? undefined, sourceType: 'DELIVERY', sourceId: id, actorId: user.id,

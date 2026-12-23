@@ -1002,6 +1002,43 @@ describe('warehouse (Phase 4, 0008)', () => {
       await ledgerAgrees(cable);
     });
 
+    it('refuses to undo a usage with a 409 when a reel set since would exceed its length', async () => {
+      await stockCrew();
+      const jo = await resolvedJo();
+      await resolve(jo);
+      const reel = await reelId();
+      await post(dispatcher, `/job-orders/${jo}/usage`, { items: [{ materialId: cable, reelId: reel, meters: 30 }] }).expect(201);
+      await adjust(stock, { kind: 'REEL_SET', reelId: reel, meters: 2000, expectedMeters: 1970, reason: 'Re-measured' }).expect(201);
+      const r = await post(dispatcher, `/job-orders/${jo}/usage/reverse`, { reason: 'Wrong materials' }).expect(409);
+      expect(r.body.message).toMatch(/has 2000 of 2000 m.*set it to 1970 m first/);
+      expect((await prisma.usage.findFirstOrThrow({ where: { jobOrderId: jo } })).reversedAt).toBeNull();
+      expect(await balance(cable, crewLoc)).toBe(2000);
+      expect((await prisma.reel.findUniqueOrThrow({ where: { id: reel } })).remainingMeters).toBe(2000);
+      await ledgerAgrees(cable);
+
+      // Following the message: set it down, then the undo goes through.
+      await adjust(stock, { kind: 'REEL_SET', reelId: reel, meters: 1970, expectedMeters: 2000, reason: 'Back' }).expect(201);
+      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, { reason: 'Wrong materials' }).expect(200);
+      expect(await balance(cable, crewLoc)).toBe(2000);
+      await ledgerAgrees(cable);
+    });
+
+    it('stores a trimmed MAC and treats a blank one as none', async () => {
+      await stockMain();
+      const found = { kind: 'SERIAL_FOUND', materialId: modem, locationId: main, reason: 'Found' };
+      await adjust(stock, { ...found, serialNo: 'SN-M1', macAddress: '' }).expect(201);
+      await adjust(stock, { ...found, serialNo: 'SN-M2', macAddress: '   ' }).expect(201);
+      await adjust(stock, { ...found, serialNo: 'SN-M3', macAddress: '  CC:03  ' }).expect(201);
+      const mac = async (no: string) => (await prisma.serial.findFirstOrThrow({ where: { serialNo: no } })).macAddress;
+      expect([await mac('SN-M1'), await mac('SN-M2'), await mac('SN-M3')]).toEqual([null, null, 'CC:03']);
+      await patch(stock, await serialId('SN-A'), { macAddress: '  ', reason: 'Clear' }).expect(200);
+      expect(await mac('SN-A')).toBeNull();
+      await patch(stock, await serialId('SN-B'), { macAddress: ' DD:04 ', reason: 'Fix' }).expect(200);
+      expect(await mac('SN-B')).toBe('DD:04');
+      await patch(stock, await serialId('SN-B'), { macAddress: '', reason: 'Clear' }).expect(200);
+      expect(await mac('SN-B')).toBeNull();
+    });
+
     it('keeps COUNT as the default and refuses fields of another kind', async () => {
       await stockMain();
       await adjust(stock, { kind: 'COUNT', materialId: connector, locationId: main, quantityDelta: 2, reason: 'Count' }).expect(201);
@@ -1063,7 +1100,8 @@ describe('warehouse (Phase 4, 0008)', () => {
         pending.push(post(stock, '/transfers', { fromLocationId: main, toLocationId: crewLoc, remarks: 'Race', items: [{ materialId: modem, serialIds: [sn] }] }).then((r) => r));
         await vi.waitFor(async () => {
           const [{ n }] = await prisma.$queryRaw<{ n: number }[]>`
-            SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+            SELECT count(*)::int AS n FROM pg_stat_activity
+            WHERE datname = current_database() AND pid <> pg_backend_pid() AND wait_event_type = 'Lock' AND (query LIKE 'UPDATE%' OR query LIKE 'SELECT%FOR UPDATE%')`;
           expect(n).toBe(2);
         }, { timeout: 3_000 });
       } finally {
@@ -1377,7 +1415,8 @@ describe('warehouse (Phase 4, 0008)', () => {
         pending.push(post(stock, '/transfers', { fromLocationId: main, toLocationId: crewLoc, remarks: 'Race', items: [{ materialId: modem, serialIds: [a] }] }).then((r) => r));
         await vi.waitFor(async () => {
           const [{ n }] = await prisma.$queryRaw<{ n: number }[]>`
-            SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+            SELECT count(*)::int AS n FROM pg_stat_activity
+            WHERE datname = current_database() AND pid <> pg_backend_pid() AND wait_event_type = 'Lock' AND (query LIKE 'UPDATE%' OR query LIKE 'SELECT%FOR UPDATE%')`;
           expect(n).toBe(2);
         }, { timeout: 3_000 });
       } finally {
@@ -1429,7 +1468,7 @@ describe('warehouse (Phase 4, 0008)', () => {
       from: string; to: string;
       lowStock: { materialId: string; code: string; description: string; kind: string; unit: string; onHand: number; reorderLevel: number | null; state: string }[];
       byLocation: { locationId: string; name: string; type: string; unit: string; quantity: number; materials: number }[];
-      usage: { materialId: string; code: string; unit: string; crew: string; used: number }[] | null;
+      usage: { materialId: string; locationId: string; code: string; unit: string; crew: string; used: number }[] | null;
       exceptions: { unreceivedPullOuts: { jobOrderId: string; joNumber: string }[]; swapsMissingProvenance: { usageId: string; jobOrderId: string; joNumber: string; serialNo: string | null }[] } | null;
     };
     const level = (auth: string, material: string, reorderLevel: number | null) => http().patch(`/materials/${material}`).set('Authorization', auth).send({ reorderLevel });
@@ -1509,7 +1548,8 @@ describe('warehouse (Phase 4, 0008)', () => {
       await post(stock, '/deliveries', { locationId: main, deliveryDate: '2026-11-22', items: [{ materialId: rope, quantity: 7 }] }).expect(201);
       // Main holds 1 modem, 10 connectors and a zero cable balance; the crew van holds 2 modems, 2000 m of cable, 40 connectors.
       expect((await overview(stock)).byLocation).toEqual([
-        { locationId: crewLoc, name: 'Crew 1 van', type: 'CREW', unit: 'pc', quantity: 2042, materials: 3 },
+        { locationId: crewLoc, name: 'Crew 1 van', type: 'CREW', unit: 'm', quantity: 2000, materials: 1 },
+        { locationId: crewLoc, name: 'Crew 1 van', type: 'CREW', unit: 'pc', quantity: 42, materials: 2 },
         { locationId: main, name: 'Main', type: 'WAREHOUSE', unit: 'm', quantity: 7, materials: 1 },
         { locationId: main, name: 'Main', type: 'WAREHOUSE', unit: 'pc', quantity: 11, materials: 2 },
       ]);
@@ -1526,9 +1566,9 @@ describe('warehouse (Phase 4, 0008)', () => {
 
       const at = (iso: string) => prisma.stockMovement.updateMany({ where: { type: 'USAGE' }, data: { createdAt: new Date(iso) } });
       const rows = [
-        { materialId: cable, code: 'DROP-1', unit: 'pc', crew: 'Crew 1', used: 100 },
-        { materialId: connector, code: 'FC-1', unit: 'pc', crew: 'Crew 1', used: 5 },
-        { materialId: modem, code: 'ONU-1', unit: 'pc', crew: 'Crew 1', used: 1 },
+        { materialId: cable, locationId: crewLoc, code: 'DROP-1', unit: 'm', crew: 'Crew 1', used: 100 },
+        { materialId: connector, locationId: crewLoc, code: 'FC-1', unit: 'pc', crew: 'Crew 1', used: 5 },
+        { materialId: modem, locationId: crewLoc, code: 'ONU-1', unit: 'pc', crew: 'Crew 1', used: 1 },
       ];
       await at('2026-11-15T04:00:00Z');
       expect((await overview(stock)).usage).toEqual(rows);
@@ -1585,12 +1625,28 @@ describe('warehouse (Phase 4, 0008)', () => {
       expect(await exceptions()).toEqual([]);
     });
 
+    it('does not list a swap of a soft-deleted job order', async () => {
+      await stockCrew();
+      const original = await serialId('SN-A');
+      const first = await resolvedJo();
+      await resolve(first);
+      await post(dispatcher, `/job-orders/${first}/usage`, { items: [{ materialId: modem, serialId: original }] }).expect(201);
+      const jo = await resolvedJo();
+      await resolve(jo);
+      const usage = await id(post(dispatcher, `/job-orders/${jo}/usage`, { items: [{ materialId: modem, serialId: await serialId('SN-B'), oldSerialId: original }] }));
+      await prisma.stockMovement.updateMany({ where: { sourceId: usage, type: 'PULL_OUT' }, data: { previousCustomerId: null } });
+      const exceptions = async () => (await overview(stock)).exceptions!.swapsMissingProvenance.length;
+      expect(await exceptions()).toBe(1);
+      await prisma.jobOrder.update({ where: { id: jo }, data: { deletedAt: new Date() } });
+      expect(await exceptions()).toBe(0);
+    });
+
     it('is open to the Warehouse readers, scoped to the tenant, and validates the range', async () => {
       await stockCrew();
       for (const auth of [admin, stock, dispatcher, viewer]) {
         const r = await overview(auth);
         expect(r).toMatchObject({ from: '2026-11-01', to: '2026-11-30' });
-        expect(r.byLocation).toHaveLength(2);
+        expect(r.byLocation).toHaveLength(3);
         expect(r.usage).toEqual([]);
         expect(r.exceptions).toEqual({ unreceivedPullOuts: [], swapsMissingProvenance: [] });
       }
@@ -1617,7 +1673,7 @@ describe('warehouse (Phase 4, 0008)', () => {
       expect(r.usage).toBeNull();
       expect(r.exceptions).toBeNull();
       expect(r.lowStock.map((x) => x.code)).toEqual(['DROP-1', 'FC-1']);
-      expect(r.byLocation).toHaveLength(2);
+      expect(r.byLocation).toHaveLength(3);
       expect((await overview(stock)).usage).toEqual([]);
     });
 

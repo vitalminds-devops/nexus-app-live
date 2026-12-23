@@ -131,7 +131,7 @@ export class DashboardsService {
           SELECT b.material_id, sum(b.quantity)::int AS on_hand FROM stock_balances b
           JOIN stock_locations l ON l.id = b.location_id AND l.type = 'WAREHOUSE' WHERE b.tenant_id = ${t}::uuid GROUP BY 1),
         x AS (
-          SELECT m.id, m.code, m.description, m.kind, m.reorder_level, u.name::text AS unit, coalesce(wh.on_hand, 0) AS on_hand,
+          SELECT m.id, m.code, m.description, m.kind, m.reorder_level, CASE WHEN m.kind = 'REEL' THEN 'm' ELSE u.name::text END AS unit, coalesce(wh.on_hand, 0) AS on_hand,
             (coalesce(wh.on_hand, 0) = 0 AND EXISTS (
               SELECT 1 FROM stock_movements mv WHERE mv.material_id = m.id AND mv.type = 'DELIVERY'
                 AND NOT EXISTS (SELECT 1 FROM delivery_reversals r WHERE r.delivery_id = mv.source_id))) AS zero,
@@ -142,14 +142,14 @@ export class DashboardsService {
                reorder_level AS "reorderLevel", CASE WHEN zero THEN 'ZERO' ELSE 'LOW' END AS state
         FROM x WHERE zero OR low ORDER BY zero DESC, code`),
       this.rows(Prisma.sql`
-        SELECT l.id AS "locationId", l.name::text AS name, l.type::text AS type, u.name::text AS unit,
+        SELECT l.id AS "locationId", l.name::text AS name, l.type::text AS type, CASE WHEN m.kind = 'REEL' THEN 'm' ELSE u.name::text END AS unit,
                sum(b.quantity)::int AS quantity, count(*)::int AS materials
         FROM stock_balances b JOIN stock_locations l ON l.id = b.location_id
         JOIN materials m ON m.id = b.material_id JOIN units u ON u.id = m.unit_id
-        WHERE b.tenant_id = ${t}::uuid AND b.quantity > 0 GROUP BY l.id, l.name, l.type, u.name ORDER BY l.name::text, u.name::text`),
+        WHERE b.tenant_id = ${t}::uuid AND b.quantity > 0 GROUP BY l.id, l.name, l.type, 4 ORDER BY l.name::text, 4`),
       seesUsage
         ? this.rows(Prisma.sql`
-            SELECT m.id AS "materialId", m.code::text AS code, u.name::text AS unit,
+            SELECT m.id AS "materialId", l.id AS "locationId", m.code::text AS code, CASE WHEN m.kind = 'REEL' THEN 'm' ELSE u.name::text END AS unit,
                    coalesce((SELECT string_agg(cr.name::text, ', ' ORDER BY cr.name::text) FROM crews cr WHERE cr.stock_location_id = l.id), l.name::text) AS crew,
                    sum(-mv.quantity)::int AS used
             FROM stock_movements mv
@@ -157,7 +157,7 @@ export class DashboardsService {
             JOIN stock_locations l ON l.id = mv.location_id
             JOIN materials m ON m.id = mv.material_id JOIN units u ON u.id = m.unit_id
             WHERE mv.tenant_id = ${t}::uuid AND mv.type = 'USAGE' AND mv.source_type = 'USAGE' AND ${inRange(c, 'mv.created_at')}
-            GROUP BY m.id, m.code, u.name, l.id, l.name ORDER BY m.code::text, 4`)
+            GROUP BY m.id, m.code, m.kind, u.name, l.id, l.name ORDER BY m.code::text, 5`)
         : null,
       // Current state, not limited to the range.
       seesUsage
@@ -172,7 +172,7 @@ export class DashboardsService {
             SELECT DISTINCT us.id AS "usageId", j.id AS "jobOrderId", j.jo_number AS "joNumber", s.serial_no AS "serialNo"
             FROM stock_movements mv
             JOIN usages us ON us.id = mv.source_id AND us.reversed_at IS NULL
-            JOIN job_orders j ON j.id = us.job_order_id
+            JOIN job_orders j ON j.id = us.job_order_id AND j.deleted_at IS NULL
             LEFT JOIN serials s ON s.id = mv.serial_id
             WHERE mv.tenant_id = ${t}::uuid AND mv.type = 'PULL_OUT' AND mv.source_type = 'USAGE'
               AND (mv.serial_id IS NULL OR mv.previous_customer_id IS NULL)

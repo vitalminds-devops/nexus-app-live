@@ -89,6 +89,7 @@ export class CreateUsageDto {
   @ValidateNested({ each: true }) @Type(() => UsageItemDto) @ArrayMinSize(1) @ArrayMaxSize(100) items!: UsageItemDto[];
 }
 
+const trimOrNull = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() || null : value);
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 /** One class for every kind (0015); the service checks which fields the kind takes, like CreateDeliveryDto. */
@@ -104,7 +105,7 @@ export class CreateAdjustmentDto {
   @IsOptional() @IsIn(WRITE_OFF_REASONS) reasonCode?: WriteOffReason;
   // SERIAL_FOUND
   @IsOptional() @Transform(trim) @IsString() @MinLength(1) @MaxLength(100) serialNo?: string;
-  @IsOptional() @IsString() @MaxLength(50) macAddress?: string;
+  @IsOptional() @Transform(trimOrNull) @IsString() @MaxLength(50) macAddress?: string;
   // REEL_SET: expectedMeters is the remaining length the user saw
   @IsOptional() @IsUUID() reelId?: string;
   @IsOptional() @IsInt() @Min(0) @Max(100_000) meters?: number;
@@ -115,7 +116,7 @@ export class CreateAdjustmentDto {
 /** Fixes a serial's number or MAC (0015). `macAddress: null` clears the MAC. */
 export class UpdateSerialDto {
   @IsOptional() @Transform(trim) @IsString() @MinLength(1) @MaxLength(100) serialNo?: string;
-  @IsOptional() @IsString() @MaxLength(50) macAddress?: string | null;
+  @IsOptional() @Transform(trimOrNull) @IsString() @MaxLength(50) macAddress?: string | null;
   @Transform(trim) @IsString() @MinLength(1) @MaxLength(500) reason!: string;
 }
 
