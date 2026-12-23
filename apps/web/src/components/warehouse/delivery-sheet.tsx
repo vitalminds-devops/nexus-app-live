@@ -10,10 +10,12 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { StatusBadge } from "@/components/status-badge";
 import { LoadError } from "@/components/warehouse/list-parts";
+import { ReverseDeliveryDialog } from "@/components/warehouse/reverse-delivery";
 import { api, ApiError, downloadFile } from "@/lib/api";
 import { useReturnFocus } from "@/lib/focus";
-import { date, dateTime } from "@/lib/format";
+import { date, dateTime, fullName } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
 import { useRefs, useWarehouseQuery, type DeliveryDetail } from "@/lib/warehouse";
@@ -37,6 +39,7 @@ export function DeliverySheet({ id, onClose, returnFocus }: { id: string | null;
   // Back to the file's Remove button on Cancel; once the file is gone, to the Documents heading.
   const confirmFocus = useReturnFocus(() => documents.current);
   const removing = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
 
   const refresh = () => void qc.invalidateQueries({ queryKey: [path] });
   const upload = useMutation({
@@ -85,8 +88,11 @@ export function DeliverySheet({ id, onClose, returnFocus }: { id: string | null;
         }}
       >
         <SheetHeader className="gap-1 border-b p-5 pr-12">
-          <SheetTitle className="text-xl font-semibold tracking-tight">{d ? (d.mrfNumber ? `MRF ${d.mrfNumber}` : "Delivery") : "Delivery"}</SheetTitle>
-          <SheetDescription>{d ? `${date(d.deliveryDate, "UTC")} · ${d.location.name}` : detail.isError ? "Could not load" : "Loading…"}</SheetDescription>
+          <SheetTitle ref={heading} tabIndex={-1} className="text-xl font-semibold tracking-tight outline-none">{d ? (d.mrfNumber ? `MRF ${d.mrfNumber}` : "Delivery") : "Delivery"}</SheetTitle>
+          <SheetDescription className="flex flex-wrap items-center gap-2">
+            {d ? `${date(d.deliveryDate, "UTC")} · ${d.location.name}` : detail.isError ? "Could not load" : "Loading…"}
+            {d?.reversal && <StatusBadge tone="danger">Reversed</StatusBadge>}
+          </SheetDescription>
         </SheetHeader>
 
         {detail.isError ? (
@@ -109,8 +115,35 @@ export function DeliverySheet({ id, onClose, returnFocus }: { id: string | null;
                   </div>
                 ))}
               </dl>
-              <p className="mt-3 text-sm text-muted-foreground">Deliveries can&apos;t be edited. Correct a mistake with a transfer or an adjustment.</p>
+              <p className="mt-3 text-sm text-muted-foreground">A delivery can&apos;t be edited. If it was entered wrongly, reverse it; a transfer or an adjustment corrects the rest.</p>
+              {can(me, "WAREHOUSE", "U") && !d.reversal && (
+                <ReverseDeliveryDialog delivery={d} focusAfterSuccess={heading}>
+                  <Button variant="outline" className="mt-3">
+                    Reverse delivery
+                  </Button>
+                </ReverseDeliveryDialog>
+              )}
             </section>
+
+            {d.reversal && (
+              <section>
+                <h3 className={SECTION}>Reversal</h3>
+                <dl className="divide-y text-sm">
+                  {(
+                    [
+                      ["Reason", d.reversal.reason],
+                      ["Reversed by", fullName(d.reversal.createdBy)],
+                      ["Reversed on", dateTime(d.reversal.createdAt, tz)],
+                    ] as const
+                  ).map(([k, v]) => (
+                    <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 py-2.5">
+                      <dt className="text-muted-foreground">{k}</dt>
+                      <dd className="text-right font-medium break-words">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
 
             <section>
               <h3 className={SECTION}>Items</h3>

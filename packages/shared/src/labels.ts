@@ -5,7 +5,7 @@ import type { HoldReason, JobOrderSource, JobOrderStatus, JobOrderType } from '.
 import type { Role } from './roles.js';
 import type { Module } from './permissions.js';
 import type { KycKind, LeadStatus, SalesStep } from './sales.js';
-import type { AdjustmentKind, LocationType, MaterialKind, MovementType, SerialStatus, WriteOffReason } from './warehouse.js';
+import type { AdjustmentKind, LocationType, MaterialKind, MovementType, ReversalBlockReason, SerialStatus, WriteOffReason } from './warehouse.js';
 
 export const ROLE_LABEL: Record<Role, string> = {
   SUPER_ADMIN: 'Super Administrator',
@@ -224,4 +224,13 @@ export const WRITE_OFF_REASON_LABEL: Record<WriteOffReason, string> = {
   LOST: 'Lost',
   DAMAGED: 'Damaged',
   OTHER: 'Other',
+};
+
+/** Why a delivery line stops its reversal (shown after the serial or reel number, or after the material for bulk). */
+export const REVERSAL_BLOCK_REASON_LABEL: Record<ReversalBlockReason, string> = {
+  SERIAL_NOT_GOOD: 'no longer in good condition',
+  MOVED: 'moved to another location',
+  HAS_OTHER_MOVEMENTS: 'has other stock movements',
+  REEL_USED: 'meters already used',
+  BULK_SHORT: 'not enough left on hand',
 };

@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { PageHeader } from "@/components/page-header";
+import { StatusBadge } from "@/components/status-badge";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -116,6 +117,11 @@ function Deliveries() {
                         {/* a calendar day, stored at UTC midnight */}
                         {date(d.deliveryDate, "UTC")}
                       </button>
+                      {d.reversal && (
+                        <span className="ml-2 align-middle">
+                          <StatusBadge tone="danger">Reversed</StatusBadge>
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell>{refs.locations.get(d.locationId)?.name ?? "—"}</TableCell>
                     <TableCell>{d.mrfNumber ?? "—"}</TableCell>

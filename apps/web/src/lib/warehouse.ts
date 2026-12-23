@@ -1,7 +1,7 @@
 "use client";
 
 // Warehouse response shapes and data hooks (UI-4). Field names follow the API.
-import type { JobOrderType, LocationType, MaterialKind, MovementType, SerialStatus, TransferRejection } from "@nexus/shared";
+import type { DeliveryReversalBlock, JobOrderType, LocationType, MaterialKind, MovementType, SerialStatus, TransferRejection } from "@nexus/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { api, ApiError } from "./api";
@@ -101,10 +101,12 @@ export interface Delivery {
   remarks: string | null;
   createdAt: string;
   createdBy: Name;
+  reversal: { id: string } | null;
 }
 
 /** `GET /deliveries/:id`: the lines it posted and its documents. */
-export interface DeliveryDetail extends Omit<Delivery, "createdBy"> {
+export interface DeliveryDetail extends Omit<Delivery, "createdBy" | "reversal"> {
+  reversal: { reason: string; createdAt: string; createdBy: Name } | null;
   location: { name: string };
   movements: (Omit<Movement, "createdBy"> & { material: { code: string; description: string } })[];
   files: (Omit<FileMeta, "kind"> & { kind: "DELIVERY_DOCUMENT" })[];
@@ -259,4 +261,11 @@ export function rejections(error: unknown): TransferRejection[] {
   if (!(error instanceof ApiError) || typeof error.body !== "object" || error.body === null) return [];
   const invalid = (error.body as { invalid?: unknown }).invalid;
   return Array.isArray(invalid) ? (invalid as TransferRejection[]) : [];
+}
+
+/** The lines that stopped a delivery reversal (409 `{ message, blocking }`); empty for any other error. */
+export function blockers(error: unknown): DeliveryReversalBlock[] {
+  if (!(error instanceof ApiError) || typeof error.body !== "object" || error.body === null) return [];
+  const blocking = (error.body as { blocking?: unknown }).blocking;
+  return Array.isArray(blocking) ? (blocking as DeliveryReversalBlock[]) : [];
 }
