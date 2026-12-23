@@ -114,6 +114,7 @@ export class UpdateMaterialDto {
   @OmitOnly() @IsUUID() unitId?: string;
   @IsOptional() @IsUUID() categoryId?: string | null;
   @IsOptional() @IsNumberString({ no_symbols: false }) @MaxLength(15) unitPrice?: string | null;
+  @IsOptional() @IsInt() @Min(0) @Max(999_999_999) reorderLevel?: number | null;
   @OmitOnly() @IsBoolean() isActive?: boolean;
 }
 export class CreateMaterialDto extends UpdateMaterialDto {

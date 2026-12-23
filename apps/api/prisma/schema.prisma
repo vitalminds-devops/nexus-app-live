@@ -1138,6 +1138,8 @@ model Material {
   unitPrice   Decimal?     @map("unit_price") @db.Decimal(12, 2)
   // SERIALIZED: one serial per unit. REEL: stock counted in meters. BULK: plain quantity.
   kind        MaterialKind
+  // 0015: warehouse stock at or under this (pieces, or meters for a reel) shows on the Overview. CHECK >= 0 lives in the migration.
+  reorderLevel Int?        @map("reorder_level")
   isActive    Boolean      @default(true) @map("is_active")
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)

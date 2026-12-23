@@ -32,6 +32,12 @@ export class ReportsController {
   }
 
   @Permission('REPORTS', 'R')
+  @Get('dashboards/warehouse')
+  warehouse(@CurrentUser() user: AuthUser, @Query() q: DashboardQuery) {
+    return this.dashboards.warehouse(user, q);
+  }
+
+  @Permission('REPORTS', 'R')
   @Get('reports/types')
   types(@CurrentUser() user: AuthUser) {
     return this.reports.types(user);

@@ -1422,4 +1422,216 @@ describe('warehouse (Phase 4, 0008)', () => {
       await allAgree();
     }, 20_000);
   });
+
+  describe('warehouse overview', () => {
+    const NOV = '/dashboards/warehouse?from=2026-11-01&to=2026-11-30';
+    const overview = async (auth: string, url = NOV) => (await get(auth, url)) as {
+      from: string; to: string;
+      lowStock: { materialId: string; code: string; description: string; kind: string; unit: string; onHand: number; reorderLevel: number | null; state: string }[];
+      byLocation: { locationId: string; name: string; type: string; unit: string; quantity: number; materials: number }[];
+      usage: { materialId: string; code: string; unit: string; crew: string; used: number }[] | null;
+      exceptions: { unreceivedPullOuts: { jobOrderId: string; joNumber: string }[]; swapsMissingProvenance: { usageId: string; jobOrderId: string; joNumber: string; serialNo: string | null }[] } | null;
+    };
+    const level = (auth: string, material: string, reorderLevel: number | null) => http().patch(`/materials/${material}`).set('Authorization', auth).send({ reorderLevel });
+    const low = async () => (await overview(stock)).lowStock.map((r) => [r.code, r.state, r.onHand, r.reorderLevel]);
+    const toCrew = async (material: string, items: object) =>
+      post(stock, '/transfers', { fromLocationId: main, toLocationId: crewLoc, remarks: 'Issue', items: [{ materialId: material, ...items }] }).expect(201);
+    const unitId = async () => (await prisma.unit.findFirstOrThrow({ where: { tenantId: tenantA } })).id;
+
+    it('sets, clears and validates the reorder level within the tenant', async () => {
+      await level(stock, connector, 5).expect(200);
+      expect((await prisma.material.findUniqueOrThrow({ where: { id: connector } })).reorderLevel).toBe(5);
+      expect((await get(stock, '/materials')).find((m: { id: string }) => m.id === connector).reorderLevel).toBe(5);
+      await level(stock, connector, null).expect(200);
+      expect((await prisma.material.findUniqueOrThrow({ where: { id: connector } })).reorderLevel).toBeNull();
+      await level(stock, connector, -1).expect(400);
+      await level(stock, connector, 1.5).expect(400);
+      await level(stock, connector, 1_000_000_000).expect(400);
+      await level(viewer, connector, 5).expect(403);
+      await level(adminB, connector, 5).expect(404);
+      expect((await prisma.material.findUniqueOrThrow({ where: { id: connector } })).reorderLevel).toBeNull();
+      const created = await post(stock, '/materials', { code: 'LVL-1', description: 'With level', unitId: await unitId(), kind: 'BULK', reorderLevel: 3 }).expect(201);
+      expect(created.body.reorderLevel).toBe(3);
+    });
+
+    it('lists a material at or under its level, counting warehouse locations only', async () => {
+      await stockMain();
+      await level(stock, connector, 50).expect(200);
+      expect((await overview(stock)).lowStock).toEqual([
+        { materialId: connector, code: 'FC-1', description: 'Fast connector', kind: 'BULK', unit: 'pc', onHand: 50, reorderLevel: 50, state: 'LOW' },
+      ]);
+      await level(stock, connector, 49).expect(200);
+      expect(await low()).toEqual([]);
+
+      await level(stock, connector, 50).expect(200);
+      await toCrew(connector, { quantity: 40 });
+      expect(await low()).toEqual([['FC-1', 'LOW', 10, 50]]);
+    });
+
+    it('lists a delivered material with nothing left in the warehouses as ZERO, first', async () => {
+      await stockMain();
+      await level(stock, connector, 50).expect(200);
+      await toCrew(connector, { quantity: 40 });
+      await toCrew(modem, { serialIds: [await serialId('SN-A'), await serialId('SN-B'), await serialId('SN-C')] });
+      await toCrew(cable, { reelIds: [await reelId()] });
+      expect(await low()).toEqual([['DROP-1', 'ZERO', 0, null], ['ONU-1', 'ZERO', 0, null], ['FC-1', 'LOW', 10, 50]]);
+      await level(stock, modem, 0).expect(200);
+      expect(await low()).toEqual([['DROP-1', 'ZERO', 0, null], ['ONU-1', 'ZERO', 0, 0], ['FC-1', 'LOW', 10, 50]]);
+    });
+
+    it('compares a reel level with meters, and skips reversed, never-delivered and inactive materials', async () => {
+      await stockMain();
+      await level(stock, cable, 2000).expect(200);
+      expect((await overview(stock)).lowStock).toMatchObject([{ code: 'DROP-1', kind: 'REEL', onHand: 2000, state: 'LOW' }]);
+      await level(stock, cable, 1999).expect(200);
+      expect(await low()).toEqual([]);
+
+      const unit = await unitId();
+      const wrong = await id(post(stock, '/materials', { code: 'WRONG-1', description: 'Wrong PO item', unitId: unit, kind: 'BULK' }));
+      await post(stock, '/deliveries', { locationId: main, deliveryDate: '2026-11-22', items: [{ materialId: wrong, quantity: 9 }] }).expect(201);
+      const delivery = (await prisma.stockMovement.findFirstOrThrow({ where: { materialId: wrong, type: 'DELIVERY' } })).sourceId;
+      expect(await low()).toEqual([]);
+      await post(stock, `/deliveries/${delivery}/reversal`, { reason: 'Wrong PO' }).expect(201);
+      expect(await low()).toEqual([]);
+
+      await id(post(stock, '/materials', { code: 'NEVER-1', description: 'Never delivered', unitId: unit, kind: 'BULK' }));
+      expect(await low()).toEqual([]);
+      const shelf = await id(post(stock, '/materials', { code: 'OLD-1', description: 'Retired', unitId: unit, kind: 'BULK', reorderLevel: 5 }));
+      expect(await low()).toEqual([['OLD-1', 'LOW', 0, 5]]);
+      await prisma.material.update({ where: { id: shelf }, data: { isActive: false } });
+      expect(await low()).toEqual([]);
+    });
+
+    it('totals live stock per location and unit, leaving out zero balances', async () => {
+      await stockCrew();
+      const metre = await id(post(stock, '/units', { name: 'm' }));
+      const rope = await id(post(stock, '/materials', { code: 'ROPE-1', description: 'Rope', unitId: metre, kind: 'BULK' }));
+      await post(stock, '/deliveries', { locationId: main, deliveryDate: '2026-11-22', items: [{ materialId: rope, quantity: 7 }] }).expect(201);
+      // Main holds 1 modem, 10 connectors and a zero cable balance; the crew van holds 2 modems, 2000 m of cable, 40 connectors.
+      expect((await overview(stock)).byLocation).toEqual([
+        { locationId: crewLoc, name: 'Crew 1 van', type: 'CREW', unit: 'pc', quantity: 2042, materials: 3 },
+        { locationId: main, name: 'Main', type: 'WAREHOUSE', unit: 'm', quantity: 7, materials: 1 },
+        { locationId: main, name: 'Main', type: 'WAREHOUSE', unit: 'pc', quantity: 11, materials: 2 },
+      ]);
+    });
+
+    it('sums this period’s usage per material and crew, in the tenant’s days', async () => {
+      await stockCrew();
+      const jo = await resolvedJo();
+      await resolve(jo);
+      await post(dispatcher, `/job-orders/${jo}/usage`, { items: [
+        { materialId: modem, serialId: await serialId('SN-A') }, { materialId: cable, reelId: await reelId(), meters: 100 }, { materialId: connector, quantity: 5 },
+      ] }).expect(201);
+      expect((await overview(stock)).usage).toEqual([]); // the movements are dated now, outside November
+
+      const at = (iso: string) => prisma.stockMovement.updateMany({ where: { type: 'USAGE' }, data: { createdAt: new Date(iso) } });
+      const rows = [
+        { materialId: cable, code: 'DROP-1', unit: 'pc', crew: 'Crew 1', used: 100 },
+        { materialId: connector, code: 'FC-1', unit: 'pc', crew: 'Crew 1', used: 5 },
+        { materialId: modem, code: 'ONU-1', unit: 'pc', crew: 'Crew 1', used: 1 },
+      ];
+      await at('2026-11-15T04:00:00Z');
+      expect((await overview(stock)).usage).toEqual(rows);
+
+      // 2026-11-30T17:00Z is 01:00 on 12-01 in Asia/Manila.
+      await at('2026-11-30T17:00:00Z');
+      expect((await overview(stock)).usage).toEqual([]);
+      expect((await overview(stock, '/dashboards/warehouse?from=2026-12-01&to=2026-12-01')).usage).toEqual(rows);
+      await at('2026-11-30T15:59:00Z');
+      expect((await overview(stock)).usage).toEqual(rows);
+
+      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, { reason: 'Wrong materials' }).expect(200);
+      expect((await overview(stock)).usage).toEqual([]);
+    });
+
+    it('lists resolved pull-outs with no received unit, until the unit is received', async () => {
+      await stockCrew();
+      const install = await resolvedJo();
+      await resolve(install);
+      await post(dispatcher, `/job-orders/${install}/usage`, { items: [{ materialId: modem, serialId: await serialId('SN-A') }] }).expect(201);
+      await resolvedJo('MODEM_PULL_OUT'); // still dispatched, not resolved: not an exception
+      const mpo = await resolvedJo('MODEM_PULL_OUT');
+      await resolve(mpo);
+      const joNumber = (await prisma.jobOrder.findUniqueOrThrow({ where: { id: mpo } })).joNumber;
+      expect((await overview(stock)).exceptions!.unreceivedPullOuts).toEqual([{ jobOrderId: mpo, joNumber }]);
+
+      await post(dispatcher, `/job-orders/${mpo}/modem-pull-out/receive`, { serialId: await serialId('SN-A'), locationId: main }).expect(200);
+      expect((await overview(stock)).exceptions!.unreceivedPullOuts).toEqual([]);
+    });
+
+    it('lists a live swap whose pulled-out unit has no recorded installation, not a reversed one', async () => {
+      await stockCrew();
+      const original = await serialId('SN-A');
+      const first = await resolvedJo();
+      await resolve(first);
+      await post(dispatcher, `/job-orders/${first}/usage`, { items: [{ materialId: modem, serialId: original }] }).expect(201);
+      const jo = await resolvedJo();
+      await resolve(jo);
+      const usage = await id(post(dispatcher, `/job-orders/${jo}/usage`, { items: [{ materialId: modem, serialId: await serialId('SN-B'), oldSerialId: original }] }));
+      const exceptions = async () => (await overview(stock)).exceptions!.swapsMissingProvenance;
+      expect(await exceptions()).toEqual([]);
+
+      const pullOut = await prisma.stockMovement.findFirstOrThrow({ where: { sourceId: usage, type: 'PULL_OUT' } });
+      expect(pullOut.previousCustomerId).not.toBeNull();
+      await prisma.stockMovement.update({ where: { id: pullOut.id }, data: { previousCustomerId: null } });
+      const joNumber = (await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo } })).joNumber;
+      expect(await exceptions()).toEqual([{ usageId: usage, jobOrderId: jo, joNumber, serialNo: 'SN-A' }]);
+      await prisma.stockMovement.update({ where: { id: pullOut.id }, data: { previousCustomerId: pullOut.previousCustomerId, serialId: null } });
+      expect(await exceptions()).toEqual([{ usageId: usage, jobOrderId: jo, joNumber, serialNo: null }]);
+
+      await prisma.stockMovement.update({ where: { id: pullOut.id }, data: { serialId: original, previousCustomerId: pullOut.previousCustomerId } });
+      await post(dispatcher, `/job-orders/${jo}/usage/reverse`, { reason: 'Wrong materials' }).expect(200);
+      await prisma.stockMovement.update({ where: { id: pullOut.id }, data: { previousCustomerId: null } });
+      expect(await exceptions()).toEqual([]);
+    });
+
+    it('is open to the Warehouse readers, scoped to the tenant, and validates the range', async () => {
+      await stockCrew();
+      for (const auth of [admin, stock, dispatcher, viewer]) {
+        const r = await overview(auth);
+        expect(r).toMatchObject({ from: '2026-11-01', to: '2026-11-30' });
+        expect(r.byLocation).toHaveLength(2);
+        expect(r.usage).toEqual([]);
+        expect(r.exceptions).toEqual({ unreceivedPullOuts: [], swapsMissingProvenance: [] });
+      }
+      const agent = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'SALES_AGENT' }));
+      await http().get(NOV).set('Authorization', agent).expect(403);
+      await http().get(NOV).expect(401);
+
+      expect(await overview(adminB)).toEqual({ from: '2026-11-01', to: '2026-11-30', lowStock: [], byLocation: [], usage: [], exceptions: { unreceivedPullOuts: [], swapsMissingProvenance: [] } });
+      await level(stock, connector, 100).expect(200);
+      expect((await overview(adminB)).lowStock).toEqual([]);
+      expect((await overview(root, `${NOV}&tenantId=${tenantA}`)).lowStock.map((x) => x.code)).toEqual(['DROP-1', 'FC-1']);
+      await http().get(NOV).set('Authorization', root).expect(400);
+      await http().get('/dashboards/warehouse?from=2026-11-30&to=2026-11-01').set('Authorization', stock).expect(400);
+      await http().get('/dashboards/warehouse?from=2025-01-01&to=2026-01-02').set('Authorization', stock).expect(400);
+      expect((await overview(stock, '/dashboards/warehouse?from=2026-01-01&to=2026-12-31')).from).toBe('2026-01-01');
+    });
+
+    it('gives usage and exceptions as null to a role restricted from USAGE', async () => {
+      await stockCrew();
+      await level(stock, connector, 100).expect(200);
+      const adminId = (await prisma.user.findFirstOrThrow({ where: { tenantId: tenantA, role: 'ADMIN' } })).id;
+      await prisma.roleModuleRestriction.create({ data: { tenantId: tenantA, role: 'DISPATCH', module: 'USAGE', createdById: adminId } });
+      const r = await overview(dispatcher);
+      expect(r.usage).toBeNull();
+      expect(r.exceptions).toBeNull();
+      expect(r.lowStock.map((x) => x.code)).toEqual(['DROP-1', 'FC-1']);
+      expect(r.byLocation).toHaveLength(2);
+      expect((await overview(stock)).usage).toEqual([]);
+    });
+
+    it('reads only', async () => {
+      await stockCrew();
+      await level(stock, connector, 100).expect(200);
+      const counts = async () => [
+        await prisma.stockMovement.count(), await prisma.stockBalance.count(), await prisma.serial.count(), await prisma.reel.count(),
+        await prisma.usage.count(), await prisma.auditLog.count(), (await prisma.material.findUniqueOrThrow({ where: { id: connector } })).updatedAt.getTime(),
+      ];
+      const before = await counts();
+      await overview(stock);
+      await overview(admin);
+      expect(await counts()).toEqual(before);
+    });
+  });
 });

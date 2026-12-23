@@ -119,6 +119,76 @@ export class DashboardsService {
     return { from: c.from, to: c.to, communication: { byChannel, byStatus }, outbound, surveys: { byStatus: surveys, ratings }, cx, openOutages, collections };
   }
 
+  /** Warehouse Overview (0015): stock to reorder, where stock sits, usage in the period, and usage exceptions. */
+  async warehouse(user: AuthUser, q: DashboardQuery) {
+    const c = await this.context(user, q, 'WAREHOUSE');
+    const t = c.tenantId;
+    const seesUsage = !!(await readScope(this.prisma, user, 'USAGE'));
+    const [lowStock, byLocation, usage, unreceivedPullOuts, swapsMissingProvenance] = await Promise.all([
+      // Warehouse-type locations only: what the crews hold is already issued. ZERO needs a delivery not undone by a reversal.
+      this.rows(Prisma.sql`
+        WITH wh AS (
+          SELECT b.material_id, sum(b.quantity)::int AS on_hand FROM stock_balances b
+          JOIN stock_locations l ON l.id = b.location_id AND l.type = 'WAREHOUSE' WHERE b.tenant_id = ${t}::uuid GROUP BY 1),
+        x AS (
+          SELECT m.id, m.code, m.description, m.kind, m.reorder_level, u.name::text AS unit, coalesce(wh.on_hand, 0) AS on_hand,
+            (coalesce(wh.on_hand, 0) = 0 AND EXISTS (
+              SELECT 1 FROM stock_movements mv WHERE mv.material_id = m.id AND mv.type = 'DELIVERY'
+                AND NOT EXISTS (SELECT 1 FROM delivery_reversals r WHERE r.delivery_id = mv.source_id))) AS zero,
+            (m.reorder_level IS NOT NULL AND coalesce(wh.on_hand, 0) <= m.reorder_level) AS low
+          FROM materials m JOIN units u ON u.id = m.unit_id LEFT JOIN wh ON wh.material_id = m.id
+          WHERE m.tenant_id = ${t}::uuid AND m.is_active)
+        SELECT id AS "materialId", code::text AS code, description, kind::text AS kind, unit, on_hand AS "onHand",
+               reorder_level AS "reorderLevel", CASE WHEN zero THEN 'ZERO' ELSE 'LOW' END AS state
+        FROM x WHERE zero OR low ORDER BY zero DESC, code`),
+      this.rows(Prisma.sql`
+        SELECT l.id AS "locationId", l.name::text AS name, l.type::text AS type, u.name::text AS unit,
+               sum(b.quantity)::int AS quantity, count(*)::int AS materials
+        FROM stock_balances b JOIN stock_locations l ON l.id = b.location_id
+        JOIN materials m ON m.id = b.material_id JOIN units u ON u.id = m.unit_id
+        WHERE b.tenant_id = ${t}::uuid AND b.quantity > 0 GROUP BY l.id, l.name, l.type, u.name ORDER BY l.name::text, u.name::text`),
+      seesUsage
+        ? this.rows(Prisma.sql`
+            SELECT m.id AS "materialId", m.code::text AS code, u.name::text AS unit,
+                   coalesce((SELECT string_agg(cr.name::text, ', ' ORDER BY cr.name::text) FROM crews cr WHERE cr.stock_location_id = l.id), l.name::text) AS crew,
+                   sum(-mv.quantity)::int AS used
+            FROM stock_movements mv
+            JOIN usages us ON us.id = mv.source_id AND us.reversed_at IS NULL
+            JOIN stock_locations l ON l.id = mv.location_id
+            JOIN materials m ON m.id = mv.material_id JOIN units u ON u.id = m.unit_id
+            WHERE mv.tenant_id = ${t}::uuid AND mv.type = 'USAGE' AND mv.source_type = 'USAGE' AND ${inRange(c, 'mv.created_at')}
+            GROUP BY m.id, m.code, u.name, l.id, l.name ORDER BY m.code::text, 4`)
+        : null,
+      // Current state, not limited to the range.
+      seesUsage
+        ? this.rows(Prisma.sql`
+            SELECT j.id AS "jobOrderId", j.jo_number AS "joNumber" FROM job_orders j
+            LEFT JOIN modem_pull_outs p ON p.job_order_id = j.id
+            WHERE j.tenant_id = ${t}::uuid AND j.type = 'MODEM_PULL_OUT' AND j.status = 'RESOLVED' AND j.deleted_at IS NULL AND p.serial_id IS NULL
+            ORDER BY j.jo_number`)
+        : null,
+      seesUsage
+        ? this.rows(Prisma.sql`
+            SELECT DISTINCT us.id AS "usageId", j.id AS "jobOrderId", j.jo_number AS "joNumber", s.serial_no AS "serialNo"
+            FROM stock_movements mv
+            JOIN usages us ON us.id = mv.source_id AND us.reversed_at IS NULL
+            JOIN job_orders j ON j.id = us.job_order_id
+            LEFT JOIN serials s ON s.id = mv.serial_id
+            WHERE mv.tenant_id = ${t}::uuid AND mv.type = 'PULL_OUT' AND mv.source_type = 'USAGE'
+              AND (mv.serial_id IS NULL OR mv.previous_customer_id IS NULL)
+            ORDER BY j.jo_number, us.id`)
+        : null,
+    ]);
+    return {
+      from: c.from,
+      to: c.to,
+      lowStock,
+      byLocation,
+      usage,
+      exceptions: unreceivedPullOuts && swapsMissingProvenance ? { unreceivedPullOuts, swapsMissingProvenance } : null,
+    };
+  }
+
   private async context(user: AuthUser, q: DashboardQuery, module: Module): Promise<ReportContext> {
     const scope = await readScope(this.prisma, user, module);
     if (!scope) throw new ForbiddenException();
