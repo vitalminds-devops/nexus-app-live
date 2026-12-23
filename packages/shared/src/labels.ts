@@ -5,7 +5,7 @@ import type { HoldReason, JobOrderSource, JobOrderStatus, JobOrderType } from '.
 import type { Role } from './roles.js';
 import type { Module } from './permissions.js';
 import type { KycKind, LeadStatus, SalesStep } from './sales.js';
-import type { LocationType, MaterialKind, MovementType, SerialStatus } from './warehouse.js';
+import type { AdjustmentKind, LocationType, MaterialKind, MovementType, SerialStatus, WriteOffReason } from './warehouse.js';
 
 export const ROLE_LABEL: Record<Role, string> = {
   SUPER_ADMIN: 'Super Administrator',
@@ -210,4 +210,17 @@ export const MOVEMENT_TYPE_LABEL: Record<MovementType, string> = {
   PULL_OUT: 'Pull-out',
   TERMINATION: 'Termination',
   ADJUSTMENT: 'Adjustment',
+};
+
+export const ADJUSTMENT_KIND_LABEL: Record<AdjustmentKind, string> = {
+  COUNT: 'Count',
+  SERIAL_WRITE_OFF: 'Write off',
+  SERIAL_FOUND: 'Found',
+  REEL_SET: 'Reel remaining',
+};
+
+export const WRITE_OFF_REASON_LABEL: Record<WriteOffReason, string> = {
+  LOST: 'Lost',
+  DAMAGED: 'Damaged',
+  OTHER: 'Other',
 };

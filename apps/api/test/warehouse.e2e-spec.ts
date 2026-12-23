@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { vi } from 'vitest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { bearer, createApp, createSuperAdmin, createTenant, createUser, deferred, resetDb } from './helpers.js';
+import { bearer, createApp, createSuperAdmin, createTenant, createUser, deferred, resetDb, untilBlocked } from './helpers.js';
 
 describe('warehouse (Phase 4, 0008)', () => {
   let app: INestApplication;
@@ -911,6 +911,283 @@ describe('warehouse (Phase 4, 0008)', () => {
       // A transfer that fails halfway leaves no header row to list.
       await post(stock, '/transfers', { fromLocationId: crewLoc, toLocationId: main, remarks: 'Bad', items: [{ materialId: connector, quantity: 5 }, { materialId: connector, quantity: 500 }] }).expect(409);
       expect(await get(stock, '/transfers')).toHaveLength(1);
+    });
+  });
+
+  describe('stock corrections', () => {
+    /** Ledger, balance and units agree for every location of the material (0008, 0015). */
+    const ledgerAgrees = async (material: string) => {
+      const rows = await prisma.$queryRaw<{ location_id: string; moved: number; bal: number }[]>`
+        SELECT b.location_id, coalesce((SELECT sum(quantity) FROM stock_movements m WHERE m.material_id = b.material_id AND m.location_id = b.location_id), 0)::int AS moved, b.quantity AS bal
+        FROM stock_balances b WHERE b.material_id = ${material}::uuid`;
+      for (const r of rows) expect(r.moved).toBe(r.bal);
+      const k = (await prisma.material.findUniqueOrThrow({ where: { id: material } })).kind;
+      for (const r of rows) {
+        if (k === 'SERIALIZED') expect(await prisma.serial.count({ where: { materialId: material, locationId: r.location_id, status: 'GOOD' } })).toBe(r.bal);
+        if (k === 'REEL') expect((await prisma.reel.aggregate({ where: { materialId: material, locationId: r.location_id }, _sum: { remainingMeters: true } }))._sum.remainingMeters ?? 0).toBe(r.bal);
+      }
+    };
+    const adjust = (auth: string, body: object) => post(auth, '/stock-adjustments', body);
+    const patch = (auth: string, serial: string, body: object) => http().patch(`/serials/${serial}`).set('Authorization', auth).send(body);
+    const writeOff = (serial: string) => ({ kind: 'SERIAL_WRITE_OFF', serialId: serial, reasonCode: 'LOST', reason: 'Not found at count' });
+    const serial = (id: string) => prisma.serial.findUniqueOrThrow({ where: { id } });
+
+    it('writes off a GOOD serial as DEFECTIVE with a reason code', async () => {
+      await stockMain();
+      const sn = await serialId('SN-B');
+      const r = await adjust(stock, writeOff(sn)).expect(201);
+      expect(r.body).toMatchObject({ kind: 'SERIAL_WRITE_OFF', reasonCode: 'LOST', quantityDelta: -1, serialId: sn, materialId: modem, locationId: main, reason: 'Not found at count' });
+      expect(await serial(sn)).toMatchObject({ status: 'DEFECTIVE', locationId: main });
+      expect(await balance(modem, main)).toBe(2);
+      expect(await prisma.stockMovement.findMany({ where: { sourceType: 'ADJUSTMENT' }, select: { type: true, quantity: true, serialId: true, sourceId: true } }))
+        .toEqual([{ type: 'ADJUSTMENT', quantity: -1, serialId: sn, sourceId: r.body.id }]);
+      await adjust(stock, writeOff(sn)).expect(409);
+      const c = await serialId('SN-C');
+      await adjust(stock, { ...writeOff(c), reasonCode: undefined }).expect(400);
+      await adjust(stock, { ...writeOff(c), quantityDelta: -1 }).expect(400);
+      await adjust(stock, { ...writeOff(c), reasonCode: 'STOLEN' }).expect(400);
+      expect(await prisma.stockAdjustment.count()).toBe(1);
+      await ledgerAgrees(modem);
+
+      const a = await serialId('SN-A');
+      await prisma.serial.update({ where: { id: a }, data: { status: 'INSTALLED', locationId: null } });
+      await adjust(stock, writeOff(a)).expect(409);
+      expect(await prisma.stockAdjustment.count()).toBe(1);
+    });
+
+    it('enters a found serial as GOOD stock and names the clashing field', async () => {
+      await stockMain();
+      const found = { kind: 'SERIAL_FOUND', materialId: modem, locationId: main, serialNo: 'SN-NEW', macAddress: 'BB:01', reason: 'Found in van' };
+      const r = await adjust(stock, found).expect(201);
+      const created = await prisma.serial.findFirstOrThrow({ where: { serialNo: 'SN-NEW' } });
+      expect(created).toMatchObject({ status: 'GOOD', locationId: main, materialId: modem, macAddress: 'BB:01' });
+      expect(r.body).toMatchObject({ kind: 'SERIAL_FOUND', quantityDelta: 1, serialId: created.id, materialId: modem, locationId: main, reasonCode: null });
+      expect(await balance(modem, main)).toBe(4);
+      await ledgerAgrees(modem);
+
+      expect((await adjust(stock, { ...found, serialNo: 'sn-a', macAddress: undefined }).expect(409)).body.message).toMatch(/serial number/i);
+      expect((await adjust(stock, { ...found, serialNo: 'SN-NEW2', macAddress: 'aa:01' }).expect(409)).body.message).toMatch(/MAC/i);
+      await adjust(stock, { ...found, serialNo: 'SN-NEW3', materialId: connector }).expect(400);
+      const foreign = await id(post(adminB, '/stock-locations', { name: 'B warehouse', type: 'WAREHOUSE' }));
+      await adjust(stock, { ...found, serialNo: 'SN-NEW4', locationId: foreign }).expect(400);
+      const closed = await id(post(stock, '/stock-locations', { name: 'Closed', type: 'OTHER', isActive: false }));
+      await adjust(stock, { ...found, serialNo: 'SN-NEW5', locationId: closed }).expect(400);
+      await adjust(stock, { ...found, serialNo: 'SN-NEW6', serialId: created.id }).expect(400);
+      await adjust(stock, { ...found, serialNo: undefined }).expect(400);
+      expect(await prisma.serial.count({ where: { materialId: modem } })).toBe(4);
+      expect(await balance(modem, main)).toBe(4);
+      await ledgerAgrees(modem);
+    });
+
+    it('sets a reel’s remaining meters against the value the user saw', async () => {
+      await stockMain();
+      const reel = await reelId();
+      const set = (b: object) => adjust(stock, { kind: 'REEL_SET', reelId: reel, reason: 'Measured', ...b });
+      const r = await set({ meters: 1500, expectedMeters: 2000 }).expect(201);
+      expect(r.body).toMatchObject({ kind: 'REEL_SET', quantityDelta: -500, reelId: reel, materialId: cable, locationId: main });
+      expect((await prisma.reel.findUniqueOrThrow({ where: { id: reel } })).remainingMeters).toBe(1500);
+      expect(await prisma.stockMovement.findMany({ where: { sourceType: 'ADJUSTMENT' }, select: { type: true, quantity: true, reelId: true } }))
+        .toEqual([{ type: 'ADJUSTMENT', quantity: -500, reelId: reel }]);
+      expect(await balance(cable, main)).toBe(1500);
+      await set({ meters: 2001, expectedMeters: 1500 }).expect(400);
+      await set({ meters: 1500, expectedMeters: 1500 }).expect(400);
+      await set({ meters: 1000, expectedMeters: 2000 }).expect(409);
+      await set({ meters: 1000 }).expect(400);
+      await set({ meters: 1000, expectedMeters: 1500, materialId: cable }).expect(400);
+      expect(await balance(cable, main)).toBe(1500);
+      await set({ meters: 1800, expectedMeters: 1500 }).expect(201);
+      expect(await balance(cable, main)).toBe(1800);
+      await ledgerAgrees(cable);
+    });
+
+    it('keeps COUNT as the default and refuses fields of another kind', async () => {
+      await stockMain();
+      await adjust(stock, { kind: 'COUNT', materialId: connector, locationId: main, quantityDelta: 2, reason: 'Count' }).expect(201);
+      await adjust(stock, { materialId: connector, locationId: main, quantityDelta: -1, reason: 'Count' }).expect(201);
+      await adjust(stock, { materialId: connector, locationId: main, quantityDelta: 1, serialId: await serialId('SN-A'), reason: 'Count' }).expect(400);
+      await adjust(stock, { materialId: connector, locationId: main, reason: 'Count' }).expect(400);
+      await adjust(stock, { kind: 'NOPE', materialId: connector, locationId: main, quantityDelta: 1, reason: 'Count' }).expect(400);
+      expect(await balance(connector, main)).toBe(51);
+      expect((await prisma.stockAdjustment.findMany()).map((a) => a.kind)).toEqual(['COUNT', 'COUNT']);
+      await ledgerAgrees(connector);
+    });
+
+    it('needs warehouse update and stays in the tenant', async () => {
+      await stockMain();
+      const sn = await serialId('SN-B');
+      const reel = await reelId();
+      for (const auth of [dispatcher, viewer]) {
+        await adjust(auth, writeOff(sn)).expect(403);
+        await patch(auth, sn, { macAddress: 'CC:01', reason: 'Typo' }).expect(403);
+      }
+      await adjust(adminB, writeOff(sn)).expect(404);
+      await adjust(adminB, { kind: 'REEL_SET', reelId: reel, meters: 10, expectedMeters: 2000, reason: 'x' }).expect(404);
+      await patch(adminB, sn, { macAddress: 'CC:01', reason: 'Typo' }).expect(404);
+      await http().post('/stock-adjustments').send(writeOff(sn)).expect(401);
+      await http().patch(`/serials/${sn}`).send({ macAddress: 'CC:01', reason: 'Typo' }).expect(401);
+      expect(await prisma.stockAdjustment.count()).toBe(0);
+      expect(await serial(sn)).toMatchObject({ status: 'GOOD', macAddress: null });
+      expect((await prisma.reel.findUniqueOrThrow({ where: { id: reel } })).remainingMeters).toBe(2000);
+      await ledgerAgrees(modem);
+    });
+
+    it('lets one of two concurrent write-offs of a serial win', async () => {
+      await stockMain();
+      const sn = await serialId('SN-B');
+      const results = await Promise.all([adjust(stock, writeOff(sn)), adjust(stock, writeOff(sn))]);
+      expect(results.map((r) => r.status).sort((x, y) => x - y)).toEqual([201, 409]);
+      expect(await balance(modem, main)).toBe(2);
+      expect(await prisma.stockAdjustment.count()).toBe(1);
+      await ledgerAgrees(modem);
+    });
+
+    it('lets a write-off or a transfer of the same serial win, not both', async () => {
+      await stockMain();
+      const sn = await serialId('SN-B');
+      // Both requests queue behind a held row lock after the write-off has read the serial GOOD at main,
+      // so neither can finish first and make the other a legitimate later operation.
+      const ready = deferred<void>();
+      const release = deferred<void>();
+      const holder = prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM serials WHERE id = ${sn}::uuid FOR UPDATE`;
+        ready.resolve();
+        await release.promise;
+      }, { timeout: 12_000 });
+      const pending: Promise<request.Response>[] = [];
+      try {
+        await Promise.race([ready.promise, holder]);
+        pending.push(adjust(stock, writeOff(sn)).then((r) => r));
+        await untilBlocked(prisma);
+        pending.push(post(stock, '/transfers', { fromLocationId: main, toLocationId: crewLoc, remarks: 'Race', items: [{ materialId: modem, serialIds: [sn] }] }).then((r) => r));
+        await vi.waitFor(async () => {
+          const [{ n }] = await prisma.$queryRaw<{ n: number }[]>`
+            SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+          expect(n).toBe(2);
+        }, { timeout: 3_000 });
+      } finally {
+        release.resolve();
+        await holder;
+      }
+      const [w, t] = await Promise.all(pending);
+      expect([w.status, t.status].filter((s) => s === 201)).toHaveLength(1);
+      expect([w.status, t.status].filter((s) => s === 409)).toHaveLength(1);
+      expect(await serial(sn)).toMatchObject(w.status === 201 ? { status: 'DEFECTIVE', locationId: main } : { status: 'GOOD', locationId: crewLoc });
+      await ledgerAgrees(modem);
+    }, 15_000);
+
+    it('lets a reel set or a usage drawing the same reel win, not both', async () => {
+      await stockCrew();
+      const jo = await resolvedJo();
+      await resolve(jo);
+      const reel = await reelId();
+      const [set, use] = await Promise.all([
+        adjust(stock, { kind: 'REEL_SET', reelId: reel, meters: 50, expectedMeters: 2000, reason: 'Measured' }),
+        post(dispatcher, `/job-orders/${jo}/usage`, { items: [{ materialId: cable, reelId: reel, meters: 100 }] }),
+      ]);
+      expect([set.status, use.status].sort((x, y) => x - y)).toEqual([201, 409]);
+      expect((await prisma.reel.findUniqueOrThrow({ where: { id: reel } })).remainingMeters).toBe(set.status === 201 ? 50 : 1900);
+      await ledgerAgrees(cable);
+    });
+
+    it('rolls back a write-off whose movement fails', async () => {
+      await stockMain();
+      const sn = await serialId('SN-B');
+      await prisma.$executeRaw`UPDATE stock_balances SET quantity = 0 WHERE material_id = ${modem}::uuid AND location_id = ${main}::uuid`;
+      const movements = await prisma.stockMovement.count();
+      await adjust(stock, writeOff(sn)).expect(409);
+      expect(await serial(sn)).toMatchObject({ status: 'GOOD', locationId: main });
+      expect(await prisma.stockAdjustment.count()).toBe(0);
+      expect(await prisma.stockMovement.count()).toBe(movements);
+    });
+
+    it('fixes a serial’s MAC and number with a reason, audited, without a movement', async () => {
+      await stockMain();
+      const a = await serialId('SN-A');
+      const movements = await prisma.stockMovement.count();
+      const r = await patch(stock, a, { macAddress: 'AA:02', reason: 'Label typo' }).expect(200);
+      expect(r.body).toMatchObject({ id: a, serialNo: 'SN-A', macAddress: 'AA:02' });
+      expect((await serial(a)).macAddress).toBe('AA:02');
+      expect(await prisma.stockMovement.count()).toBe(movements);
+      const logs = await prisma.auditLog.findMany({ where: { entity: 'serials' } });
+      expect(logs).toHaveLength(1);
+      expect(logs[0]).toMatchObject({
+        action: 'serial.update', entity: 'serials', entityId: a, tenantId: tenantA,
+        data: { before: { serialNo: 'SN-A', macAddress: 'AA:01' }, after: { macAddress: 'AA:02' }, reason: 'Label typo' },
+      });
+
+      await patch(stock, a, { serialNo: 'SN-A1', reason: 'Label typo' }).expect(200);
+      await patch(stock, a, { serialNo: 'sn-a1', reason: 'Case' }).expect(200);
+      expect((await serial(a)).serialNo).toBe('sn-a1');
+      await patch(stock, a, { macAddress: null, reason: 'No MAC' }).expect(200);
+      expect((await serial(a)).macAddress).toBeNull();
+      await patch(stock, a, { reason: 'Nothing' }).expect(400);
+      await patch(stock, a, {}).expect(400);
+      await patch(stock, a, { serialNo: 'SN-A2' }).expect(400);
+      await patch(stock, a, { serialNo: 'SN-A2', reason: '   ' }).expect(400);
+      await patch(stock, 'not-a-uuid', { serialNo: 'SN-A2', reason: 'x' }).expect(400);
+
+      await patch(stock, await serialId('SN-B'), { macAddress: 'BB:09', reason: 'x' }).expect(200);
+      expect((await patch(stock, a, { serialNo: 'sn-b', reason: 'x' }).expect(409)).body.message).toMatch(/serial number/i);
+      expect((await patch(stock, a, { macAddress: 'bb:09', reason: 'x' }).expect(409)).body.message).toMatch(/MAC/i);
+      expect(await prisma.stockMovement.count()).toBe(movements);
+      expect(await prisma.auditLog.count({ where: { entity: 'serials' } })).toBe(5);
+      await ledgerAgrees(modem);
+    });
+
+    it('refuses a number change while a job order, pull-out or installation holds a copy; MAC stays editable', async () => {
+      await stockMain();
+      const [a, b, c] = [await serialId('SN-A'), await serialId('SN-B'), await serialId('SN-C')];
+      const jo = await id(post(dispatcher, '/job-orders', { type: 'REPAIR', customerId: customer }));
+      await prisma.jobOrder.update({ where: { id: jo }, data: { modemSerialId: b } });
+      const linked = await patch(stock, b, { serialNo: 'SN-B2', reason: 'x' }).expect(409);
+      expect(linked.body.message).toMatch(/job order/i);
+      expect(linked.body.message).toMatch(/Correct the serial on that record/);
+      await patch(stock, b, { macAddress: 'BB:02', reason: 'x' }).expect(200);
+
+      const jo2 = await id(post(dispatcher, '/job-orders', { type: 'MODEM_PULL_OUT', customerId: customer }));
+      const { createdById } = await prisma.jobOrder.findUniqueOrThrow({ where: { id: jo2 } });
+      await prisma.modemPullOut.create({ data: { tenantId: tenantA, jobOrderId: jo2, serialId: c, serialNumber: 'SN-C', createdById, updatedById: createdById } });
+      await patch(stock, c, { serialNo: 'SN-C2', reason: 'x' }).expect(409);
+      await patch(stock, c, { macAddress: 'CC:02', reason: 'x' }).expect(200);
+
+      await prisma.serial.update({ where: { id: a }, data: { status: 'INSTALLED', locationId: null } });
+      await patch(stock, a, { serialNo: 'SN-A2', reason: 'x' }).expect(409);
+      await patch(stock, a, { macAddress: 'AA:03', reason: 'x' }).expect(200);
+      expect([(await serial(a)).serialNo, (await serial(b)).serialNo, (await serial(c)).serialNo]).toEqual(['SN-A', 'SN-B', 'SN-C']);
+    });
+
+    it('refuses a fix when the serial changes while the fix waits', async () => {
+      await stockMain();
+      const a = await serialId('SN-A');
+      const ready = deferred<void>();
+      const release = deferred<void>();
+      const holder = prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM serials WHERE id = ${a}::uuid FOR UPDATE`;
+        ready.resolve();
+        await release.promise;
+        await tx.$executeRaw`UPDATE serials SET location_id = NULL, status = 'INSTALLED' WHERE id = ${a}::uuid`;
+      }, { timeout: 12_000 });
+      let fix: Promise<request.Response> | undefined;
+      try {
+        await Promise.race([ready.promise, holder]);
+        fix = patch(stock, a, { serialNo: 'SN-A9', reason: 'x' }).then((r) => r);
+        await untilBlocked(prisma);
+      } finally {
+        release.resolve();
+        await holder;
+      }
+      expect((await fix!).status).toBe(409);
+      expect(await serial(a)).toMatchObject({ serialNo: 'SN-A', status: 'INSTALLED' });
+      expect(await prisma.auditLog.count({ where: { entity: 'serials' } })).toBe(0);
+    }, 15_000);
+
+    it('gives one serial a number when two fixes race for it', async () => {
+      await stockMain();
+      const [b, c] = [await serialId('SN-B'), await serialId('SN-C')];
+      const results = await Promise.all([patch(stock, b, { serialNo: 'SN-Z', reason: 'x' }), patch(stock, c, { serialNo: 'SN-Z', reason: 'x' })]);
+      expect(results.map((r) => r.status).sort((x, y) => x - y)).toEqual([200, 409]);
+      expect(await prisma.serial.count({ where: { serialNo: 'SN-Z' } })).toBe(1);
+      expect(await prisma.auditLog.count({ where: { entity: 'serials' } })).toBe(1);
     });
   });
 });

@@ -68,6 +68,18 @@ export function deferred<T>() {
   return { promise, resolve };
 }
 
+/** Resolves once another session of the test database waits on a lock (a request queued behind a held row). */
+export async function untilBlocked(prisma: PrismaService, timeoutMs = 5000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const [{ waiting }] = await prisma.$queryRaw<{ waiting: number }[]>`
+      SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+    if (waiting > 0) return;
+    if (Date.now() > deadline) throw new Error(`no session blocked on a lock within ${timeoutMs} ms`);
+    await new Promise((r) => setTimeout(r, 20));
+  }
+}
+
 let seq = 0;
 
 export async function createSuperAdmin(prisma: PrismaService, password = DEFAULT_PASSWORD) {

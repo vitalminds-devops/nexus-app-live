@@ -22,6 +22,13 @@ export const MOVEMENT_TYPES = [
 ] as const;
 export type MovementType = (typeof MOVEMENT_TYPES)[number];
 
+/** Stock correction kinds (0015): a bulk count, a serial written off or found, a reel's remaining meters set. */
+export const ADJUSTMENT_KINDS = ['COUNT', 'SERIAL_WRITE_OFF', 'SERIAL_FOUND', 'REEL_SET'] as const;
+export type AdjustmentKind = (typeof ADJUSTMENT_KINDS)[number];
+
+export const WRITE_OFF_REASONS = ['LOST', 'DAMAGED', 'OTHER'] as const;
+export type WriteOffReason = (typeof WRITE_OFF_REASONS)[number];
+
 /** Job order statuses that materials can be encoded in (Inventory W7): after the install or the fix. */
 export const USAGE_STATUSES = ['FOC_INSTALLED', 'ACTIVATED', 'RESOLVED'] as const satisfies readonly JobOrderStatus[];
 

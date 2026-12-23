@@ -1,5 +1,5 @@
 /// <reference types="multer" />
-import { Body, Controller, Delete, Get, Header, HttpCode, Param, ParseUUIDPipe, Post, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser, Permission } from '../auth/decorators.js';
@@ -19,12 +19,14 @@ import {
   SerialsQuery,
   StockQuery,
   TransfersQuery,
+  UpdateSerialDto,
   UsagesQuery,
 } from './warehouse.dto.js';
 import { WarehouseService } from './warehouse.service.js';
 
 // Every stock change goes through WarehouseService → stock.move (0008). There are no edit or delete routes:
 // a wrong document is corrected by another document (a transfer back, a usage reversal, an adjustment).
+// The one PATCH fixes a serial's number or MAC: audited, and it moves no stock.
 @Controller()
 export class WarehouseController {
   constructor(private readonly warehouse: WarehouseService) {}
@@ -57,6 +59,13 @@ export class WarehouseController {
   @Post('stock-adjustments')
   adjust(@CurrentUser() user: AuthUser, @Body() dto: CreateAdjustmentDto) {
     return this.warehouse.adjust(user, dto);
+  }
+
+  /** Fixes a serial's number or MAC (0015); moves no stock, audited. */
+  @Permission('WAREHOUSE', 'U')
+  @Patch('serials/:id')
+  fixSerial(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateSerialDto) {
+    return this.warehouse.fixSerial(user, id, dto);
   }
 
   @Permission('USAGE', 'C')

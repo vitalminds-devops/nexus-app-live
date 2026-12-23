@@ -1,4 +1,4 @@
-import { SERIAL_STATUSES, type SerialStatus } from '@nexus/shared';
+import { ADJUSTMENT_KINDS, SERIAL_STATUSES, WRITE_OFF_REASONS, type AdjustmentKind, type SerialStatus, type WriteOffReason } from '@nexus/shared';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -89,11 +89,34 @@ export class CreateUsageDto {
   @ValidateNested({ each: true }) @Type(() => UsageItemDto) @ArrayMinSize(1) @ArrayMaxSize(100) items!: UsageItemDto[];
 }
 
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+
+/** One class for every kind (0015); the service checks which fields the kind takes, like CreateDeliveryDto. */
 export class CreateAdjustmentDto {
-  @IsUUID() materialId!: string;
-  @IsUUID() locationId!: string;
-  @IsInt() @NotEquals(0) @Min(-1_000_000) @Max(1_000_000) quantityDelta!: number;
-  @IsString() @MinLength(1) @MaxLength(500) reason!: string;
+  /** Defaults to COUNT. */
+  @IsOptional() @IsIn(ADJUSTMENT_KINDS) kind?: AdjustmentKind;
+  // COUNT; SERIAL_FOUND uses materialId and locationId too
+  @IsOptional() @IsUUID() materialId?: string;
+  @IsOptional() @IsUUID() locationId?: string;
+  @IsOptional() @IsInt() @NotEquals(0) @Min(-1_000_000) @Max(1_000_000) quantityDelta?: number;
+  // SERIAL_WRITE_OFF
+  @IsOptional() @IsUUID() serialId?: string;
+  @IsOptional() @IsIn(WRITE_OFF_REASONS) reasonCode?: WriteOffReason;
+  // SERIAL_FOUND
+  @IsOptional() @Transform(trim) @IsString() @MinLength(1) @MaxLength(100) serialNo?: string;
+  @IsOptional() @IsString() @MaxLength(50) macAddress?: string;
+  // REEL_SET: expectedMeters is the remaining length the user saw
+  @IsOptional() @IsUUID() reelId?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(100_000) meters?: number;
+  @IsOptional() @IsInt() @Min(0) expectedMeters?: number;
+  @Transform(trim) @IsString() @MinLength(1) @MaxLength(500) reason!: string;
+}
+
+/** Fixes a serial's number or MAC (0015). `macAddress: null` clears the MAC. */
+export class UpdateSerialDto {
+  @IsOptional() @Transform(trim) @IsString() @MinLength(1) @MaxLength(100) serialNo?: string;
+  @IsOptional() @IsString() @MaxLength(50) macAddress?: string | null;
+  @Transform(trim) @IsString() @MinLength(1) @MaxLength(500) reason!: string;
 }
 
 export class StockQuery {

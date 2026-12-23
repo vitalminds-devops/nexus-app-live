@@ -1266,6 +1266,7 @@ model Serial {
   modemOf      JobOrder[]                     @relation("JobOrderModemSerial")
   bundleBoxOf  JobOrder[]                     @relation("JobOrderBundleBoxSerial")
   terminations TerminatedSubscriberRecovery[]
+  adjustments  StockAdjustment[]
 
   @@unique([tenantId, materialId, serialNo])
   @@index([tenantId, locationId, status])
@@ -1293,7 +1294,8 @@ model Reel {
   createdBy User          @relation("ReelCreatedBy", fields: [createdById], references: [id])
   updatedBy User          @relation("ReelUpdatedBy", fields: [updatedById], references: [id])
 
-  movements StockMovement[]
+  movements   StockMovement[]
+  adjustments StockAdjustment[]
 
   @@unique([tenantId, materialId, reelNo])
   @@index([tenantId, locationId])
@@ -1372,21 +1374,44 @@ model Usage {
   @@map("usages")
 }
 
+// 0015: what a correction changes. COUNT is a bulk delta; the others name the serial or reel they correct.
+enum AdjustmentKind {
+  COUNT
+  SERIAL_WRITE_OFF
+  SERIAL_FOUND
+  REEL_SET
+}
+
+enum WriteOffReason {
+  LOST
+  DAMAGED
+  OTHER
+}
+
+// The shape per kind (which of serial, reel and reason code are set) is a CHECK in the migration SQL.
 model StockAdjustment {
-  id            String   @id @default(uuid(7)) @db.Uuid
-  tenantId      String   @map("tenant_id") @db.Uuid
-  materialId    String   @map("material_id") @db.Uuid
-  locationId    String   @map("location_id") @db.Uuid
-  quantityDelta Int      @map("quantity_delta")
+  id            String          @id @default(uuid(7)) @db.Uuid
+  tenantId      String          @map("tenant_id") @db.Uuid
+  kind          AdjustmentKind  @default(COUNT)
+  materialId    String          @map("material_id") @db.Uuid
+  locationId    String          @map("location_id") @db.Uuid
+  quantityDelta Int             @map("quantity_delta")
+  serialId      String?         @map("serial_id") @db.Uuid
+  reelId        String?         @map("reel_id") @db.Uuid
+  reasonCode    WriteOffReason? @map("reason_code")
   reason        String
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  createdById   String   @map("created_by") @db.Uuid
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdById   String          @map("created_by") @db.Uuid
 
   tenant    Tenant        @relation(fields: [tenantId], references: [id])
   material  Material      @relation(fields: [materialId], references: [id])
   location  StockLocation @relation(fields: [locationId], references: [id])
+  serial    Serial?       @relation(fields: [serialId], references: [id])
+  reel      Reel?         @relation(fields: [reelId], references: [id])
   createdBy User          @relation(fields: [createdById], references: [id])
 
+  @@index([serialId])
+  @@index([reelId])
   @@map("stock_adjustments")
 }
 
