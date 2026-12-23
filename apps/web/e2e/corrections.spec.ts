@@ -82,6 +82,42 @@ for (const scheme of SCHEMES) {
     await staff.keyboard.press("Escape");
   });
 
+  test(`write off through the serial picker: no match, keyboard pick, Change, one POST (${scheme})`, async () => {
+    const serialNo = `HWTC5A3C101${n + 4}`;
+    await openAdjust("Write off");
+    const d = dialog();
+    const search = d.getByPlaceholder("Search by serial number");
+    // Only GOOD serials are offered: a defective one, and a nonsense term, match nothing.
+    await search.fill("ZZZZ");
+    await expect(d.getByText("No serial matches.")).toBeVisible();
+    await search.fill("HWTC5A3C1010");
+    await expect(d.getByText("No serial matches.")).toBeVisible();
+    await search.fill(serialNo);
+    const option = d.getByRole("option", { name: new RegExp(serialNo) });
+    await expect(option).toHaveCount(1);
+    await search.press("ArrowDown");
+    await search.press("Enter");
+    await expect(d.getByText(serialNo)).toBeVisible();
+    // The Change button takes focus; Enter on it returns to the search box.
+    const change = d.getByRole("button", { name: "Change" });
+    await expect(change).toBeFocused();
+    await staff.keyboard.press("Enter");
+    await expect(search).toBeFocused();
+    await search.fill(serialNo);
+    await option.click();
+    await d.getByLabel("Write-off reason").selectOption({ label: "Damaged" });
+    await d.getByLabel("Reason", { exact: true }).fill("Cracked case");
+    await shot("write-off-picker");
+    const posts = counter(staff, "POST", /^\/stock-adjustments$/);
+    await d.getByRole("button", { name: "Write off", exact: true }).click();
+    await expect(d).toContainText(serialNo);
+    await triple(d.locator("form"));
+    await expect(d).toBeHidden();
+    await findSerial(serialNo);
+    await expect(rowOf(serialNo)).toContainText("Defective");
+    expect(posts).toHaveLength(1);
+  });
+
   test(`found serial: duplicate is named inline, a valid one is added (${scheme})`, async () => {
     await openAdjust("Found");
     const d = dialog();
