@@ -210,6 +210,7 @@ export const MOVEMENT_TYPE_LABEL: Record<MovementType, string> = {
   PULL_OUT: 'Pull-out',
   TERMINATION: 'Termination',
   ADJUSTMENT: 'Adjustment',
+  DELIVERY_REVERSAL: 'Delivery reversal',
 };
 
 export const ADJUSTMENT_KIND_LABEL: Record<AdjustmentKind, string> = {

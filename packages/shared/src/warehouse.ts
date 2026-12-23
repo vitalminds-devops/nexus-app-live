@@ -19,6 +19,7 @@ export const MOVEMENT_TYPES = [
   'PULL_OUT',
   'TERMINATION',
   'ADJUSTMENT',
+  'DELIVERY_REVERSAL',
 ] as const;
 export type MovementType = (typeof MOVEMENT_TYPES)[number];
 
@@ -34,6 +35,18 @@ export const USAGE_STATUSES = ['FOC_INSTALLED', 'ACTIVATED', 'RESOLVED'] as cons
 
 export const TRANSFER_REJECT_REASONS = ['NOT_FOUND', 'WRONG_LOCATION', 'NOT_GOOD'] as const;
 export type TransferRejectReason = (typeof TRANSFER_REJECT_REASONS)[number];
+
+/** Why a delivery line cannot be undone (0015); a reversal is all lines or none. */
+export const REVERSAL_BLOCK_REASONS = ['SERIAL_NOT_GOOD', 'MOVED', 'HAS_OTHER_MOVEMENTS', 'REEL_USED', 'BULK_SHORT'] as const;
+export type ReversalBlockReason = (typeof REVERSAL_BLOCK_REASONS)[number];
+
+export interface DeliveryReversalBlock {
+  movementId: string;
+  materialCode: string;
+  /** The serial or reel number; absent for bulk. */
+  value?: string;
+  reason: ReversalBlockReason;
+}
 
 export interface TransferRejection {
   value: string;

@@ -95,7 +95,7 @@ export async function resolveSarMaterials(
       if (hasReel || row.quantity !== 1 || !newSerial)
         fail('A serialized item needs one new serial and a quantity of 1.');
       const serial = await tx.serial.findFirst({
-        where: { tenantId, materialId: material.id, serialNo: newSerial },
+        where: { tenantId, materialId: material.id, serialNo: newSerial, deletedAt: null },
         select: { id: true, serialNo: true },
       });
       if (!serial || seenSerials.has(serial.id))
@@ -130,7 +130,12 @@ export async function resolveSarMaterials(
           options.get(oldMaterialId) ??
           fail('Choose an old modem material from this tenant.');
         const old = await tx.serial.findFirst({
-          where: { tenantId, materialId: oldMaterial.id, serialNo: oldSerial },
+          where: {
+            tenantId,
+            materialId: oldMaterial.id,
+            serialNo: oldSerial,
+            deletedAt: null,
+          },
           select: { id: true, serialNo: true },
         });
         if (!old || old.id === serial.id)
@@ -159,7 +164,12 @@ export async function resolveSarMaterials(
           );
         }
         const reel = await tx.reel.findFirst({
-          where: { tenantId, materialId: material.id, reelNo: reelNumber },
+          where: {
+            tenantId,
+            materialId: material.id,
+            reelNo: reelNumber,
+            deletedAt: null,
+          },
           select: { reelNo: true },
         });
         snapshot.reelNumber = (

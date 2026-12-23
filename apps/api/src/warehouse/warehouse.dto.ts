@@ -138,6 +138,10 @@ export class ReverseUsageDto {
   @IsOptional() @IsUUID() usageId?: string;
 }
 
+export class ReverseDeliveryDto {
+  @Transform(trim) @IsString() @MinLength(1) @MaxLength(500) reason!: string;
+}
+
 export class UsagesQuery {
   @IsOptional() @IsUUID() materialId?: string;
   @IsOptional() @IsUUID() locationId?: string;

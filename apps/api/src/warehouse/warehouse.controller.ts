@@ -10,6 +10,7 @@ import {
   CreateRecoveryDto,
   CreateTransferDto,
   CreateUsageDto,
+  ReverseDeliveryDto,
   ReverseUsageDto,
   MovementsQuery,
   ReceivePullOutDto,
@@ -169,6 +170,12 @@ export class WarehouseController {
   @Get('deliveries/:id')
   delivery(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.warehouse.delivery(user, id);
+  }
+
+  @Permission('WAREHOUSE', 'U')
+  @Post('deliveries/:id/reversal')
+  reverseDelivery(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReverseDeliveryDto) {
+    return this.warehouse.reverseDelivery(user, id, dto.reason);
   }
 
   @Permission('WAREHOUSE', 'C')
