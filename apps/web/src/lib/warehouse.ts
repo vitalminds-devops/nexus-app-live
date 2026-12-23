@@ -38,6 +38,21 @@ export interface Material extends Reference {
   categoryId: string | null;
   unitPrice: string | null;
   kind: MaterialKind;
+  /** In the material's own unit; warehouses only. `null`: no level set. */
+  reorderLevel: number | null;
+}
+
+/** `GET /dashboards/warehouse`: `usage` and `exceptions` are `null` for a role without Usage read. */
+export interface Overview {
+  from: string;
+  to: string;
+  lowStock: { materialId: string; code: string; description: string; kind: MaterialKind; unit: string; onHand: number; reorderLevel: number | null; state: "LOW" | "ZERO" }[];
+  byLocation: { locationId: string; name: string; type: LocationType; unit: string; quantity: number; materials: number }[];
+  usage: { materialId: string; code: string; unit: string; crew: string; used: number }[] | null;
+  exceptions: {
+    unreceivedPullOuts: { jobOrderId: string; joNumber: string }[];
+    swapsMissingProvenance: { usageId: string; jobOrderId: string; joNumber: string; serialNo: string | null }[];
+  } | null;
 }
 
 export interface Tool extends Reference {

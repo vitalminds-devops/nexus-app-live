@@ -25,7 +25,7 @@ import { useRefs, useWarehouseQuery } from "@/lib/warehouse";
 
 const PAGE = 25;
 // Lists the pickers read (useRefs) and the stock table, refreshed along with the list that changed.
-const REF_PATHS = ["/units", "/categories", "/stock-locations", "/materials", "/stock/summary"];
+const REF_PATHS = ["/units", "/categories", "/stock-locations", "/materials", "/stock/summary", "/dashboards/warehouse"];
 
 type Row = { id: string; isActive: boolean } & Record<string, unknown>;
 type Refs = ReturnType<typeof useRefs>;
@@ -38,6 +38,9 @@ interface FieldSpec {
   /** Chosen when creating, shown but not changeable on edit. */
   fixed?: boolean;
   optional?: boolean;
+  /** A cleared number is sent as `null` on edit (it clears the value) instead of being left out. */
+  nullable?: boolean;
+  hint?: string;
 }
 interface Spec {
   path: string;
@@ -60,6 +63,7 @@ const SPECS: Record<string, Spec> = {
       { key: "kind", label: "Kind", kind: "kind", fixed: true },
       { key: "unitId", label: "Unit", kind: "unit" },
       { key: "categoryId", label: "Category", kind: "category", optional: true },
+      { key: "reorderLevel", label: "Reorder level", kind: "number", optional: true, nullable: true, hint: "In the material's own unit (meters for reels). Warehouses only." },
     ],
     columns: [
       { head: "Code", cell: (r) => <span className="font-medium">{text(r, "code")}</span> },
@@ -67,6 +71,7 @@ const SPECS: Record<string, Spec> = {
       { head: "Kind", cell: (r) => MATERIAL_KIND_LABEL[r.kind as keyof typeof MATERIAL_KIND_LABEL] },
       { head: "Unit", cell: (r, refs) => refs.units.get(text(r, "unitId"))?.name ?? "—" },
       { head: "Category", cell: (r, refs) => (r.categoryId ? (refs.categories.get(text(r, "categoryId"))?.name ?? "—") : "—") },
+      { head: "Reorder level", cell: (r) => (r.reorderLevel == null ? "—" : String(r.reorderLevel)) },
     ],
   },
   units: { path: "/units", noun: "unit", fields: [name], columns: [nameCol] },
@@ -263,6 +268,7 @@ function SetupForm({ spec, row, onDone }: { spec: Spec; row: Row | null; onDone:
         const v = values[f.key].trim();
         if (f.kind === "number") {
           if (v !== "") body[f.key] = Number(v);
+          else if (row && f.nullable) body[f.key] = null;
         } else if (v !== "") body[f.key] = v;
         else if (row && f.optional) body[f.key] = null; // clears the category
       }
@@ -298,7 +304,7 @@ function SetupForm({ spec, row, onDone }: { spec: Spec; row: Row | null; onDone:
         const id = `setup-${f.key}`;
         let input: ReactNode;
         if (f.kind === "text" || f.kind === "number") {
-          input = <Input id={id} inputMode={f.kind === "number" ? "numeric" : undefined} maxLength={f.max} value={values[f.key]} onChange={set(f.key)} />;
+          input = <Input id={id} aria-describedby={f.hint ? `${id}-hint` : undefined} inputMode={f.kind === "number" ? "numeric" : undefined} maxLength={f.max} value={values[f.key]} onChange={set(f.key)} />;
         } else {
           const options: [string, string][] =
             f.kind === "unit"
@@ -322,6 +328,7 @@ function SetupForm({ spec, row, onDone }: { spec: Spec; row: Row | null; onDone:
         return (
           <Field key={f.key} label={f.label} htmlFor={id}>
             {input}
+            {f.hint && <p id={`${id}-hint`} className="text-xs text-muted-foreground">{f.hint}</p>}
             {f.kind === "number" && bad(f) && <p className="text-xs text-destructive">Enter a whole number, 0 or more.</p>}
           </Field>
         );

@@ -21,6 +21,7 @@ export default function WarehouseLayout({ children }: { children: ReactNode }) {
   // A tab the role can't read is hidden, and its URL gets the same answer as the whole module.
   const allTabs = [
     { href: "/warehouse/setup", label: "Setup", allowed: true },
+    { href: "/warehouse/overview", label: "Overview", allowed: can(me, "WAREHOUSE", "R") && can(me, "REPORTS", "R") },
     { href: "/warehouse", label: "Stock", allowed: true },
     { href: "/warehouse/serials", label: "Serials & reels", allowed: true },
     { href: "/warehouse/deliveries", label: "Deliveries", allowed: true },
