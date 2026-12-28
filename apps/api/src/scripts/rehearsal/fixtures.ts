@@ -33,3 +33,19 @@ export const stock = () => ({
   serials: [serial(1, 'SER-01', 'main'), serial(2, 'SER-01', 'main'), serial(3, 'SER-01', '7'), serial(4, 'SER-01', 'installed'), serial(5, 'SER-01', 'main', 'Defective')],
   reels: [reel(1, 'REEL-01', 'main', 2000, 1500), reel(2, 'REEL-01', '7', 2000, 2000)],
 });
+
+// Customers: CRM columns from the schema dump named in docs/plan/BUSINESS-CENTER-CUTOVER.md, Inventory columns from the audit.
+export const subscriber = (id: number, account_number: string, subscriber_name: string, subscriber_status_code = 'ACT', client_id = ''): Row => ({
+  id: String(id), client_id, account_number, subscriber_name, subscriber_status_code,
+});
+export const client = (id: number, account_number: string, first_name: string, last_name: string, middle_name = ''): Row => ({
+  id: String(id), account_number, first_name, middle_name, last_name,
+});
+export const invSubscriber = (id: number, account_number: string, name: string): Row => ({ id: String(id), account_number, name });
+
+/** Subscriber 1 is in all three tables; client 2 is only a prospect; subscriber 2 is only in the CRM. */
+export const customers = () => ({
+  crmSubscribers: [subscriber(1, 'A-1', 'Ana Santos', 'ACT', '1'), subscriber(2, 'A-2', 'Ben Reyes', 'ADS')],
+  crmClients: [client(1, ' a-1 ', 'Ana', 'Santos', 'Lim'), client(2, '', 'Carla', 'Diaz')],
+  invSubscribers: [invSubscriber(1, 'a-1', 'ANA SANTOS')],
+});
