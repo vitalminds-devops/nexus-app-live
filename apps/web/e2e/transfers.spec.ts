@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { captureFailures, resetAndSeed, signIn, warehouseTab } from "./support";
+import { captureFailures, resetAndSeed, signIn } from "./support";
 
 test.describe.configure({ mode: "serial" });
 captureFailures();
@@ -100,7 +100,6 @@ test("New transfer starts empty after a save", async () => {
   await expect(pageB.getByRole("dialog")).toBeHidden();
   // Closing the sheet replaces the URL; let that land before navigating on.
   await expect(pageB).toHaveURL(/\/warehouse\/transfers$/);
-  await warehouseTab(pageB, "Stock").click();
   await visible(pageB.getByRole("link", { name: "New transfer" })).click();
   await expect(pageB).toHaveURL(/\/warehouse\/transfers\/new$/);
   await expect(visible(pageB.getByLabel("From", { exact: true }))).toHaveValue("");
