@@ -1,5 +1,5 @@
 import type { Module } from '@nexus/shared';
-import { Prisma } from '../generated/prisma/client.js';
+import { Prisma, type LocationType, type SerialStatus } from '../generated/prisma/client.js';
 
 /** What a report query gets. `agentId` is set when the requester only sees their own sales (SALES_AGENT). */
 export interface ReportContext {
@@ -35,6 +35,14 @@ const inRange = (c: ReportContext, col: string) =>
 const local = (c: ReportContext, col: string) => Prisma.sql`to_char(${Prisma.raw(col)} AT TIME ZONE ${c.tz}, 'YYYY-MM-DD HH24:MI')`;
 const ownAgent = (c: ReportContext, col: string) => (c.agentId ? Prisma.sql`AND ${Prisma.raw(col)} = ${c.agentId}::uuid` : Prisma.empty);
 const person = (alias: string) => Prisma.raw(`concat_ws(' ', ${alias}.first_name, ${alias}.last_name)`);
+
+// For inventory_summary: per material `m`, one subquery per column so balances and serials cannot multiply each other.
+const usable = (c: ReportContext, type: LocationType) => Prisma.sql`(
+        SELECT coalesce(sum(b.quantity), 0)::int FROM stock_balances b JOIN stock_locations l ON l.id = b.location_id
+        WHERE b.tenant_id = ${c.tenantId}::uuid AND b.material_id = m.id AND l.type = ${type}::"LocationType")`;
+const serialCount = (c: ReportContext, status: SerialStatus) => Prisma.sql`(
+        SELECT count(*)::int FROM serials s
+        WHERE s.tenant_id = ${c.tenantId}::uuid AND s.material_id = m.id AND s.status = ${status}::"SerialStatus" AND s.deleted_at IS NULL)`;
 
 export const REPORTS = {
   job_orders: {
@@ -423,6 +431,33 @@ export const REPORTS = {
       JOIN units un ON un.id = m.unit_id
       WHERE b.tenant_id = ${c.tenantId}::uuid AND b.quantity <> 0
       ORDER BY m.code, l.name`,
+  },
+
+  // The same numbers as GET /stock/summary (WarehouseService.summary); reports.e2e-spec.ts compares the two.
+  inventory_summary: {
+    title: 'Inventory summary (now)',
+    module: 'WAREHOUSE',
+    range: false,
+    ownable: false,
+    columns: [
+      { header: 'Material code', key: 'code', width: 16 },
+      { header: 'Description', key: 'description', width: 30 },
+      { header: 'Kind', key: 'kind' },
+      { header: 'Usable: warehouses', key: 'warehouse', kind: 'number' },
+      { header: 'Usable: crews', key: 'crew', kind: 'number' },
+      { header: 'Usable: other', key: 'other', kind: 'number' },
+      { header: 'Installed', key: 'installed', kind: 'number' },
+      { header: 'Defective', key: 'defective', kind: 'number' },
+      { header: 'Pulled out', key: 'pulled_out', kind: 'number' },
+      { header: 'Terminated', key: 'terminated', kind: 'number' },
+    ],
+    query: (c) => Prisma.sql`
+      SELECT m.code, m.description, m.kind, ${usable(c, 'WAREHOUSE')} AS warehouse, ${usable(c, 'CREW')} AS crew, ${usable(c, 'OTHER')} AS other,
+        ${serialCount(c, 'INSTALLED')} AS installed, ${serialCount(c, 'DEFECTIVE')} AS defective,
+        ${serialCount(c, 'PULLED_OUT')} AS pulled_out, ${serialCount(c, 'TERMINATED')} AS terminated
+      FROM materials m
+      WHERE m.tenant_id = ${c.tenantId}::uuid AND m.is_active
+      ORDER BY m.code`,
   },
 
   stock_movements: {

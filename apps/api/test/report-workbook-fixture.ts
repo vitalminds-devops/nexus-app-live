@@ -148,6 +148,45 @@ export async function seedReportWorkbooks(prisma: PrismaService, tenantId: strin
     { ...movement, type: 'USAGE', createdAt: last, quantity: -2, sourceType: 'USAGE', sourceId: usage.id },
     { ...movement, reelId: null, locationId: empty.id, type: 'ADJUSTMENT', createdAt: before, quantity: -1, sourceType: 'ADJUSTMENT', sourceId: randomUUIDv7() },
   ] });
+
+  // Inventory summary: crew and other stock, a different serial count per status, a soft-deleted serial and an inactive material.
+  const modem = await prisma.material.create({ data: { ...stamp, unitId: unit.id, code: `${tag}-MODEM`, description: 'Modem', kind: 'SERIALIZED' } });
+  const retired = await prisma.material.create({
+    data: { ...stamp, unitId: unit.id, code: `${tag}-OLD`, description: 'Old clamp', kind: 'BULK', isActive: false },
+  });
+  const crewStock = await prisma.stockLocation.create({ data: { ...stamp, name: `${tag} Crew Stock`, type: 'CREW' } });
+  await prisma.stockBalance.createMany({ data: [
+    { tenantId, materialId: modem.id, locationId: crewStock.id, quantity: 3 },
+    { tenantId, materialId: modem.id, locationId: empty.id, quantity: 2 },
+    { tenantId, materialId: retired.id, locationId: location.id, quantity: 5 },
+  ] });
+  const statuses = ['INSTALLED', 'DEFECTIVE', 'DEFECTIVE', 'PULLED_OUT', 'PULLED_OUT', 'PULLED_OUT', 'TERMINATED', 'TERMINATED', 'TERMINATED', 'TERMINATED'] as const;
+  await prisma.serial.createMany({ data: [
+    ...statuses.map((status, i) => ({ ...stamp, materialId: modem.id, serialNo: `${tag}-SN${i}`, status, locationId: status === 'INSTALLED' ? null : location.id })),
+    { ...stamp, materialId: modem.id, serialNo: `${tag}-SN-DELETED`, status: 'DEFECTIVE' as const, locationId: location.id, deletedAt: mid },
+  ] });
+
+  const crimper = await prisma.tool.create({ data: { ...stamp, name: `${tag} Crimper` } });
+  const splicer = await prisma.tool.create({ data: { ...stamp, name: `${tag} Splicer` } });
+  const technician = await createUser(prisma, { tenantId, role: 'TECHNICIAN' });
+  await prisma.user.update({ where: { id: technician.id }, data: { firstName: tag, lastName: 'Tech' } });
+  const declare = (
+    data: Omit<Prisma.ToolDeclarationUncheckedCreateInput, 'tenantId' | 'technicianId' | 'createdById' | 'updatedById'>,
+    items: Prisma.ToolDeclarationItemUncheckedCreateWithoutDeclarationInput[],
+  ) => prisma.toolDeclaration.create({ data: { ...stamp, technicianId: technician.id, ...data, items: { create: items } } });
+  const declared = await declare({ category: 'OSP', createdAt: mid, issueDate: new Date('2026-11-09') },
+    [{ toolId: splicer.id, good: 1 }, { toolId: crimper.id, good: 2, defective: 1 }]);
+  await declare({ category: 'SLI_SLR', createdAt: last, remarks: 'Spare' }, [{ toolId: crimper.id, good: 1, missing: 3, returned: 4 }]);
+  await declare({ category: 'OSP', createdAt: mid, deletedAt: mid, remarks: 'Withdrawn' }, [{ toolId: crimper.id, good: 50 }]);
+  await declare({ category: 'OSP', createdAt: before, remarks: 'October' }, [{ toolId: crimper.id, good: 50 }]);
+  // Metadata only: the export counts evidence and never reads the bytes.
+  await prisma.file.createMany({ data: [null, null, mid].map((deletedAt, i) => {
+    const id = randomUUIDv7();
+    return {
+      ...stamp, id, ownerType: 'TOOL_DECLARATION' as const, ownerId: declared.id, kind: 'DECLARATION_EVIDENCE' as const, originalName: `photo-${i}.png`,
+      mimeType: 'image/png', sizeBytes: 100, sha256: '0'.repeat(64), storageKey: `${tenantId}/${id}`, deletedAt,
+    };
+  }) });
 }
 
 type Cell = string | number | null;
@@ -272,8 +311,18 @@ export const workbookExpectations = {
   stock_balances: {
     sheet: 'Stock balances (now)',
     headers: 'Material code|Description|Kind|Unit|Location|Location type|Quantity|Unit price',
-    rows: [['Local-FDC', 'Drop cable', 'REEL', 'Meters', warehouse, 'WAREHOUSE', quantity, price]],
+    rows: [
+      ['Local-FDC', 'Drop cable', 'REEL', 'Meters', warehouse, 'WAREHOUSE', quantity, price],
+      ['Local-MODEM', 'Modem', 'SERIALIZED', 'Meters', 'Local Crew Stock', 'CREW', 3, null],
+      ['Local-MODEM', 'Modem', 'SERIALIZED', 'Meters', 'Local Empty', 'OTHER', 2, null],
+      ['Local-OLD', 'Old clamp', 'BULK', 'Meters', warehouse, 'WAREHOUSE', 5, null],
+    ],
     money: ['Unit price'],
+  },
+  inventory_summary: {
+    sheet: 'Inventory summary (now)',
+    headers: 'Material code|Description|Kind|Usable: warehouses|Usable: crews|Usable: other|Installed|Defective|Pulled out|Terminated',
+    rows: [['Local-FDC', 'Drop cable', 'REEL', quantity, 0, 0, 0, 0, 0, 0], ['Local-MODEM', 'Modem', 'SERIALIZED', 0, 3, 2, 1, 2, 3, 4]],
   },
   stock_movements: {
     sheet: 'Stock movements',

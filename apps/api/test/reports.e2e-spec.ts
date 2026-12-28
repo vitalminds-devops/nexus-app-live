@@ -14,6 +14,8 @@ const RANGE = { from: '2026-11-01', to: '2026-11-30' };
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const FAILED_MESSAGE = 'The report failed; try again or contact an administrator';
 type WorkbookType = keyof typeof workbookExpectations;
+/** Reports of the state now: no dates in the request or the file name. */
+const SNAPSHOTS: WorkbookType[] = ['stock_balances', 'inventory_summary'];
 
 describe('dashboards, reports, targets (Phase 7)', () => {
   let app: INestApplication;
@@ -26,6 +28,8 @@ describe('dashboards, reports, targets (Phase 7)', () => {
   let bc: string;
   let dispatcher: string;
   let inventory: string;
+  let viewer: string;
+  let technician: string;
   let adminB: string;
   let adminBId: string;
   let tenantA: string;
@@ -42,6 +46,9 @@ describe('dashboards, reports, targets (Phase 7)', () => {
   const http = () => request(app.getHttpServer());
   const post = (auth: string, url: string, body: object) => http().post(url).set('Authorization', auth).send(body);
   const get = (auth: string, url: string) => http().get(url).set('Authorization', auth);
+  const typesFor = async (auth: string) => (await get(auth, '/reports/types').expect(200)).body.map((t: { type: string }) => t.type) as string[];
+  const restrict = (role: string, module: string) =>
+    http().put('/role-restrictions').set('Authorization', admin).send({ role, module, restricted: true }).expect(200);
   const qs = (o: Record<string, string>) => new URLSearchParams(o).toString();
 
   /** Waits for the in-process worker (polls every 2 s) to finish a job. */
@@ -75,8 +82,8 @@ describe('dashboards, reports, targets (Phase 7)', () => {
       'content-type': XLSX_MIME, 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store',
     });
     const attachment = response.headers['content-disposition'];
-    if (type === 'stock_balances') {
-      expect(attachment).toMatch(/^attachment; filename\*=UTF-8''stock_balances-\d{4}-\d{2}-\d{2}\.xlsx$/);
+    if (SNAPSHOTS.includes(type)) {
+      expect(attachment).toMatch(new RegExp(`^attachment; filename\\*=UTF-8''${type}-\\d{4}-\\d{2}-\\d{2}\\.xlsx$`));
     } else {
       expect(attachment).toBe(`attachment; filename*=UTF-8''${type}-${job.params.from}-${job.params.to}.xlsx`);
     }
@@ -94,6 +101,12 @@ describe('dashboards, reports, targets (Phase 7)', () => {
       for (const header of definition.money) expect(sheet.getCell(2, headers.indexOf(header) + 1).numFmt).toBe('#,##0.00');
     }
     return { job, rows: Array.from({ length: expectedCount }, (_, i) => values(i + 2)) };
+  }
+
+  async function seedBothTenants() {
+    const foreignAgent = await createUser(prisma, { tenantId: tenantB, role: 'SALES_AGENT' });
+    await seedReportWorkbooks(prisma, tenantA, adminId, agent.id, 'Local');
+    await seedReportWorkbooks(prisma, tenantB, adminBId, foreignAgent.id, 'Foreign');
   }
 
   async function reportFiles() {
@@ -133,6 +146,8 @@ describe('dashboards, reports, targets (Phase 7)', () => {
     bc = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'BC_OFFICER' }));
     dispatcher = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'DISPATCH' }));
     inventory = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'INVENTORY_STAFF' }));
+    viewer = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'VIEWER' }));
+    technician = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'TECHNICIAN' }));
     const otherAdmin = await createUser(prisma, { tenantId: tenantB, role: 'ADMIN' });
     adminBId = otherAdmin.id;
     adminB = await bearer(app, otherAdmin);
@@ -274,16 +289,14 @@ describe('dashboards, reports, targets (Phase 7)', () => {
       await prisma.jobOrder.deleteMany({ where: { tenantId: tenantA } });
       await prisma.user.update({ where: { id: agent.id }, data: { firstName: 'Own', lastName: 'Agent' } });
       await prisma.user.update({ where: { id: adminId }, data: { firstName: 'Peer', lastName: 'Admin' } });
-      const foreignAgent = await createUser(prisma, { tenantId: tenantB, role: 'SALES_AGENT' });
-      await seedReportWorkbooks(prisma, tenantA, adminId, agent.id, 'Local');
-      await seedReportWorkbooks(prisma, tenantB, adminBId, foreignAgent.id, 'Foreign');
+      await seedBothTenants();
 
       const types = Object.keys(workbookExpectations) as WorkbookType[];
       const allowed = (await get(admin, '/reports/types').expect(200)).body.map(({ type }: { type: string }) => type);
       expect(allowed.sort()).toEqual([...types].sort());
 
       const requests = await Promise.all(types.map(async (type) => {
-        const dates = type === 'stock_balances' ? {} : type === 'collection_days' ? { ...RANGE, to: '2026-11-02' } : RANGE;
+        const dates = SNAPSHOTS.includes(type) ? {} : type === 'collection_days' ? { ...RANGE, to: '2026-11-02' } : RANGE;
         return { type, id: await queue(admin, type, dates) };
       }));
       for (const { type, id } of requests) {
@@ -326,10 +339,35 @@ describe('dashboards, reports, targets (Phase 7)', () => {
         ['2026-11', 'Fiber Export', 'INTERNAL', 10, 1, -9],
         ['2026-11', 'Fiber Export', 'EXTERNAL_CLIENT', 4, 0, -4],
       ]);
-      const snapshot = await readWorkbook(admin, extra[3], 'stock_balances', 1);
+      const snapshot = await readWorkbook(admin, extra[3], 'stock_balances', workbookExpectations.stock_balances.rows.length);
       expect(snapshot.job.params).toEqual({});
       expect(snapshot.rows).toEqual(workbookExpectations.stock_balances.rows);
     }, 60_000);
+
+    it('inventory_summary matches GET /stock/summary per tenant and follows the Warehouse module', async () => {
+      await seedBothTenants();
+      for (const [auth, tag] of [[inventory, 'Local'], [viewer, 'Local'], [adminB, 'Foreign']]) {
+        const summary = (await get(auth, '/stock/summary').expect(200)).body as {
+          code: string; description: string; kind: string;
+          usable: Record<'warehouse' | 'crew' | 'other', number>; serials: Record<'installed' | 'defective' | 'pulledOut' | 'terminated', number>;
+        }[];
+        expect(summary.map((m) => m.code)).toEqual([`${tag}-FDC`, `${tag}-MODEM`]);
+        const { rows } = await readWorkbook(auth, await queue(auth, 'inventory_summary', {}), 'inventory_summary', summary.length);
+        expect(rows).toEqual(summary.map((m) => [
+          m.code, m.description, m.kind, m.usable.warehouse, m.usable.crew, m.usable.other,
+          m.serials.installed, m.serials.defective, m.serials.pulledOut, m.serials.terminated,
+        ]));
+      }
+
+      for (const allowed of [admin, dispatcher, inventory, viewer]) expect(await typesFor(allowed)).toContain('inventory_summary');
+      for (const denied of [support, agent.auth, bc]) expect(await typesFor(denied)).not.toContain('inventory_summary');
+      for (const denied of [support, agent.auth, bc, technician]) {
+        await post(denied, '/reports', { type: 'inventory_summary' }).expect(403);
+      }
+      await restrict('INVENTORY_STAFF', 'WAREHOUSE');
+      expect(await typesFor(inventory)).not.toContain('inventory_summary');
+      await post(inventory, '/reports', { type: 'inventory_summary' }).expect(403);
+    }, 30_000);
 
     it('downloads a header-only workbook when no surveys match', async () => {
       const order = await prisma.jobOrder.findFirstOrThrow({ where: { tenantId: tenantA, joNumber: 'ACT-1' } });
