@@ -139,6 +139,8 @@ export async function pickDay(page: Page, label: string | Locator, day: string) 
     await page.getByRole("button", { name: earlier ? /previous month/i : /next month/i }).click();
   }
   await target.click();
+  // A closing popover keeps its cells for a moment; the next picker must not find them.
+  await expect(page.locator('[data-slot="popover-content"]')).toHaveCount(0);
 }
 
 /** Chooses a `YYYY-MM-DDTHH:mm` value in a DateTimePicker (pass its day button, or the label its name starts with). */

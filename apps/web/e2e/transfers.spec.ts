@@ -98,6 +98,8 @@ test("New transfer starts empty after a save", async () => {
   await expect(pageB.getByRole("dialog")).toBeVisible();
   await pageB.keyboard.press("Escape");
   await expect(pageB.getByRole("dialog")).toBeHidden();
+  // Closing the sheet replaces the URL; let that land before navigating on.
+  await expect(pageB).toHaveURL(/\/warehouse\/transfers$/);
   await warehouseTab(pageB, "Stock").click();
   await visible(pageB.getByRole("link", { name: "New transfer" })).click();
   await expect(pageB).toHaveURL(/\/warehouse\/transfers\/new$/);
