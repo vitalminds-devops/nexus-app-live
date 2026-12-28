@@ -1,10 +1,13 @@
 import type { INestApplication } from '@nestjs/common';
 import { StorageDisk } from '@nestjs/storage';
+import ExcelJS from 'exceljs';
 import { randomUUIDv7 } from 'node:crypto';
 import { buffer } from 'node:stream/consumers';
 import { setTimeout as delay } from 'node:timers/promises';
 import request from 'supertest';
 import { vi } from 'vitest';
+import { MAX_IBAS_ROWS } from '../src/collections/ibas-csv.js';
+import { MAX_IBAS_UPLOAD_BYTES } from '../src/files/files.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { bearer, createApp, createSuperAdmin, createTenant, createUser, resetDb } from './helpers.js';
 
@@ -14,6 +17,12 @@ const DAY = '2026-11-20';
 const AT = '2026-11-20T02:00:00Z';
 const IBAS_CSV = 'AcctNo,Receipt No,Cash,Subscriber Name\n1001,OR-9,"1,000.00",Cruz\n1002,OR-10,100.50,Reyes\n';
 const DAY_URL = `/collection-days/${DAY}`;
+
+const xlsx = async (rows: unknown[][]) => {
+  const book = new ExcelJS.Workbook();
+  book.addWorksheet('IBAS').addRows(rows);
+  return Buffer.from(await book.xlsx.writeBuffer());
+};
 
 describe('collections (Phase 6)', () => {
   let app: INestApplication;
@@ -44,8 +53,9 @@ describe('collections (Phase 6)', () => {
   const option = async (body: object) => (await post(admin, '/log-options', body).expect(201)).body.id as string;
   const pay = (auth: string, body: object = {}) =>
     post(auth, '/payments', { customerId: customer, collectedAt: AT, orNumber: `OR-${Math.random()}`, amount: '1120.00', paymentTypeId: opt.cash, ...body });
-  const importCsv = (auth: string, csv: string, collectedOn = DAY, name = 'trail.csv') =>
-    http().post('/ibas-imports').set('Authorization', auth).field('collectedOn', collectedOn).attach('file', Buffer.from(csv), name);
+  const importFile = (auth: string, bytes: Buffer, name: string, collectedOn = DAY) =>
+    http().post('/ibas-imports').set('Authorization', auth).field('collectedOn', collectedOn).attach('file', bytes, name);
+  const importCsv = (auth: string, csv: string, collectedOn = DAY, name = 'trail.csv') => importFile(auth, Buffer.from(csv), name, collectedOn);
   const day = async (auth = admin) => (await get(auth, `/collection-days/${DAY}`).expect(200)).body;
   const saveDay = (notes = 'checked') => http().put(DAY_URL).set('Authorization', bc.auth).send({ manualTotal: '0', notes });
   const attach = (name = 'slip.png') => http().post(`${DAY_URL}/files`).set('Authorization', bc.auth).attach('file', PNG, name);
@@ -322,7 +332,7 @@ describe('collections (Phase 6)', () => {
   });
 
   describe('IBAS import', () => {
-    it('is CSV only, all or nothing, and a re-import adds nothing', async () => {
+    it('reads CSV, all or nothing, and a re-import adds nothing', async () => {
       const first = (await importCsv(bc.auth, IBAS_CSV).expect(201)).body;
       expect(first).toMatchObject({ rowCount: 2, skippedCount: 0 });
       const again = (await importCsv(bc.auth, IBAS_CSV).expect(201)).body;
@@ -350,6 +360,60 @@ describe('collections (Phase 6)', () => {
       expect((await get(bc.auth, `/ibas-imports/${again.id}/file`).expect(200)).text).toBe(IBAS_CSV);
       await get(adminB, `/ibas-imports/${first.id}/file`).expect(404);
     });
+
+    it('imports an XLSX like its CSV: same rows and hashes, private download, re-import skips all', async () => {
+      const bytes = await xlsx([['AcctNo', 'Receipt No', 'Cash', 'Subscriber Name'], ['1001', 'OR-9', '1,000.00', 'Cruz'], ['1002', 'OR-10', '100.50', 'Reyes']]);
+      const imported = (await importFile(bc.auth, bytes, 'trail.xlsx').expect(201)).body;
+      expect(imported).toMatchObject({ rowCount: 2, skippedCount: 0 });
+      expect((await importFile(bc.auth, bytes, 'trail.xlsx').expect(201)).body).toMatchObject({ rowCount: 0, skippedCount: 2 });
+      // Equal hashes: the same text cells in a CSV are duplicates too.
+      expect((await importCsv(bc.auth, IBAS_CSV).expect(201)).body).toMatchObject({ rowCount: 0, skippedCount: 2 });
+      expect(Number((await day()).ibasTotal)).toBe(1100.5);
+
+      const url = `/ibas-imports/${imported.id}/file`;
+      const file = await get(bc.auth, url).buffer(true).parse((response, done) => { buffer(response as never).then((b) => done(null, b), (e: Error) => done(e, undefined)); }).expect(200);
+      expect(file.headers['content-type']).toContain('spreadsheetml.sheet');
+      expect(file.headers['cache-control']).toBe('private, no-store');
+      expect(bytes.equals(file.body as Buffer)).toBe(true);
+      await get(adminB, url).expect(404);
+      expect((await get(adminB, `/ibas-rows?collectedOn=${DAY}`).expect(200)).body).toEqual([]);
+      await http().get(url).expect(401);
+    });
+
+    it('reads numeric and date cells as the text a CSV would hold', async () => {
+      await importFile(bc.auth, await xlsx([['AcctNo', 'Cash', 'Date'], [1001, 1500.5, new Date('2026-11-01T00:00:00Z')]]), 'n.xlsx').expect(201);
+      const [row] = await prisma.ibasAuditRow.findMany({ where: { tenantId: tenantA } });
+      expect(row).toMatchObject({ accountNumber: '1001', raw: { acctno: '1001', cash: '1500.5', date: '2026-11-01' } });
+      expect(row.amount.toFixed(2)).toBe('1500.50');
+    });
+
+    it.each<[string, () => Promise<Buffer>, RegExp]>([
+      ['a bad amount', () => xlsx([['Cash'], ['10'], ['abc']]), /Invalid amount on line 3/],
+      ['no amount column', () => xlsx([['AcctNo'], ['1']]), /No amount column/],
+      ['no rows', () => xlsx([['Cash']]), /The file has no rows/],
+      ['a corrupt workbook', async () => (await xlsx([['Cash'], ['1']])).subarray(0, -100), /could not be read/],
+      ['an empty workbook', async () => Buffer.from(await new ExcelJS.Workbook().xlsx.writeBuffer()), /no worksheet/],
+      // Another Office ZIP (a renamed .docx) has [Content_Types].xml but no xl/workbook.xml.
+      ['a document named .xlsx', async () => Buffer.from((await xlsx([['Cash'], ['1']])).toString('latin1').replaceAll('xl/workbook.xml', 'word/document.x'), 'latin1'), /no worksheet/],
+      ['CSV text named .xlsx', async () => Buffer.from(IBAS_CSV), /not accepted/],
+    ])('rejects %s and writes nothing', async (_name, make, message) => {
+      const response = await importFile(bc.auth, await make(), 'x.xlsx').expect(400);
+      expect(response.body.message).toMatch(message);
+      expect(await prisma.ibasImport.count()).toBe(0);
+      expect(await prisma.ibasAuditRow.count()).toBe(0);
+      expect(await prisma.file.count({ where: { kind: 'IBAS_EXPORT' } })).toBe(0);
+    });
+
+    it('limits the rows and bytes of an XLSX and keeps the role rule', async () => {
+      const rows = [['Cash'], ...Array.from({ length: MAX_IBAS_ROWS + 1 }, (_, i) => [i + 1])];
+      const tooMany = await importFile(bc.auth, await xlsx(rows), 'big.xlsx').expect(400);
+      expect(tooMany.body.message).toBe(`At most ${MAX_IBAS_ROWS} rows per import`);
+      const small = await xlsx([['Cash'], ['1']]);
+      await importFile(bc.auth, Buffer.concat([small, Buffer.alloc(MAX_IBAS_UPLOAD_BYTES)]), 'huge.xlsx').expect(413);
+      await importFile(viewer, small, 'v.xlsx').expect(403);
+      expect(await prisma.ibasImport.count()).toBe(0);
+      expect(await prisma.file.count({ where: { kind: 'IBAS_EXPORT' } })).toBe(0);
+    }, 60_000);
 
     it('refuses an approved-day import without changing rows, files or bytes', async () => {
       await importCsv(bc.auth, IBAS_CSV).expect(201);

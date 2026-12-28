@@ -5,11 +5,11 @@ import { createHash, randomUUIDv7 } from 'node:crypto';
 import type { AuthUser } from '../auth/auth-user.js';
 import type { FileKind, FileOwnerType, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { CSV_ONLY, DOCUMENTS, IMAGE_OR_PDF, LOGO_IMAGES, XLSX, sniff } from './sniff.js';
+import { CSV_OR_XLSX, DOCUMENTS, IMAGE_OR_PDF, LOGO_IMAGES, XLSX, sniff } from './sniff.js';
 
 /** 0006: allowed types per kind, detected from the bytes, never from the declared type. Everything else is JPEG, PNG or PDF. */
 const ALLOWED: Partial<Record<FileKind, string[]>> = {
-  DELIVERY_DOCUMENT: DOCUMENTS, IBAS_EXPORT: CSV_ONLY, REPORT_EXPORT: [XLSX], TENANT_LOGO: LOGO_IMAGES,
+  DELIVERY_DOCUMENT: DOCUMENTS, IBAS_EXPORT: CSV_OR_XLSX, REPORT_EXPORT: [XLSX], TENANT_LOGO: LOGO_IMAGES,
   SAR_ENGINEER_SIGNATURE: ['image/png'], SAR_CUSTOMER_SIGNATURE: ['image/png'], SAR_PDF: ['application/pdf'],
   // VeriFi evidence (0013 § 9): the camera's photo and the API's own WebP thumbnail.
   VERIFI_PHOTO: ['image/jpeg', 'image/png', 'image/webp'], VERIFI_PHOTO_THUMBNAIL: ['image/webp'],

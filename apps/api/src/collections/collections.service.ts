@@ -11,7 +11,8 @@ import { Prisma } from '../generated/prisma/client.js';
 import { businessDay } from '../job-orders/numbers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreatePaymentDto, ListIbasRowsQuery, ListPaymentsQuery, SaveDailyDto, UpdatePaymentDto } from './collections.dto.js';
-import { IbasCsvError, netAmount, parseIbasCsv } from './ibas-csv.js';
+import { IbasCsvError, netAmount } from './ibas-csv.js';
+import { parseIbasUpload } from './ibas-xlsx.js';
 
 const ADMINS: readonly Role[] = ['SUPER_ADMIN', 'ADMIN'];
 const PERSON = { select: { id: true, firstName: true, lastName: true } } as const;
@@ -166,10 +167,10 @@ export class CollectionsService {
   /** One transaction for all rows; rows already imported (same hash) are skipped and counted (CRM D20). */
   async importIbas(user: AuthUser, tenantIdParam: string | undefined, collectedOn: string, upload: Express.Multer.File | undefined) {
     const tenantId = await this.tenant(user, tenantIdParam).then((t) => t.id);
-    this.files.check(upload, 'IBAS_EXPORT');
+    const mimeType = this.files.check(upload, 'IBAS_EXPORT');
     let rows;
     try {
-      rows = parseIbasCsv(upload!.buffer.toString('utf8'));
+      rows = await parseIbasUpload(upload!.buffer, mimeType);
     } catch (e) {
       if (e instanceof IbasCsvError) throw new BadRequestException(e.message);
       throw e;
