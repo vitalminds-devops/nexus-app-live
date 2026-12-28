@@ -20,6 +20,19 @@ describe('rowsFromCsv', () => {
     expect(() => rowsFromCsv('id,name\n1,Cruz, Juan', ['id'])).toThrow('Row 1 has more values than the header');
     expect(rowsFromCsv('id,name\n1,Cruz,', ['id']).rows).toEqual([{ id: '1', name: 'Cruz' }]);
   });
+
+  it('refuses a malformed quote instead of losing the rows it swallows', () => {
+    expect(() => rowsFromCsv('id,name\n1,"Ana\n2,Ben\n3,Cy', ['id'])).toThrow('Line 2: a quoted value is never closed');
+    expect(() => rowsFromCsv('id,name\n1,5" pipe\n2,Ben\n3,6" pipe\n4,Z', ['id'])).toThrow('Line 2: a quote inside an unquoted value');
+    expect(() => rowsFromCsv('id,name\n1,"5" pipe"\n2,Ben', ['id'])).toThrow('Line 2: text after a closing quote');
+  });
+
+  it('still reads a BOM, CRLF, quoted commas, quoted line breaks and doubled quotes', () => {
+    expect(rowsFromCsv('\uFEFF"id",name\r\n1,"Cruz, Juan"\r\n2,"5"" pipe"\r\n3,"two\r\nlines"\r\n4,""\r\n5,"""x"""', ['id', 'name'])).toEqual({
+      rows: [{ id: '1', name: 'Cruz, Juan' }, { id: '2', name: '5" pipe' }, { id: '3', name: 'two\r\nlines' }, { id: '4', name: '' }, { id: '5', name: '"x"' }],
+      missing: [],
+    });
+  });
 });
 
 describe('parseLegacyMap', () => {
@@ -27,6 +40,12 @@ describe('parseLegacyMap', () => {
     expect(parseLegacyMap('{"materialType":{" Kind A ":"REEL"},"mainLocationId":"7"}')).toEqual({
       materialType: { 'kind a': 'REEL' }, materialActive: {}, subscriberStatus: {}, mainLocationId: '7',
     });
+  });
+
+  it('accepts a BOM and refuses a repeated key', () => {
+    expect(parseLegacyMap('\uFEFF{"materialActive":{"a":true,":b":false}}').materialActive).toEqual({ a: true, ':b': false });
+    expect(() => parseLegacyMap('{"materialType":{"a":"REEL","a":"BULK"}}')).toThrow('same key twice');
+    expect(() => parseLegacyMap('{"materialType":{},"materialType":{"a":"BULK"}}')).toThrow('same key twice');
   });
 
   it('refuses unknown targets, unknown parts and values that only differ by case', () => {

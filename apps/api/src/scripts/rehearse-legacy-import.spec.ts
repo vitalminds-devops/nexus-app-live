@@ -68,6 +68,8 @@ describe('rehearse-legacy-import', () => {
     expect((await cli()).code).toBe(1);
     await writeFile(join(dir, 'locations.csv'), 'id,name\n7,North, main road');
     expect(await cli('--dir', dir)).toMatchObject({ code: 1, text: expect.stringContaining('locations.csv: Row 1 has more values') });
+    await writeFile(join(dir, 'locations.csv'), 'id,name\n7,"North\n8,South');
+    expect(await cli('--dir', dir)).toMatchObject({ code: 1, text: expect.stringContaining('locations.csv: Line 2: a quoted value is never closed') });
     await writeFile(join(dir, 'map.json'), '{"materialType":{"x":"CABLE"}}');
     const r = await cli('--dir', dir, '--map', join(dir, 'map.json'));
     expect(r).toMatchObject({ code: 1, text: expect.stringContaining('materialType') });

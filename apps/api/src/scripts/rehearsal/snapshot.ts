@@ -2,8 +2,36 @@ import { CUSTOMER_STATUSES, MATERIAL_KINDS } from '@nexus/shared';
 import { parseCsv } from '../../collections/csv.js';
 import { fold, type LegacyMap, type Row } from './types.js';
 
+/**
+ * parseCsv accepts a stray quote and reads on to the next one, so whole rows vanish and the input counts shrink with them.
+ * Follows the same quoting states and refuses the file instead.
+ */
+function checkQuotes(text: string): void {
+  let state: 'start' | 'plain' | 'quoted' | 'closed' = 'start';
+  let line = 1;
+  let opened = 1;
+  for (let i = text.charCodeAt(0) === 0xfeff ? 1 : 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '\n' || (c === '\r' && text[i + 1] !== '\n')) line++;
+    if (state === 'quoted') {
+      if (c !== '"') continue;
+      if (text[i + 1] === '"') i++;
+      else state = 'closed';
+    } else if (c === ',' || c === '\n' || c === '\r') state = 'start';
+    else if (state === 'closed') throw new Error(`Line ${line}: text after a closing quote`);
+    else if (c !== '"') state = 'plain';
+    else if (state === 'plain') throw new Error(`Line ${line}: a quote inside an unquoted value`);
+    else {
+      state = 'quoted';
+      opened = line;
+    }
+  }
+  if (state === 'quoted') throw new Error(`Line ${opened}: a quoted value is never closed`);
+}
+
 /** `missing` lists the required headers that are absent or appear twice. */
 export function rowsFromCsv(text: string, required: string[]): { rows: Row[]; missing: string[] } {
+  checkQuotes(text);
   const [header = [], ...lines] = parseCsv(text);
   const names = header.map(fold);
   const rows = lines.map((cells, i) => {
@@ -21,7 +49,8 @@ const VALUE_CHECKS: Record<Exclude<keyof LegacyMap, 'mainLocationId'>, (v: unkno
 
 /** Reads the owner's map. Any mistake in it is an error: a typo must not become a mapping. */
 export function parseLegacyMap(json: string): LegacyMap {
-  const input = JSON.parse(json) as Record<string, unknown>;
+  const text = json.replace(/^\uFEFF/, '');
+  const input = JSON.parse(text) as Record<string, unknown>;
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('The map must be a JSON object');
   const out: Record<string, unknown> = { materialType: {}, materialActive: {}, subscriberStatus: {}, mainLocationId: '' };
   for (const [part, value] of Object.entries(input)) {
@@ -36,5 +65,9 @@ export function parseLegacyMap(json: string): LegacyMap {
     }
     out[part] = Object.fromEntries(entries);
   }
+  // JSON.parse keeps the last of two equal keys. Match every string, so a quote or colon inside one is not mistaken for a key.
+  const written = [...text.matchAll(/"(?:[^"\\]|\\.)*"(\s*:)?/g)].filter((m) => m[1]).length;
+  const kept = Object.values(input).reduce<number>((n, v) => n + 1 + (typeof v === 'object' ? Object.keys(v ?? {}).length : 0), 0);
+  if (written !== kept) throw new Error('The map holds the same key twice');
   return out as unknown as LegacyMap;
 }
