@@ -124,6 +124,8 @@ describe('readXlsxGrid', () => {
     damaged.fill(0xff, 60, 90);
     await expect(readXlsxGrid(damaged)).rejects.toThrow('The Excel file could not be read');
     await expect(readXlsxGrid(await book())).rejects.toThrow('The workbook has no worksheet');
+    // The first tab's part is missing: never read the second tab in its place.
+    await expect(readXlsxGrid(zip([workbook, rels, ['xl/worksheets/sheet1.xml', cash(1)]]))).rejects.toThrow('The Excel file could not be read');
     const docx = zip([['[Content_Types].xml', '<Types/>'], ['word/document.xml', '<document/>']]);
     await expect(readXlsxGrid(docx)).rejects.toThrow('The workbook has no worksheet');
   });

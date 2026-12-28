@@ -3,7 +3,7 @@ import { Readable } from 'node:stream';
 import { crc32, createInflateRaw } from 'node:zlib';
 import { XLSX } from '../files/sniff.js';
 import { Prisma } from '../generated/prisma/client.js';
-import { IbasCsvError, MAX_IBAS_ROWS, parseCsv, parseIbasGrid, type IbasRow } from './ibas-csv.js';
+import { IbasCsvError, MAX_IBAS_ROWS, parseIbasCsv, parseIbasGrid, type IbasRow } from './ibas-csv.js';
 
 export const MAX_XLSX_UNCOMPRESSED_BYTES = 200 * 1024 * 1024;
 export const MAX_IBAS_COLUMNS = 100;
@@ -108,15 +108,17 @@ export async function readXlsxGrid(
     const sheet = (book.model?.sheets ?? [])
       .map(({ rId }) => book.workbookRels?.find((rel) => rel.Id === rId)?.Target ?? '')
       .map((target) => (target.startsWith('/') ? target.slice(1) : `xl/${target}`))
-      .find((path) => path.startsWith('xl/worksheets/') && parts.has(path)); // a chart sheet is not a worksheet
+      .find((path) => path.startsWith('xl/worksheets/')); // a chart sheet is not a worksheet
     if (!sheet) throw new IbasCsvError('The workbook has no worksheet');
+    const sheetPart = parts.get(sheet);
+    if (!sheetPart) throw new IbasCsvError(UNREADABLE);
     await read('xl/styles.xml', (part) => book._parseStyles(part));
     await read('xl/sharedStrings.xml', async (part) => {
       for await (const _ of book._parseSharedStrings(part));
     });
 
     const grid: string[][] = [];
-    for (const { value: rows } of book._parseWorksheet(xml(parts.get(sheet)!), '1')) {
+    for (const { value: rows } of book._parseWorksheet(xml(sheetPart), '1')) {
       for await (const row of rows) {
         const cells: string[] = Array(grid[0]?.length ?? 0).fill('');
         row.eachCell((cell, column) => {
@@ -140,5 +142,5 @@ export async function readXlsxGrid(
 }
 
 export async function parseIbasUpload(bytes: Buffer, mimeType: string): Promise<IbasRow[]> {
-  return parseIbasGrid(mimeType === XLSX ? await readXlsxGrid(bytes) : parseCsv(bytes.toString('utf8'), MAX_IBAS_ROWS + 1));
+  return mimeType === XLSX ? parseIbasGrid(await readXlsxGrid(bytes)) : parseIbasCsv(bytes.toString('utf8'));
 }
