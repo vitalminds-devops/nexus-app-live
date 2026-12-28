@@ -2,6 +2,9 @@ import { createHash } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client.js';
 
 export const MAX_IBAS_ROWS = 50_000;
+export const MAX_IBAS_COLUMNS = 100;
+/** The header is stored and hashed again with every row, so its size multiplies by the row count. */
+const MAX_HEADER_CHARS = 2_000;
 
 export class IbasCsvError extends Error {}
 
@@ -64,7 +67,8 @@ export interface IbasRow {
   raw: Record<string, string>;
 }
 
-const MONEY = /^-?\d+(\.\d{1,2})?$/;
+/** What ibas_audit_rows.amount, numeric(12, 2), can store. */
+const MONEY = /^-?0*\d{1,10}(\.\d{1,2})?$/;
 
 export const parseIbasCsv = (text: string): IbasRow[] => parseIbasGrid(parseCsv(text, MAX_IBAS_ROWS + 1));
 
@@ -73,6 +77,8 @@ export function parseIbasGrid(grid: string[][]): IbasRow[] {
   const [header, ...lines] = grid;
   if (!header) throw new IbasCsvError('The file is empty');
   if (lines.length > MAX_IBAS_ROWS) throw new IbasCsvError(`At most ${MAX_IBAS_ROWS} rows per import`);
+  if (header.length > MAX_IBAS_COLUMNS) throw new IbasCsvError(`At most ${MAX_IBAS_COLUMNS} columns per import`);
+  if (header.join('').length > MAX_HEADER_CHARS) throw new IbasCsvError(`At most ${MAX_HEADER_CHARS} characters in the header row`);
   const names = header.map(normalize);
   const col = (aliases: readonly string[]) => names.findIndex((n) => aliases.includes(n));
   const idx = Object.fromEntries(Object.entries(COLUMNS).map(([k, aliases]) => [k, col(aliases)])) as Record<keyof typeof COLUMNS, number>;

@@ -45,6 +45,18 @@ describe('parseIbasCsv', () => {
     expect(() => parseIbasCsv('')).toThrow(/empty/);
   });
 
+  it('refuses an amount the column cannot store (10 digits before the point)', () => {
+    expect(() => parseIbasCsv('Cash\n1\n10000000000\n')).toThrow('Invalid amount on line 3');
+    expect(() => parseIbasCsv('Cash\n-10000000000.00\n')).toThrow('Invalid amount on line 2');
+    expect(parseIbasCsv('Cash\n"9,999,999,999.99"\n000000000012\n').map((r) => r.amount.toFixed(2))).toEqual(['9999999999.99', '12.00']);
+  });
+
+  it('limits the header, which is stored and hashed again with every row', () => {
+    const wide = Array.from({ length: 101 }, (_, i) => (i ? `c${i}` : 'Cash')).join(',');
+    expect(() => parseIbasCsv(`${wide}\n1\n`)).toThrow('At most 100 columns per import');
+    expect(() => parseIbasCsv(`Cash,${'x'.repeat(2_000)}\n1,2\n`)).toThrow('At most 2000 characters in the header row');
+  });
+
   it('gives the same rows and hashes through parseIbasGrid', () => {
     const text = 'AcctNo,Receipt No,Cash\n1001,OR-1,"1,500.50"\n';
     expect(parseIbasGrid(parseCsv(text))).toEqual(parseIbasCsv(text));

@@ -3,10 +3,9 @@ import { Readable } from 'node:stream';
 import { crc32, createInflateRaw } from 'node:zlib';
 import { XLSX } from '../files/sniff.js';
 import { Prisma } from '../generated/prisma/client.js';
-import { IbasCsvError, MAX_IBAS_ROWS, parseIbasCsv, parseIbasGrid, type IbasRow } from './ibas-csv.js';
+import { IbasCsvError, MAX_IBAS_COLUMNS, MAX_IBAS_ROWS, parseIbasCsv, parseIbasGrid, type IbasRow } from './ibas-csv.js';
 
 export const MAX_XLSX_UNCOMPRESSED_BYTES = 200 * 1024 * 1024;
-export const MAX_IBAS_COLUMNS = 100;
 
 const UNREADABLE = 'The Excel file could not be read';
 

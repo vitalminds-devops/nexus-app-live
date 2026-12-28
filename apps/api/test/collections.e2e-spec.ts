@@ -404,6 +404,17 @@ describe('collections (Phase 6)', () => {
       expect(await prisma.file.count({ where: { kind: 'IBAS_EXPORT' } })).toBe(0);
     });
 
+    it.each<[string, () => Promise<Buffer>, string]>([
+      ['a CSV', async () => Buffer.from('Cash\n1\n10000000000\n'), 'big.csv'],
+      ['an XLSX', () => xlsx([['Cash'], [1], [1e21]]), 'big.xlsx'],
+    ])('refuses an amount in %s that the database cannot hold, and writes nothing', async (_kind, make, name) => {
+      const response = await importFile(bc.auth, await make(), name).expect(400);
+      expect(response.body.message).toBe('Invalid amount on line 3');
+      expect(await prisma.ibasImport.count()).toBe(0);
+      expect(await prisma.ibasAuditRow.count()).toBe(0);
+      expect(await prisma.file.count({ where: { kind: 'IBAS_EXPORT' } })).toBe(0);
+    });
+
     it('limits the rows and bytes of an XLSX and keeps the role rule', async () => {
       const rows = [['Cash'], ...Array.from({ length: MAX_IBAS_ROWS + 1 }, (_, i) => [i + 1])];
       const tooMany = await importFile(bc.auth, await xlsx(rows), 'big.xlsx').expect(400);
