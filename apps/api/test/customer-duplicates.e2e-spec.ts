@@ -116,5 +116,6 @@ describe('customer duplicate check (0007)', () => {
     await check(agent, { ...base, firstName: '' }).expect(400);
     await check(agent, { ...base, birthday: 'nope' }).expect(400);
     await check(agent, { ...base, excludeId: 'x' }).expect(400);
+    await check(agent, { ...base, excludeId: null }).expect(400);
   });
 });

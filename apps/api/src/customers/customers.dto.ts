@@ -44,7 +44,7 @@ export class DuplicateCheckDto {
   @IsOptional() @IsDateString({ strict: true }) birthday?: string | null;
   @IsOptional() @IsString() @MaxLength(30) mobileNumber?: string | null;
   /** The customer being edited, so it does not match itself. */
-  @IsOptional() @IsUUID() excludeId?: string;
+  @OmitOnly() @IsUUID() excludeId?: string;
   // SUPER_ADMIN only (0004).
   @IsOptional() @IsUUID() tenantId?: string;
 }
