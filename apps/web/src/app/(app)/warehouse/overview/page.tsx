@@ -55,8 +55,8 @@ function Sections({ data, range }: { data: Overview; range: { from: string; to: 
   const usageQuery = (materialId: string) => `/warehouse/usage${qs({ materialId, ...range })}`;
   const exceptions = data.exceptions && [
     ...data.exceptions.unreceivedPullOuts.map((row) => ({ key: `pull-out-${row.jobOrderId}`, kind: "Pull-out not received", joNumber: row.joNumber, detail: "No modem recorded" as ReactNode })),
-    ...data.exceptions.swapsMissingProvenance.map((row) => ({
-      key: `swap-${row.usageId}`, kind: "Swap without a recorded customer", joNumber: row.joNumber,
+    ...data.exceptions.swapsMissingProvenance.map((row, i) => ({
+      key: `swap-${row.usageId}-${i}`, kind: "Swap without a recorded customer", joNumber: row.joNumber,
       detail: row.serialNo ? <span className="font-mono text-[13px]">{row.serialNo}</span> : "No serial recorded",
     })),
   ];
@@ -79,7 +79,7 @@ function Sections({ data, range }: { data: Overview; range: { from: string; to: 
         }))} />
       {data.usage && (
         <ReportingTable title="Usage this period" headings={["Material", "Crew", "Used"]}
-          rows={data.usage.map((row) => ({ key: `${row.materialId}-${row.crew}-${row.unit}`, cells: [link(usageQuery(row.materialId), row.code), row.crew, <Qty key="q" n={row.used} unit={row.unit} />] }))} />
+          rows={data.usage.map((row) => ({ key: `${row.materialId}-${row.locationId}-${row.unit}`, cells: [link(usageQuery(row.materialId), row.code), row.crew, <Qty key="q" n={row.used} unit={row.unit} />] }))} />
       )}
       {exceptions && (
         <ReportingTable title="Open exceptions" headings={["Exception", "Job order", "Detail"]} empty="Nothing needs attention."

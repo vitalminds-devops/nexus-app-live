@@ -243,6 +243,53 @@ test("a reel row's Set remaining opens the dialog with the reel fixed", async ()
   await expect(trigger).toBeFocused();
 });
 
+test("switching Kind drops the material of the other kind, so Next stays off", async () => {
+  await openAdjust("Found");
+  const d = dialog();
+  await d.getByLabel("Material", { exact: true }).selectOption({ index: 1 });
+  await d.getByLabel("Location", { exact: true }).selectOption({ index: 1 });
+  await d.getByLabel("Kind", { exact: true }).selectOption({ label: "Count" });
+  await expect(d.getByLabel("Material", { exact: true })).toHaveValue("");
+  await d.getByLabel("Location", { exact: true }).selectOption({ index: 1 });
+  await d.getByLabel("Change").fill("3");
+  await d.getByLabel("Reason", { exact: true }).fill("Count");
+  await expect(d.getByRole("button", { name: "Adjust stock" })).toBeDisabled();
+  await staff.keyboard.press("Escape");
+});
+
+test("after a stale-reel 409 the row reopens with the reel's current meters", async () => {
+  const reelNo = "R-0001";
+  const find = async () => (await apiCall<{ id: string; reelNo: string; remainingMeters: number }[]>("GET", "/reels", token)).find((r) => r.reelNo === reelNo)!;
+  await staff.goto("/warehouse/serials");
+  await staff.getByRole("tab", { name: "Reels" }).click();
+  const open = async () => {
+    await staff.mouse.move(0, 0);
+    const trigger = staff.getByRole("button", { name: `Actions for ${reelNo}` });
+    await trigger.focus();
+    await staff.keyboard.press("Enter");
+    await expect(staff.getByRole("menuitem", { name: "Set remaining" })).toBeFocused();
+    await staff.keyboard.press("Enter");
+  };
+  const seen = await find();
+  await open();
+  // Someone else measures the reel while the dialog is open.
+  const other = seen.remainingMeters - 7;
+  await apiCall("POST", "/stock-adjustments", token, { kind: "REEL_SET", reelId: seen.id, meters: other, expectedMeters: seen.remainingMeters, reason: "Measured by someone else" });
+  await dialog().getByLabel("Remaining meters").fill(String(seen.remainingMeters - 3));
+  await dialog().getByLabel("Reason", { exact: true }).fill("My measure");
+  await dialog().getByRole("button", { name: "Set remaining" }).click();
+  await dialog().getByRole("button", { name: "Confirm reel length" }).click();
+  await expect(dialog().getByRole("alert")).toBeVisible();
+  await staff.keyboard.press("Escape");
+  await expect(dialog()).toBeHidden();
+  await open();
+  await dialog().getByLabel("Remaining meters").fill(String(seen.remainingMeters - 3));
+  await dialog().getByLabel("Reason", { exact: true }).fill("My measure");
+  await dialog().getByRole("button", { name: "Set remaining" }).click();
+  await expect(dialog()).toContainText(`from ${other} m to ${seen.remainingMeters - 3} m`);
+  await staff.keyboard.press("Escape");
+});
+
 test.describe("at 390 px", () => {
   let phone: Page;
   test.beforeAll(async ({ browser }: { browser: Browser }) => {

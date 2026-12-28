@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import { API, WEB, apiCall, captureFailures, counter, resetAndSeed, signIn, tokenFor, triple } from "./support";
 
 // UI/UX 04E warehouse regressions (docs/superpowers/plans/2026-12-14-uiux-phase-04e-warehouse.md, W1–W9).

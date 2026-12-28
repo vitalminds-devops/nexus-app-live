@@ -126,8 +126,8 @@ test("the undone serial is back at Crew Alpha", async () => {
   await warehouseTab(page, "Serials & reels").click();
   await visible(page.getByLabel("Search serial numbers")).fill("HWTC5A3C1001");
   await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page).getByRole("cell").nth(2)).toHaveText("Good");
-  await expect(rows(page).getByRole("cell").nth(3)).toHaveText("Crew Alpha");
+  await expect(rows(page).getByRole("cell", { name: "Good", exact: true })).toBeVisible();
+  await expect(rows(page).getByRole("cell", { name: "Crew Alpha", exact: true })).toBeVisible();
 });
 
 test("dispatch can undo Maria's usage", async () => {

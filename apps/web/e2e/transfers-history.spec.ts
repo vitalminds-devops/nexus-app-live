@@ -9,6 +9,8 @@ const unavailable = (page: Page, path: RegExp) =>
   page.route((u) => u.origin === API && path.test(u.pathname), (r: Route) => (r.request().method() === "GET" ? r.fulfill({ status: 503, headers: CORS, json: { message: "Controlled read failure" } }) : r.fallback()));
 // The seed's transfer of five modems; the newest transfer is a connector issue, so target this one by its remarks.
 const ISSUE = "Issue to Crew Alpha";
+// A mid-June day a year after or before today, so the seeded (current) transfers sit between them whenever this runs.
+const yearsFromToday = (n: number) => `${new Date().getFullYear() + n}-06-15`;
 
 let page: Page;
 test.beforeAll(async ({ browser }) => {
@@ -51,11 +53,11 @@ test("filters narrow the rows and an empty result says so", async () => {
   const empty = page.getByText("No transfer matches these filters.");
   const fromDate = page.getByRole("button", { name: /^From date/ });
   const toDate = page.getByRole("button", { name: /^To date/ });
-  await pickDay(page, fromDate, "2027-06-15");
+  await pickDay(page, fromDate, yearsFromToday(1));
   await expect(empty).toBeVisible();
   await clearDay(fromDate);
   await expect(rows).toHaveCount(2);
-  await pickDay(page, toDate, "2025-06-15");
+  await pickDay(page, toDate, yearsFromToday(-1));
   await expect(empty).toBeVisible();
   await clearDay(toDate);
   await expect(rows).toHaveCount(2);

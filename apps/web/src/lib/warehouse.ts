@@ -48,7 +48,7 @@ export interface Overview {
   to: string;
   lowStock: { materialId: string; code: string; description: string; kind: MaterialKind; unit: string; onHand: number; reorderLevel: number | null; state: "LOW" | "ZERO" }[];
   byLocation: { locationId: string; name: string; type: LocationType; unit: string; quantity: number; materials: number }[];
-  usage: { materialId: string; code: string; unit: string; crew: string; used: number }[] | null;
+  usage: { materialId: string; locationId: string; code: string; unit: string; crew: string; used: number }[] | null;
   exceptions: {
     unreceivedPullOuts: { jobOrderId: string; joNumber: string }[];
     swapsMissingProvenance: { usageId: string; jobOrderId: string; joNumber: string; serialNo: string | null }[];

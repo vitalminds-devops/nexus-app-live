@@ -36,6 +36,6 @@ Option 3. Every stock change still goes through `move()` (0008).
 
 ## Consequences
 
-- Rollback scripts refuse while data would be lost.
+- The first two rollback scripts refuse while data would be lost. The third (`material_reorder_level`) drops every reorder level.
 - The stock importer must write live rows (`deleted_at` null). It does not use the old compound keys, and nothing in `apps/api/src` does.
 - Reversal movements share the delivery's `source_type` and `source_id`, so every read meaning "the delivery's own lines" must filter `type = 'DELIVERY'`: `delivery()`, the reversal itself and the zero-stock query.

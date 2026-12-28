@@ -94,7 +94,7 @@ function AdjustForm({ onDone, materialId: m0, locationId: l0, kind: k0, serial: 
   const valid =
     reasonOk &&
     (kind === "COUNT"
-      ? !!material && !!location && Number.isInteger(n) && n !== 0 && Math.abs(n) <= 1_000_000
+      ? material?.kind === "BULK" && !!location && Number.isInteger(n) && n !== 0 && Math.abs(n) <= 1_000_000
       : kind === "SERIAL_WRITE_OFF"
         ? !!serial && !!reasonCode
         : kind === "SERIAL_FOUND"
@@ -122,6 +122,8 @@ function AdjustForm({ onDone, materialId: m0, locationId: l0, kind: k0, serial: 
       // A count keeps its toast; the new kinds say what is wrong where the fields are.
       if (kind === "COUNT") toast.error(message);
       else setError(message);
+      // A stale reel or serial: refetch so reopening from the row sends what is there now.
+      if (e instanceof ApiError && e.status === 409) for (const path of ["/reels", "/serials"]) void qc.invalidateQueries({ queryKey: [path] });
       setConfirming(false);
     },
     onSettled: () => {
@@ -187,6 +189,7 @@ function AdjustForm({ onDone, materialId: m0, locationId: l0, kind: k0, serial: 
                 value={kind}
                 onChange={(e) => {
                   setKind(e.target.value as AdjustmentKind);
+                  setMaterialId(""); // the other kind lists other materials
                   setError(null);
                 }}
                 className="w-full!"
