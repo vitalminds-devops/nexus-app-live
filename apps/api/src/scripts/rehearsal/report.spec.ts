@@ -73,7 +73,7 @@ describe('buildReport', () => {
 
 /** What a source file loads, and what in it could write or reach a database. */
 function inspect(source: string) {
-  const violations = source.match(/generated\/prisma|@prisma|PrismaClient|writeFile|appendFile|createWriteStream|\brm\(|unlink|\bimport\s*\(|\brequire\b|getBuiltinModule|\bfetch\b/g) ?? [];
+  const violations: string[] = source.match(/generated\/prisma|@prisma|PrismaClient|writeFile|appendFile|createWriteStream|\brm\(|unlink|\bimport\s*\(|\brequire\b|getBuiltinModule|\bfetch\b/g) ?? [];
   // Of the file system, only reading: every mention of the module must be exactly this import.
   const mentions = source.match(/(?:node:)?fs\/promises/g)?.length ?? 0;
   const reads = source.match(/^import \{ readFile \} from (['"])node:fs\/promises\1;$/gm)?.length ?? 0;
