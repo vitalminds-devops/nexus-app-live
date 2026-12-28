@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { XLSX } from '../files/sniff.js';
 import { parseIbasCsv } from './ibas-csv.js';
-import { normalizeCell, parseIbasUpload, readXlsxGrid } from './ibas-xlsx.js';
+import { parseIbasUpload, readXlsxGrid } from './ibas-xlsx.js';
 
 const book = async (...sheets: unknown[][][]) => {
   const b = new ExcelJS.Workbook();
@@ -11,16 +11,16 @@ const book = async (...sheets: unknown[][][]) => {
 };
 
 /** A ZIP with the parts in the given order, so tests control what Excel, ExcelJS and a hostile writer may do. */
-function zip(parts: [name: string, body: string][], declaredSize?: number) {
+function zip(parts: [name: string, body: string][], declaredSize?: number, method = 8) {
   const locals: Buffer[] = [];
   const central: Buffer[] = [];
   let offset = 0;
   for (const [name, body] of parts) {
     const raw = Buffer.from(body);
-    const data = deflateRawSync(raw);
+    const data = method ? deflateRawSync(raw) : raw;
     const fields = Buffer.alloc(26);
     fields.writeUInt16LE(20, 0);
-    fields.writeUInt16LE(8, 4);
+    fields.writeUInt16LE(method, 4);
     fields.writeUInt32LE(crc32(raw), 10);
     fields.writeUInt32LE(data.length, 14);
     fields.writeUInt32LE(declaredSize ?? raw.length, 18);
@@ -52,16 +52,49 @@ const workbook: [string, string] = ['xl/workbook.xml',
 const rels: [string, string] = ['xl/_rels/workbook.xml.rels',
   `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL}/worksheet" Target="/xl/worksheets/sheet2.xml"/></Relationships>`];
 
-describe('normalizeCell', () => {
+/** A workbook with one sheet; `extra` adds or replaces parts such as shared strings and styles. */
+const single = (rows: string, ...extra: [string, string][]) => zip([workbook, rels, ['xl/worksheets/sheet2.xml', sheet(rows)], ...extra]);
+const strings = (items: string): [string, string] => ['xl/sharedStrings.xml', `<sst xmlns="${MAIN}">${items}</sst>`];
+const styles = (body: string): [string, string] => ['xl/styles.xml', `<styleSheet xmlns="${MAIN}">${body}</styleSheet>`];
+const UNREADABLE = 'The Excel file could not be read';
+
+describe('cell text', () => {
+  const formats = styles(`<numFmts><numFmt numFmtId="164" formatCode="yyyy\\-mm\\-dd hh:mm:ss"/><numFmt numFmtId="165" formatCode="&quot;day&quot; #,##0.00\\d"/></numFmts>
+    <cellStyleXfs><xf numFmtId="14"/></cellStyleXfs>
+    <cellXfs><xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="164"/><xf numFmtId="165"/></cellXfs><dxfs><dxf><numFmt numFmtId="165" formatCode="yyyy"/></dxf></dxfs>`);
   it.each([
-    [1500.5, '1500.5'], [0.1 + 0.2, '0.3'], [1e21, '1000000000000000000000'], [100, '100'], [0, '0'], [Number.NaN, ''],
-    ['00123', '00123'], [true, 'TRUE'], [null, ''], [undefined, ''],
-    [new Date('2026-11-01T00:00:00Z'), '2026-11-01'], [new Date('2026-11-01T08:30:15Z'), '2026-11-01 08:30:15'],
-    [new Date('2026-11-01T08:30:14.999Z'), '2026-11-01 08:30:15'],
-    [{ formula: 'A1*2', result: 3001 }, '3001'], [{ formula: 'A1*2' }, ''], [{ formula: '', result: 0 }, '0'],
-    [{ richText: [{ text: '10' }, { text: '0.50' }] }, '100.50'],
-    [{ text: 'Cruz', hyperlink: 'mailto:c@x.test' }, 'Cruz'], [{ error: '#N/A' }, '#N/A'],
-  ])('normalizes %j to %j', (value, expected) => expect(normalizeCell(value as ExcelJS.CellValue)).toBe(expected));
+    ['a number', '<c r="A1"><v>1500.5</v></c>', '1500.5'],
+    ['float noise', '<c r="A1"><v>0.30000000000000004</v></c>', '0.3'],
+    ['an exponent', '<c r="A1"><v>1.5E+3</v></c>', '1500'],
+    ['a huge number', '<c r="A1"><v>1e21</v></c>', '1000000000000000000000'],
+    ['zero', '<c r="A1"><v>0</v></c>', '0'],
+    ['a boolean', '<c r="A1" t="b"><v>1</v></c>', 'TRUE'],
+    ['an error', '<c r="A1" t="e"><v>#N/A</v></c>', '#N/A'],
+    ['a formula error', '<c r="A1" t="e"><f>NA()</f><v>#N/A</v></c>', '#N/A'],
+    ['a formula number', '<c r="A1"><f>1+2</f><v>3</v></c>', '3'],
+    ['a formula result of 0', '<c r="A1"><f>1-1</f><v>0</v></c>', '0'],
+    ['a filled-down formula', '<c r="A1"><f t="shared" si="0"/><v>12.5</v></c>', '12.5'],
+    ['formula text', '<c r="A1" t="str"><f>"a"</f><v>00123</v></c>', '00123'],
+    ['a date', '<c r="A1" s="1"><v>46327</v></c>', '2026-11-01'],
+    ['a time a millisecond short', '<c r="A1" s="2"><v>46327.35434027776</v></c>', '2026-11-01 08:30:15'],
+    ['a formula date', '<c r="A1" s="1"><f>TODAY()</f><v>46327</v></c>', '2026-11-01'],
+    ['an amount format with d in quotes and escapes', '<c r="A1" s="3"><v>46327</v></c>', '46327'],
+    ['inline text', '<c r="A1" t="inlineStr"><is><t>Cruz</t></is></c>', 'Cruz'],
+    ['inline rich text', '<c r="A1" t="inlineStr"><is><r><t>10</t></r><r><rPr><b/></rPr><t>0.50</t></r></is></c>', '100.50'],
+    ['inline text with a reading aid', '<c r="A1" t="inlineStr"><is><t>Cruz</t><rPh sb="0" eb="4"><t>kurusu</t></rPh></is></c>', 'Cruz'],
+    ['shared text', '<c r="A1" t="s"><v>0</v></c>', 'Peña & "Co" &lt;'],
+    ['shared rich text', '<c r="A1" t="s"><v>1</v></c>', 'Juan Cruz'],
+    ['shared text with a reading aid', '<c r="A1" t="s"><v>2</v></c>', 'Cruz'],
+    ['a cell without a reference', '<c t="inlineStr"><is><t>x</t></is></c>', 'x'],
+  ])('reads %s', async (_name, cell, expected) => {
+    const shared = strings('<si><t>Peña &amp; "Co" &amp;lt;</t></si><si><r><t>Juan </t></r><r><t>Cruz</t></r></si><si><t>Cruz</t><rPh sb="0" eb="4"><t>kurusu</t></rPh></si>');
+    expect(await readXlsxGrid(single(`<row r="1">${cell}</row>`, formats, shared))).toEqual([[expected]]);
+  });
+
+  it('refuses text it would otherwise read wrong: a missing shared string and CDATA', async () => {
+    await expect(readXlsxGrid(single('<row r="1"><c r="A1" t="s"><v>5</v></c></row>', strings('<si><t>x</t></si>')))).rejects.toThrow(UNREADABLE);
+    await expect(readXlsxGrid(single('<row r="1"><c r="A1" t="str"><v>1<![CDATA[0]]></v></c></row>'))).rejects.toThrow(UNREADABLE);
+  });
 });
 
 describe('readXlsxGrid', () => {
@@ -79,22 +112,9 @@ describe('readXlsxGrid', () => {
     expect((await readXlsxGrid(bytes))[1]).toEqual(['2026-11-01', '2026-11-01 08:30:15', '3', '0', 'Cruz', '#N/A']);
   });
 
-  it('reads the cached result of a filled-down shared formula', async () => {
-    const rows = '<row r="1"><c r="A1" t="inlineStr"><is><t>Cash</t></is></c></row><row r="2"><c r="A2"><f t="shared" si="0"/><v>12.5</v></c></row>';
-    expect(await readXlsxGrid(zip([workbook, rels, ['xl/worksheets/sheet2.xml', sheet(rows)]]))).toEqual([['Cash'], ['12.5']]);
-  });
-
   it('takes the first tab of the workbook, not the first part of the ZIP', async () => {
     const bytes = zip([['xl/worksheets/sheet1.xml', cash(1)], ['xl/worksheets/sheet2.xml', cash(2)], rels, workbook]);
     expect(await readXlsxGrid(bytes)).toEqual([['Cash'], ['2']]);
-  });
-
-  it('reads a date cell when the styles come after the sheet', async () => {
-    const rows = '<row r="1"><c r="A1" t="s"><v>0</v></c></row><row r="2"><c r="A2" s="1"><v>46327</v></c></row>';
-    const styles = `<styleSheet xmlns="${MAIN}"><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="14" applyNumberFormat="1"/></cellXfs></styleSheet>`;
-    const strings = `<sst xmlns="${MAIN}"><si><t>Date</t></si></sst>`;
-    const bytes = zip([workbook, rels, ['xl/sharedStrings.xml', strings], ['xl/worksheets/sheet2.xml', sheet(rows)], ['xl/styles.xml', styles]]);
-    expect(await readXlsxGrid(bytes)).toEqual([['Date'], ['2026-11-01']]);
   });
 
   it('stops at maxRows', async () => {
@@ -126,8 +146,42 @@ describe('readXlsxGrid', () => {
     await expect(readXlsxGrid(await book())).rejects.toThrow('The workbook has no worksheet');
     // The first tab's part is missing: never read the second tab in its place.
     await expect(readXlsxGrid(zip([workbook, rels, ['xl/worksheets/sheet1.xml', cash(1)]]))).rejects.toThrow('The Excel file could not be read');
+    // The first tab names no part at all: the same.
+    await expect(readXlsxGrid(zip([[workbook[0], workbook[1].replace('rId2', 'rId9')], rels, ['xl/worksheets/sheet1.xml', cash(1)]]))).rejects.toThrow(UNREADABLE);
+    await expect(readXlsxGrid(zip([workbook, rels, ['xl/worksheets/sheet2.xml', cash(1).replace('</sheetData></worksheet>', '')]]))).rejects.toThrow(UNREADABLE);
     const docx = zip([['[Content_Types].xml', '<Types/>'], ['word/document.xml', '<document/>']]);
     await expect(readXlsxGrid(docx)).rejects.toThrow('The workbook has no worksheet');
+  });
+});
+
+// Each file is a few KB to a few hundred KB, just past one limit; far past it, the unlimited reader ran out of memory.
+describe('small uploads that expand', () => {
+  const A1 = '<row r="1"><c r="A1" t="inlineStr"><is><t>Cash</t></is></c></row>';
+  /** `count` rows whose only cell is shared string 0. */
+  const reuse = (count: number) => Array.from({ length: count }, (_, i) => `<row r="${i + 2}"><c r="A${i + 2}" t="s"><v>0</v></c></row>`).join('');
+
+  it.each<[string, () => Buffer, string]>([
+    ['shared strings by count', () => single(A1, strings('<si><r/></si>'.repeat(1_000_001))), 'At most 1000000 shared texts in an Excel file'],
+    ['shared strings by size', () => single(A1, strings(`<si><t>${'x'.repeat(10_000)}</t></si>`.repeat(5_300))), 'Excel file is too large when unpacked'],
+    ['styles by size', () => single(A1, styles(`<cellXfs>${'<xf/>'.repeat(2_200_000)}</cellXfs>`)), 'Excel file is too large when unpacked'],
+    ['workbook relationships by size', () => zip([['xl/_rels/workbook.xml.rels', `<Relationships>${'<Relationship/>'.repeat(750_000)}</Relationships>`], workbook]), 'Excel file is too large when unpacked'],
+    ['nested elements', () => single(A1 + '<a>'.repeat(100) + '</a>'.repeat(100)), UNREADABLE],
+    ['one element with endless attributes', () => single(`${A1}<row ${Array.from({ length: 150_000 }, (_, i) => `a${i}=""`).join(' ')}/>`), UNREADABLE],
+    ['cells in one row', () => single(`<row r="1">${Array.from({ length: 101 }, () => '<c t="b"><v>1</v></c>').join('')}</row>`), 'At most 100 columns per import'],
+    ['a cell longer than Excel allows', () => single(A1 + reuse(1), strings(`<si><t>${'x'.repeat(32_768)}</t></si>`)), 'At most 32767 characters per cell'],
+    ['inline text longer than Excel allows', () => single(`<row r="1"><c r="A1" t="inlineStr"><is>${`<r><t>${'x'.repeat(20_000)}</t></r>`.repeat(2)}</is></c></row>`), 'At most 32767 characters per cell'],
+    ['one long shared string used by many cells', () => single(A1 + reuse(641), strings(`<si><t>${'x'.repeat(32_767)}</t></si>`)), 'At most 20971520 characters of text per import'],
+  ])('refuses %s', async (_name, make, message) => {
+    const bytes = make();
+    expect(bytes.length).toBeLessThan(1024 * 1024);
+    await expect(readXlsxGrid(bytes)).rejects.toThrow(message);
+  }, 30_000);
+
+  it('reads text up to the limits, and a part stored without compression', async () => {
+    const text = 'x'.repeat(32_767);
+    const grid = await readXlsxGrid(single(A1 + reuse(600), strings(`<si><t>${text}</t></si>`)));
+    expect([grid.length, grid[600][0]]).toEqual([601, text]);
+    expect(await readXlsxGrid(zip([workbook, rels, ['xl/worksheets/sheet2.xml', cash(7)]], undefined, 0))).toEqual([['Cash'], ['7']]);
   });
 });
 

@@ -395,6 +395,8 @@ describe('collections (Phase 6)', () => {
       ['an empty workbook', async () => Buffer.from(await new ExcelJS.Workbook().xlsx.writeBuffer()), /no worksheet/],
       // Another Office ZIP (a renamed .docx) has [Content_Types].xml but no xl/workbook.xml.
       ['a document named .xlsx', async () => Buffer.from((await xlsx([['Cash'], ['1']])).toString('latin1').replaceAll('xl/workbook.xml', 'word/document.x'), 'latin1'), /no worksheet/],
+      // The text is stored once in the file, so this upload is small.
+      ['one long text used by many cells', () => xlsx([['Cash'], ...Array.from({ length: 641 }, () => ['x'.repeat(32_767)])]), /At most 20971520 characters of text/],
       ['CSV text named .xlsx', async () => Buffer.from(IBAS_CSV), /not accepted/],
     ])('rejects %s and writes nothing', async (_name, make, message) => {
       const response = await importFile(bc.auth, await make(), 'x.xlsx').expect(400);
