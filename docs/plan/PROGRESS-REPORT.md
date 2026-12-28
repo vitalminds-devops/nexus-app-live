@@ -351,7 +351,7 @@ Local verification on the branch, against the isolated `nexus_test` database:
 
 ## Reports and IBAS XLSX (PR 2)
 
-**28 December 2026 · Built on branch `feat/parity-pr2-reports-and-ibas-xlsx` (PR #81), not merged.** Three Excel reports are new, 18 in total: an inventory summary with the same figures as the screen, a tool declaration log, and a declaration summary with one row per tool. IBAS imports accept XLSX as well as CSV, with the same rules: 20 MB, 50,000 rows, and one bad amount refuses the whole file. No schema change and no new dependency. Nobody has exercised it by hand in staging.
+**28 December 2026 · Merged as [PR #81](https://github.com/vitalminds-devops/nexus-app-live/pull/81) (`c2d4332`) after the hosted checks passed on its final head and two independent reviews.** Built on branch `feat/parity-pr2-reports-and-ibas-xlsx`. Three Excel reports are new, 18 in total: an inventory summary with the same figures as the screen, a tool declaration log, and a declaration summary with one row per tool. IBAS imports accept XLSX as well as CSV, with the same rules: 20 MB, 50,000 rows, and one bad amount refuses the whole file. No schema change and no new dependency. Nobody has exercised it by hand in staging.
 
 **Three legacy reports are not built:** sales-agent attendance, liquidation and the combined workbook. The audits give no columns for them, so they wait for the owner's answers. [Column specification and questions](LEGACY-REPORT-SPECS.md)
 
