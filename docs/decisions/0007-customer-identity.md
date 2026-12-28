@@ -45,3 +45,4 @@ Option 2.
 
 - **Q0007-1:** The workspace schema provides the DDL and documented codes. Confirm the mapping for `APL`, `CNL`, `DEA`, null, and any other values found when profiling the staging snapshot. See the [Phase 5 subscriber mapping](../plan/BUSINESS-CENTER-CUTOVER.md#subscriber-identity-and-status).
 - **Q0007-2:** Is a CRM `clients` row ever linked to more than one subscriber (for example a customer with two accounts)? If yes, customer and account must be two tables.
+- **Q-new-1:** Merge step 3 says both "else exact normalized name" and "never auto-merged by name alone". The [importer design](../plan/CUSTOMER-MERGE-IMPORTER.md#merge-order-and-rules) follows the second: a name-only match goes to review. Confirm, and the text of step 3 is corrected.

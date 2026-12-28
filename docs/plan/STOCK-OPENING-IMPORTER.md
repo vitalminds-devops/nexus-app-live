@@ -125,6 +125,24 @@ A snapshot holds business data. Keep it out of the repository.
 
 `apps/api/src/scripts/rehearsal/stock-rules.ts` has `applyStockRules` (the rules and controls) and `replay` (the replay guard). `rehearse-legacy-import.ts` reads the CSVs and an approved value map, and prints the report. It has no database client and writes no file.
 
+```bash
+pnpm --filter @nexus/api build
+node apps/api/dist/scripts/rehearse-legacy-import.js --dir <folder of CSVs> --map <map.json> --snapshot-label "<which copy>"
+```
+
+The map holds the owner's decisions. A value that is not listed is reported, never guessed, and the command exits with 1. The names in angle brackets are placeholders:
+
+```json
+{
+  "materialType": { "<raw type>": "SERIALIZED", "<raw type>": "REEL", "<raw type>": "BULK" },
+  "materialActive": { "<raw status>": true, "<raw status>": false },
+  "subscriberStatus": { "ACT": "ACTIVE", "ADS": "ADS", "PDS": "PDS" },
+  "mainLocationId": ""
+}
+```
+
+Without `--snapshot-label` the report calls itself synthetic, so always label a real copy. A failed control is a finding, not an error: the exit code stays 0.
+
 It does **not** cover: units and categories, location types and crew links, the customer and job order of installed serials, or the balance and stock-view half of control 1. Those need the importer and a disposable database.
 
 ## Open questions
