@@ -71,6 +71,28 @@ describe('buildReport', () => {
   });
 });
 
+/** What a source file loads, and what in it could write or reach a database. */
+function inspect(source: string) {
+  const violations = source.match(/generated\/prisma|@prisma|PrismaClient|writeFile|appendFile|createWriteStream|\brm\(|unlink|\bimport\s*\(|\brequire\b|getBuiltinModule|\bfetch\b/g) ?? [];
+  // Of the file system, only reading: every mention of the module must be exactly this import.
+  const mentions = source.match(/(?:node:)?fs\/promises/g)?.length ?? 0;
+  const reads = source.match(/^import \{ readFile \} from (['"])node:fs\/promises\1;$/gm)?.length ?? 0;
+  if (mentions !== reads) violations.push('fs/promises');
+  return { violations, imports: [...source.matchAll(/\b(?:from|import)\s*(['"])(.+?)\1/g)].map((m) => m[2]) };
+}
+const PACKAGES = ['@nexus/shared', 'node:fs/promises', 'node:path', 'node:util'];
+
+it.each([
+  ...['open', 'rename', 'copyFile', 'cp', 'truncate', 'mkdir', 'readFile, open', 'readFile as open'].map((name) => `import { ${name} } from 'node:fs/promises';`),
+  `import * as fs from 'node:fs/promises';`, `import fs from "node:fs/promises";`, `export * from 'node:fs/promises';`, `import { open } from 'fs/promises';`,
+  `import { openSync } from 'node:fs';`, `import { Client } from "pg";`, `import { Client } from 'pg';`, `import "pg";`, `import { request } from "node:http";`,
+  `import { exec } from 'node:child_process';`, `await fetch('http://x');`, `globalThis.fetch(url);`, `await import("pg");`, `require("pg");`, `process.getBuiltinModule('fs');`,
+  `import { PrismaClient } from "../../generated/prisma/client.js";`,
+])('no-write guard refuses %s', (line) => {
+  const { violations, imports } = inspect(`import { readFile } from 'node:fs/promises';\n${line}\n`);
+  expect(violations.length > 0 || imports.some((i) => !PACKAGES.includes(i))).toBe(true);
+});
+
 it('no-write guard: nothing the harness loads can write a file or reach a database', () => {
   const scripts = join(import.meta.dirname, '..');
   const todo = [
@@ -83,10 +105,10 @@ it('no-write guard: nothing the harness loads can write a file or reach a databa
     const file = todo.pop()!;
     if (seen.has(file)) continue;
     seen.add(file);
-    const source = readFileSync(file, 'utf8');
-    expect(source, file).not.toMatch(/generated\/prisma|@prisma|PrismaClient|from 'pg'|writeFile|appendFile|createWriteStream|\brm\(|unlink|\bimport\(|require\(/);
+    const { violations, imports } = inspect(readFileSync(file, 'utf8').replaceAll('\r\n', '\n'));
+    expect(violations, file).toEqual([]);
     // Follow every relative import, so a shared helper cannot bring a client in.
-    for (const [, from] of source.matchAll(/(?:from|import) '([^']+)'/g)) {
+    for (const from of imports) {
       if (!from.startsWith('.')) packages.add(from);
       else {
         const next = join(dirname(file), from.replace(/\.js$/, '.ts'));
@@ -95,6 +117,6 @@ it('no-write guard: nothing the harness loads can write a file or reach a databa
       }
     }
   }
-  expect([...packages].sort()).toEqual(['@nexus/shared', 'node:fs/promises', 'node:path', 'node:util']);
+  expect([...packages].sort()).toEqual(PACKAGES);
   expect([...seen].some((f) => f.endsWith('csv.ts'))).toBe(true);
 });
