@@ -25,9 +25,11 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 // Each item carries what its material kind needs: SERIALIZED → serials, REEL → reels / meters, BULK → quantity.
 // The service checks the combination against the material.
 
+const trimOrNull = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() || null : value);
+
 export class DeliverySerialDto {
   @IsString() @MinLength(1) @MaxLength(100) serialNo!: string;
-  @IsOptional() @IsString() @MaxLength(50) macAddress?: string;
+  @IsOptional() @Transform(trimOrNull) @IsString() @MaxLength(50) macAddress?: string;
 }
 
 export class DeliveryReelDto {
@@ -89,7 +91,6 @@ export class CreateUsageDto {
   @ValidateNested({ each: true }) @Type(() => UsageItemDto) @ArrayMinSize(1) @ArrayMaxSize(100) items!: UsageItemDto[];
 }
 
-const trimOrNull = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() || null : value);
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 /** One class for every kind (0015); the service checks which fields the kind takes, like CreateDeliveryDto. */

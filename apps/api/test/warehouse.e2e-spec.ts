@@ -1010,7 +1010,7 @@ describe('warehouse (Phase 4, 0008)', () => {
       await post(dispatcher, `/job-orders/${jo}/usage`, { items: [{ materialId: cable, reelId: reel, meters: 30 }] }).expect(201);
       await adjust(stock, { kind: 'REEL_SET', reelId: reel, meters: 2000, expectedMeters: 1970, reason: 'Re-measured' }).expect(201);
       const r = await post(dispatcher, `/job-orders/${jo}/usage/reverse`, { reason: 'Wrong materials' }).expect(409);
-      expect(r.body.message).toMatch(/has 2000 of 2000 m.*set it to 1970 m first/);
+      expect(r.body.message).toMatch(/has 2000 of 2000 m.*set it to at most 1970 m first/);
       expect((await prisma.usage.findFirstOrThrow({ where: { jobOrderId: jo } })).reversedAt).toBeNull();
       expect(await balance(cable, crewLoc)).toBe(2000);
       expect((await prisma.reel.findUniqueOrThrow({ where: { id: reel } })).remainingMeters).toBe(2000);
@@ -1021,6 +1021,15 @@ describe('warehouse (Phase 4, 0008)', () => {
       await post(dispatcher, `/job-orders/${jo}/usage/reverse`, { reason: 'Wrong materials' }).expect(200);
       expect(await balance(cable, crewLoc)).toBe(2000);
       await ledgerAgrees(cable);
+    });
+
+    it('trims MACs on delivery intake and stores a blank one as none', async () => {
+      await post(stock, '/deliveries', {
+        locationId: main, deliveryDate: '2026-11-21', mrfNumber: 'MRF-T',
+        items: [{ materialId: modem, serials: [{ serialNo: 'T-1', macAddress: '' }, { serialNo: 'T-2', macAddress: ' ' }, { serialNo: 'T-3', macAddress: ' EE:05 ' }] }],
+      }).expect(201);
+      const mac = async (no: string) => (await prisma.serial.findFirstOrThrow({ where: { serialNo: no } })).macAddress;
+      expect([await mac('T-1'), await mac('T-2'), await mac('T-3')]).toEqual([null, null, 'EE:05']);
     });
 
     it('stores a trimmed MAC and treats a blank one as none', async () => {

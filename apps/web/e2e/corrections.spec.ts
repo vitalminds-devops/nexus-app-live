@@ -282,6 +282,8 @@ test("after a stale-reel 409 the row reopens with the reel's current meters", as
   await expect(dialog().getByRole("alert")).toBeVisible();
   await staff.keyboard.press("Escape");
   await expect(dialog()).toBeHidden();
+  // The refetch after the 409 has to land before the row is opened again.
+  await expect(staff.getByRole("row", { name: new RegExp(reelNo) })).toContainText(`${other}`);
   await open();
   await dialog().getByLabel("Remaining meters").fill(String(seen.remainingMeters - 3));
   await dialog().getByLabel("Reason", { exact: true }).fill("My measure");

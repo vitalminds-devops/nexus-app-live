@@ -348,6 +348,9 @@ export class WarehouseService {
 
       const base = { tenantId: jo.tenantId, sourceType: 'USAGE' as const, sourceId: usage.id, actorId: user.id };
       const lines = await tx.stockMovement.findMany({ where: { sourceType: 'USAGE', sourceId: usage.id }, orderBy: { id: 'asc' } });
+      // Metres this usage took per reel, so the refusal can name the highest value a reel may be set to.
+      const usedByReel = new Map<string, number>();
+      for (const m of lines) if (m.type === 'USAGE' && m.reelId) usedByReel.set(m.reelId, (usedByReel.get(m.reelId) ?? 0) - m.quantity);
       for (const m of lines) {
         if (m.type === 'USAGE') {
           if (m.serialId) {
@@ -362,7 +365,7 @@ export class WarehouseService {
             const [r] = await tx.$queryRaw<{ reel_no: string; remaining_meters: number; total_meters: number }[]>`
               SELECT reel_no, remaining_meters, total_meters FROM reels WHERE id = ${m.reelId}::uuid FOR UPDATE`;
             if (r && r.remaining_meters - m.quantity > r.total_meters) {
-              throw new ConflictException(`Reel ${r.reel_no} has ${r.remaining_meters} of ${r.total_meters} m; undoing ${-m.quantity} m would exceed its length. If its meters were already corrected, set it to ${r.remaining_meters + m.quantity} m first, then undo the usage.`);
+              throw new ConflictException(`Reel ${r.reel_no} has ${r.remaining_meters} of ${r.total_meters} m; undoing ${-m.quantity} m would exceed its length. If its meters were already corrected, set it to at most ${Math.max(0, r.total_meters - (usedByReel.get(m.reelId) ?? 0))} m first, then undo the usage.`);
             }
             const restored = await tx.reel.updateMany({
               where: { id: m.reelId, tenantId: jo.tenantId, materialId: m.materialId, locationId: m.locationId },
