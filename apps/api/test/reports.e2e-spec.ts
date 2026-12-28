@@ -369,6 +369,24 @@ describe('dashboards, reports, targets (Phase 7)', () => {
       await post(inventory, '/reports', { type: 'inventory_summary' }).expect(403);
     }, 30_000);
 
+    it('declaration exports follow the staff declarations screen: role, restriction, tenant, never a technician', async () => {
+      await seedBothTenants();
+      for (const type of ['tool_declarations', 'declaration_summary'] as const) {
+        for (const allowed of [admin, dispatcher, inventory]) expect(await typesFor(allowed)).toContain(type);
+        for (const denied of [viewer, support, agent.auth, bc]) expect(await typesFor(denied)).not.toContain(type);
+        for (const denied of [viewer, support, agent.auth, bc, technician]) await post(denied, '/reports', { type, ...RANGE }).expect(403);
+        await post(admin, '/reports', { type }).expect(400);
+
+        const local = await readWorkbook(inventory, await queue(inventory, type), type, 2);
+        expect(local.rows).toEqual(workbookExpectations[type].rows);
+        const foreign = await readWorkbook(adminB, await queue(adminB, type), type, 2);
+        expect(foreign.rows).toEqual(JSON.parse(JSON.stringify(workbookExpectations[type].rows).replaceAll('Local', 'Foreign')));
+        await get(adminB, `/reports/${local.job.id}/file`).expect(404);
+      }
+      await restrict('INVENTORY_STAFF', 'TECHNICIAN_PORTAL');
+      for (const type of ['tool_declarations', 'declaration_summary']) await post(inventory, '/reports', { type, ...RANGE }).expect(403);
+    }, 30_000);
+
     it('downloads a header-only workbook when no surveys match', async () => {
       const order = await prisma.jobOrder.findFirstOrThrow({ where: { tenantId: tenantA, joNumber: 'ACT-1' } });
       await prisma.surveyCallLog.create({

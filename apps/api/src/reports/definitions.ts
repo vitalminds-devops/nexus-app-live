@@ -488,6 +488,58 @@ export const REPORTS = {
       WHERE mv.tenant_id = ${c.tenantId}::uuid AND ${inRange(c, 'mv.created_at')}
       ORDER BY mv.created_at, mv.id`,
   },
+
+  // Legacy tech-declaration-logs/export (Inventory F15). A technician's own scope is refused, so nobody exports a colleague's tools.
+  tool_declarations: {
+    title: 'Tool declarations',
+    module: 'TECHNICIAN_PORTAL',
+    range: true,
+    ownable: false,
+    columns: [
+      { header: 'Created', key: 'created_at', width: 17 },
+      { header: 'Technician', key: 'technician', width: 20 },
+      { header: 'Category', key: 'category' },
+      { header: 'Issue date', key: 'issue_date' },
+      { header: 'Items', key: 'items', width: 60 },
+      { header: 'Evidence files', key: 'evidence_files', kind: 'number' },
+      { header: 'Remarks', key: 'remarks', width: 30 },
+    ],
+    query: (c) => Prisma.sql`
+      SELECT ${local(c, 'd.created_at')} AS created_at, ${person('t')} AS technician, d.category,
+        to_char(d.issue_date, 'YYYY-MM-DD') AS issue_date,
+        (SELECT string_agg(concat(tl.name, ': good ', i.good, ', defective ', i.defective, ', missing ', i.missing, ', returned ', i.returned), '; ' ORDER BY tl.name)
+           FROM tool_declaration_items i JOIN tools tl ON tl.id = i.tool_id
+           WHERE i.declaration_id = d.id AND tl.tenant_id = ${c.tenantId}::uuid) AS items,
+        (SELECT count(*)::int FROM files f
+           WHERE f.tenant_id = ${c.tenantId}::uuid AND f.owner_type = 'TOOL_DECLARATION' AND f.owner_id = d.id
+             AND f.kind = 'DECLARATION_EVIDENCE' AND f.deleted_at IS NULL) AS evidence_files,
+        d.remarks
+      FROM tool_declarations d JOIN users t ON t.id = d.technician_id
+      WHERE d.tenant_id = ${c.tenantId}::uuid AND d.deleted_at IS NULL AND ${inRange(c, 'd.created_at')}
+      ORDER BY d.created_at, d.id`,
+  },
+
+  // Legacy tech-declarations/export-summary: its grouping is UNKNOWN in the audit; one row per tool is the Nexus shape.
+  declaration_summary: {
+    title: 'Declaration summary',
+    module: 'TECHNICIAN_PORTAL',
+    range: true,
+    ownable: false,
+    columns: [
+      { header: 'Tool', key: 'tool', width: 24 },
+      { header: 'Declarations', key: 'declarations', kind: 'number' },
+      { header: 'Good', key: 'good', kind: 'number' },
+      { header: 'Defective', key: 'defective', kind: 'number' },
+      { header: 'Missing', key: 'missing', kind: 'number' },
+      { header: 'Returned', key: 'returned', kind: 'number' },
+    ],
+    query: (c) => Prisma.sql`
+      SELECT tl.name AS tool, count(*)::int AS declarations, sum(i.good)::int AS good, sum(i.defective)::int AS defective,
+             sum(i.missing)::int AS missing, sum(i.returned)::int AS returned
+      FROM tool_declarations d JOIN tool_declaration_items i ON i.declaration_id = d.id JOIN tools tl ON tl.id = i.tool_id
+      WHERE d.tenant_id = ${c.tenantId}::uuid AND tl.tenant_id = ${c.tenantId}::uuid AND d.deleted_at IS NULL AND ${inRange(c, 'd.created_at')}
+      GROUP BY tl.id, tl.name ORDER BY tl.name`,
+  },
 } satisfies Record<string, ReportDefinition>;
 
 export type ReportType = keyof typeof REPORTS;

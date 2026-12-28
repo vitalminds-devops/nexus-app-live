@@ -332,4 +332,18 @@ export const workbookExpectations = {
       [end, 'USAGE', 'Local-FDC', 'Drop cable', warehouse, -2, null, 'Local-REEL', 'USAGE', 'Local-OWN', peer],
     ],
   },
+  tool_declarations: {
+    sheet: 'Tool declarations',
+    headers: 'Created|Technician|Category|Issue date|Items|Evidence files|Remarks',
+    rows: [
+      [middle, 'Local Tech', 'OSP', '2026-11-09',
+        'Local Crimper: good 2, defective 1, missing 0, returned 0; Local Splicer: good 1, defective 0, missing 0, returned 0', 2, null],
+      [end, 'Local Tech', 'SLI_SLR', null, 'Local Crimper: good 1, defective 0, missing 3, returned 4', 0, 'Spare'],
+    ],
+  },
+  declaration_summary: {
+    sheet: 'Declaration summary',
+    headers: 'Tool|Declarations|Good|Defective|Missing|Returned',
+    rows: [['Local Crimper', 2, 2 + 1, 1, 3, 4], ['Local Splicer', 1, 1, 0, 0, 0]],
+  },
 } satisfies Record<string, WorkbookExpectation>;
