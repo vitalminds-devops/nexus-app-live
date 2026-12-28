@@ -114,7 +114,7 @@ Control 4 assumes that legacy cable counters are in meters. The audit does not s
 
 1. A consistent copy, taken at one moment, and the date and time it was taken.
 2. A schema export of the Inventory database, because the DDL is missing.
-3. One CSV per table: UTF-8, comma-separated, a header row with the column names above, values quoted when needed, and NULL exported as an empty field. For the harness: `materials.csv`, `allocations.csv`, `locations.csv`, `serials.csv`, `reels.csv`.
+3. One CSV per table: UTF-8, comma-separated, a header row with the column names above, values quoted when needed (a quote inside a value is doubled), and NULL exported as an empty field. The harness refuses a file with a stray quote, because rows could disappear unseen. For the harness: `materials.csv`, `allocations.csv`, `locations.csv`, `serials.csv`, `reels.csv`.
 4. Row counts per table from the database itself, to compare with the "input" figures in the report.
 5. Distinct values with row counts, including nulls, blanks and spelling variants, of: `materials.type`, `materials.status`, `serials.status`, `serials.location`, `modem_pull_out.sn_status`, `terminated_subscribers.sn_status`, `used_materials.oldSN_status`, `used_materials.newSN_status`.
 6. The crew linked to each location (`teams.location_id`), with `teams.partner_id`, and which warehouse `main` is.

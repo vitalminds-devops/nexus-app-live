@@ -378,7 +378,7 @@ Local verification on the branch, against the isolated `nexus_test` database:
 - **No** importer, NAP screen, map, migration or new dependency.
 
 Local verification on the branch:
-- Lint, type check and UI governance (68 tests) passed. Unit tests: 233 API, 39 web, 15 shared, 13 VeriFi shared. 42 of the API tests are new.
+- Lint, type check and UI governance (68 tests) passed. Unit tests: 262 API, 39 web, 15 shared, 13 VeriFi shared. 71 of the API tests are new.
 - The built command ran on **synthetic** rows with planted mistakes, and reported them. From its output:
 
 ```text
@@ -391,6 +391,7 @@ INVENTORY:subscribers:2: NAME_ONLY_CANDIDATE; compare with CRM:subscribers:2
 Failed controls: 1
 ```
 
+- An independent review found nothing blocking and three things to fix. All three are fixed, each with a test: a stray quote in a CSV could hide rows without an error, so such a file is now refused; other spellings of `main` were counted as the main warehouse, and now need review; and the test that the harness cannot write now allows only `readFile` and catches every import style and `fetch`.
 - API end-to-end and browser tests were not run: no endpoint, screen or schema changed. The CSV parser of the IBAS import moved to its own file unchanged, and its unit tests passed.
 
 **Questions for the owner** (details in each design):
@@ -403,7 +404,6 @@ Failed controls: 1
 - A run on a real snapshot, then the importers themselves if the owner wants them, and the NAP registry.
 - The stock importer needs small changes to `move()` and to the Overview's zero-stock rule, listed in its design.
 - Nothing in Nexus can clear `needs_review` or merge two customers yet.
-- An independent review.
 
 ## What happens next
 
