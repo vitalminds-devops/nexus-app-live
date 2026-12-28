@@ -10,7 +10,7 @@ const run = (change: (s: Input) => void = () => {}, m = map) => {
 };
 const reasons = (list: Rejection[]) => list.map((r) => `${r.table} ${r.key} ${r.reason}`).sort();
 const failed = (r: ReturnType<typeof run>) => r.controls.filter((c) => !c.ok).map(({ name, key, expected, actual }) => ({ name, key, expected, actual }));
-const amounts = (r: ReturnType<typeof run>) => Object.fromEntries(r.lines.map((l) => [l.sourceKey, l.quantity]).sort());
+const amounts = (r: ReturnType<typeof run>) => Object.fromEntries(r.lines.map((l) => [l.sourceKey, l.quantity]));
 
 describe('applyStockRules', () => {
   it('opens one line per positive material and location', () => {

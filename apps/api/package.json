@@ -23,7 +23,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:generate": "prisma generate",
     "create-super-admin": "node dist/scripts/create-super-admin.js",
-    "seed-sales-catalog": "node dist/scripts/seed-sales-catalog.js"
+    "seed-sales-catalog": "node dist/scripts/seed-sales-catalog.js",
+    "rehearse-legacy-import": "node dist/scripts/rehearse-legacy-import.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",
