@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FormError, LogTable, useLogPage } from "@/components/business-center/common";
 import { CollectionDate, useCollectionsScope } from "@/components/collections/scope";
 import { Field } from "@/components/customer-form";
@@ -58,6 +58,11 @@ function IbasDay({ day }: { day: string }) {
     },
     onSettled: () => { uploading.current = false; },
   });
+  const settled = upload.isSuccess || upload.isError;
+  // The form is disabled while it uploads, which drops keyboard focus to the page.
+  useEffect(() => {
+    if (settled && document.activeElement === document.body) document.getElementById("ibas-file")?.focus();
+  }, [settled]);
   return (
     <div className="space-y-6">
       {can(me, "COLLECTIONS", "C") && (
@@ -71,10 +76,10 @@ function IbasDay({ day }: { day: string }) {
             uploading.current = true;
             upload.mutate(body, { onSuccess: () => form.reset() });
           }}>
-            <Field label="IBAS CSV file" htmlFor="ibas-file">
-              <Input id="ibas-file" name="file" type="file" accept=".csv,text/csv" required disabled={upload.isPending} />
+            <Field label="IBAS file (CSV or Excel)" htmlFor="ibas-file">
+              <Input id="ibas-file" name="file" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required disabled={upload.isPending} />
             </Field>
-            <Button type="submit" disabled={upload.isPending}>{upload.isPending ? "Importing…" : "Import CSV"}</Button>
+            <Button type="submit" disabled={upload.isPending}>{upload.isPending ? "Importing…" : "Import file"}</Button>
           </form>
           {upload.isError && <FormError>{upload.error.message}</FormError>}
           {upload.data && <p role="status" className="text-sm">Imported {upload.data.rowCount.toLocaleString()} · Skipped {upload.data.skippedCount.toLocaleString()} {upload.data.skippedCount === 1 ? "duplicate" : "duplicates"}</p>}

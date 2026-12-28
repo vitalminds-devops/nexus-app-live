@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import path from "node:path";
 import { API, PASSWORD, WEB, captureFailures, pickDay, resetAndSeed, signIn } from "./support";
 
 // UI/UX Phase 04G regressions (docs/superpowers/plans/2026-12-15-uiux-phase-04g-collections-reporting.md).
@@ -105,9 +106,9 @@ test("C1: reconciliation save, evidence and Verify send one request each", async
 test("C1: an IBAS import and an Excel report are requested once per submit", async () => {
   await care.goto("/collections/ibas");
   await pickDay(care, "Collection day", "2026-11-21");
-  await care.getByLabel("IBAS CSV file").setInputFiles(csv);
+  await care.getByLabel("IBAS file (CSV or Excel)").setInputFiles(csv);
   const imports = requests(care, "POST", "/ibas-imports");
-  await submitThrice(care.locator("form").filter({ has: care.getByLabel("IBAS CSV file") }));
+  await submitThrice(care.locator("form").filter({ has: care.getByLabel("IBAS file (CSV or Excel)") }));
   await expect(care.getByText("Imported 1 · Skipped 0 duplicates", { exact: true })).toBeVisible();
   await care.waitForTimeout(500);
   expect(imports).toHaveLength(1);
@@ -125,6 +126,71 @@ test("C1: an IBAS import and an Excel report are requested once per submit", asy
   // C5 (WCAG 2.5.3): the accessible name contains the visible label.
   await expect(row.getByText("Ready")).toBeVisible({ timeout: 20_000 });
   await expect(row.getByRole("button", { name: "Download Stock balances (now) Excel", exact: true })).toBeVisible();
+});
+
+test("the IBAS form takes an Excel file by keyboard, explains a refused one and keeps focus, in light and dark", async () => {
+  const field = care.getByLabel("IBAS file (CSV or Excel)");
+  const submit = care.getByRole("button", { name: "Import file" });
+  await care.goto("/collections/ibas");
+  await pickDay(care, "Collection day", "2026-11-18");
+  await expect(field).toHaveAttribute("accept", /\.xlsx/);
+
+  await field.setInputFiles({ name: "renamed.xlsx", mimeType: "application/octet-stream", buffer: csv.buffer });
+  await field.focus();
+  await care.keyboard.press("Tab");
+  await expect(submit).toBeFocused();
+  await care.keyboard.press("Enter");
+  await expect(care.getByRole("main").getByRole("alert")).toContainText("File type not accepted");
+  await expect(field).toBeFocused();
+  for (const colorScheme of ["light", "dark"] as const) {
+    await care.emulateMedia({ colorScheme });
+    await care.screenshot({ path: test.info().outputPath(`ibas-refused-${colorScheme}.png`), fullPage: true });
+  }
+
+  await field.setInputFiles(path.join(__dirname, "fixtures/ibas.xlsx"));
+  await submit.focus();
+  await care.keyboard.press("Enter");
+  await expect(care.getByText("Imported 1 · Skipped 0 duplicates", { exact: true })).toBeVisible();
+  await expect(care.getByRole("main").getByRole("alert")).toHaveCount(0);
+  await expect(care.getByRole("row").filter({ hasText: "Excel Subscriber" })).toHaveCount(1);
+  await expect(field).toBeFocused();
+  for (const colorScheme of ["dark", "light"] as const) {
+    await care.emulateMedia({ colorScheme });
+    await care.screenshot({ path: test.info().outputPath(`ibas-imported-${colorScheme}.png`), fullPage: true });
+  }
+});
+
+test("warehouse staff generate the inventory summary and the declaration reports, in light and dark", async ({ browser }) => {
+  const inventory = await signIn(browser, "inventory");
+  try {
+    await inventory.goto("/reports");
+    const type = inventory.getByLabel("Report type");
+    const reports = [
+      { value: "inventory_summary", title: "Inventory summary (now)", dated: false },
+      { value: "tool_declarations", title: "Tool declarations", dated: true },
+      { value: "declaration_summary", title: "Declaration summary", dated: true },
+    ];
+    for (const { value, title, dated } of reports) {
+      await type.focus();
+      await type.selectOption({ label: title });
+      await expect(inventory.getByLabel("From", { exact: true })).toHaveCount(dated ? 1 : 0);
+      if (dated) await inventory.getByRole("button", { name: "Generate Excel" }).focus();
+      else await inventory.keyboard.press("Tab");
+      await expect(inventory.getByRole("button", { name: "Generate Excel" })).toBeFocused();
+      await inventory.keyboard.press("Enter");
+      const row = inventory.getByRole("row", { name: new RegExp(`^${title.replace(/[()]/g, "\\$&")}`) });
+      await expect(row.getByText("Ready")).toBeVisible({ timeout: 20_000 });
+      const download = inventory.waitForEvent("download");
+      await row.getByRole("button", { name: `Download ${title} Excel`, exact: true }).click();
+      expect((await download).suggestedFilename()).toMatch(new RegExp(`^${value}-.*\\.xlsx$`));
+    }
+    for (const colorScheme of ["light", "dark"] as const) {
+      await inventory.emulateMedia({ colorScheme });
+      await inventory.screenshot({ path: test.info().outputPath(`reports-${colorScheme}.png`), fullPage: true });
+    }
+  } finally {
+    await inventory.context().close();
+  }
 });
 
 test("C2: approving a collection day asks for confirmation", async () => {

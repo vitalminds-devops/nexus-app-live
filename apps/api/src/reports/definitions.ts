@@ -1,5 +1,5 @@
 import type { Module } from '@nexus/shared';
-import { Prisma } from '../generated/prisma/client.js';
+import { Prisma, type LocationType, type SerialStatus } from '../generated/prisma/client.js';
 
 /** What a report query gets. `agentId` is set when the requester only sees their own sales (SALES_AGENT). */
 export interface ReportContext {
@@ -35,6 +35,14 @@ const inRange = (c: ReportContext, col: string) =>
 const local = (c: ReportContext, col: string) => Prisma.sql`to_char(${Prisma.raw(col)} AT TIME ZONE ${c.tz}, 'YYYY-MM-DD HH24:MI')`;
 const ownAgent = (c: ReportContext, col: string) => (c.agentId ? Prisma.sql`AND ${Prisma.raw(col)} = ${c.agentId}::uuid` : Prisma.empty);
 const person = (alias: string) => Prisma.raw(`concat_ws(' ', ${alias}.first_name, ${alias}.last_name)`);
+
+// For inventory_summary: per material `m`, one subquery per column so balances and serials cannot multiply each other.
+const usable = (c: ReportContext, type: LocationType) => Prisma.sql`(
+        SELECT coalesce(sum(b.quantity), 0)::int FROM stock_balances b JOIN stock_locations l ON l.id = b.location_id
+        WHERE b.tenant_id = ${c.tenantId}::uuid AND b.material_id = m.id AND l.type = ${type}::"LocationType")`;
+const serialCount = (c: ReportContext, status: SerialStatus) => Prisma.sql`(
+        SELECT count(*)::int FROM serials s
+        WHERE s.tenant_id = ${c.tenantId}::uuid AND s.material_id = m.id AND s.status = ${status}::"SerialStatus" AND s.deleted_at IS NULL)`;
 
 export const REPORTS = {
   job_orders: {
@@ -425,6 +433,33 @@ export const REPORTS = {
       ORDER BY m.code, l.name`,
   },
 
+  // The same numbers as GET /stock/summary (WarehouseService.summary); reports.e2e-spec.ts compares the two.
+  inventory_summary: {
+    title: 'Inventory summary (now)',
+    module: 'WAREHOUSE',
+    range: false,
+    ownable: false,
+    columns: [
+      { header: 'Material code', key: 'code', width: 16 },
+      { header: 'Description', key: 'description', width: 30 },
+      { header: 'Kind', key: 'kind' },
+      { header: 'Usable: warehouses', key: 'warehouse', kind: 'number' },
+      { header: 'Usable: crews', key: 'crew', kind: 'number' },
+      { header: 'Usable: other', key: 'other', kind: 'number' },
+      { header: 'Installed', key: 'installed', kind: 'number' },
+      { header: 'Defective', key: 'defective', kind: 'number' },
+      { header: 'Pulled out', key: 'pulled_out', kind: 'number' },
+      { header: 'Terminated', key: 'terminated', kind: 'number' },
+    ],
+    query: (c) => Prisma.sql`
+      SELECT m.code, m.description, m.kind, ${usable(c, 'WAREHOUSE')} AS warehouse, ${usable(c, 'CREW')} AS crew, ${usable(c, 'OTHER')} AS other,
+        ${serialCount(c, 'INSTALLED')} AS installed, ${serialCount(c, 'DEFECTIVE')} AS defective,
+        ${serialCount(c, 'PULLED_OUT')} AS pulled_out, ${serialCount(c, 'TERMINATED')} AS terminated
+      FROM materials m
+      WHERE m.tenant_id = ${c.tenantId}::uuid AND m.is_active
+      ORDER BY m.code`,
+  },
+
   stock_movements: {
     title: 'Stock movements',
     module: 'WAREHOUSE',
@@ -452,6 +487,58 @@ export const REPORTS = {
       JOIN users u ON u.id = mv.created_by
       WHERE mv.tenant_id = ${c.tenantId}::uuid AND ${inRange(c, 'mv.created_at')}
       ORDER BY mv.created_at, mv.id`,
+  },
+
+  // Legacy tech-declaration-logs/export (Inventory F15). A technician's own scope is refused, so nobody exports a colleague's tools.
+  tool_declarations: {
+    title: 'Tool declarations',
+    module: 'TECHNICIAN_PORTAL',
+    range: true,
+    ownable: false,
+    columns: [
+      { header: 'Created', key: 'created_at', width: 17 },
+      { header: 'Technician', key: 'technician', width: 20 },
+      { header: 'Category', key: 'category' },
+      { header: 'Issue date', key: 'issue_date' },
+      { header: 'Items', key: 'items', width: 60 },
+      { header: 'Evidence files', key: 'evidence_files', kind: 'number' },
+      { header: 'Remarks', key: 'remarks', width: 30 },
+    ],
+    query: (c) => Prisma.sql`
+      SELECT ${local(c, 'd.created_at')} AS created_at, ${person('t')} AS technician, d.category,
+        to_char(d.issue_date, 'YYYY-MM-DD') AS issue_date,
+        (SELECT string_agg(concat(tl.name, ': good ', i.good, ', defective ', i.defective, ', missing ', i.missing, ', returned ', i.returned), '; ' ORDER BY tl.name)
+           FROM tool_declaration_items i JOIN tools tl ON tl.id = i.tool_id
+           WHERE i.declaration_id = d.id AND tl.tenant_id = ${c.tenantId}::uuid) AS items,
+        (SELECT count(*)::int FROM files f
+           WHERE f.tenant_id = ${c.tenantId}::uuid AND f.owner_type = 'TOOL_DECLARATION' AND f.owner_id = d.id
+             AND f.kind = 'DECLARATION_EVIDENCE' AND f.deleted_at IS NULL) AS evidence_files,
+        d.remarks
+      FROM tool_declarations d JOIN users t ON t.id = d.technician_id
+      WHERE d.tenant_id = ${c.tenantId}::uuid AND d.deleted_at IS NULL AND ${inRange(c, 'd.created_at')}
+      ORDER BY d.created_at, d.id`,
+  },
+
+  // Legacy tech-declarations/export-summary: its grouping is UNKNOWN in the audit; one row per tool is the Nexus shape.
+  declaration_summary: {
+    title: 'Declaration summary',
+    module: 'TECHNICIAN_PORTAL',
+    range: true,
+    ownable: false,
+    columns: [
+      { header: 'Tool', key: 'tool', width: 24 },
+      { header: 'Declarations', key: 'declarations', kind: 'number' },
+      { header: 'Good', key: 'good', kind: 'number' },
+      { header: 'Defective', key: 'defective', kind: 'number' },
+      { header: 'Missing', key: 'missing', kind: 'number' },
+      { header: 'Returned', key: 'returned', kind: 'number' },
+    ],
+    query: (c) => Prisma.sql`
+      SELECT tl.name AS tool, count(*)::int AS declarations, sum(i.good)::int AS good, sum(i.defective)::int AS defective,
+             sum(i.missing)::int AS missing, sum(i.returned)::int AS returned
+      FROM tool_declarations d JOIN tool_declaration_items i ON i.declaration_id = d.id JOIN tools tl ON tl.id = i.tool_id
+      WHERE d.tenant_id = ${c.tenantId}::uuid AND tl.tenant_id = ${c.tenantId}::uuid AND d.deleted_at IS NULL AND ${inRange(c, 'd.created_at')}
+      GROUP BY tl.id, tl.name ORDER BY tl.name`,
   },
 } satisfies Record<string, ReportDefinition>;
 
