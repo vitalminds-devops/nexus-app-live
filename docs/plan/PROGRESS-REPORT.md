@@ -351,7 +351,7 @@ Local verification on the branch, against the isolated `nexus_test` database:
 
 ## Reports and IBAS XLSX (PR 2)
 
-**28 December 2026 · Built on branch `feat/parity-pr2-reports-and-ibas-xlsx` (PR #81), not merged.** Three Excel reports are new, 18 in total: an inventory summary with the same figures as the screen, a tool declaration log, and a declaration summary with one row per tool. IBAS imports accept XLSX as well as CSV, with the same rules: 20 MB, 50,000 rows, and one bad amount refuses the whole file. No schema change and no new dependency. Nobody has exercised it by hand in staging.
+**28 December 2026 · Merged as [PR #81](https://github.com/vitalminds-devops/nexus-app-live/pull/81) (`c2d4332`) after the hosted checks passed on its final head and two independent reviews.** Built on branch `feat/parity-pr2-reports-and-ibas-xlsx`. Three Excel reports are new, 18 in total: an inventory summary with the same figures as the screen, a tool declaration log, and a declaration summary with one row per tool. IBAS imports accept XLSX as well as CSV, with the same rules: 20 MB, 50,000 rows, and one bad amount refuses the whole file. No schema change and no new dependency. Nobody has exercised it by hand in staging.
 
 **Three legacy reports are not built:** sales-agent attendance, liquidation and the combined workbook. The audits give no columns for them, so they wait for the owner's answers. [Column specification and questions](LEGACY-REPORT-SPECS.md)
 
@@ -369,6 +369,42 @@ Local verification on the branch, against the isolated `nexus_test` database:
 - The XLSX reader uses the XML tokenizer inside `exceljs` 4.4.0. Its tests must pass before that package is upgraded.
 - A file at every limit at once (50,000 rows by 100 columns) took 16 seconds to read on this machine and blocked other requests for up to 2.2 seconds. With 20 columns it took 3.4 seconds, blocking for up to 0.6. Background processing stays deferred.
 
+## Importer designs and rehearsal harness (PR 4)
+
+**28 December 2026 · Built on branch `feat/parity-pr4-importer-designs-and-harness`, not merged.** This adds designs and a checking tool. It adds no feature for staff, and **no legacy data was loaded or seen**.
+
+- **Three designs:** [stock opening balances](STOCK-OPENING-IMPORTER.md), [customer merge](CUSTOMER-MERGE-IMPORTER.md) and the [NAP registry](NAP-REGISTRY.md).
+- **A rehearsal harness:** `rehearse-legacy-import` reads CSV exports, applies the stock and customer rules and prints a reconciliation report. It has no database client and writes no file; a test follows its imports to check that.
+- **No** importer, NAP screen, map, migration or new dependency.
+
+Local verification on the branch:
+- Lint, type check and UI governance (68 tests) passed. Unit tests: 262 API, 39 web, 15 shared, 13 VeriFi shared. 71 of the API tests are new.
+- The built command ran on **synthetic** rows with planted mistakes, and reported them. From its output:
+
+```text
+This is a synthetic rules rehearsal, not real data. Nothing was imported.
+serials: input 6 = accepted 5 + rejected 0 + review 1
+reels: input 4 = accepted 2 + rejected 1 + review 1
+SERIAL_COUNT: 2 checked, 1 failed
+  FAILED ser-01 @ main: expected 3, actual 2
+INVENTORY:subscribers:2: NAME_ONLY_CANDIDATE; compare with CRM:subscribers:2
+Failed controls: 1
+```
+
+- An independent review found nothing blocking and three things to fix. All three are fixed, each with a test: a stray quote in a CSV could hide rows without an error, so such a file is now refused; other spellings of `main` were counted as the main warehouse, and now need review; and the test that the harness cannot write now allows only `readFile` and catches every import style and `fetch`.
+- API end-to-end and browser tests were not run: no endpoint, screen or schema changed. The CSV parser of the IBAS import moved to its own file unchanged, and its unit tests passed.
+
+**Questions for the owner** (details in each design):
+- **Snapshot:** can we get a consistent export of both legacy databases, with a schema dump of Inventory? Most questions below wait for it.
+- **Stock:** load it at all, or start clean (Q-stock-6)? A new `OPENING` movement type (Q-stock-3)? What do the material types and statuses (Q-stock-1) and the `sn_status` values (Q-stock-2) mean? Are tools in scope (Q-stock-4)? What are `installed` reels (Q-stock-5)? Refuse fractions (Q-stock-7)? Is cable counted in meters or reels (Q-stock-8)? Whose stock is in these tables (Q-stock-9)?
+- **Customers:** what do the codes `APL`, `CNL`, `DEA` and null become (Q0007-1)? Can one client have several accounts (Q0007-2)? Name-only matches go to review (Q-new-1)? Split names on the last space (Q-new-2)? Who clears `needs_review`, and where (Q-new-3)? What status does an Inventory-only customer get (Q-new-4)? How are other partners' customers told apart (Q-new-5)?
+- **NAP:** a link to an outside map, or approve a map dependency (Q-nap-1)? Link NAPs to job orders and outages (Q-nap-2)? Who may edit (Q-nap-3)? PSGC codes or text (Q-nap-4)? Needed at launch (Q-nap-5)? Which legacy field is the NAP code (Q-nap-6)?
+
+**Remaining:**
+- A run on a real snapshot, then the importers themselves if the owner wants them, and the NAP registry.
+- The stock importer needs small changes to `move()` and to the Overview's zero-stock rule, listed in its design.
+- Nothing in Nexus can clear `needs_review` or merge two customers yet.
+
 ## What happens next
 
 | Order | Work | What to verify before moving on |
@@ -381,6 +417,7 @@ Local verification on the branch, against the isolated `nexus_test` database:
 
 | Area | Status | Scope |
 | --- | --- | --- |
-| Network and field | ⚪ **Deferred** | Network access point (NAP) registry, map and related reports, plus detailed outside-plant task fields. [Migration plan](MIGRATION-PLAN.md) |
+| Network and field | ⚪ **Deferred** | Network access point (NAP) registry, map and related reports, plus detailed outside-plant task fields. [NAP design](NAP-REGISTRY.md) · [Migration plan](MIGRATION-PLAN.md) |
+| Legacy data | ⚪ **Deferred** | Importers for stock and customers, designed only. [Stock](STOCK-OPENING-IMPORTER.md) · [Customers](CUSTOMER-MERGE-IMPORTER.md) |
 | Collections | ⚪ **Deferred** | Background processing for IBAS uploads. CSV and XLSX upload is available, and Phase 7 provides the **Daily collections** Excel report. [Collections cutover checks](COLLECTIONS-CUTOVER.md) · [Report definitions](../../apps/api/src/reports/definitions.ts) |
 | Reporting | ⚪ **Deferred** | Combined legacy workbook, liquidation and sales-agent attendance, which wait for the owner's [column specification](LEGACY-REPORT-SPECS.md), and tenant-specific forecasts. [Reporting cutover checks](REPORTING-CUTOVER.md) |

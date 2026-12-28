@@ -1,6 +1,6 @@
 # Warehouse cutover checks
 
-Warehouse targets Cutover A alongside sales and dispatch. The current API and UI support setup, stock views, deliveries, transfers, job-order usage and reversal, recoveries, and tools and declarations. The stock snapshot importer and its reconciliation rehearsal are pending. The warehouse demo seed creates test fixtures through the API. [Cutover strategy](../decisions/0012-cutover-strategy.md) · [UI-4](WEB-UI.md#ui-4-warehouse-phase-4) · [Stock model](../decisions/0008-inventory-stock-model.md)
+Warehouse targets Cutover A alongside sales and dispatch. The current API and UI support setup, stock views, deliveries, transfers, job-order usage and reversal, recoveries, and tools and declarations. The stock importer has a [design](STOCK-OPENING-IMPORTER.md) and a harness that applies the rules without writing anything. The importer itself and its rehearsal on a real snapshot are still pending. The warehouse demo seed creates test fixtures through the API. [Cutover strategy](../decisions/0012-cutover-strategy.md) · [UI-4](WEB-UI.md#ui-4-warehouse-phase-4) · [Stock model](../decisions/0008-inventory-stock-model.md)
 
 ## Stock import requirements
 
@@ -39,6 +39,6 @@ Deploy the three migrations (`20261222010000_stock_corrections`, `20261222020000
 ## Before opening Warehouse writes
 
 1. Obtain the Inventory snapshot and profile the actual schema, value lists, and counts. Resolve material types, location and crew mapping, serial exceptions, and all balance discrepancies with the Warehouse owner.
-2. Implement and rehearse the stock import against a disposable or staging copy. Verify opening movements, current records, job-order links, repeat-run behavior, and the treatment of historical documents and tool declarations.
+2. Answer the open questions in the [importer design](STOCK-OPENING-IMPORTER.md#open-questions), and run the harness on the snapshot export. Then implement and rehearse the stock import against a disposable or staging copy. Verify opening movements, current records, job-order links, repeat-run behavior, and the treatment of historical documents and tool declarations.
 3. Complete the Phase 1–3 import rehearsal, freeze the legacy writers, take final snapshots, repeat reconciliation, and get sign-off before opening Warehouse writes. Confirm the reverse proxy configuration against login and scanning limits in the cutover environment.
 4. Apply the swap provenance migration and run the integrity rehearsal on the release revision with disposable data and private object storage. Record the revision, job orders, declaration and evidence results, reconciliation exceptions, and Warehouse owner sign-off.

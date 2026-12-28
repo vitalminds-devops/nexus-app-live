@@ -1,48 +1,13 @@
 import { createHash } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client.js';
+import { IbasCsvError, parseCsv } from './csv.js';
+
+export { IbasCsvError, parseCsv };
 
 export const MAX_IBAS_ROWS = 50_000;
 export const MAX_IBAS_COLUMNS = 100;
 /** The header is stored and hashed again with every row, so its size multiplies by the row count. */
 const MAX_HEADER_CHARS = 2_000;
-
-export class IbasCsvError extends Error {}
-
-/** RFC 4180 CSV: quoted fields, doubled quotes, CRLF or LF, optional UTF-8 BOM. Blank lines are dropped. `maxRows` counts the header. */
-export function parseCsv(text: string, maxRows = Infinity): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = '';
-  let quoted = false;
-  const s = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
-  const endRow = () => {
-    row.push(field);
-    if (row.some((f) => f !== '')) rows.push(row);
-    if (rows.length > maxRows) throw new IbasCsvError(`At most ${maxRows - 1} rows per import`);
-    row = [];
-    field = '';
-  };
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    if (quoted) {
-      if (c !== '"') field += c;
-      else if (s[i + 1] === '"') field += s[++i];
-      else quoted = false;
-    } else if (c === '"') {
-      quoted = true;
-    } else if (c === ',') {
-      row.push(field);
-      field = '';
-    } else if (c === '\n' || c === '\r') {
-      if (c === '\r' && s[i + 1] === '\n') i++;
-      endRow();
-    } else {
-      field += c;
-    }
-  }
-  endRow();
-  return rows;
-}
 
 const normalize = (header: string) => header.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 

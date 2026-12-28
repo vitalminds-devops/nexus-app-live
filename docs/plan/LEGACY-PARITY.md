@@ -9,6 +9,7 @@
 - **Updated 23 December 2026 for PR 1** (transfers history, stock corrections, delivery reversal, Warehouse Overview): those rows describe the branch code, verified by automated tests only. No "Checked by hand" box was ticked for them.
 - **Updated 28 December 2026 for PR 3** (duplicate-customer warning): the F1 row describes the branch code, verified by automated tests only.
 - **Updated 28 December 2026 for PR 2** (IBAS XLSX, inventory summary and declaration reports): the F14, F15, F19 and F23 rows describe the branch code, verified by automated tests only.
+- **Updated 28 December 2026 for PR 4** (designs and a rehearsal harness): the F18 NAP, F14 NAP, legacy import and opening stock rows. Nothing was built for staff; the harness ran on made-up rows only.
 - Five findings were checked a second time by reading the code and are marked **(checked)**: the missing duplicate-customer warning (since built), create-only transfers, bulk-only adjustments, no warehouse dashboard, and the missing stock importer. Everything else is one reader's finding.
 - It does not cover Nexus-only modules such as VeriFi, and it does not compare data volumes or reports row by row.
 
@@ -46,7 +47,7 @@ The last column is for the tester: tick it when you have exercised the feature b
 | F15 Daily collection reconciliation | BUILT | Verify, approve and reopen, with sign-off enforced in the API. | [ ] |
 | F16 Car Crew ADS/PDS call lists | REPLACED | Plan: replaced by Business center → Outbound plus customer status. That screen exists; a dedicated list was not found. | [ ] |
 | F17 Modem pull-out | BUILT | | [ ] |
-| F18 NAP registry, map and import | **DEFERRED** | Only the `napCode` and port fields exist on a job order. | n/a |
+| F18 NAP registry, map and import | **DEFERRED** | Only the `napCode` and port fields exist on a job order. Designed, not built: [NAP-REGISTRY](NAP-REGISTRY.md). An embedded map needs the owner's approval. | n/a |
 | F19 Network outages | BUILT | The legacy free-text "affected NAP" is not kept; area and remarks only. | [ ] |
 | F20 Sales dashboard | PARTIAL | Tenant-specific forecasts are deferred. | [ ] |
 | F21 Business Center dashboard | BUILT | | [ ] |
@@ -62,7 +63,7 @@ The last column is for the tester: tick it when you have exercised the feature b
 | F31 Login and JWT | BUILT | Rate limits and a password policy. | [ ] |
 | F31 SSO | REPLACED | Removed ([0005](../decisions/0005-auth.md)). Anything that used the legacy token endpoints needs rework. | n/a |
 | F32 Reference data | BUILT | Locations follow PSGC. | [ ] |
-| Importing legacy users, customers, job orders and files | **NOT FOUND** | The plan says "rehearsal only" and `apps/api/src/scripts` holds no importer. | n/a |
+| Importing legacy users, customers, job orders and files | **DEFERRED** | No importer exists. Only the customer merge has a design ([CUSTOMER-MERGE-IMPORTER](CUSTOMER-MERGE-IMPORTER.md)) and a no-write rule harness, which has run on synthetic data only. Users, job orders and files have neither. | n/a |
 
 Not in the CRM audit's scope and so not compared: `ibas_data`, churn, the Main Dashboard and Subscribers.
 
@@ -95,13 +96,13 @@ Not in the CRM audit's scope and so not compared: `ibas_data`, churn, the Main D
 | F19 Stock balances and movements as Excel | BUILT | New reports, not copies of the legacy ones. | [ ] |
 | F19 The other legacy operational Excel reports | PARTIAL | Modem pull-outs, job orders and dispatch results exist. The liquidation workbook and combined workbook are not built, see [LEGACY-REPORT-SPECS](LEGACY-REPORT-SPECS.md). | [ ] |
 | F18 Warehouse dashboard (charts and team points) | **PARTIAL** | Warehouse → Overview (`GET dashboards/warehouse`) shows tables and counts only. No charts and no team points, deliberately. | [ ] |
-| F14 NAP audit and ports | DEFERRED | | n/a |
+| F14 NAP audit and ports | DEFERRED | The registry design is [NAP-REGISTRY](NAP-REGISTRY.md). It does not cover the NAP audit. | n/a |
 | F1 to F3 Staff, user admin, partners and technicians | BUILT | [0005](../decisions/0005-auth.md), [0011](../decisions/0011-teams-and-workforce.md). Not checked in depth. | [ ] |
 | F7 to F10, F16, F17 Dispatch queues, technician portal, SAR | BUILT | Delivered in Phase 3; only skimmed. The OSP task fields `osp_task_1..11` are deferred. | [ ] |
 | F20 Local subscribers | REPLACED | [0007](../decisions/0007-customer-identity.md). | n/a |
 | Three stock counters | REPLACED | A movement ledger with balances that cannot go negative ([0008](../decisions/0008-inventory-stock-model.md)). | n/a |
 | Legacy roles | PARTIAL | Nexus adds an Inventory Staff role. BC officers have no Warehouse access; they use Business center → Recoveries. | [ ] |
-| Opening stock from the legacy system | **DEFERRED** | **(checked)** [`WAREHOUSE-CUTOVER.md`](WAREHOUSE-CUTOVER.md) says the importer and its reconciliation rehearsal are pending. No importer script is in the repo. | n/a |
+| Opening stock from the legacy system | **DEFERRED** | **(checked)** [`WAREHOUSE-CUTOVER.md`](WAREHOUSE-CUTOVER.md) lists the importer and its real-snapshot rehearsal as pending. The design is [STOCK-OPENING-IMPORTER](STOCK-OPENING-IMPORTER.md); a no-write rule harness exists and has run on synthetic data only. | n/a |
 
 ## Legacy defects Nexus does not carry over
 
@@ -121,7 +122,7 @@ Confirmed in code or in a decision unless noted.
 
 ## Gaps that matter for manual testing
 
-1. **No legacy data arrives.** There is no importer for the CRM or for stock. The progress report says the first tenant starts clean, while `WAREHOUSE-CUTOVER.md` still lists an opening-balance importer as pending. Testers will key materials, locations and serials by hand or use `apps/api/scripts/seed-warehouse-demo.mjs`.
+1. **No legacy data arrives.** There is no importer for the CRM or for stock, only designs and a harness that writes nothing. The progress report says the first tenant starts clean, while `WAREHOUSE-CUTOVER.md` still lists an opening-balance importer as pending. Testers will key materials, locations and serials by hand or use `apps/api/scripts/seed-warehouse-demo.mjs`.
 2. **Deferred by plan:** the NAP registry, map and import; background processing of IBAS files; forecast charts. The combined legacy workbook, liquidation and sales-agent attendance reports wait for the owner's [column specification](LEGACY-REPORT-SPECS.md).
 3. **Warehouse screens:** the warehouse dashboard is tables and counts only (no charts, no team points).
 4. **CRM behaviour:** the duplicate-client warning needs name, birthday and mobile, so it stays silent when one was not entered, and a Sales Agent cannot open a match that belongs to someone else; the OMD and CX roles are merged, so expect questions about who sees which queue; outages lose the affected-NAP field.
@@ -129,8 +130,9 @@ Confirmed in code or in a decision unless noted.
 
 ## Decisions needed before launch
 
-- [ ] Launch with a clean database, or load legacy stock? If stock, who builds and rehearses the importer?
+- [ ] Launch with a clean database, or load legacy stock? If stock, who builds and rehearses the importer? The open questions are in [STOCK-OPENING-IMPORTER](STOCK-OPENING-IMPORTER.md#open-questions) and [CUSTOMER-MERGE-IMPORTER](CUSTOMER-MERGE-IMPORTER.md#open-questions).
 - [ ] Which open items block launch: NAP registry, the three legacy workbooks?
+- [ ] NAP map: is a link to an outside map enough, or is a map dependency approved? [NAP-REGISTRY](NAP-REGISTRY.md#map-an-owner-decision)
 - [ ] Answer the report questions in [LEGACY-REPORT-SPECS](LEGACY-REPORT-SPECS.md): samples for the three unbuilt reports, and whether one declaration summary row per tool is right.
 - [x] Add a transfers list and detail screen? Built.
 - [x] Add adjustments for serialized and reel stock, or confirm bulk-only is intended? Built ([0015](../decisions/0015-stock-corrections.md)).
