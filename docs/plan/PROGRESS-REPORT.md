@@ -1,6 +1,6 @@
 # Nexus progress report
 
-**Status as of 23 December 2026**
+**Status as of 28 December 2026**
 
 ## Executive summary
 
@@ -332,6 +332,21 @@ Local verification on the branch, against the isolated `nexus_test` database:
 - A reversal, a multi-item transfer and a usage can in rare cases wait on each other's locks and one fails with 500 instead of 409. The database rolls back cleanly. The same pattern existed before this change.
 - A unit written off as LOST that later turns up cannot be brought back: the found serial clashes with the defective row and nothing moves it to Good. Owner decision needed.
 - Hosted checks, the owner's merge and the post-merge check go into a docs-only follow-up.
+
+## Duplicate-customer warning (PR 3)
+
+**28 December 2026 · Built on branch `feat/parity-pr3-duplicate-customer-warning`, not merged.** Creating a customer, or a lead with a new prospect, first asks the API whether the same person is already on record in the tenant. A match has the same normalized name, birthday and mobile number ([decision 0007](../decisions/0007-customer-identity.md)). The warning lists up to five matches with the name, account number, status and last four digits of the mobile, and offers "Use this customer", "Save as new anyway" or going back to the form. It never blocks: a failed check, or one slower than five seconds, lets the save through. No schema change and no new dependency. Nobody has exercised it by hand in staging.
+
+Local verification on the branch, against the isolated `nexus_test` database:
+- Lint, type check and UI governance (68 tests) passed. Unit tests: 140 API, 39 web, 15 shared, 13 VeriFi shared.
+- API end-to-end, six files (customer duplicates, sales, locations, business center, job orders, tenancy): 114 passed, 12 of them new. They cover roles, tenant isolation, soft-deleted customers and the limited fields.
+- Browser: the new `duplicate-customer.spec.ts` passed 16 of 16, in light and dark, with keyboard and focus checked and the screenshots inspected. `sales.spec.ts` and `pipeline.spec.ts` passed (18 tests). The first run of the new spec found a focus race when the matched customer's detail was already open; it was fixed, and that test then passed ten times in a row.
+
+**Remaining:**
+- The full API end-to-end and browser suites were not run locally; the hosted check runs them. An independent review is still to be done.
+- A Sales Agent sees a match created by someone else but cannot open it. The dialog says so and lets them save a new customer.
+- After the server refuses a lead, changing the prospect's details and saving again does not repeat the check.
+- Editing a customer does not check for duplicates.
 
 ## What happens next
 
