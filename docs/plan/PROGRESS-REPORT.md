@@ -356,10 +356,10 @@ Local verification on the branch, against the isolated `nexus_test` database:
 **Three legacy reports are not built:** sales-agent attendance, liquidation and the combined workbook. The audits give no columns for them, so they wait for the owner's answers. [Column specification and questions](LEGACY-REPORT-SPECS.md)
 
 Local verification on the branch, against the isolated `nexus_test` database:
-- Lint, type check and UI governance (68 tests) passed. Unit tests: 188 API, 39 web, 15 shared, 13 VeriFi shared.
-- API end-to-end, full suite: 385 of 385 passed. New cases read each new workbook back for two tenants, compare the inventory summary with `GET /stock/summary`, and check roles, restrictions and soft-deleted records. Refused workbooks leave no import, row or file.
+- Lint, type check and UI governance (68 tests) passed. Unit tests: 191 API, 39 web, 15 shared, 13 VeriFi shared.
+- API end-to-end, full suite: 385 of 385 passed on `89ba7ad`. After the last reader fix, only the collections file was run again: 34 of 34. New cases read each new workbook back for two tenants, compare the inventory summary with `GET /stock/summary`, and check roles, restrictions and soft-deleted records. Refused workbooks leave no import, row or file.
 - An independent review found that a small crafted XLSX could exhaust the server's memory or block it, that inline rich text could import a wrong amount, and that an oversized amount gave a server error. All are fixed, each with a test that failed first. The new limits are in [Collections cutover](COLLECTIONS-CUTOVER.md#historical-data-rehearsal).
-- Browser, after those fixes: `collections.spec.ts`, `collections-reporting-ux.spec.ts` and `reporting.spec.ts` passed, 15 of 15. The IBAS form and Reports were checked in light and dark, by keyboard, with the screenshots inspected. Keyboard focus was lost after an IBAS upload; it now returns to the file field.
+- Browser, before that last reader fix: `collections.spec.ts`, `collections-reporting-ux.spec.ts` and `reporting.spec.ts` passed, 15 of 15. The IBAS form and Reports were checked in light and dark, by keyboard, with the screenshots inspected. Keyboard focus was lost after an IBAS upload; it now returns to the file field.
 
 **Remaining:**
 - The full browser suite was not run locally; the hosted check runs it. The review fixes still need a second look.
