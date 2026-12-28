@@ -229,7 +229,16 @@ export default function CustomersPage() {
           </SheetContent>
         </Sheet>
       )}
-      <CustomerForm open={creating} onOpenChange={setCreating} onSaved={setSelected} />
+      <CustomerForm
+        open={creating}
+        onOpenChange={setCreating}
+        onSaved={setSelected}
+        onUseExisting={(existing) => {
+          setSelected(existing);
+          // The effect above does not run when this customer's detail is already open.
+          requestAnimationFrame(() => detailHeading.current?.focus());
+        }}
+      />
     </div>
   );
 }
