@@ -177,6 +177,25 @@ describe('small uploads that expand', () => {
     await expect(readXlsxGrid(bytes)).rejects.toThrow(message);
   }, 30_000);
 
+  it.each<[string, string, number]>([
+    ['one long unclosed number format', '['.repeat(100_000), 1],
+    ['a long number format used by many styles', '0'.repeat(20_000), 200_000],
+  ])('is not held up by %s', async (_name, code, uses) => {
+    const bytes = single(A1, styles(`<numFmts><numFmt numFmtId="164" formatCode="${code}"/></numFmts><cellXfs>${'<xf numFmtId="164"/>'.repeat(uses)}</cellXfs>`));
+    const start = performance.now();
+    expect(await readXlsxGrid(bytes)).toEqual([['Cash']]);
+    expect(performance.now() - start).toBeLessThan(2_000);
+  }, 60_000);
+
+  it('lets other requests run while it reads a part stored without compression', async () => {
+    const bytes = zip([workbook, rels, ['xl/worksheets/sheet2.xml', sheet(A1 + '<row/>'.repeat(300_000))]], undefined, 0);
+    let turns = 0;
+    const timer = setInterval(() => turns++, 1);
+    await readXlsxGrid(bytes);
+    clearInterval(timer);
+    expect(turns).toBeGreaterThan(10);
+  }, 30_000);
+
   it('reads text up to the limits, and a part stored without compression', async () => {
     const text = 'x'.repeat(32_767);
     const grid = await readXlsxGrid(single(A1 + reuse(600), strings(`<si><t>${text}</t></si>`)));

@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { setImmediate } from 'node:timers/promises';
 import { crc32, createInflateRaw } from 'node:zlib';
 import { MAX_IBAS_UPLOAD_BYTES } from '../files/files.service.js';
 import { XLSX } from '../files/sniff.js';
@@ -43,12 +44,11 @@ function dateText(serial: number, date1904: boolean) {
   return time === '00:00:00' ? day : `${day} ${time}`;
 }
 
-/** Built-in date formats have no code in the file; for others the code decides, without its literals and [colours]. */
-const isDateFormat = (id: number, codes: Map<number, string>) => {
-  const code = codes.get(id);
-  if (code === undefined) return (id >= 14 && id <= 22) || (id >= 27 && id <= 36) || (id >= 45 && id <= 47) || (id >= 50 && id <= 58);
-  return code !== 'General' && /[ymdhs]/i.test(code.replace(/"[^"]*"|\[[^\]]*]|[\\_*]./g, ''));
-};
+/** Date formats that Excel builds in, so the file has no code for them. */
+const isBuiltInDate = (id: number) => (id >= 14 && id <= 22) || (id >= 27 && id <= 36) || (id >= 45 && id <= 47) || (id >= 50 && id <= 58);
+
+/** Looks at the code without its literals and [colours]. An unclosed one runs to the end, so the time stays linear. */
+const isDateCode = (code: string) => code !== 'General' && /[ymdhs]/i.test(code.replace(/"[^"]*"?|\[[^\]]*]?|[\\_*]./g, ''));
 
 /** A1 -> 1, AB7 -> 28. */
 const columnOf = (ref: string) => Array.from(/^[A-Z]{0,3}/.exec(ref)![0]).reduce((n, letter) => n * 26 + letter.charCodeAt(0) - 64, 0);
@@ -174,15 +174,15 @@ export async function readXlsxGrid(
     const sheetPart = parts.get(sheet);
     if (!sheetPart) throw new IbasCsvError(UNREADABLE);
 
-    const formatCodes = new Map<number, string>();
+    const dateFormats = new Map<number, boolean>(); // decided once: many styles can share one long code
     const cellFormats: number[] = [];
     await readIfPresent('xl/styles.xml', MAX_META_BYTES, {
       open(name, { numFmtId, formatCode }, path) {
-        if (name === 'numFmt' && path.at(-1) === 'numFmts') formatCodes.set(Number(numFmtId), formatCode ?? '');
+        if (name === 'numFmt' && path.at(-1) === 'numFmts') dateFormats.set(Number(numFmtId), isDateCode(formatCode ?? ''));
         if (name === 'xf' && path.at(-1) === 'cellXfs') cellFormats.push(Number(numFmtId ?? 0));
       },
     });
-    const dates = cellFormats.map((id) => isDateFormat(id, formatCodes));
+    const dates = cellFormats.map((id) => dateFormats.get(id) ?? isBuiltInDate(id));
 
     const shared: string[] = [];
     await readIfPresent('xl/sharedStrings.xml', MAX_SHARED_STRINGS_BYTES, {
@@ -250,9 +250,12 @@ export async function readXlsxGrid(
   }
 }
 
-/** Small pieces, so one read never tokenizes a whole uncompressed part at once. */
-function* slices(data: Buffer) {
-  for (let at = 0; at < data.length; at += 16_384) yield data.subarray(at, at + 16_384);
+/** An uncompressed part in small pieces, with other requests let in between them, as inflating does. */
+async function* slices(data: Buffer) {
+  for (let at = 0; at < data.length; at += 16_384) {
+    await setImmediate();
+    yield data.subarray(at, at + 16_384);
+  }
 }
 
 export async function parseIbasUpload(bytes: Buffer, mimeType: string): Promise<IbasRow[]> {
