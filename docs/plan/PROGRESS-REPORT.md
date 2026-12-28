@@ -242,8 +242,8 @@ A fresh-context review of #75 found no merge blockers. Two findings were fixed b
 | **3. Dispatch and field** | Dispatch board, crew assignment, monitoring, technician work list, field attachments, signed service reports and modem pull-outs. | Set up crews. Verify that dispatch can assign a job and the assigned technician can see it, submit evidence and sign the service report. [Web UI plan](WEB-UI.md#ui-3-dispatch-and-field-phase-3--cutover-a) |
 | **4. Warehouse** | Stock views, deliveries, transfers, job-order material usage and reversals, adjustments, equipment recoveries and tool declarations. | Set up materials and stock locations. Use test deliveries to check balances, serial and reel tracking, and job-order usage and reversal. |
 | **5. Business Center and Outages** | Inbound communication logs, outbound call-outs, surveys, customer experience logs, inquiries, outage tracking, and equipment recovery by Business Center officers. Inbound logs can open a Dispatch job order. | Configure launch log options, confirm survey prompts and scale, and rehearse linked Dispatch creation, outage recording and resolution, and equipment recovery with the intended roles and receiving locations. [Web UI plan](WEB-UI.md#ui-5-business-center-phase-5) |
-| **6. Collections** | Payment logging, IBAS audit-trail CSV uploads with duplicate detection, and daily reconciliation with separate verification and approval. | Confirm Finance settings and test payments and daily approval with sample records. Validate a representative CSV if Finance plans to use IBAS uploads at launch. [Web UI plan](WEB-UI.md#ui-6-collections-phase-6) |
-| **7. Dashboards, reports and targets** | Sales, Dispatch and Business Center dashboards, 15 Excel report types generated in the background, and activation targets by month, plan family and source. Sales dashboards use the plan points already managed in Settings. | Confirm empty-state behavior and access by role, then verify dashboard totals and workbook downloads using staging activity. Enter current activation targets when the business provides them. [Web UI plan](WEB-UI.md#ui-8-dashboards-reports-and-targets-phase-7) |
+| **6. Collections** | Payment logging, IBAS audit-trail uploads (CSV or XLSX) with duplicate detection, and daily reconciliation with separate verification and approval. | Confirm Finance settings and test payments and daily approval with sample records. Validate a representative file if Finance plans to use IBAS uploads at launch. [Web UI plan](WEB-UI.md#ui-6-collections-phase-6) |
+| **7. Dashboards, reports and targets** | Sales, Dispatch and Business Center dashboards, 18 Excel report types generated in the background, and activation targets by month, plan family and source. Sales dashboards use the plan points already managed in Settings. | Confirm empty-state behavior and access by role, then verify dashboard totals and workbook downloads using staging activity. Enter current activation targets when the business provides them. [Web UI plan](WEB-UI.md#ui-8-dashboards-reports-and-targets-phase-7) |
 
 ### Phase 1 follow-up
 
@@ -309,11 +309,11 @@ Collections serializes payments, IBAS imports, evidence edits, summary creation 
 
 The Phase 6 Compose rehearsal now also checks approved-day payment creation, edits, date moves and deletion. It compares persisted records and the private MinIO inventory after refusals. Docker was unavailable locally, and the hosted rehearsal for this revision is pending. An unresolved upload outcome or a cleanup failure can leave private orphan bytes. [Collections cutover](COLLECTIONS-CUTOVER.md#collections-integrity-remediation)
 
-**Finance launch acceptance is pending.** Confirm the launch configuration and whether IBAS CSV import is in scope. Have the intended staff rehearse a payment and daily sign-off in staging. Record Finance acceptance and the evidence-retention decision in the cutover checklist. [Collections cutover](COLLECTIONS-CUTOVER.md#finance-launch-acceptance)
+**Finance launch acceptance is pending.** Confirm the launch configuration and whether IBAS import is in scope. Have the intended staff rehearse a payment and daily sign-off in staging. Record Finance acceptance and the evidence-retention decision in the cutover checklist. [Collections cutover](COLLECTIONS-CUTOVER.md#finance-launch-acceptance)
 
 ### Phase 7 reporting follow-up
 
-The API tests read all 15 generated XLSX workbooks and check file cleanup after a worker failure. Chromium checks the persisted failed state and target editing roles. The Phase 7 Compose rehearsal exercises representative private exports and dashboard totals from a clean synthetic tenant. Launch acceptance remains open for the selected reports and dashboards, role restrictions, target values, and staging workbook comparisons. [Phase 7 plan](../superpowers/plans/2026-12-12-phase-7-reporting.md) · [Reporting launch acceptance](REPORTING-CUTOVER.md#launch-acceptance-record)
+The API tests read all 18 generated XLSX workbooks and check file cleanup after a worker failure. Chromium checks the persisted failed state and target editing roles. The Phase 7 Compose rehearsal exercises representative private exports and dashboard totals from a clean synthetic tenant. Launch acceptance remains open for the selected reports and dashboards, role restrictions, target values, and staging workbook comparisons. [Phase 7 plan](../superpowers/plans/2026-12-12-phase-7-reporting.md) · [Reporting launch acceptance](REPORTING-CUTOVER.md#launch-acceptance-record)
 
 **Post-remediation verification, 13 December 2026.** Reporting remains **Complete** for the documented clean-tenant scope at `ef08893110a3eb00b3d2d1891c121f6694baae79`. The PostgreSQL suite now exercises recovery of an abandoned report claim while leaving a fresh claim active. Standard CI includes the full production build and Reporting smoke syntax check. All seven hosted Compose rehearsals passed on a checkout with the same Git tree as audited main. Docker was unavailable locally. [Verification commands and results](REPORTING-CUTOVER.md#post-remediation-regression-verification) · [Hosted Compose run](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/48997167982)
 
@@ -335,7 +335,7 @@ Local verification on the branch, against the isolated `nexus_test` database:
 
 ## Duplicate-customer warning (PR 3)
 
-**28 December 2026 · Built on branch `feat/parity-pr3-duplicate-customer-warning`, not merged.** Creating a customer, or a lead with a new prospect, first asks the API whether the same person is already on record in the tenant. A match has the same normalized name, birthday and mobile number ([decision 0007](../decisions/0007-customer-identity.md)). The warning lists up to five matches with the name, account number, status and last four digits of the mobile, and offers "Use this customer", "Save as new anyway" or going back to the form. It never blocks: a failed check, or one slower than five seconds, lets the save through. No schema change and no new dependency. Nobody has exercised it by hand in staging.
+**28 December 2026 · Merged into `main` as [PR #80](https://github.com/vitalminds-devops/nexus-app-live/pull/80) (`f42f569`). Built on branch `feat/parity-pr3-duplicate-customer-warning`.** Creating a customer, or a lead with a new prospect, first asks the API whether the same person is already on record in the tenant. A match has the same normalized name, birthday and mobile number ([decision 0007](../decisions/0007-customer-identity.md)). The warning lists up to five matches with the name, account number, status and last four digits of the mobile, and offers "Use this customer", "Save as new anyway" or going back to the form. It never blocks: a failed check, or one slower than five seconds, lets the save through. No schema change and no new dependency. Nobody has exercised it by hand in staging.
 
 Local verification on the branch, against the isolated `nexus_test` database:
 - Lint, type check and UI governance (68 tests) passed. Unit tests: 140 API, 39 web, 15 shared, 13 VeriFi shared.
@@ -348,6 +348,24 @@ Local verification on the branch, against the isolated `nexus_test` database:
 - The rule ignores the middle name. The owner still has to confirm that.
 - Once a lead with a new prospect was sent, saving that form again does not repeat the check, also after a refusal or "Start distinct submission".
 - Editing a customer does not check for duplicates.
+
+## Reports and IBAS XLSX (PR 2)
+
+**28 December 2026 · Built on branch `feat/parity-pr2-reports-and-ibas-xlsx`, not merged.** Three Excel reports are new, 18 in total: an inventory summary with the same figures as the screen, a tool declaration log, and a declaration summary with one row per tool. IBAS imports accept XLSX as well as CSV, with the same rules: 20 MB, 50,000 rows, and one bad amount refuses the whole file. No schema change and no new dependency. Nobody has exercised it by hand in staging.
+
+**Three legacy reports are not built:** sales-agent attendance, liquidation and the combined workbook. The audits give no columns for them, so they wait for the owner's answers. [Column specification and questions](LEGACY-REPORT-SPECS.md)
+
+Local verification on the branch, against the isolated `nexus_test` database:
+- Lint, type check and UI governance (68 tests) passed. Unit tests: 172 API, 39 web, 15 shared, 13 VeriFi shared.
+- API end-to-end, full suite: 382 of 382 passed. New cases read each new workbook back for two tenants, compare the inventory summary with `GET /stock/summary`, and check roles, restrictions and soft-deleted records. Refused workbooks leave no import, row or file.
+- Browser: `collections.spec.ts`, `collections-reporting-ux.spec.ts` and `reporting.spec.ts` passed, 15 of 15. The IBAS form and Reports were checked in light and dark, by keyboard, with the screenshots inspected. Keyboard focus was lost after an IBAS upload; it now returns to the file field.
+
+**Remaining:**
+- The full browser suite was not run locally; the hosted check runs it. An independent review is still to be done.
+- A CSV and an XLSX of the same export can write a number differently (`100.50` and `100.5`), so importing both can count the same payments twice. Finance should confirm whether anyone does that. [Collections cutover](COLLECTIONS-CUTOVER.md#historical-data-rehearsal)
+- No real IBAS workbook was available. Test a redacted one before launch.
+- The owner still has to confirm one declaration summary row per tool.
+- The XLSX reader uses internal functions of `exceljs` 4.4.0. Its tests must pass before that package is upgraded.
 
 ## What happens next
 
@@ -362,5 +380,5 @@ Local verification on the branch, against the isolated `nexus_test` database:
 | Area | Status | Scope |
 | --- | --- | --- |
 | Network and field | ⚪ **Deferred** | Network access point (NAP) registry, map and related reports, plus detailed outside-plant task fields. [Migration plan](MIGRATION-PLAN.md) |
-| Collections | ⚪ **Deferred** | IBAS XLSX ingestion and background processing for uploads. CSV upload is available, and Phase 7 provides the **Daily collections** Excel report. [Collections cutover checks](COLLECTIONS-CUTOVER.md) · [Report definitions](../../apps/api/src/reports/definitions.ts) |
-| Reporting | ⚪ **Deferred** | Combined legacy workbook, liquidation template, sales-agent attendance and tenant-specific forecasts. [Reporting cutover checks](REPORTING-CUTOVER.md) |
+| Collections | ⚪ **Deferred** | Background processing for IBAS uploads. CSV and XLSX upload is available, and Phase 7 provides the **Daily collections** Excel report. [Collections cutover checks](COLLECTIONS-CUTOVER.md) · [Report definitions](../../apps/api/src/reports/definitions.ts) |
+| Reporting | ⚪ **Deferred** | Combined legacy workbook, liquidation and sales-agent attendance, which wait for the owner's [column specification](LEGACY-REPORT-SPECS.md), and tenant-specific forecasts. [Reporting cutover checks](REPORTING-CUTOVER.md) |
