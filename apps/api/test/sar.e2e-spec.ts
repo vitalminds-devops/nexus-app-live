@@ -342,6 +342,57 @@ describe('service acceptance reports', () => {
       endMeter: 11,
     };
     await put(leader, { materials: [{ ...row, quantity: 24 }] }).expect(400);
+    // A serial or reel taken back by a delivery reversal (soft-deleted) is not stock a SAR can name.
+    const audit = { tenantId, unitId: unit.id, createdById: staffId, updatedById: staffId };
+    const onu = await prisma.material.create({
+      data: { ...audit, code: 'ONU', description: 'ONU', kind: 'SERIALIZED' },
+    });
+    const drop2 = await prisma.material.create({
+      data: { ...audit, code: 'CBL2', description: 'Spare cable', kind: 'REEL' },
+    });
+    const { unitId: _, ...owned } = audit;
+    await prisma.serial.create({
+      data: {
+        ...owned,
+        materialId: onu.id,
+        serialNo: 'SN-GONE',
+        status: 'GOOD',
+        locationId: location.id,
+        deletedAt: new Date(),
+      },
+    });
+    await prisma.reel.create({
+      data: {
+        ...owned,
+        materialId: drop2.id,
+        reelNo: 'REEL-GONE',
+        totalMeters: 50,
+        remainingMeters: 50,
+        locationId: location.id,
+        deletedAt: new Date(),
+      },
+    });
+    const serialRow = {
+      materialId: onu.id,
+      newSerial: 'SN-GONE',
+      quantity: 1,
+      modem: false,
+    };
+    expect(
+      (await put(leader, { materials: [row, serialRow] }).expect(400)).body
+        .message,
+    ).toMatch(/unknown or already listed/);
+    const reelRow = {
+      materialId: drop2.id,
+      reelNumber: 'REEL-GONE',
+      quantity: 1,
+      startMeter: 2,
+      endMeter: 1,
+    };
+    expect(
+      (await put(leader, { materials: [row, reelRow] }).expect(400)).body
+        .message,
+    ).toMatch(/reel does not match/);
     expect(
       (await put(leader, { materials: [row] }).expect(200)).body.materials,
     ).toMatchObject([{ quantity: 25, material: { code: 'DROP', unit: 'm' } }]);

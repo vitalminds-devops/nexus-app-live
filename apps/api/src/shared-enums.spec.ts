@@ -1,4 +1,5 @@
 import {
+  ADJUSTMENT_KINDS,
   CALL_STATUSES,
   COMMUNICATION_STATUSES,
   CUSTOMER_STATUSES,
@@ -21,8 +22,10 @@ import {
   SERIAL_STATUSES,
   SERVICE_TYPES,
   SURVEY_TYPES,
+  WRITE_OFF_REASONS,
 } from '@nexus/shared';
 import {
+  AdjustmentKind,
   CallStatus,
   CommunicationStatus,
   CustomerStatus,
@@ -45,6 +48,7 @@ import {
   SerialStatus,
   ServiceType,
   SurveyType,
+  WriteOffReason,
 } from './generated/prisma/enums.js';
 
 // CLAUDE.md: enums are defined once in packages/shared and as Prisma enums. This keeps the two equal.
@@ -71,6 +75,8 @@ describe('shared enums match the Prisma schema', () => {
     ['LocationType', LOCATION_TYPES, LocationType],
     ['SerialStatus', SERIAL_STATUSES, SerialStatus],
     ['MovementType', MOVEMENT_TYPES, MovementType],
+    ['AdjustmentKind', ADJUSTMENT_KINDS, AdjustmentKind],
+    ['WriteOffReason', WRITE_OFF_REASONS, WriteOffReason],
   ])('%s', (_, shared, prisma) => {
     expect([...shared].sort()).toEqual(Object.values(prisma).sort());
   });

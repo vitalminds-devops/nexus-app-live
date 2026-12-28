@@ -51,8 +51,8 @@ test("the recovered serial is Terminated at Main warehouse", async () => {
   await warehouseTab(page, "Serials & reels").click();
   await visible(page.getByLabel("Search serial numbers")).fill("HWTC5A3C1000");
   await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page).getByRole("cell").nth(2)).toHaveText("Terminated");
-  await expect(rows(page).getByRole("cell").nth(3)).toHaveText("Main warehouse");
+  await expect(rows(page).getByRole("cell", { name: "Terminated", exact: true })).toBeVisible();
+  await expect(rows(page).getByRole("cell", { name: "Main warehouse", exact: true })).toBeVisible();
 });
 
 test("a serial that is not installed is refused", async () => {

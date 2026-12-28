@@ -57,5 +57,5 @@ test("Next then Previous changes then restores the first row", async () => {
 
 test("Reels tab shows R-0001", async () => {
   await page.getByRole("tab", { name: "Reels" }).click();
-  await expect(page.getByRole("cell", { name: "R-0001" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "R-0001", exact: true })).toBeVisible();
 });

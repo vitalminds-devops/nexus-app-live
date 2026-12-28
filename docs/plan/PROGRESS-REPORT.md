@@ -1,6 +1,6 @@
 # Nexus progress report
 
-**Status as of 22 December 2026**
+**Status as of 23 December 2026**
 
 ## Executive summary
 
@@ -316,6 +316,22 @@ The Phase 6 Compose rehearsal now also checks approved-day payment creation, edi
 The API tests read all 15 generated XLSX workbooks and check file cleanup after a worker failure. Chromium checks the persisted failed state and target editing roles. The Phase 7 Compose rehearsal exercises representative private exports and dashboard totals from a clean synthetic tenant. Launch acceptance remains open for the selected reports and dashboards, role restrictions, target values, and staging workbook comparisons. [Phase 7 plan](../superpowers/plans/2026-12-12-phase-7-reporting.md) · [Reporting launch acceptance](REPORTING-CUTOVER.md#launch-acceptance-record)
 
 **Post-remediation verification, 13 December 2026.** Reporting remains **Complete** for the documented clean-tenant scope at `ef08893110a3eb00b3d2d1891c121f6694baae79`. The PostgreSQL suite now exercises recovery of an abandoned report claim while leaving a fresh claim active. Standard CI includes the full production build and Reporting smoke syntax check. All seven hosted Compose rehearsals passed on a checkout with the same Git tree as audited main. Docker was unavailable locally. [Verification commands and results](REPORTING-CUTOVER.md#post-remediation-regression-verification) · [Hosted Compose run](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/48997167982)
+
+## Warehouse corrections, transfers history and Overview (PR 1)
+
+**23 December 2026 · Built on branch `feat/parity-pr1-warehouse-corrections`, final fixes applied after the whole-branch review.** Warehouse staff can list and open past transfers, correct serialized and reel stock (write off a serial, add a found serial, set a reel's remaining meters), fix a serial's number or MAC, reverse a wrongly entered delivery, and see a Warehouse Overview. Nothing is edited or deleted: a mistake is corrected by another document, stock cannot go negative and a reversal that cannot be fully undone is refused with the blocking lines named ([decision 0015](../decisions/0015-stock-corrections.md)). Three additive migrations, each with a `down.sql`, ship with it. The Overview (low and zero stock against an optional reorder level in Setup, stock by location, usage, open exceptions) is tables and counts only, with no charts and no team points, deliberately, so the legacy warehouse dashboard is **partial** in [`LEGACY-PARITY.md`](LEGACY-PARITY.md). Nobody has exercised any of it by hand in staging.
+
+Local verification on the branch, against the isolated `nexus_test` database:
+- Lint, type check, 140 API unit tests and 39 web unit tests passed after the review fixes.
+- API end-to-end on `nexus_test`: 357 tests, 356 passed first time. The one failure was a 5-second timeout in a VeriFi test (`verifi-submit`); that file passes alone, 8 of 8.
+- Browser tests, one worker: 312 passed, 4 failed, 14 did not run (they follow failures inside the same files; re-running those four files gave 18 passed and 3 failed). `overview.spec.ts`, `tool-declarations.spec.ts` and `verifi-shell.spec.ts` passed when re-run alone. `verifi-sar-validation.spec.ts` ("the profile lists unsent photos") failed on three separate runs, including alone; this branch changes no VeriFi file, but I could not confirm it also fails on `main`.
+- The two stale MAC-column tests (`usage.spec.ts`, `recoveries.spec.ts`) now pass.
+
+**Remaining:**
+- The `verifi-sar-validation` failure above needs a look on `main` before the next release.
+- A reversal, a multi-item transfer and a usage can in rare cases wait on each other's locks and one fails with 500 instead of 409. The database rolls back cleanly. The same pattern existed before this change.
+- A unit written off as LOST that later turns up cannot be brought back: the found serial clashes with the defective row and nothing moves it to Good. Owner decision needed.
+- Hosted checks, the owner's merge and the post-merge check go into a docs-only follow-up.
 
 ## What happens next
 

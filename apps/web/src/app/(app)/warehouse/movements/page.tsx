@@ -109,6 +109,10 @@ function Movements() {
                         <Link href={`/warehouse/deliveries?open=${m.sourceId}`} className="font-medium underline-offset-4 hover:underline">
                           Delivery
                         </Link>
+                      ) : m.sourceType === "TRANSFER" ? (
+                        <Link href={`/warehouse/transfers?open=${m.sourceId}`} className="font-medium underline-offset-4 hover:underline">
+                          Transfer
+                        </Link>
                       ) : (
                         "—"
                       )}

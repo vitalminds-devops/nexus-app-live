@@ -4,10 +4,10 @@ import { captureFailures, resetAndSeed, signIn, warehouseTab } from "./support";
 test.describe.configure({ mode: "serial" });
 captureFailures();
 
-const ROUTES = ["/warehouse", "/warehouse/deliveries", "/warehouse/movements", "/warehouse/serials", "/warehouse/usage", "/warehouse/recoveries", "/warehouse/setup"];
+const ROUTES = ["/warehouse", "/warehouse/overview", "/warehouse/deliveries", "/warehouse/movements", "/warehouse/serials", "/warehouse/usage", "/warehouse/recoveries", "/warehouse/setup"];
 const ACTION = /^(New delivery|New transfer|Adjust stock|Record recovery|Undo usage|New .+|Edit .+)$/;
 
-const TABS = ["Setup", "Stock", "Serials & reels", "Deliveries", "Movements", "Usage", "Recoveries"];
+const TABS = ["Setup", "Overview", "Stock", "Serials & reels", "Deliveries", "Transfers", "Movements", "Usage", "Recoveries"];
 
 let viewer: Page, dispatch: Page, root: Page, sales: Page;
 

@@ -1,7 +1,7 @@
 "use client";
 
 // Warehouse response shapes and data hooks (UI-4). Field names follow the API.
-import type { JobOrderType, LocationType, MaterialKind, MovementType, SerialStatus, TransferRejection } from "@nexus/shared";
+import type { DeliveryReversalBlock, JobOrderType, LocationType, MaterialKind, MovementType, SerialStatus, TransferRejection } from "@nexus/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { api, ApiError } from "./api";
@@ -38,6 +38,21 @@ export interface Material extends Reference {
   categoryId: string | null;
   unitPrice: string | null;
   kind: MaterialKind;
+  /** In the material's own unit; warehouses only. `null`: no level set. */
+  reorderLevel: number | null;
+}
+
+/** `GET /dashboards/warehouse`: `usage` and `exceptions` are `null` for a role without Usage read. */
+export interface Overview {
+  from: string;
+  to: string;
+  lowStock: { materialId: string; code: string; description: string; kind: MaterialKind; unit: string; onHand: number; reorderLevel: number | null; state: "LOW" | "ZERO" }[];
+  byLocation: { locationId: string; name: string; type: LocationType; unit: string; quantity: number; materials: number }[];
+  usage: { materialId: string; locationId: string; code: string; unit: string; crew: string; used: number }[] | null;
+  exceptions: {
+    unreceivedPullOuts: { jobOrderId: string; joNumber: string }[];
+    swapsMissingProvenance: { usageId: string; jobOrderId: string; joNumber: string; serialNo: string | null }[];
+  } | null;
 }
 
 export interface Tool extends Reference {
@@ -101,13 +116,39 @@ export interface Delivery {
   remarks: string | null;
   createdAt: string;
   createdBy: Name;
+  reversal: { id: string } | null;
 }
 
 /** `GET /deliveries/:id`: the lines it posted and its documents. */
-export interface DeliveryDetail extends Omit<Delivery, "createdBy"> {
+export interface DeliveryDetail extends Omit<Delivery, "createdBy" | "reversal"> {
+  reversal: { reason: string; createdAt: string; createdBy: Name } | null;
   location: { name: string };
   movements: (Omit<Movement, "createdBy"> & { material: { code: string; description: string } })[];
   files: (Omit<FileMeta, "kind"> & { kind: "DELIVERY_DOCUMENT" })[];
+}
+
+export interface Transfer {
+  id: string;
+  tenantId: string;
+  fromLocationId: string;
+  toLocationId: string;
+  remarks: string;
+  createdAt: string;
+  fromLocation: { name: string };
+  toLocation: { name: string };
+  createdBy: Name;
+}
+
+/** `GET /transfers/:id`: the lines it moved (quantity is positive). */
+export interface TransferDetail extends Transfer {
+  lines: {
+    id: string;
+    materialId: string;
+    quantity: number;
+    material: { code: string; description: string };
+    serial: { serialNo: string; macAddress: string | null } | null;
+    reel: { reelNo: string } | null;
+  }[];
 }
 
 export const RECOVERIES_PATH = "/terminated-subscriber-recoveries";
@@ -235,4 +276,11 @@ export function rejections(error: unknown): TransferRejection[] {
   if (!(error instanceof ApiError) || typeof error.body !== "object" || error.body === null) return [];
   const invalid = (error.body as { invalid?: unknown }).invalid;
   return Array.isArray(invalid) ? (invalid as TransferRejection[]) : [];
+}
+
+/** The lines that stopped a delivery reversal (409 `{ message, blocking }`); empty for any other error. */
+export function blockers(error: unknown): DeliveryReversalBlock[] {
+  if (!(error instanceof ApiError) || typeof error.body !== "object" || error.body === null) return [];
+  const blocking = (error.body as { blocking?: unknown }).blocking;
+  return Array.isArray(blocking) ? (blocking as DeliveryReversalBlock[]) : [];
 }

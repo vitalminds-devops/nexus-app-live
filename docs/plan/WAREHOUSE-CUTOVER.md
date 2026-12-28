@@ -32,6 +32,10 @@ In staging, install a serial, swap it, reverse the swap, then reverse the origin
 
 Review historical declarations for missing evidence before launch. The previous upload flow did not record how many files were intended. An ambiguous response after a successful commit can leave a complete declaration, so check the declaration list before resubmitting in that case. A storage or database outage during cleanup can leave private orphan objects for operational reconciliation. The legacy replay-token work remains deferred. [Migration plan](MIGRATION-PLAN.md)
 
+## Corrections and reversal
+
+Deploy the three migrations (`20261222010000_stock_corrections`, `20261222020000_delivery_reversal`, `20261222030000_material_reorder_level`) before the new API. Each has a `down.sql`. The first two refuse while data would be lost: the enum rebuild refuses while rows use `DELIVERY_REVERSAL`, and restoring the full unique keys refuses while soft-deleted duplicates exist. The third drops every reorder level without a check. The stock importer writes live rows (`deleted_at` null) and must not rely on the removed compound unique keys on serials and reels, which are now partial over live rows. A reversed delivery's serial numbers, MACs and reel numbers can be entered again. In staging, reverse a delivery, re-enter one of its serials, then try a reversal blocked by a later transfer and check that nothing changed. [Decision 0015](../decisions/0015-stock-corrections.md)
+
 ## Before opening Warehouse writes
 
 1. Obtain the Inventory snapshot and profile the actual schema, value lists, and counts. Resolve material types, location and crew mapping, serial exceptions, and all balance discrepancies with the Warehouse owner.

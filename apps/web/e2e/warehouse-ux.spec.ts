@@ -1,5 +1,5 @@
-import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
-import { API, PASSWORD, WEB, captureFailures, resetAndSeed, signIn } from "./support";
+import { expect, test, type Page, type Route } from "@playwright/test";
+import { API, WEB, apiCall, captureFailures, counter, resetAndSeed, signIn, tokenFor, triple } from "./support";
 
 // UI/UX 04E warehouse regressions (docs/superpowers/plans/2026-12-14-uiux-phase-04e-warehouse.md, W1–W9).
 captureFailures();
@@ -9,20 +9,6 @@ const unavailable = (page: Page, path: RegExp) =>
   page.route((u) => u.origin === API && path.test(u.pathname), (r: Route) => (r.request().method() === "GET" ? r.fulfill({ status: 503, headers: CORS, json: { message: "Controlled read failure" } }) : r.fallback()));
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
 
-async function call<T>(method: string, path: string, token?: string, body?: unknown): Promise<T> {
-  const res = await fetch(API + path, { method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
-  return (await res.json()) as T;
-}
-const tokenFor = async (login: string) => (await call<{ accessToken: string }>("POST", "/auth/login", undefined, { login, password: PASSWORD })).accessToken;
-
-/** Submits a form three times before React can re-render. */
-const triple = (form: Locator) => form.evaluate((f: HTMLFormElement) => { f.requestSubmit(); f.requestSubmit(); f.requestSubmit(); });
-function counter(page: Page, method: string, path: RegExp) {
-  const seen: string[] = [];
-  page.on("request", (r) => r.method() === method && r.url().startsWith(API) && path.test(new URL(r.url()).pathname) && seen.push(r.url()));
-  return seen;
-}
-
 let admin: Page;
 let token: string;
 let ids: { connector: string; main: string };
@@ -30,12 +16,12 @@ let ids: { connector: string; main: string };
 test.beforeAll(async ({ browser }) => {
   await resetAndSeed();
   token = await tokenFor("inventory");
-  const mats = await call<{ id: string; code: string }[]>("GET", "/materials", token);
-  const locs = await call<{ id: string; name: string }[]>("GET", "/stock-locations", token);
+  const mats = await apiCall<{ id: string; code: string }[]>("GET", "/materials", token);
+  const locs = await apiCall<{ id: string; name: string }[]>("GET", "/stock-locations", token);
   ids = { connector: mats.find((m) => m.code === "FC-SC-APC")!.id, main: locs.find((l) => l.name === "Main warehouse")!.id };
   // One tool declaration for the staff list.
   const tech = await tokenFor("tech");
-  const tools = await call<{ id: string }[]>("GET", "/tools", token);
+  const tools = await apiCall<{ id: string }[]>("GET", "/tools", token);
   const form = new FormData();
   form.set("category", "OSP");
   form.set("items", JSON.stringify([{ toolId: tools[0].id, good: 1 }]));
@@ -48,7 +34,7 @@ test.afterAll(async () => {
   await admin?.context().close();
 });
 
-const connectorAtMain = async () => (await call<{ quantity: number }[]>("GET", `/stock/balances?materialId=${ids.connector}&locationId=${ids.main}`, token))[0].quantity;
+const connectorAtMain = async () => (await apiCall<{ quantity: number }[]>("GET", `/stock/balances?materialId=${ids.connector}&locationId=${ids.main}`, token))[0].quantity;
 const connector = "FC-SC-APC · Fast connector, SC/APC";
 
 test("W1 Adjust stock confirmed three times posts one adjustment", async () => {
@@ -71,7 +57,7 @@ test("W1 Adjust stock confirmed three times posts one adjustment", async () => {
 });
 
 test("W2 New delivery submitted three times saves one delivery, and a refused save can be resubmitted", async () => {
-  const deliveries = async () => (await call<unknown[]>("GET", "/deliveries?limit=100", token)).length;
+  const deliveries = async () => (await apiCall<unknown[]>("GET", "/deliveries?limit=100", token)).length;
   const before = await deliveries();
   await admin.goto("/warehouse/deliveries/new");
   const posts = counter(admin, "POST", /^\/deliveries$/);
@@ -106,7 +92,7 @@ test("W3 New transfer submitted three times posts one transfer", async () => {
   await admin.getByRole("spinbutton", { name: /^Quantity/ }).fill("1");
   await admin.getByText(/^Available:/).waitFor();
   await triple(admin.locator("main form"));
-  await admin.waitForURL(/\/warehouse\/movements/);
+  await admin.waitForURL(/\/warehouse\/transfers\?open=/);
   await admin.waitForTimeout(500);
   expect(posts).toHaveLength(1);
 });
@@ -229,7 +215,7 @@ test("W7 Deliveries: closing the sheet returns focus to its row", async () => {
 });
 
 test("W7 Deliveries: a sheet opened from a link returns focus to its row", async () => {
-  const [latest] = await call<{ id: string }[]>("GET", "/deliveries?limit=1", token);
+  const [latest] = await apiCall<{ id: string }[]>("GET", "/deliveries?limit=1", token);
   await admin.goto(`/warehouse/deliveries?open=${latest.id}`);
   await expect(admin.getByRole("dialog")).toBeVisible();
   await admin.keyboard.press("Escape");
@@ -276,7 +262,7 @@ test("W8 removing a delivery document is confirmed, sent once and read back", as
   await admin.unrouteAll({ behavior: "ignoreErrors" });
   expect(deletes).toHaveLength(1);
   const id = new URL(admin.url()).searchParams.get("open");
-  expect((await call<{ files: unknown[] }>("GET", `/deliveries/${id}`, token)).files).toHaveLength(0);
+  expect((await apiCall<{ files: unknown[] }>("GET", `/deliveries/${id}`, token)).files).toHaveLength(0);
 });
 
 test("W9 Setup create submitted three times posts once", async () => {
