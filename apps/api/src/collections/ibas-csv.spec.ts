@@ -1,5 +1,5 @@
 import { Prisma } from '../generated/prisma/client.js';
-import { netAmount, parseCsv, parseIbasCsv } from './ibas-csv.js';
+import { MAX_IBAS_ROWS, netAmount, parseCsv, parseIbasCsv, parseIbasGrid } from './ibas-csv.js';
 
 describe('parseCsv', () => {
   it('handles BOM, quotes, doubled quotes, embedded commas and newlines, CRLF, blank lines', () => {
@@ -9,6 +9,11 @@ describe('parseCsv', () => {
       ['x, y', 'say "hi"'],
       ['multi\nline', '2'],
     ]);
+  });
+
+  it('stops at maxRows', () => {
+    expect(() => parseCsv('a\n1\n2\n3\n', 3)).toThrow(/At most 2 rows per import/);
+    expect(parseCsv('a\n1\n2\n', 3)).toHaveLength(3);
   });
 });
 
@@ -38,6 +43,16 @@ describe('parseIbasCsv', () => {
     expect(() => parseIbasCsv('Cash\n10\nabc\n12.345\n')).toThrow(/line 3, 4/);
     expect(() => parseIbasCsv('AcctNo\n1\n')).toThrow(/No amount column/);
     expect(() => parseIbasCsv('')).toThrow(/empty/);
+  });
+
+  it('gives the same rows and hashes through parseIbasGrid', () => {
+    const text = 'AcctNo,Receipt No,Cash\n1001,OR-1,"1,500.50"\n';
+    expect(parseIbasGrid(parseCsv(text))).toEqual(parseIbasCsv(text));
+  });
+
+  it('keeps the row-limit message', () => {
+    const rows = Array.from({ length: MAX_IBAS_ROWS + 1 }, () => '1').join('\n');
+    expect(() => parseIbasCsv(`Cash\n${rows}\n`)).toThrow(`At most ${MAX_IBAS_ROWS} rows per import`);
   });
 });
 
