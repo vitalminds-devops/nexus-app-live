@@ -22,7 +22,7 @@ Legacy job orders were attached to Inventory subscribers by lower-cased name **o
 
 From [0007](../decisions/0007-customer-identity.md), "Import merge order".
 
-**A contradiction in 0007, and how it is resolved.** Step 3 says an Inventory subscriber is matched "by `account_number`, else exact normalized name", and then "Never auto-merged by name alone". Both cannot hold. The approved parity design repeats the second rule, and DATA-MAPPING § 7 (#10) agrees, so this design follows it: **a match on name only is a candidate for a person to review, never a merge** (Q-new-1).
+**A contradiction in 0007, and how it is resolved.** Step 3 says an Inventory subscriber is matched "by `account_number`, else exact normalized name", and then "Never auto-merged by name alone". Both cannot hold. [DATA-MAPPING.md](DATA-MAPPING.md) has the same conflict: § 2 lists the Inventory name as a match key ("exact normalized"), while § 7 (#10) says never to merge by name. The approved parity design repeats the stricter rule, so this design follows it: **a match on name only is a candidate for a person to review, never a merge** (Q-new-1).
 
 | Step | Row | Result |
 |---|---|---|
@@ -36,10 +36,11 @@ From [0007](../decisions/0007-customer-identity.md), "Import merge order".
 Rules for every step:
 
 - **Account numbers** are compared without surrounding spaces and ignoring case. A blank never matches.
-- **Names** use `normalizeName` from `packages/shared/src/customer-identity.ts`, the same rule as the duplicate warning.
+- **Names** are compared whole, with the text rule of the duplicate warning (`packages/shared/src/customer-identity.ts`): lower case, no accents or punctuation. A name that cannot be split is still compared. "Cruz, Juan" and "Juan Cruz" do not match.
 - **Same account, different names:** merged, and flagged for review. A client's name agrees with or without the middle name.
 - **An account number used by several rows of one table:** none of them is merged. Each becomes its own flagged record. This includes numbers that differ only by case or spaces, which the legacy unique keys allow.
 - **A client linked to a subscriber by `client_id`, but with a different or missing account number:** not merged. Flagged with the linked customer listed.
+- **A client merged by account number, while `client_id` links it to another subscriber:** flagged with that subscriber listed.
 - **A client that has an account number but no matching subscriber:** 0007 makes it a `PROSPECT`, yet defines a prospect as having no account. Imported as `PROSPECT` and flagged.
 - **A subscriber without an account number:** flagged.
 - **A missing or repeated legacy id:** every such row is rejected, because the crosswalk could not identify it.
@@ -110,7 +111,7 @@ It does **not** cover: customers already in Nexus, dates, addresses, contact num
 |---|---|---|
 | Q0007-1 | What do `APL`, `CNL`, `DEA` and null become? | Business Center |
 | Q0007-2 | Is a client ever linked to more than one subscriber? The schema allows it. If yes, customer and account must be two tables, which changes this target. | Owner, after the snapshot |
-| Q-new-1 | Confirm: a name-only match goes to review, never merges. Then correct the wording of 0007 step 3. | Owner |
+| Q-new-1 | Confirm: a name-only match goes to review, never merges. Then correct 0007 step 3 and DATA-MAPPING § 2. | Owner |
 | Q-new-2 | Split single names on the last space? What about suffixes (Jr, III) and companies? | Owner |
 | Q-new-3 | Who clears `needs_review`, and where? | Owner |
 | Q-new-4 | What status does an Inventory-only customer get? | Business Center |

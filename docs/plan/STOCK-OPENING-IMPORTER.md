@@ -95,7 +95,7 @@ From Cutover, "Opening balances" and the paragraph after its table.
 
 | # | Control | Harness name |
 |---|---|---|
-| 1 | For every pair: ledger sum = balance = approved source amount = stock view | `LEDGER_SUM` covers ledger against source only |
+| 1 | For every pair: ledger sum = balance = approved source amount = stock view | `LEDGER_SUM` checks in memory that running the import again adds nothing. It cannot fail because of bad data. |
 | 2 | `available_for_request + sum(allocations)` = `system_inventory`, per material, from the raw counters | `SYSTEM_INVENTORY_SUM` |
 | 3 | Serialized balance = number of `GOOD` serials there | `SERIAL_COUNT` |
 | 4 | Reel balance = sum of remaining meters there | `REEL_METERS` |

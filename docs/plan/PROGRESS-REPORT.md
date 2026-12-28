@@ -378,7 +378,7 @@ Local verification on the branch, against the isolated `nexus_test` database:
 - **No** importer, NAP screen, map, migration or new dependency.
 
 Local verification on the branch:
-- Lint, type check and UI governance (68 tests) passed. Unit tests: 232 API, 39 web, 15 shared, 13 VeriFi shared. 41 of the API tests are new.
+- Lint, type check and UI governance (68 tests) passed. Unit tests: 233 API, 39 web, 15 shared, 13 VeriFi shared. 42 of the API tests are new.
 - The built command ran on **synthetic** rows with planted mistakes, and reported them. From its output:
 
 ```text
