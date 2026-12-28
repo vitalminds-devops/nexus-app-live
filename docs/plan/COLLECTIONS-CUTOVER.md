@@ -40,6 +40,8 @@ Use a staging copy of legacy data. Match payments to Phase 2 customers and resol
 
 An XLSX import reads the first worksheet, hidden or not, and follows the CSV rules: 20 MB, 50,000 rows, and one bad amount refuses the whole file. Re-importing the same file adds nothing. A CSV and an XLSX of the same export can differ in how a number is written (`100.50` in CSV, `100.5` from a number cell), so the second one may be imported again and counted twice. Ask Finance whether anyone imports the same day in both formats.
 
+An XLSX is also refused above 100 columns, 32,767 characters in a cell, about 21 million characters of text in total, or 200 MB unpacked. In both formats an amount may have at most ten digits before the point, and the header row at most 100 columns and 2,000 characters.
+
 An XLSX import reads the stored value, not the displayed one. An amount shown as `892.86` but stored as `892.857142` refuses the file and names the line. An account number that gets its leading zeros only from the cell format loses them without a warning. Check both with a real redacted workbook.
 
 Background processing is deferred. A workflow for manually correcting audit-trail rows still needs a business decision if Finance requires it.

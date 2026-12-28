@@ -351,21 +351,23 @@ Local verification on the branch, against the isolated `nexus_test` database:
 
 ## Reports and IBAS XLSX (PR 2)
 
-**28 December 2026 · Built on branch `feat/parity-pr2-reports-and-ibas-xlsx`, not merged.** Three Excel reports are new, 18 in total: an inventory summary with the same figures as the screen, a tool declaration log, and a declaration summary with one row per tool. IBAS imports accept XLSX as well as CSV, with the same rules: 20 MB, 50,000 rows, and one bad amount refuses the whole file. No schema change and no new dependency. Nobody has exercised it by hand in staging.
+**28 December 2026 · Built on branch `feat/parity-pr2-reports-and-ibas-xlsx` (PR #81), not merged.** Three Excel reports are new, 18 in total: an inventory summary with the same figures as the screen, a tool declaration log, and a declaration summary with one row per tool. IBAS imports accept XLSX as well as CSV, with the same rules: 20 MB, 50,000 rows, and one bad amount refuses the whole file. No schema change and no new dependency. Nobody has exercised it by hand in staging.
 
 **Three legacy reports are not built:** sales-agent attendance, liquidation and the combined workbook. The audits give no columns for them, so they wait for the owner's answers. [Column specification and questions](LEGACY-REPORT-SPECS.md)
 
 Local verification on the branch, against the isolated `nexus_test` database:
-- Lint, type check and UI governance (68 tests) passed. Unit tests: 172 API, 39 web, 15 shared, 13 VeriFi shared.
-- API end-to-end, full suite: 382 of 382 passed. New cases read each new workbook back for two tenants, compare the inventory summary with `GET /stock/summary`, and check roles, restrictions and soft-deleted records. Refused workbooks leave no import, row or file.
-- Browser: `collections.spec.ts`, `collections-reporting-ux.spec.ts` and `reporting.spec.ts` passed, 15 of 15. The IBAS form and Reports were checked in light and dark, by keyboard, with the screenshots inspected. Keyboard focus was lost after an IBAS upload; it now returns to the file field.
+- Lint, type check and UI governance (68 tests) passed. Unit tests: 188 API, 39 web, 15 shared, 13 VeriFi shared.
+- API end-to-end, full suite: 385 of 385 passed. New cases read each new workbook back for two tenants, compare the inventory summary with `GET /stock/summary`, and check roles, restrictions and soft-deleted records. Refused workbooks leave no import, row or file.
+- An independent review found that a small crafted XLSX could exhaust the server's memory or block it, that inline rich text could import a wrong amount, and that an oversized amount gave a server error. All are fixed, each with a test that failed first. The new limits are in [Collections cutover](COLLECTIONS-CUTOVER.md#historical-data-rehearsal).
+- Browser, after those fixes: `collections.spec.ts`, `collections-reporting-ux.spec.ts` and `reporting.spec.ts` passed, 15 of 15. The IBAS form and Reports were checked in light and dark, by keyboard, with the screenshots inspected. Keyboard focus was lost after an IBAS upload; it now returns to the file field.
 
 **Remaining:**
-- The full browser suite was not run locally; the hosted check runs it. An independent review is still to be done.
+- The full browser suite was not run locally; the hosted check runs it. The review fixes still need a second look.
 - A CSV and an XLSX of the same export can write a number differently (`100.50` and `100.5`), so importing both can count the same payments twice. Finance should confirm whether anyone does that. [Collections cutover](COLLECTIONS-CUTOVER.md#historical-data-rehearsal)
 - No real IBAS workbook was available. Test a redacted one before launch.
 - The owner still has to confirm one declaration summary row per tool.
-- The XLSX reader uses internal functions of `exceljs` 4.4.0. Its tests must pass before that package is upgraded.
+- The XLSX reader uses the XML tokenizer inside `exceljs` 4.4.0. Its tests must pass before that package is upgraded.
+- A file at every limit at once (50,000 rows by 100 columns) took 16 seconds to read on this machine and blocked other requests for up to 2.2 seconds. With 20 columns it took 3.4 seconds, blocking for up to 0.6. Background processing stays deferred.
 
 ## What happens next
 
