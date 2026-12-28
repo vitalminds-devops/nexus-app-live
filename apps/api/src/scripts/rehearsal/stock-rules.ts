@@ -81,7 +81,10 @@ export function applyStockRules(input: StockInput, map: LegacyMap): StockResult 
 
   const mainKey = fold(map.mainLocationId) || 'main';
   const locations = new Set(map.mainLocationId ? [] : ['main']);
-  const place = (raw: string) => (raw === 'main' ? mainKey : fold(raw));
+  /** A legacy id. No spelling of `main` is one, so none can pass as the main warehouse; '' is never a known location. */
+  const idKey = (raw: string) => (fold(raw) === 'main' ? '' : fold(raw));
+  /** serials.location and reels.location: an id, or exactly `main`. Any other spelling needs review. */
+  const place = (raw: string) => (raw === 'main' ? mainKey : idKey(raw));
   const names = tally(input.locations.map((l) => fold(l.name)));
   each('locations', 'id', (l) => {
     if (!l.name) return { reject: 'MISSING_VALUE' };
@@ -91,10 +94,10 @@ export function applyStockRules(input: StockInput, map: LegacyMap): StockResult 
 
   // Every source row that claims a pair. Legacy keeps a zero row for each pair, so one at main is not a second claim.
   const pairOf = (code: string, location: string) => `${fold(code)}|${location}`;
-  const isMainFiller = (a: Row) => fold(a.location_id) === mainKey && counter(a.quantity) === 0;
+  const isMainFiller = (a: Row) => idKey(a.location_id) === mainKey && counter(a.quantity) === 0;
   const claims = tally([
     ...input.materials.map((m) => pairOf(m.code, mainKey)),
-    ...input.allocations.filter((a) => !isMainFiller(a)).map((a) => pairOf(a.material_code, fold(a.location_id))),
+    ...input.allocations.filter((a) => !isMainFiller(a)).map((a) => pairOf(a.material_code, idKey(a.location_id))),
   ]);
 
   const lines: OpeningLine[] = [];
@@ -126,7 +129,7 @@ export function applyStockRules(input: StockInput, map: LegacyMap): StockResult 
 
   each('allocations', 'id', (a) => {
     if (!kinds.has(fold(a.material_code))) return { reject: 'MISSING_REF' };
-    return isMainFiller(a) ? undefined : balance(a.material_code, fold(a.location_id), a.quantity);
+    return isMainFiller(a) ? undefined : balance(a.material_code, idKey(a.location_id), a.quantity);
   });
 
   // Units actually found per pair: GOOD serials, or remaining meters.

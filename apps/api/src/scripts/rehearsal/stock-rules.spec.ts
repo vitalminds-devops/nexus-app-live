@@ -144,6 +144,18 @@ describe('applyStockRules', () => {
     expect(failed(r)).toEqual([]);
   });
 
+  it.each(['', '8'])('reviews other spellings of main, whatever main maps to (%j)', (mainLocationId) => {
+    const r = run((s) => {
+      s.serials.push(serial(6, 'SER-01', 'Main'));
+      s.reels.push(reel(3, 'REEL-01', 'MAIN', 100, 50));
+      s.allocations.push(allocation(9, 'BULK-01', 'Main', 0));
+    }, { ...map, mainLocationId });
+    expect(reasons(r.needsReview)).toEqual(['reels 3 UNKNOWN_LOCATION', 'serials 6 UNKNOWN_LOCATION']);
+    expect(reasons(r.rejected)).toEqual(['allocations 9 MISSING_REF']);
+    expect(r.unmapped).toEqual({ 'serials.location Main': 1, 'reels.location MAIN': 1 });
+    expect(failed(r)).toEqual([]);
+  });
+
   it('opening keys are stable and replay adds nothing', () => {
     const first = run();
     const shuffled = run((s) => Object.values(s).forEach((rows) => rows.reverse()));
