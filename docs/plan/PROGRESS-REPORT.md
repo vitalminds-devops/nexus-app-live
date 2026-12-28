@@ -335,7 +335,7 @@ Local verification on the branch, against the isolated `nexus_test` database:
 
 ## Duplicate-customer warning (PR 3)
 
-**28 December 2026 · Merged into `main` as [PR #80](https://github.com/vitalminds-devops/nexus-app-live/pull/80) (`f42f569`). Built on branch `feat/parity-pr3-duplicate-customer-warning`.** Creating a customer, or a lead with a new prospect, first asks the API whether the same person is already on record in the tenant. A match has the same normalized name, birthday and mobile number ([decision 0007](../decisions/0007-customer-identity.md)). The warning lists up to five matches with the name, account number, status and last four digits of the mobile, and offers "Use this customer", "Save as new anyway" or going back to the form. It never blocks: a failed check, or one slower than five seconds, lets the save through. No schema change and no new dependency. Nobody has exercised it by hand in staging.
+**28 December 2026 · Merged into `main` as [PR #80](https://github.com/vitalminds-devops/nexus-app-live/pull/80) (`f42f569`) after the hosted checks passed on its final head and an independent review found no must-fix items. Built on branch `feat/parity-pr3-duplicate-customer-warning`.** Creating a customer, or a lead with a new prospect, first asks the API whether the same person is already on record in the tenant. A match has the same normalized name, birthday and mobile number ([decision 0007](../decisions/0007-customer-identity.md)). The warning lists up to five matches with the name, account number, status and last four digits of the mobile, and offers "Use this customer", "Save as new anyway" or going back to the form. It never blocks: a failed check, or one slower than five seconds, lets the save through. No schema change and no new dependency. Nobody has exercised it by hand in staging.
 
 Local verification on the branch, against the isolated `nexus_test` database:
 - Lint, type check and UI governance (68 tests) passed. Unit tests: 140 API, 39 web, 15 shared, 13 VeriFi shared.
@@ -371,7 +371,7 @@ Local verification on the branch, against the isolated `nexus_test` database:
 
 ## Importer designs and rehearsal harness (PR 4)
 
-**28 December 2026 · Built on branch `feat/parity-pr4-importer-designs-and-harness`, not merged.** This adds designs and a checking tool. It adds no feature for staff, and **no legacy data was loaded or seen**.
+**28 December 2026 · Merged as [PR #82](https://github.com/vitalminds-devops/nexus-app-live/pull/82) (`f868b9d`) after the hosted checks passed on its final head and an independent review (its three should-fix items were fixed first); the post-merge check on `main` also passed ([main check](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/52250942803)).** Built on branch `feat/parity-pr4-importer-designs-and-harness`. This adds designs and a checking tool. It adds no feature for staff, and **no legacy data was loaded or seen**.
 
 - **Three designs:** [stock opening balances](STOCK-OPENING-IMPORTER.md), [customer merge](CUSTOMER-MERGE-IMPORTER.md) and the [NAP registry](NAP-REGISTRY.md).
 - **A rehearsal harness:** `rehearse-legacy-import` reads CSV exports, applies the stock and customer rules and prints a reconciliation report. It has no database client and writes no file; a test follows its imports to check that.
