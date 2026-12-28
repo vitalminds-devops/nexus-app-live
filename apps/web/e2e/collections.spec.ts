@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { API, PASSWORD, captureFailures, pickDay, resetAndSeed, signIn, pickDateTime } from "./support";
 
@@ -71,12 +72,18 @@ test("Collections supports payment, import and reconciliation with separate sign
 
     await selectDay(care, "ibas");
     for (const result of ["Imported 1 · Skipped 0 duplicates", "Imported 0 · Skipped 1 duplicate"]) {
-      await care.getByLabel("IBAS CSV file").setInputFiles(csv);
-      await care.getByRole("button", { name: "Import CSV" }).click();
+      await care.getByLabel("IBAS file (CSV or Excel)").setInputFiles(csv);
+      await care.getByRole("button", { name: "Import file" }).click();
       await expect(care.getByText(result, { exact: true })).toBeVisible();
     }
     await expect(care.getByRole("row").filter({ hasText: "OR-UI6" })).toHaveCount(1);
     await expect(care.getByText("Demo Subscriber")).toBeVisible();
+    // Another day, so the reconciliation totals below stay those of the CSV.
+    await pickDay(care, "Collection day", "2026-11-19");
+    await care.getByLabel("IBAS file (CSV or Excel)").setInputFiles(path.join(__dirname, "fixtures/ibas.xlsx"));
+    await care.getByRole("button", { name: "Import file" }).click();
+    await expect(care.getByText("Imported 1 · Skipped 0 duplicates", { exact: true })).toBeVisible();
+    await expect(care.getByRole("row").filter({ hasText: "OR-X1" })).toContainText("₱250.00");
 
     await selectDay(care, "reconciliation");
     await care.getByLabel("Manual total (PHP)").fill("1100.00");
@@ -129,7 +136,7 @@ test("Collections supports payment, import and reconciliation with separate sign
     await expect(viewer.getByRole("button", { name: /Verify|Approve|Reopen|Attach evidence|Save reconciliation|^Remove$/ })).toHaveCount(0);
     await selectDay(viewer, "ibas");
     await expect(viewer.getByRole("row").filter({ hasText: "OR-UI6" })).toHaveCount(1);
-    await expect(viewer.getByRole("button", { name: "Import CSV" })).toHaveCount(0);
+    await expect(viewer.getByRole("button", { name: "Import file" })).toHaveCount(0);
     await viewer.goto("/collections");
     await expect(viewer.getByRole("row").filter({ hasText: "OR-UI6" })).toHaveCount(1);
     await expect(viewer.getByRole("button", { name: "New payment" })).toHaveCount(0);
