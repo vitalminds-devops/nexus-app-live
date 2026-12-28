@@ -319,18 +319,19 @@ The API tests read all 15 generated XLSX workbooks and check file cleanup after 
 
 ## Warehouse corrections, transfers history and Overview (PR 1)
 
-**23 December 2026 · Built on branch `feat/parity-pr1-warehouse-corrections`, not yet merged, with two known issues.** Warehouse staff can list and open past transfers, correct serialized and reel stock (write off a serial, add a found serial, set a reel's remaining meters), fix a serial's number or MAC, reverse a wrongly entered delivery, and see a Warehouse Overview. Nothing is edited or deleted: a mistake is corrected by another document, stock cannot go negative and a reversal that cannot be fully undone is refused with the blocking lines named ([decision 0015](../decisions/0015-stock-corrections.md)). Three additive migrations, each with a `down.sql`, ship with it. The Overview (low and zero stock against an optional reorder level in Setup, stock by location, usage, open exceptions) is tables and counts only, with no charts and no team points, deliberately, so the legacy warehouse dashboard is **partial** in [`LEGACY-PARITY.md`](LEGACY-PARITY.md). Nobody has exercised any of it by hand in staging.
+**23 December 2026 · Built on branch `feat/parity-pr1-warehouse-corrections`, final fixes applied after the whole-branch review.** Warehouse staff can list and open past transfers, correct serialized and reel stock (write off a serial, add a found serial, set a reel's remaining meters), fix a serial's number or MAC, reverse a wrongly entered delivery, and see a Warehouse Overview. Nothing is edited or deleted: a mistake is corrected by another document, stock cannot go negative and a reversal that cannot be fully undone is refused with the blocking lines named ([decision 0015](../decisions/0015-stock-corrections.md)). Three additive migrations, each with a `down.sql`, ship with it. The Overview (low and zero stock against an optional reorder level in Setup, stock by location, usage, open exceptions) is tables and counts only, with no charts and no team points, deliberately, so the legacy warehouse dashboard is **partial** in [`LEGACY-PARITY.md`](LEGACY-PARITY.md). Nobody has exercised any of it by hand in staging.
 
 Local verification on the branch, against the isolated `nexus_test` database:
-- Install from the frozen lockfile, build, lint (no errors, one unused-import warning in `warehouse-ux.spec.ts`), type check, 140 API unit tests and 39 web unit tests passed. UI governance: 68 checks passed.
-- 21 API end-to-end files, 354 tests, passed in one run.
-- Browser tests: the full run gave 297 passed, 7 failed and 24 not run. Re-running the failed files, five of the seven passed (one VeriFi test failed twice in a chunk and passed run alone). Two failures are real and reproducible, see below. The four new Warehouse specs (transfers history, corrections, delivery reversal, Overview) passed, 39 tests, in light and dark. Their screenshots were opened and inspected.
+- Lint, type check, 140 API unit tests and 39 web unit tests passed after the review fixes.
+- API end-to-end on `nexus_test`: 357 tests, 356 passed first time. The one failure was a 5-second timeout in a VeriFi test (`verifi-submit`); that file passes alone, 8 of 8.
+- Browser tests, one worker: 312 passed, 4 failed, 14 did not run (they follow failures inside the same files; re-running those four files gave 18 passed and 3 failed). `overview.spec.ts`, `tool-declarations.spec.ts` and `verifi-shell.spec.ts` passed when re-run alone. `verifi-sar-validation.spec.ts` ("the profile lists unsent photos") failed on three separate runs, including alone; this branch changes no VeriFi file, but I could not confirm it also fails on `main`.
+- The two stale MAC-column tests (`usage.spec.ts`, `recoveries.spec.ts`) now pass.
 
-**Remaining before merge:**
-- `usage.spec.ts` ("the undone serial is back at Crew Alpha") and `recoveries.spec.ts` ("the recovered serial is Terminated at Main warehouse") fail: the Serials table gained a MAC column and both tests read the old column positions. 8 later tests in those two files did not run and have no passing result. The tests need updating.
-- A usage reversal after a reel's remaining meters were raised with a reel correction returns 500 (database check `reels_meters_in_range`) instead of a clear refusal.
+**Remaining:**
+- The `verifi-sar-validation` failure above needs a look on `main` before the next release.
 - A reversal, a multi-item transfer and a usage can in rare cases wait on each other's locks and one fails with 500 instead of 409. The database rolls back cleanly. The same pattern existed before this change.
-- The final whole-branch review is still pending. Hosted checks, the owner's merge and the post-merge check go into a docs-only follow-up.
+- A unit written off as LOST that later turns up cannot be brought back: the found serial clashes with the defective row and nothing moves it to Good. Owner decision needed.
+- Hosted checks, the owner's merge and the post-merge check go into a docs-only follow-up.
 
 ## What happens next
 
