@@ -38,6 +38,17 @@ export class CreateCustomerDto extends CustomerFieldsDto {
   @IsOptional() @IsUUID() tenantId?: string;
 }
 
+export class DuplicateCheckDto {
+  @IsString() @MinLength(1) @MaxLength(100) firstName!: string;
+  @IsString() @MinLength(1) @MaxLength(100) lastName!: string;
+  @IsOptional() @IsDateString({ strict: true }) birthday?: string | null;
+  @IsOptional() @IsString() @MaxLength(30) mobileNumber?: string | null;
+  /** The customer being edited, so it does not match itself. */
+  @OmitOnly() @IsUUID() excludeId?: string;
+  // SUPER_ADMIN only (0004).
+  @IsOptional() @IsUUID() tenantId?: string;
+}
+
 export class ListCustomersQuery {
   @IsOptional() @IsString() @MaxLength(100) q?: string;
   @IsOptional() @IsUUID() tenantId?: string;

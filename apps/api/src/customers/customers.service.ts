@@ -1,12 +1,12 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { permissionScope } from '@nexus/shared';
+import { identityKey, normalizeBirthday, normalizeMobile, permissionScope, type DuplicateMatch } from '@nexus/shared';
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
 import { tenantForCreate, tenantWhere } from '../common/tenant-scope.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { LocationsService, type AddressCodes } from '../locations/locations.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { CreateCustomerDto, ListCustomersQuery, UpdateCustomerDto } from './customers.dto.js';
+import type { CreateCustomerDto, DuplicateCheckDto, ListCustomersQuery, UpdateCustomerDto } from './customers.dto.js';
 
 const toDate = (v: string | null | undefined) => (v == null ? v : new Date(v));
 const ASSIGNEE = { assignedTo: { select: { id: true, firstName: true, lastName: true } } } as const;
@@ -69,6 +69,32 @@ export class CustomersService {
       orderBy: { id: 'desc' },
       take: Math.min(query.limit ?? 50, 200),
     });
+  }
+
+  /**
+   * Customers that are probably the same person (0007): equal normalized name, birthday and mobile.
+   * Tenant-wide on purpose, so a SALES_AGENT also sees matches others created; hence only the limited fields.
+   */
+  async duplicateCheck(user: AuthUser, dto: DuplicateCheckDto): Promise<DuplicateMatch[]> {
+    const tenantId = tenantForCreate(user, dto.tenantId);
+    const key = identityKey(dto);
+    if (!key) return [];
+    // shortcut: no index on birthday, one tenant's customers are scanned; add (tenant_id, birthday) if a tenant outgrows it.
+    const rows = await this.prisma.customer.findMany({
+      where: { tenantId, deletedAt: null, birthday: new Date(normalizeBirthday(dto.birthday)!), id: dto.excludeId && { not: dto.excludeId } },
+      select: { id: true, firstName: true, lastName: true, birthday: true, mobileNumber: true, accountNumber: true, status: true },
+      orderBy: { id: 'desc' },
+    });
+    return rows
+      .filter((c) => identityKey(c) === key)
+      .slice(0, 5)
+      .map((c) => ({
+        id: c.id,
+        name: `${c.firstName} ${c.lastName}`,
+        accountNumber: c.accountNumber,
+        status: c.status,
+        mobileLast4: normalizeMobile(c.mobileNumber)!.slice(-4),
+      }));
   }
 
   async get(user: AuthUser, id: string) {

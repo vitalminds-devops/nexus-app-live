@@ -9,3 +9,4 @@ export * from './labels.js';
 export * from './warehouse.js';
 export * from './branding.js';
 export * from './sar.js';
+export * from './customer-identity.js';

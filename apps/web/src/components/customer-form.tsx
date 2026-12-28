@@ -1,18 +1,20 @@
 "use client";
 
-import { CUSTOMER_STATUS_LABEL, CUSTOMER_STATUSES } from "@nexus/shared";
+import { CUSTOMER_STATUS_LABEL, CUSTOMER_STATUSES, type DuplicateMatch } from "@nexus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AddressFields } from "@/components/address-fields";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { DatePicker } from "@/components/date-picker";
+import { DuplicateCustomerDialog } from "@/components/duplicate-customer-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Field as FormField, FieldError, FieldLabel } from "@/components/ui/field";
 import { api, ApiError } from "@/lib/api";
+import { checkDuplicates } from "@/lib/duplicate-check";
 import { qs } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import type { Customer, Person } from "@/lib/types";
@@ -47,21 +49,30 @@ export function Field({ label, htmlFor, children, className = "", error }: { lab
   );
 }
 
-/** Create or edit a customer. Empty optional fields are cleared on edit and left out on create. */
+/**
+ * Create or edit a customer. Empty optional fields are cleared on edit and left out on create.
+ * Create warns about a probable duplicate first (0007); `onUseExisting` gets the customer picked instead of saving.
+ */
 export function CustomerForm({
   open,
   onOpenChange,
   customer,
   onSaved,
+  onUseExisting,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   customer?: Customer;
   onSaved?: (c: Customer) => void;
+  onUseExisting?: (c: Customer) => void;
 }) {
   const qc = useQueryClient();
   const { tenantId } = useSession();
   const [error, setError] = useState<string | null>(null);
+  const busy = useRef(false);
+  const [checking, setChecking] = useState(false);
+  const [duplicates, setDuplicates] = useState<{ body: object; matches: DuplicateMatch[] } | null>(null);
+  const usedExisting = useRef(false);
   const people = useQuery({
     queryKey: ["people", tenantId],
     queryFn: () => api<Person[]>("GET", `/users/lookup${qs({ tenantId })}`),
@@ -77,10 +88,13 @@ export function CustomerForm({
       onOpenChange(false);
     },
     onError: (e) => setError(e instanceof ApiError ? e.message : "Could not save the customer"),
+    onSettled: () => { busy.current = false; },
   });
 
-  function submit(e: FormEvent<HTMLFormElement>) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy.current) return;
+    busy.current = true;
     setError(null);
     const form = new FormData(e.currentTarget);
     const body: Record<string, string | null> = {};
@@ -94,12 +108,30 @@ export function CustomerForm({
     if (customer && !customer.provinceCode && !body.provinceCode) for (const k of ["provinceCode", "cityCode", "barangayCode"]) delete body[k];
     // SUPER_ADMIN has no tenant and names the one they are working in (0004).
     if (!customer && tenantId) body.tenantId = tenantId;
+    if (!customer) {
+      setChecking(true);
+      const matches = await checkDuplicates(body);
+      setChecking(false);
+      if (matches.length) {
+        busy.current = false;
+        usedExisting.current = false;
+        setDuplicates({ body, matches });
+        return;
+      }
+    }
+    save.mutate(body);
+  }
+
+  function saveAnyway(body: object) {
+    if (busy.current) return;
+    busy.current = true;
     save.mutate(body);
   }
 
   const v = (k: keyof Customer) => (customer?.[k] as string | null | undefined) ?? "";
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    // Not closable during the check: it would then save a customer the user had cancelled.
+    <Dialog open={open} onOpenChange={(next) => !checking && onOpenChange(next)}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{customer ? "Edit customer" : "New customer"}</DialogTitle>
@@ -167,14 +199,29 @@ export function CustomerForm({
           </Field>
         </form>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" disabled={checking} onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button type="submit" form="customer-form" disabled={save.isPending}>
-            {save.isPending ? "Saving…" : "Save"}
+          <Button type="submit" form="customer-form" disabled={checking || save.isPending}>
+            {checking ? "Checking…" : save.isPending ? "Saving…" : "Save"}
           </Button>
         </DialogFooter>
       </DialogContent>
+      {duplicates && (
+        <DuplicateCustomerDialog
+          matches={duplicates.matches}
+          onUse={(existing) => {
+            usedExisting.current = true;
+            setDuplicates(null);
+            onOpenChange(false);
+            onUseExisting?.(existing);
+          }}
+          onSaveAnyway={() => saveAnyway(duplicates.body)}
+          onBack={() => setDuplicates(null)}
+          // After "Use this customer" the form is closing too: the caller decides where focus goes.
+          returnFocus={() => (usedExisting.current ? null : document.getElementById("firstName"))}
+        />
+      )}
     </Dialog>
   );
 }

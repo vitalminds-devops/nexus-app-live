@@ -1,13 +1,14 @@
 # Legacy parity checklist
 
-**As of 22 December 2026.** Compares the two legacy systems Nexus replaces, the CRM (`crm-nextjs`) and the Inventory system (MSP-IVS), with what the Nexus code does today. Use it to plan manual testing and to decide what must exist before launch.
+**As of 28 December 2026.** Compares the two legacy systems Nexus replaces, the CRM (`crm-nextjs`) and the Inventory system (MSP-IVS), with what the Nexus code does today. Use it to plan manual testing and to decide what must exist before launch.
 
 ## How this was made, and how far to trust it
 
 - The legacy side comes from the frozen audits in [`docs/audit/crm`](../audit/crm/FEATURES.md) and [`docs/audit/inventory`](../audit/inventory/FEATURES.md). Feature ids (F1, F2, …) are theirs.
 - The Nexus side comes from reading the API controllers and services, the web screens, the permission matrix in `packages/shared`, the [decisions](../decisions/) and [`PROGRESS-REPORT.md`](PROGRESS-REPORT.md). **Nothing was run.** `BUILT` means the code exists, not that it behaves correctly.
 - **Updated 23 December 2026 for PR 1** (transfers history, stock corrections, delivery reversal, Warehouse Overview): those rows describe the branch code, verified by automated tests only. No "Checked by hand" box was ticked for them.
-- Five findings were checked a second time by reading the code and are marked **(checked)**: the missing duplicate-customer warning, create-only transfers, bulk-only adjustments, no warehouse dashboard, and the missing stock importer. Everything else is one reader's finding.
+- **Updated 28 December 2026 for PR 3** (duplicate-customer warning): the F1 row describes the branch code, verified by automated tests only.
+- Five findings were checked a second time by reading the code and are marked **(checked)**: the missing duplicate-customer warning (since built), create-only transfers, bulk-only adjustments, no warehouse dashboard, and the missing stock importer. Everything else is one reader's finding.
 - It does not cover Nexus-only modules such as VeriFi, and it does not compare data volumes or reports row by row.
 
 | Status | Meaning |
@@ -26,7 +27,7 @@ The last column is for the tester: tick it when you have exercised the feature b
 | --- | --- | --- | --- |
 | F1 Leads and call cards | BUILT | `leads` API, Sales page. A public prospect intake is new. | [ ] |
 | F1 Close deal creates a job order | BUILT | `POST leads/:id/close-deal`. The 08:00–22:00 window is now a tenant setting ([0002](../decisions/0002-job-order-lifecycle.md)); not confirmed in code. | [ ] |
-| F1 Duplicate-client check | **PARTIAL** | [0007](../decisions/0007-customer-identity.md) says it "warns, does not block". **(checked)** No such code in the customers or leads services. | [ ] |
+| F1 Duplicate-client check | BUILT | `POST /customers/duplicate-check`, asked by the new-customer and new-prospect forms. It matches normalized name, birthday and mobile within the tenant and warns without blocking ([0007](../decisions/0007-customer-identity.md)). Legacy matched the exact name across all partners. Tests: `customer-duplicates.e2e-spec.ts`, `duplicate-customer.spec.ts`. | [ ] |
 | F2 Sales verification | BUILT | `FOR_VERIFICATION` status and queue. One lifecycle replaces the three legacy queues. | [ ] |
 | F3 OMD validation | PARTIAL | `FOR_VALIDATION` status and queue remain. The OMD role is gone ([0003](../decisions/0003-roles-and-permissions.md)). | [ ] |
 | F4 CX confirmation and job-order creation | BUILT | `FOR_CONFIRMATION` status; transitions in `job-orders/transitions.ts`. | [ ] |
@@ -122,7 +123,7 @@ Confirmed in code or in a decision unless noted.
 1. **No legacy data arrives.** There is no importer for the CRM or for stock. The progress report says the first tenant starts clean, while `WAREHOUSE-CUTOVER.md` still lists an opening-balance importer as pending. Testers will key materials, locations and serials by hand or use `apps/api/scripts/seed-warehouse-demo.mjs`.
 2. **Deferred by plan:** the NAP registry, map and import; IBAS XLSX upload; the combined legacy workbook, the liquidation template, sales-agent attendance and forecast charts.
 3. **Warehouse screens:** the warehouse dashboard is tables and counts only (no charts, no team points); no inventory summary Excel; no declaration exports.
-4. **CRM behaviour:** the duplicate-client warning is documented but has no code; the OMD and CX roles are merged, so expect questions about who sees which queue; outages lose the affected-NAP field.
+4. **CRM behaviour:** the duplicate-client warning needs name, birthday and mobile, so it stays silent when one was not entered, and a Sales Agent cannot open a match that belongs to someone else; the OMD and CX roles are merged, so expect questions about who sees which queue; outages lose the affected-NAP field.
 5. **Acceptance:** the staging rehearsal is still the next step, and business sign-off by Dispatch, Finance, Business Center and Inventory is pending ([progress report](PROGRESS-REPORT.md)).
 
 ## Decisions needed before launch
@@ -131,7 +132,7 @@ Confirmed in code or in a decision unless noted.
 - [ ] Which deferred items block launch: NAP registry, IBAS XLSX, the legacy workbooks?
 - [x] Add a transfers list and detail screen? Built.
 - [x] Add adjustments for serialized and reel stock, or confirm bulk-only is intended? Built ([0015](../decisions/0015-stock-corrections.md)).
-- [ ] Implement the duplicate-client warning that [0007](../decisions/0007-customer-identity.md) describes, or amend the decision?
+- [x] Implement the duplicate-client warning that [0007](../decisions/0007-customer-identity.md) describes, or amend the decision? Built.
 - [ ] Which Warehouse reports must exist on day one?
 
 ## Not checked

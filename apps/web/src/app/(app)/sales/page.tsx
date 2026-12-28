@@ -1,6 +1,6 @@
 "use client";
 
-import { JOB_ORDER_STATUS_LABEL, JOB_ORDER_STATUS_TONE, LEAD_STATUS_LABEL, LEAD_STATUSES, type LeadStatus } from "@nexus/shared";
+import { JOB_ORDER_STATUS_LABEL, JOB_ORDER_STATUS_TONE, LEAD_STATUS_LABEL, LEAD_STATUSES, type DuplicateMatch, type LeadStatus } from "@nexus/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ChevronRight, FileText, Handshake, MoreHorizontal, Pencil, Plus, Users } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -11,6 +11,7 @@ import { DatePicker, DateTimePicker } from "@/components/date-picker";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
 import { Field } from "@/components/customer-form";
 import { CustomerPicker } from "@/components/customer-picker";
+import { DuplicateCustomerDialog } from "@/components/duplicate-customer-dialog";
 import { JobOrderQueue, useJobOrderCounts } from "@/components/job-order-queue";
 import { JobOrderSheet } from "@/components/job-order-sheet";
 import { KycFiles, useKycFiles } from "@/components/kyc-files";
@@ -34,6 +35,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError } from "@/lib/api";
+import { checkDuplicates } from "@/lib/duplicate-check";
 import { useAfterMenuCloses, useReturnFocus } from "@/lib/focus";
 import { date, fromLocalInput, fullName, nowLocalInput, qs } from "@/lib/format";
 import { can } from "@/lib/nav";
@@ -338,6 +340,9 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
   const [submissionConflict, setSubmissionConflict] = useState(false);
   const [submissionUncertain, setSubmissionUncertain] = useState(false);
   const [recovered, setRecovered] = useState<Lead | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [duplicates, setDuplicates] = useState<{ form: FormData; matches: DuplicateMatch[] } | null>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
   const saving = useRef(false);
   const returnFocus = useReturnFocus();
   const [existingIspId, setExistingIspId] = useState(lead?.existingIspId ?? "");
@@ -453,13 +458,38 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
     setError(null);
   }
 
-  function submit(e: FormEvent<HTMLFormElement>) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (saving.current || submissionConflict) return;
     setError(null);
     if (!lead && !customer && !newProspect) return setError("Pick a customer or add a new prospect.");
     saving.current = true;
-    save.mutate(new FormData(e.currentTarget));
+    const form = new FormData(e.currentTarget);
+    // Once a prospect was sent, a retry could match the customer its own lost save created.
+    if (!lead && !customer && !submission.current) {
+      const field = (k: string) => String(form.get(k) ?? "").trim() || undefined;
+      setChecking(true);
+      const matches = await checkDuplicates({
+        firstName: field("firstName"),
+        lastName: field("lastName"),
+        birthday: field("birthday"),
+        mobileNumber: field("mobileNumber"),
+        tenantId,
+      });
+      setChecking(false);
+      if (matches.length) {
+        saving.current = false;
+        setDuplicates({ form, matches });
+        return;
+      }
+    }
+    save.mutate(form);
+  }
+
+  function saveAnyway(form: FormData) {
+    if (saving.current) return;
+    saving.current = true;
+    save.mutate(form);
   }
 
   return (
@@ -572,14 +602,28 @@ function LeadDialog({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
           </Field>
         </form>
         <DialogFooter>
-          <Button variant="outline" disabled={save.isPending || recover.isPending} onClick={onClose}>
+          <Button variant="outline" disabled={checking || save.isPending || recover.isPending} onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form="lead-form" disabled={save.isPending || recover.isPending || submissionConflict}>
-            {save.isPending ? "Saving…" : "Save"}
+          <Button ref={saveButton} type="submit" form="lead-form" disabled={checking || save.isPending || recover.isPending || submissionConflict}>
+            {checking ? "Checking…" : save.isPending ? "Saving…" : "Save"}
           </Button>
         </DialogFooter>
       </DialogContent>
+      {duplicates && (
+        <DuplicateCustomerDialog
+          matches={duplicates.matches}
+          onUse={(existing) => {
+            setDuplicates(null);
+            selectCustomer(existing);
+            setNewProspect(false);
+          }}
+          onSaveAnyway={() => saveAnyway(duplicates.form)}
+          onBack={() => setDuplicates(null)}
+          // The prospect fields are gone after "Use this customer".
+          returnFocus={() => document.getElementById("firstName") ?? saveButton.current}
+        />
+      )}
     </Dialog>
   );
 }

@@ -1,7 +1,7 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser, Permission } from '../auth/decorators.js';
-import { CreateCustomerDto, ListCustomersQuery, UpdateCustomerDto } from './customers.dto.js';
+import { CreateCustomerDto, DuplicateCheckDto, ListCustomersQuery, UpdateCustomerDto } from './customers.dto.js';
 import { CustomersService } from './customers.service.js';
 
 @Controller('customers')
@@ -12,6 +12,14 @@ export class CustomersController {
   @Post()
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateCustomerDto) {
     return this.customers.create(user, dto);
+  }
+
+  /** POST keeps the personal data out of URLs; it reads only. The roles that may create a customer may also create a lead. */
+  @Permission('JOB_ORDERS', 'C')
+  @HttpCode(200)
+  @Post('duplicate-check')
+  duplicateCheck(@CurrentUser() user: AuthUser, @Body() dto: DuplicateCheckDto) {
+    return this.customers.duplicateCheck(user, dto);
   }
 
   @Permission('JOB_ORDERS', 'R')

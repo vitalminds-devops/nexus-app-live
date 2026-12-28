@@ -38,6 +38,8 @@ export default function CustomersPage() {
   const cursor = useCursor();
   const [selected, setSelected] = useState<Customer | null>(null);
   const [creating, setCreating] = useState(false);
+  // Counts "Use this customer", so its detail takes focus even when it was already the open one.
+  const [reused, setReused] = useState(0);
   const large = useIsLarge();
   const searchInput = useRef<HTMLInputElement>(null);
   const detailHeading = useRef<HTMLHeadingElement>(null);
@@ -46,7 +48,7 @@ export default function CustomersPage() {
 
   useEffect(() => {
     if (large && selectedId) detailHeading.current?.focus();
-  }, [large, selectedId]);
+  }, [large, selectedId, reused]);
 
   const list = useQuery({
     queryKey: ["customers", q, status, cursor.after],
@@ -229,7 +231,15 @@ export default function CustomersPage() {
           </SheetContent>
         </Sheet>
       )}
-      <CustomerForm open={creating} onOpenChange={setCreating} onSaved={setSelected} />
+      <CustomerForm
+        open={creating}
+        onOpenChange={setCreating}
+        onSaved={setSelected}
+        onUseExisting={(existing) => {
+          setSelected(existing);
+          setReused((n) => n + 1);
+        }}
+      />
     </div>
   );
 }

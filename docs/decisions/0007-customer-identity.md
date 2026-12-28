@@ -25,6 +25,10 @@ Option 2.
 - A close deal creates or reuses a `PROSPECT` customer. The account number (and order number) is entered once, during the `ACTIVATED` transition, which already requires it ([0002](0002-job-order-lifecycle.md)). That makes the customer `ACTIVE`. This replaces the separate CRM "Sales Client" step (CRM F7), where the same number was typed a second time.
 - Every job order has a `customer_id`.
 - Duplicate detection runs on normalized name + birthday + mobile number, **within the tenant**. It warns, it does not block.
+  - **Rule.** First and last name (the middle name is ignored) lower-cased, accents and punctuation removed, whitespace collapsed; the mobile's last ten digits; the birthday as a date. All three must be present and equal; if any is missing there is no match. Soft-deleted customers are left out. The rule lives once, in `packages/shared/src/customer-identity.ts`.
+  - **Check.** `POST /customers/duplicate-check` reads only. Matches cover the whole tenant, also for a Sales Agent, so they show only the name, account number, status and last four digits of the mobile (plus the id), at most five.
+  - **When.** On creating a customer and on creating a lead with a new prospect, never on edit. A failed or slow check does not stop the save.
+  - **Access is unchanged.** A Sales Agent who picks a customer they may not open is told so and can still save a new one.
 - Customers are soft-deleted only. Logs and payments are never cascaded away (`docs/audit/crm/TECHNICAL-DEBT.md § P1` D7).
 
 **Import merge order**
