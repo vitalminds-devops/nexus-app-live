@@ -176,3 +176,124 @@ test("a repeated submit sends one check and one save, and the form cannot be dis
   expect(saves).toHaveLength(1);
   expect(await santos()).toHaveLength(1);
 });
+
+async function openProspectForm(page: Page) {
+  await page.goto("/sales");
+  await page.getByRole("button", { name: "New lead" }).click();
+  const dialog = page.getByRole("dialog", { name: "New lead" });
+  await dialog.getByRole("button", { name: "Add a new prospect" }).click();
+  return dialog;
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`New lead warns about a probable duplicate, and Use this customer selects it (${scheme})`, async ({ browser }) => {
+    const { id } = await seedCustomer("admin");
+    const page = await signIn(browser, "sales-support");
+    await page.emulateMedia({ colorScheme: scheme });
+    const dialog = await openProspectForm(page);
+    await fillPerson(page, dialog, { mobileNumber: "639171234567" });
+    await dialog.getByLabel("Remarks").fill("Called twice");
+    await saveButton(dialog).click();
+    await focusUse(page);
+    await page.screenshot({ path: test.info().outputPath(`lead-${scheme}.png`), animations: "disabled" });
+    await page.keyboard.press("Enter");
+    await expect(warning(page)).toBeHidden();
+    await expect(dialog.getByLabel("First name")).toBeHidden();
+    await expect(dialog).toContainText("Maria Santos");
+    await expect(dialog.getByLabel("Remarks")).toHaveValue("Called twice");
+    await expect(saveButton(dialog)).toBeFocused();
+    await page.screenshot({ path: test.info().outputPath(`lead-selected-${scheme}.png`), animations: "disabled" });
+
+    const saved = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/leads");
+    await page.keyboard.press("Enter");
+    expect((await (await saved).json()) as object).toMatchObject({ customerId: id, remarks: "Called twice" });
+    await expect(dialog).toBeHidden();
+    expect(await santos()).toHaveLength(1);
+  });
+
+  test(`a Sales Agent is told when a match is not theirs to open, and can still save (${scheme})`, async ({ browser }) => {
+    await seedCustomer("admin");
+    const page = await signIn(browser, "sales");
+    await page.emulateMedia({ colorScheme: scheme });
+    const dialog = await openProspectForm(page);
+    await fillPerson(page, dialog);
+    await saveButton(dialog).click();
+    const warn = warning(page);
+    const use = await focusUse(page);
+    await page.keyboard.press("Enter");
+    await expect(warn.getByRole("alert")).toHaveText("Could not open that customer. You may not have access to it.");
+    await expect(use).toBeFocused();
+    await page.screenshot({ path: test.info().outputPath(`no-access-${scheme}.png`), animations: "disabled" });
+
+    await warn.getByRole("button", { name: "Back to form" }).click();
+    await expect(warn).toBeHidden();
+    await expect(dialog.getByLabel("First name")).toBeFocused();
+    await expect(dialog.getByLabel("Last name")).toHaveValue("Santos");
+    expect(await santos()).toHaveLength(1);
+
+    const prospects = counter(page, "POST", /^\/leads\/prospect$/);
+    await saveButton(dialog).click();
+    await warn.getByRole("button", { name: "Save as new anyway" }).evaluate((b: HTMLButtonElement) => { b.click(); b.click(); });
+    await expect(dialog).toBeHidden();
+    expect(prospects).toHaveLength(1);
+    expect(await santos()).toHaveLength(2);
+  });
+}
+
+test("a lead retry after a lost response does not warn about its own save", async ({ browser }) => {
+  const page = await signIn(browser, "sales");
+  const checks = counter(page, "POST", /duplicate-check$/);
+  let attempts = 0;
+  await page.route("**/leads/prospect", async (route) => {
+    if (route.request().method() !== "POST" || ++attempts > 1) return route.continue();
+    expect((await route.fetch()).status()).toBe(201);
+    await route.abort("failed");
+  });
+  const dialog = await openProspectForm(page);
+  await fillPerson(page, dialog);
+  await saveButton(dialog).click();
+  await expect(dialog.getByText("Could not save the lead")).toBeVisible();
+  await saveButton(dialog).click();
+  await expect(dialog).toBeHidden();
+  expect(attempts).toBe(2);
+  expect(checks).toHaveLength(1);
+  expect(await santos()).toHaveLength(1);
+});
+
+test("a failed check does not block saving a lead", async ({ browser }) => {
+  await seedCustomer("admin");
+  const page = await signIn(browser, "sales");
+  const checks = counter(page, "POST", /duplicate-check$/);
+  await page.route(CHECK, (route) => route.abort("failed"));
+  const dialog = await openProspectForm(page);
+  await fillPerson(page, dialog);
+  await saveButton(dialog).click();
+  await expect(dialog).toBeHidden();
+  expect(checks).toHaveLength(1);
+  expect(await santos()).toHaveLength(2);
+});
+
+test("a repeated lead submit sends one check and one save, and the form cannot be dismissed while checking", async ({ browser }) => {
+  const page = await signIn(browser, "sales");
+  const checks = counter(page, "POST", /duplicate-check$/);
+  const saves = counter(page, "POST", /^\/leads\/prospect$/);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(CHECK, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const dialog = await openProspectForm(page);
+  await fillPerson(page, dialog);
+  await triple(dialog.locator("form"));
+  await expect(dialog.getByRole("button", { name: "Checking…" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  expect(saves).toHaveLength(0);
+  release();
+  await expect(dialog).toBeHidden();
+  expect(checks).toHaveLength(1);
+  expect(saves).toHaveLength(1);
+  expect(await santos()).toHaveLength(1);
+});
