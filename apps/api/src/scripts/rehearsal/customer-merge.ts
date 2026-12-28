@@ -1,6 +1,6 @@
 // The merge order of decision 0007 as pure functions, following docs/plan/CUSTOMER-MERGE-IMPORTER.md.
 // A name alone never merges: 0007 step 3 contradicts itself there, and the stricter sentence wins.
-import { normalizeName, type CustomerStatus } from '@nexus/shared';
+import { normalizeName, normalizeText, type CustomerStatus } from '@nexus/shared';
 import { fold, mapped, tally, type LegacyMap, type Rejection, type Row } from './types.js';
 
 export interface SourceRef {
@@ -36,13 +36,11 @@ export interface MergeResult {
   counts: Record<Source, { input: number; created: number; merged: number; rejected: number; review: number }>;
 }
 
-/** Split on the last space, as DATA-MAPPING § 2 proposes (Q-new-2). Null for one word or "Last, First". */
-function wholeName(raw: string): string | null {
-  const name = raw.trim();
+/** Whether a first and a last name can be stored: split on the last space, as DATA-MAPPING § 2 proposes (Q-new-2). Not for one word or "Last, First". */
+function splits(name: string): boolean {
   const at = name.lastIndexOf(' ');
-  return at < 0 || name.includes(',') ? null : normalizeName(name.slice(0, at), name.slice(at + 1));
+  return at > 0 && !name.includes(',') && normalizeName(name.slice(0, at), name.slice(at + 1)) !== null;
 }
-const clientNames = (c: Row) => [normalizeName(c.first_name, c.last_name), normalizeName(`${c.first_name} ${c.middle_name ?? ''}`, c.last_name)];
 
 export function mergeCustomers(input: MergeInput, map: LegacyMap): MergeResult {
   const customers = new Map<string, MergedCustomer>();
@@ -57,7 +55,9 @@ export function mergeCustomers(input: MergeInput, map: LegacyMap): MergeResult {
   const step = (
     source: Source,
     ref: Omit<SourceRef, 'id'>,
-    namesOf: (row: Row) => (string | null)[],
+    /** The row's name; two forms for a client, with and without the middle name. Compared whole, so it need not split. */
+    namesOf: (row: Row) => string[],
+    canSplit: (row: Row) => boolean,
     statusOf: (row: Row) => MergedCustomer['status'],
     flags: (row: Row, target: string | null) => Flag[],
   ) => {
@@ -79,12 +79,12 @@ export function mergeCustomers(input: MergeInput, map: LegacyMap): MergeResult {
       const account = fold(row.account_number);
       const matches = earlier.get(account) ?? [];
       const target = accounts.get(account) === 1 && matches.length === 1 ? matches[0] : null;
-      const rowNames = namesOf(row).filter((n) => n !== null);
+      const rowNames = namesOf(row).map(normalizeText).filter(Boolean);
       const found: Flag[] = [];
       if (accounts.get(account)! > 1) {
         found.push(['DUPLICATE_ACCOUNT', [...matches, ...usable.filter((r) => r !== row && fold(r.account_number) === account).map(keyOf)]]);
       } else if (matches.length > 1) found.push(['AMBIGUOUS_ACCOUNT', matches]);
-      if (!rowNames.length) found.push(['UNSPLITTABLE_NAME', []]);
+      if (!canSplit(row)) found.push(['UNSPLITTABLE_NAME', []]);
 
       const key = target ?? keyOf(row);
       if (target) {
@@ -110,7 +110,7 @@ export function mergeCustomers(input: MergeInput, map: LegacyMap): MergeResult {
     }
   };
 
-  step('crmSubscribers', { system: 'CRM', table: 'subscribers' }, (s) => [wholeName(s.subscriber_name)],
+  step('crmSubscribers', { system: 'CRM', table: 'subscribers' }, (s) => [s.subscriber_name], (s) => splits(s.subscriber_name),
     (s) => mapped(map.subscriberStatus, s.subscriber_status_code) ?? 'UNMAPPED',
     (s) => {
       const flags: Flag[] = [];
@@ -125,7 +125,8 @@ export function mergeCustomers(input: MergeInput, map: LegacyMap): MergeResult {
     if (s.client_id && customers.has(key)) linked.set(s.client_id, [...(linked.get(s.client_id) ?? []), key]);
   }
   const subscriberAccounts = new Set(byAccount.keys());
-  step('crmClients', { system: 'CRM', table: 'clients' }, clientNames, () => 'PROSPECT', (c, target) => {
+  step('crmClients', { system: 'CRM', table: 'clients' }, (c) => [`${c.first_name} ${c.last_name}`, `${c.first_name} ${c.middle_name} ${c.last_name}`],
+    (c) => normalizeName(c.first_name, c.last_name) !== null, () => 'PROSPECT', (c, target) => {
     const others = (linked.get(c.id) ?? []).filter((k) => k !== target);
     if (target) return others.length ? [['LINK_CONFLICT', others]] : [];
     if (others.length) return [['LINKED_NOT_MATCHED', others]];
@@ -134,9 +135,9 @@ export function mergeCustomers(input: MergeInput, map: LegacyMap): MergeResult {
 
   const byName = new Map<string, string[]>();
   for (const [key, set] of names) for (const n of set) byName.set(n, [...(byName.get(n) ?? []), key]);
-  step('invSubscribers', { system: 'INVENTORY', table: 'subscribers' }, (s) => [wholeName(s.name)], () => 'UNMAPPED', (s, target) => {
+  step('invSubscribers', { system: 'INVENTORY', table: 'subscribers' }, (s) => [s.name], (s) => splits(s.name), () => 'UNMAPPED', (s, target) => {
     if (target) return [];
-    const same = byName.get(wholeName(s.name) ?? '') ?? [];
+    const same = byName.get(normalizeText(s.name)) ?? [];
     return [same.length ? ['NAME_ONLY_CANDIDATE', same] : ['NO_MATCH', []]];
   });
 

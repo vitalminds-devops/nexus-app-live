@@ -16,12 +16,13 @@ export interface DuplicateMatch {
   mobileLast4: string;
 }
 
-const clean = (s: string) =>
+/** Lower case, without accents and punctuation, single spaces. */
+export const normalizeText = (s: string) =>
   s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/['’.]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /** First and last name; the middle name is ignored because it is often left out. */
 export function normalizeName(firstName: string | null | undefined, lastName: string | null | undefined): string | null {
-  const [first, last] = [clean(firstName ?? ''), clean(lastName ?? '')];
+  const [first, last] = [normalizeText(firstName ?? ''), normalizeText(lastName ?? '')];
   return first && last ? `${first} ${last}` : null;
 }
 

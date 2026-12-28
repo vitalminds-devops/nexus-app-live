@@ -75,6 +75,16 @@ describe('mergeCustomers', () => {
     for (const id of [3, 4, 5]) expect(find(r, `CRM:subscribers:${id}`)!.reasons).toEqual(['UNSPLITTABLE_NAME']);
   });
 
+  it('still compares names it cannot split, whole', () => {
+    const r = run((s) => {
+      s.crmSubscribers.push(subscriber(3, 'A-3', 'Cruz, Juan'), subscriber(4, 'A-4', 'Madonna'));
+      s.invSubscribers.push(invSubscriber(2, '', 'CRUZ, JUAN'), invSubscriber(3, '', 'madonna'), invSubscriber(4, 'A-4', 'Prince'));
+    });
+    expect(find(r, 'INVENTORY:subscribers:2')).toMatchObject({ reasons: ['UNSPLITTABLE_NAME', 'NAME_ONLY_CANDIDATE'], candidateKeys: ['CRM:subscribers:3'] });
+    expect(find(r, 'INVENTORY:subscribers:3')).toMatchObject({ reasons: ['UNSPLITTABLE_NAME', 'NAME_ONLY_CANDIDATE'], candidateKeys: ['CRM:subscribers:4'] });
+    expect(find(r, 'CRM:subscribers:4')!.reasons).toEqual(['UNSPLITTABLE_NAME', 'NAME_CONFLICT']);
+  });
+
   it('merges nothing on an account number that a table holds twice', () => {
     const r = run((s) => {
       s.crmSubscribers.push(subscriber(3, 'a-2', 'Ben Reyes'));

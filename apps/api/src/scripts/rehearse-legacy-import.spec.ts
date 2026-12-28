@@ -66,6 +66,8 @@ describe('rehearse-legacy-import', () => {
 
   it('exits 1 on input it cannot read', async () => {
     expect((await cli()).code).toBe(1);
+    await writeFile(join(dir, 'locations.csv'), 'id,name\n7,North, main road');
+    expect(await cli('--dir', dir)).toMatchObject({ code: 1, text: expect.stringContaining('locations.csv: Row 1 has more values') });
     await writeFile(join(dir, 'map.json'), '{"materialType":{"x":"CABLE"}}');
     const r = await cli('--dir', dir, '--map', join(dir, 'map.json'));
     expect(r).toMatchObject({ code: 1, text: expect.stringContaining('materialType') });

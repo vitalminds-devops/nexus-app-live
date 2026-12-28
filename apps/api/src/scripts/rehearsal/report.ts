@@ -45,6 +45,7 @@ export function buildReport(stock: StockResult | null, merge: MergeResult | null
 
   add('Not checked here', [
     'Compare every "input" figure with the row count taken from the legacy database.',
+    'LEDGER_SUM shows only that running the import again adds nothing. It says nothing about the data.',
     'Units, categories, location types, crew links, customer and job order of installed serials, dates and addresses.',
     'Stock balance and stock view after a real import, and customers already in Nexus: both need a database.',
   ]);

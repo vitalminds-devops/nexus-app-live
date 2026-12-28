@@ -29,22 +29,21 @@ async function load<T extends string>(dir: string, files: Record<T, string[]>): 
   const out = {} as Record<T, Row[]>;
   let complete = true;
   for (const [name, required] of Object.entries(files) as [T, string[]][]) {
-    let text: string;
+    let file: ReturnType<typeof rowsFromCsv>;
     try {
       // fatal: a file that is not UTF-8 must stop the run, not turn letters into replacement marks.
-      text = new TextDecoder('utf-8', { fatal: true }).decode(await readFile(join(dir, `${name}.csv`)));
+      file = rowsFromCsv(new TextDecoder('utf-8', { fatal: true }).decode(await readFile(join(dir, `${name}.csv`))), required);
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw new Error(`${name}.csv: ${(e as Error).message}`, { cause: e });
       console.log(`${name}.csv: file not found`);
       complete = false;
       continue;
     }
-    const { rows, missing } = rowsFromCsv(text, required);
-    if (missing.length) {
-      console.log(`${name}.csv: missing or repeated headers: ${missing.join(', ')}`);
+    if (file.missing.length) {
+      console.log(`${name}.csv: missing or repeated headers: ${file.missing.join(', ')}`);
       complete = false;
     }
-    out[name] = rows;
+    out[name] = file.rows;
   }
   return complete ? out : null;
 }
