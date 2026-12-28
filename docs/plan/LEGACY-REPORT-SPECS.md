@@ -58,3 +58,7 @@ The legacy tool-declaration exports (`/manage/tech-declaration-logs/export` and 
 ## Other legacy reports without a column list
 
 Not in scope of this work and not built: Inventory `defective-modem`, `terminated-subscriber`, `technical-team-attendance` and `full-nap` (inventory/API-INTEGRATIONS.md:149-152). Technical-team attendance is a different report from the CRM sales-agent attendance.
+
+The Inventory usage, delivery and transfer summary exports (inventory/API-INTEGRATIONS.md:145-147) are not built either, and the audits list no columns.
+
+**Question for the owner:** Does the Nexus stock movements report cover the usage, delivery and transfer summaries?
