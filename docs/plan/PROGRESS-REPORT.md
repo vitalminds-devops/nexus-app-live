@@ -340,12 +340,13 @@ Local verification on the branch, against the isolated `nexus_test` database:
 Local verification on the branch, against the isolated `nexus_test` database:
 - Lint, type check and UI governance (68 tests) passed. Unit tests: 140 API, 39 web, 15 shared, 13 VeriFi shared.
 - API end-to-end, six files (customer duplicates, sales, locations, business center, job orders, tenancy): 114 passed, 12 of them new. They cover roles, tenant isolation, soft-deleted customers and the limited fields.
-- Browser: the new `duplicate-customer.spec.ts` passed 16 of 16, in light and dark, with keyboard and focus checked and the screenshots inspected. `sales.spec.ts` and `pipeline.spec.ts` passed (18 tests). The first run of the new spec found a focus race when the matched customer's detail was already open; it was fixed, and that test then passed ten times in a row.
+- Browser: the new `duplicate-customer.spec.ts` passed 16 of 16, in light and dark, with keyboard and focus checked and the screenshots inspected. `sales.spec.ts` and `pipeline.spec.ts` passed (18 tests). A later run of the new spec showed an intermittent focus race when the matched customer's detail was already open; it was fixed, and that test then passed five times in each theme.
 
 **Remaining:**
 - The full API end-to-end and browser suites were not run locally; the hosted check runs them. An independent review is still to be done.
 - A Sales Agent sees a match created by someone else but cannot open it. The dialog says so and lets them save a new customer.
-- After the server refuses a lead, changing the prospect's details and saving again does not repeat the check.
+- The rule ignores the middle name. The owner still has to confirm that.
+- Once a lead with a new prospect was sent, saving that form again does not repeat the check, also after a refusal or "Start distinct submission".
 - Editing a customer does not check for duplicates.
 
 ## What happens next
