@@ -34,6 +34,7 @@ describe('parseLegacyMap', () => {
     expect(() => parseLegacyMap('{"materialActive":{"a":"true"}}')).toThrow('materialActive');
     expect(() => parseLegacyMap('{"materialTypes":{}}')).toThrow('materialTypes');
     expect(() => parseLegacyMap('{"subscriberStatus":{"act":"ACTIVE","ACT":"ADS"}}')).toThrow('subscriberStatus');
+    expect(() => parseLegacyMap('{"materialType":"REEL"}')).toThrow('materialType');
     expect(() => parseLegacyMap('{"mainLocationId":7}')).toThrow('mainLocationId');
     expect(() => parseLegacyMap('[]')).toThrow('JSON object');
   });

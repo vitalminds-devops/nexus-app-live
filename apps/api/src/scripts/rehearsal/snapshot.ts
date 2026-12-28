@@ -30,8 +30,8 @@ export function parseLegacyMap(json: string): LegacyMap {
       continue;
     }
     const check = Object.hasOwn(VALUE_CHECKS, part) ? VALUE_CHECKS[part as keyof typeof VALUE_CHECKS] : null;
-    const entries = value && typeof value === 'object' ? Object.entries(value).map(([k, v]) => [fold(k), v] as const) : [];
-    if (!check || !entries.every(([, v]) => check(v)) || new Set(entries.map(([k]) => k)).size !== entries.length) {
+    const entries = Object.entries(value ?? {}).map(([k, v]) => [fold(k), v] as const);
+    if (!check || typeof value !== 'object' || !entries.every(([, v]) => check(v)) || new Set(entries.map(([k]) => k)).size !== entries.length) {
       throw new Error(`Invalid or repeated entry in the map: ${part}`);
     }
     out[part] = Object.fromEntries(entries);
