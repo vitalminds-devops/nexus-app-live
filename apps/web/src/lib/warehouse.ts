@@ -284,3 +284,24 @@ export function blockers(error: unknown): DeliveryReversalBlock[] {
   const blocking = (error.body as { blocking?: unknown }).blocking;
   return Array.isArray(blocking) ? (blocking as DeliveryReversalBlock[]) : [];
 }
+
+/** The next UUID in sort order, so `GET /serials?after=<next>&limit=1` returns this serial first (the list pages newest-first by `id < after`). */
+function nextUuid(id: string): string | undefined {
+  const h = (BigInt(`0x${id.replaceAll("-", "")}`) + BigInt(1)).toString(16).padStart(32, "0");
+  if (h.length > 32) return undefined;
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * One serial by id. The API has no `GET /serials/:id` yet, so ask for the single newest serial below the next id.
+ * Tenant scope and soft deletes are the list's own: another tenant's or a deleted serial comes back as `null`.
+ * shortcut: replace with a by-id endpoint (and a movements filter by serial) when the API grows them.
+ */
+export function useSerial(rawId: string) {
+  const id = rawId.toLowerCase(); // ids are stored lower case; an upper-case address still resolves
+  const valid = UUID.test(id);
+  const q = useWarehouseQuery<Serial[]>("/serials", { after: valid ? nextUuid(id) : undefined, limit: 1 }, valid);
+  return { ...q, serial: q.data?.[0]?.id === id ? q.data[0] : q.data ? null : undefined, invalid: !valid };
+}

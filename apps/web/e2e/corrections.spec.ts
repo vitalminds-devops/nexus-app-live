@@ -31,6 +31,13 @@ async function findSerial(serialNo: string) {
   await expect(rowOf(serialNo)).toHaveCount(1);
 }
 
+/** Clicks a row's primary pill (Fix serial) and returns it, so the test can check focus comes back to it. */
+async function fixFromPill(serialNo: string) {
+  const pill = staff.getByRole("button", { name: `Fix serial ${serialNo}` });
+  await pill.click();
+  return pill;
+}
+
 /** Opens a row's menu with the keyboard and picks `item` by arrowing down to it. */
 async function pickFromMenu(serialNo: string, item: string) {
   // A pointer resting over the menu would move focus to the item under it.
@@ -47,7 +54,7 @@ async function pickFromMenu(serialNo: string, item: string) {
 
 async function openAdjust(kind?: string) {
   await staff.goto("/warehouse");
-  await staff.getByRole("button", { name: "Adjust stock" }).click();
+  await staff.getByRole("button", { name: "Adjust stock", exact: true }).click();
   if (kind) await dialog().getByLabel("Kind", { exact: true }).selectOption({ label: kind });
 }
 
@@ -60,7 +67,7 @@ for (const scheme of SCHEMES) {
     const serialNo = `HWTC5A3C101${n}`;
     await findSerial(serialNo);
     const posts = counter(staff, "POST", /^\/stock-adjustments$/);
-    // Menu items: Fix serial or MAC, then Write off.
+    // The row's menu holds Write off only (Fix serial is the pill).
     const trigger = await pickFromMenu(serialNo, "Write off");
     await expect(dialog()).toContainText(serialNo);
     await expect(dialog().getByLabel("Kind")).toHaveCount(0);
@@ -76,9 +83,9 @@ for (const scheme of SCHEMES) {
     await expect(rowOf(serialNo)).toContainText("Defective");
     expect(posts).toHaveLength(1);
     await expect(trigger).toBeFocused();
-    // A defective serial can no longer be written off, only fixed.
+    // A defective serial can no longer be written off, only restored.
     await trigger.press("Enter");
-    await expect(staff.getByRole("menuitem")).toHaveText(["Fix serial or MAC", "Restore to stock"]);
+    await expect(staff.getByRole("menuitem")).toHaveText(["Restore to stock"]);
     await staff.keyboard.press("Escape");
   });
 
@@ -106,7 +113,7 @@ for (const scheme of SCHEMES) {
     await expect(trigger).toBeFocused();
     // Good again: it can be written off, not restored.
     await trigger.press("Enter");
-    await expect(staff.getByRole("menuitem")).toHaveText(["Fix serial or MAC", "Write off"]);
+    await expect(staff.getByRole("menuitem")).toHaveText(["Write off"]);
     await staff.keyboard.press("Escape");
   });
 
@@ -191,14 +198,14 @@ for (const scheme of SCHEMES) {
     await triple(d.locator("form"));
     await expect(d).toBeHidden();
     await staff.goto("/warehouse/serials");
-    await staff.getByRole("tab", { name: "Reels" }).click();
-    await expect(staff.locator("tbody tr").filter({ hasText: reel.reelNo })).toContainText(`${next} m`);
+    await staff.getByRole("tab", { name: /^Reels/ }).click();
+    await expect(staff.locator("tbody tr").filter({ hasText: reel.reelNo })).toContainText(`${next.toLocaleString("en-US")} m`);
   });
 
   test(`fix a MAC, and the serial number of an installed serial is refused (${scheme})`, async () => {
     const serialNo = `HWTC5A3C101${n + 2}`;
     await findSerial(serialNo);
-    const trigger = await pickFromMenu(serialNo, "Fix serial or MAC");
+    const trigger = await fixFromPill(serialNo);
     const d = dialog();
     await expect(d.getByLabel("Serial number", { exact: true })).toHaveValue(serialNo);
     const mac = `AA:BB:CC:11:22:3${n}`;
@@ -212,7 +219,7 @@ for (const scheme of SCHEMES) {
 
     const installed = "HWTC5A3C1000";
     await findSerial(installed);
-    await pickFromMenu(installed, "Fix serial or MAC");
+    await fixFromPill(installed);
     await d.getByLabel("Serial number", { exact: true }).fill(`${installed}-X${n}`);
     await d.getByLabel("Reason", { exact: true }).fill("Typo");
     await d.getByRole("button", { name: "Save changes" }).click();
@@ -229,7 +236,7 @@ for (const scheme of SCHEMES) {
 test("Tab order, Escape returns focus, and Count is the default kind", async () => {
   await staff.emulateMedia({ colorScheme: "light" });
   await staff.goto("/warehouse");
-  const opener = staff.getByRole("button", { name: "Adjust stock" });
+  const opener = staff.getByRole("button", { name: "Adjust stock", exact: true });
   await opener.click();
   const kind = dialog().getByLabel("Kind", { exact: true });
   // The selector is a native select named "Kind" and starts on Count.
@@ -248,23 +255,22 @@ test("Tab order, Escape returns focus, and Count is the default kind", async () 
 test("a viewer has no Adjust stock button and no row actions", async () => {
   await viewer.goto("/warehouse");
   await expect(viewer.getByRole("heading", { name: "Stock" })).toBeVisible();
-  await expect(viewer.getByRole("button", { name: "Adjust stock" })).toHaveCount(0);
+  await expect(viewer.getByRole("button", { name: /^Adjust stock/ })).toHaveCount(0);
   await viewer.goto("/warehouse/serials");
   await expect(viewer.locator("tbody tr").first()).toBeVisible();
   await expect(viewer.getByRole("button", { name: /^Actions for/ })).toHaveCount(0);
-  await viewer.getByRole("tab", { name: "Reels" }).click();
+  await viewer.getByRole("tab", { name: /^Reels/ }).click();
   await expect(viewer.locator("tbody tr").first()).toBeVisible();
   await expect(viewer.getByRole("button", { name: /^Actions for/ })).toHaveCount(0);
 });
 
 test("a reel row's Set remaining opens the dialog with the reel fixed", async () => {
   await staff.goto("/warehouse/serials");
-  await staff.getByRole("tab", { name: "Reels" }).click();
-  const trigger = staff.getByRole("button", { name: "Actions for R-0001" });
-  await trigger.focus();
-  await staff.keyboard.press("Enter");
-  await expect(staff.getByRole("menuitem", { name: "Set remaining" })).toBeFocused();
-  await staff.keyboard.press("Enter");
+  await staff.getByRole("tab", { name: /^Reels/ }).click();
+  // A reel has one action, so its row has the pill and no menu.
+  await expect(staff.getByRole("button", { name: "Actions for R-0001" })).toHaveCount(0);
+  const trigger = staff.getByRole("button", { name: "Set remaining R-0001" });
+  await trigger.click();
   await expect(dialog()).toContainText("R-0001");
   await expect(dialog().getByLabel("Reel", { exact: true })).toHaveCount(0);
   await staff.keyboard.press("Escape");
@@ -289,14 +295,10 @@ test("after a stale-reel 409 the row reopens with the reel's current meters", as
   const reelNo = "R-0001";
   const find = async () => (await apiCall<{ id: string; reelNo: string; remainingMeters: number }[]>("GET", "/reels", token)).find((r) => r.reelNo === reelNo)!;
   await staff.goto("/warehouse/serials");
-  await staff.getByRole("tab", { name: "Reels" }).click();
+  await staff.getByRole("tab", { name: /^Reels/ }).click();
   const open = async () => {
     await staff.mouse.move(0, 0);
-    const trigger = staff.getByRole("button", { name: `Actions for ${reelNo}` });
-    await trigger.focus();
-    await staff.keyboard.press("Enter");
-    await expect(staff.getByRole("menuitem", { name: "Set remaining" })).toBeFocused();
-    await staff.keyboard.press("Enter");
+    await staff.getByRole("button", { name: `Set remaining ${reelNo}` }).click();
   };
   const seen = await find();
   await open();
@@ -311,7 +313,7 @@ test("after a stale-reel 409 the row reopens with the reel's current meters", as
   await staff.keyboard.press("Escape");
   await expect(dialog()).toBeHidden();
   // The refetch after the 409 has to land before the row is opened again.
-  await expect(staff.getByRole("row", { name: new RegExp(reelNo) })).toContainText(`${other}`);
+  await expect(staff.getByRole("row", { name: new RegExp(reelNo) })).toContainText(other.toLocaleString("en-US"));
   await open();
   await dialog().getByLabel("Remaining meters").fill(String(seen.remainingMeters - 3));
   await dialog().getByLabel("Reason", { exact: true }).fill("My measure");
@@ -331,7 +333,7 @@ test.describe("at 390 px", () => {
 
   test("the Found dialog fits the screen and scrolls inside itself", async () => {
     await phone.goto("/warehouse");
-    await phone.getByRole("button", { name: "Adjust stock" }).click();
+    await phone.getByRole("button", { name: "Adjust stock", exact: true }).click();
     const d = phone.getByRole("dialog");
     await d.getByLabel("Kind", { exact: true }).selectOption({ label: "Found" });
     const box = (await d.boundingBox())!;

@@ -46,10 +46,10 @@ test("a Delivery source link opens that delivery", async () => {
   await expect(page.getByRole("dialog")).toContainText("MRF-2026-0142");
 });
 
-test("Stock panel View all lands on Movements filtered to ONU", async () => {
+test("Stock row menu View movements lands on Movements filtered to ONU", async () => {
   await page.goto("/warehouse");
-  await page.getByRole("button", { name: "ONU-HG8145" }).click();
-  await page.locator("main aside").getByRole("link", { name: /View all/ }).click();
+  await page.getByRole("button", { name: "Actions for ONU-HG8145" }).click();
+  await page.getByRole("menuitem", { name: "View movements" }).click();
   await expect(page).toHaveURL(/\/warehouse\/movements\?materialId=/);
   await expectOnuOnly();
 });
