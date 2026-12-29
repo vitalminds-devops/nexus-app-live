@@ -1,3 +1,5 @@
+import { HttpAdapterHost } from '@nestjs/core';
+import { DbConflictFilter } from './common/db-conflict.filter.js';
 import { ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
@@ -11,5 +13,6 @@ export function configureApp(app: NestExpressApplication, env: Env) {
   app.use(cookieParser());
   // Date only: VeriFi's phone reads the server clock from it to correct offline capture times (0013 § 19).
   app.enableCors({ origin: env.webOrigin, credentials: true, exposedHeaders: ['Date'] });
+  app.useGlobalFilters(new DbConflictFilter(app.get(HttpAdapterHost).httpAdapter));
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
 }

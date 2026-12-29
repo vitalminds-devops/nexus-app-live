@@ -151,6 +151,66 @@ describe('warehouse (Phase 4, 0008)', () => {
     });
   });
 
+  describe('lock-order conflicts', () => {
+    // Two documents that touch the same balance rows in opposite order: PostgreSQL aborts one as a deadlock victim.
+    // That must read as a retryable 409, never a 500, and must leave no half-written document.
+    it('answers 409 when a transfer is chosen as the deadlock victim', async () => {
+      await stockMain();
+      const unit = (await prisma.unit.findFirstOrThrow()).id;
+      const other = await id(post(stock, '/materials', { code: 'FC-2', description: 'Second connector', unitId: unit, kind: 'BULK' }));
+      await post(stock, '/deliveries', { locationId: main, deliveryDate: '2026-11-22', mrfNumber: 'MRF-2', items: [{ materialId: other, quantity: 10 }] }).expect(201);
+
+      const held = deferred<void>();
+      const release = deferred<void>();
+      const rival = prisma.$transaction(async (tx) => {
+        // Only the transfer's own session may notice the deadlock, so it is the one aborted.
+        await tx.$executeRaw`SET LOCAL deadlock_timeout = '30s'`;
+        await tx.$queryRaw`SELECT 1 FROM stock_balances WHERE material_id = ${other}::uuid AND location_id = ${main}::uuid FOR UPDATE`;
+        held.resolve();
+        await release.promise;
+        await tx.$queryRaw`SELECT 1 FROM stock_balances WHERE material_id = ${connector}::uuid AND location_id = ${main}::uuid FOR UPDATE`;
+      }, { timeout: 30_000 });
+      await held.promise;
+
+      const transfer = post(stock, '/transfers', {
+        fromLocationId: main, toLocationId: crewLoc, remarks: 'Opposite order',
+        items: [{ materialId: connector, quantity: 5 }, { materialId: other, quantity: 5 }],
+      }).then((r) => r);
+      await untilBlocked(prisma); // the transfer holds (connector, main) and waits for (other, main)
+      release.resolve();
+      const [res] = await Promise.all([transfer, rival]);
+      expect(res.status).toBe(409);
+      expect(res.body.message).toMatch(/retry/i);
+      expect(await prisma.transfer.count()).toBe(0);
+      expect(await balance(connector, main)).toBe(50);
+    }, 60_000);
+  });
+
+  describe('lock-order conflicts on reels', () => {
+    it('answers 409 when a reel correction is chosen as the deadlock victim', async () => {
+      await stockMain();
+      const reel = await reelId();
+      const held = deferred<void>();
+      const release = deferred<void>();
+      const rival = prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SET LOCAL deadlock_timeout = '30s'`;
+        await tx.$queryRaw`SELECT 1 FROM stock_balances WHERE material_id = ${cable}::uuid AND location_id = ${main}::uuid FOR UPDATE`;
+        held.resolve();
+        await release.promise;
+        await tx.$queryRaw`SELECT 1 FROM reels WHERE id = ${reel}::uuid FOR UPDATE`;
+      }, { timeout: 30_000 });
+      await held.promise;
+      // The correction locks the reel row, then waits for the balance row the rival holds.
+      const fix = post(stock, '/stock-adjustments', { kind: 'REEL_SET', reelId: reel, meters: 1500, expectedMeters: 2000, reason: 'Measured' }).then((r) => r);
+      await untilBlocked(prisma);
+      release.resolve();
+      const [res] = await Promise.all([fix, rival]);
+      expect(res.status).toBe(409);
+      expect((await prisma.reel.findUniqueOrThrow({ where: { id: reel } })).remainingMeters).toBe(2000);
+      expect(await prisma.stockAdjustment.count()).toBe(0);
+    }, 60_000);
+  });
+
   describe('transfers by number', () => {
     it('moves serials and reels named by number', async () => {
       await stockMain();
