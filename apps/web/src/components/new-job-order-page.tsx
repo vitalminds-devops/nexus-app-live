@@ -1,10 +1,10 @@
 "use client";
 
 import { JOB_ORDER_SOURCE_LABEL, JOB_ORDER_SOURCES, type JobOrderSource, type JobOrderType } from "@nexus/shared";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AddressFields } from "@/components/address-fields";
@@ -49,7 +49,10 @@ export function NewJobOrderPage() {
   const form = useRef<HTMLFormElement>(null);
   const panels = useRef<(HTMLDivElement | null)[]>([]);
   const [step, setStep] = useState(0);
-  const [customer, setCustomer] = useState<Customer | null>(null);
+  const [picked, setCustomer] = useState<Customer | null>(null);
+  // ?customerId= (from Customers) fills the customer in and locks it, so the first step starts at Type.
+  const lockedId = useSearchParams().get("customerId");
+  const locked = useQuery({ queryKey: ["customers", lockedId], queryFn: () => api<Customer>("GET", `/customers/${lockedId}`), enabled: !!lockedId });
   const [type, setType] = useState<JobOrderType | "">("");
   const [source, setSource] = useState<JobOrderSource>("INTERNAL");
   // null: unknown, the KYC read has not succeeded.
@@ -57,6 +60,7 @@ export function NewJobOrderPage() {
   const [elsewhere, setElsewhere] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [schedule, setSchedule] = useState("");
+  const customer = lockedId ? (locked.data ?? null) : picked;
   // Any change in the form re-checks the steps (the fields are uncontrolled).
   const [tick, redraw] = useState(0);
   const [status, setStatus] = useState<{ valid: boolean[]; missing: string[][] }>({ valid: [false, true, true], missing: [[], [], []] });
@@ -86,8 +90,8 @@ export function NewJobOrderPage() {
 
   if (!canCreate) return <AccessDenied />;
 
-  const locked = (i: number) => status.valid.slice(0, i).some((ok) => !ok);
-  const go = (i: number) => !locked(i) && setStep(i);
+  const stepLocked = (i: number) => status.valid.slice(0, i).some((ok) => !ok);
+  const go = (i: number) => !stepLocked(i) && setStep(i);
   const last = step === STEPS.length - 1;
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -116,7 +120,7 @@ export function NewJobOrderPage() {
         <div className="overflow-x-auto overflow-y-hidden border-b">
           <TabsList variant="line" aria-label="Steps" className="group-data-horizontal/tabs:h-11 gap-0 p-0">
             {STEPS.map((s, i) => (
-              <TabsTrigger key={s.value} value={s.value} disabled={locked(i)} className={tabClass}>
+              <TabsTrigger key={s.value} value={s.value} disabled={stepLocked(i)} className={tabClass}>
                 <span
                   className={
                     i < step
@@ -143,7 +147,13 @@ export function NewJobOrderPage() {
         <TabsContent value="job" forceMount className="space-y-6 data-[state=inactive]:hidden">
           <div ref={(el) => void (panels.current[0] = el)} className="space-y-6">
             <Field label="Customer" htmlFor="jo-customer">
-              <CustomerPicker id="jo-customer" value={customer} onChange={setCustomer} />
+              {lockedId ? (
+                <p id="jo-customer" className="rounded-lg border px-3 py-2 text-sm">
+                  {customer ? <>{fullName(customer)}{customer.accountNumber && <span className="text-muted-foreground"> · {customer.accountNumber}</span>}</> : locked.isError ? "Customer not found" : "Loading customer"}
+                </p>
+              ) : (
+                <CustomerPicker id="jo-customer" value={customer} onChange={setCustomer} />
+              )}
             </Field>
             <Field label="Type" htmlFor="jo-type">
               <NativeSelect id="jo-type" required value={type} onChange={(e) => setType(e.target.value as JobOrderType)} className="w-full!">

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Suspense } from "react";
 import { NewJobOrderPage } from "@/components/new-job-order-page";
 import { PageHeader } from "@/components/page-header";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
@@ -22,7 +23,7 @@ export default function NewJobOrderRoute() {
         </BreadcrumbList>
       </Breadcrumb>
       <PageHeader title="New job order" description="Three short steps. Continue unlocks when the required fields are filled." />
-      <NewJobOrderPage />
+      <Suspense><NewJobOrderPage /></Suspense>
     </>
   );
 }

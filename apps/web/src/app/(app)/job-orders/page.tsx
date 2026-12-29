@@ -86,7 +86,7 @@ function JobOrders() {
         )}
       </>} />
       {/* Keyed on the filters so paging starts again from the first page when they change. */}
-      <JobOrderTable key={JSON.stringify(filters)} filters={filters} empty={filtered ? "No job orders match these filters." : "No job orders yet."} />
+      <JobOrderTable key={JSON.stringify(filters)} initialPages={params.get("pages")?.split(",").filter(Boolean)} filters={filters} empty={filtered ? "No job orders match these filters." : "No job orders yet."} />
     </>
   );
 }

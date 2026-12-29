@@ -51,25 +51,22 @@ for (const view of [
   { username: "admin", width: 390 },
   { username: "viewer", width: 1440 },
 ] as const) {
-  test(`a queue row opens its job order by keyboard and restores focus for ${view.username} at ${view.width}px`, async ({ browser }) => {
+  test(`a queue row opens its job order page by keyboard for ${view.username} at ${view.width}px`, async ({ browser }) => {
     const page = await signIn(browser, view.username, { width: view.width, height: 900 });
     try {
       const jo = closed.jobOrder!.joNumber;
       await page.goto("/sales?tab=FOR_VERIFICATION");
-      const open = page.getByRole("button", { name: `Open ${jo}`, exact: true });
+      const open = page.getByRole("link", { name: `Open ${jo}`, exact: true });
       await expect(open).toBeVisible();
       await page.getByRole("tab", { name: /^verification/i }).focus();
-      // Radix makes the tab panel itself the next stop, then the first row's action.
+      // Radix makes the tab panel itself the next stop, then the first row's link.
       await page.keyboard.press("Tab");
       await expect(page.getByRole("tabpanel")).toBeFocused();
       await page.keyboard.press("Tab");
       await expect(open).toBeFocused();
       await page.keyboard.press("Enter");
-      const sheet = page.getByRole("dialog", { name: jo });
-      await expect(sheet).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(sheet).toHaveCount(0);
-      await expect(open).toBeFocused();
+      await expect(page).toHaveURL(/\/job-orders\/[0-9a-f-]{36}/);
+      await expect(page.getByRole("heading", { name: jo })).toBeVisible();
     } finally {
       await page.context().close();
     }
@@ -129,7 +126,7 @@ test("Leads and queues report a failed read and recover with Retry", async ({ br
     await expect(page.getByText("Nothing to verify.")).toHaveCount(0);
     refuse = false;
     await queueError.getByRole("button", { name: "Retry" }).press("Enter");
-    await expect(page.getByRole("button", { name: `Open ${closed.jobOrder!.joNumber}` })).toBeVisible();
+    await expect(page.getByRole("link", { name: `Open ${closed.jobOrder!.joNumber}` })).toBeVisible();
     await expect(page.getByRole("tabpanel")).toBeFocused();
   } finally {
     await page.context().close();
@@ -142,15 +139,15 @@ test("customer job orders report a failed read and recover with Retry", async ({
     let refuse = true;
     await failReads(page, (url) => refuse && url.pathname === "/job-orders" && url.searchParams.has("customerId"));
     await page.goto("/customers");
-    await page.getByRole("textbox", { name: "Search customers" }).fill("Cora");
-    await page.getByRole("button", { name: "View Cora Pipeline" }).click();
+    await page.getByRole("searchbox", { name: "Search customers" }).fill("Cora");
+    await page.getByRole("row", { name: /Cora Pipeline/ }).getByText("Cora Pipeline").click();
     await page.getByRole("tab", { name: "Job orders" }).click();
     const panel = page.getByRole("tabpanel", { name: "Job orders" });
     const error = panel.getByRole("alert").filter({ hasText: "Controlled read failure" });
     await expect(error).toBeVisible();
     refuse = false;
     await error.getByRole("button", { name: "Retry" }).press("Enter");
-    await expect(panel.getByRole("button", { name: new RegExp(closed.jobOrder!.joNumber) })).toBeVisible();
+    await expect(panel.getByRole("link", { name: new RegExp(closed.jobOrder!.joNumber) })).toBeVisible();
     await expect(panel).toBeFocused();
   } finally {
     await page.context().close();
@@ -293,8 +290,8 @@ test("removing a KYC file asks for confirmation and can be cancelled", async ({ 
     expect(upload.ok).toBe(true);
 
     await page.goto("/customers");
-    await page.getByRole("textbox", { name: "Search customers" }).fill("Val");
-    await page.getByRole("button", { name: "View Val Pipeline" }).click();
+    await page.getByRole("searchbox", { name: "Search customers" }).fill("Val");
+    await page.getByRole("row", { name: /Val Pipeline/ }).getByText("Val Pipeline").click();
     await page.getByRole("tab", { name: "KYC" }).click();
     const remove = page.getByRole("button", { name: "Remove synthetic-id.pdf" });
     await remove.click();
@@ -323,23 +320,17 @@ test("removing a KYC file asks for confirmation and can be cancelled", async ({ 
   }
 });
 
-test("closing the sheet after a move took its row out of the queue focuses the next row", async ({ browser }) => {
+test("a move that took its row out of the queue focuses the next row", async ({ browser }) => {
   const page = await signIn(browser, "admin");
   try {
     const jo = closed.jobOrder!.joNumber;
     await page.goto("/sales?tab=FOR_VERIFICATION");
-    const open = page.getByRole("button", { name: `Open ${jo}`, exact: true });
-    await open.focus();
-    await page.keyboard.press("Enter");
-    const sheet = page.getByRole("dialog", { name: jo });
-    await sheet.getByRole("button", { name: "Move or hold" }).click();
-    await page.getByRole("menuitem", { name: "For validation", exact: true }).click();
+    const open = page.getByRole("link", { name: `Open ${jo}`, exact: true });
+    await page.getByRole("button", { name: `Verify ${jo}`, exact: true }).click();
     const move = page.getByRole("dialog", { name: `${jo} → For validation` });
     await move.getByRole("button", { name: "Move to For validation" }).click();
     await expect(move).toHaveCount(0);
     await expect(open).toHaveCount(0);
-    await page.keyboard.press("Escape");
-    await expect(sheet).toHaveCount(0);
     // Kay's close deal (earlier test) is still waiting for verification; Cora's row is gone.
     await expect.poll(focusedLabel(page), { timeout: 1000 }).toMatch(/^Open ACT-/);
     expect(await focusedLabel(page)()).not.toBe(`Open ${jo}`);

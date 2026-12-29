@@ -98,7 +98,8 @@ test("a viewer reads the tabs without the buttons", async () => {
 test("fill in Jose's pull-out record", async () => {
   await page.goto("/job-orders?type=MODEM_PULL_OUT");
   await visible(page.locator("tbody tr")).filter({ hasText: "Jose Rizal" }).click();
-  const sheet = page.getByRole("dialog").filter({ hasText: "Modem pull-out · Jose Rizal" });
+  await expect(page).toHaveURL(/\/job-orders\/[0-9a-f-]{36}/);
+  const sheet = page.locator("main");
   await tab(sheet, "Pull-out").click();
   await expect(sheet.getByText("Not received in the warehouse yet.", { exact: true })).toBeVisible();
   await sheet.getByRole("button", { name: "Edit pull-out" }).click();
@@ -118,7 +119,7 @@ test("fill in Jose's pull-out record", async () => {
 });
 
 test("receive Jose's unit into the main warehouse", async () => {
-  const sheet = page.getByRole("dialog").filter({ hasText: "Modem pull-out · Jose Rizal" });
+  const sheet = page.locator("main");
   await sheet.getByRole("button", { name: "Receive unit" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Receive unit" });

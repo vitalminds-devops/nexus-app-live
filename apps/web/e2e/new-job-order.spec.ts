@@ -97,21 +97,21 @@ test("dispatch opens an instant install from Converge for Jose", async () => {
   await expect(sheet.getByText("Fiber · Fiber 100", { exact: true })).toBeVisible();
 });
 
-test("an admin opens a visit from Lena's customer panel", async () => {
+test("an admin opens a visit from Lena's customer page", async () => {
   await admin.goto("/customers");
-  await admin.locator("tbody tr").filter({ hasText: "Lena Bautista" }).click();
-  await admin.getByRole("tab", { name: "Job orders" }).click();
-  await admin.getByRole("button", { name: "New job order" }).click();
+  await admin.getByRole("row", { name: /Lena Bautista/ }).getByText("Lena Bautista").click();
+  await admin.getByRole("link", { name: "New job order" }).click();
 
-  const dialog = admin.getByRole("dialog", { name: "New job order" });
-  // The customer is fixed: no search box.
-  await expect(dialog.getByText("Lena Bautista", { exact: false })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Change" })).toHaveCount(0);
-  await dialog.getByLabel("Type", { exact: true }).selectOption({ label: "Visit" });
-  await dialog.getByRole("button", { name: "Create job order" }).click();
-  await expect(dialog).toBeHidden();
-  // The customer dialog still opens the sheet (Customers is restyled in its own task).
-  await expect(admin.getByRole("dialog").filter({ hasText: "Visit · Lena Bautista" })).toBeVisible();
+  // The customer is filled in and locked: no search box, no Change button.
+  await expect(admin).toHaveURL(/\/job-orders\/new\?customerId=/);
+  await expect(admin.getByText("Lena Bautista", { exact: false }).first()).toBeVisible();
+  await expect(admin.getByRole("button", { name: "Change", exact: true })).toHaveCount(0);
+  await admin.getByLabel("Type", { exact: true }).selectOption({ label: "Visit" });
+  await admin.getByRole("button", { name: "Continue" }).click();
+  await admin.getByRole("button", { name: "Continue" }).click();
+  await admin.getByRole("button", { name: "Create job order" }).click();
+  await expect(admin).toHaveURL(/\/job-orders\/[0-9a-f-]{36}$/);
+  await expect(admin.getByText("Visit", { exact: true }).first()).toBeVisible();
 });
 
 test("dispatch opens an OSP job through the standard job-order flow", async () => {

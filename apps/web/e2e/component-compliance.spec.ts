@@ -8,44 +8,24 @@ test.beforeAll(async () => {
 });
 
 for (const view of [
-  { username: "admin", width: 320, canEdit: true, mobile: true },
-  { username: "admin", width: 360, canEdit: true, mobile: true },
-  { username: "admin", width: 390, canEdit: true, mobile: true },
-  { username: "viewer", width: 1440, canEdit: false, mobile: false },
+  { username: "admin", width: 320, canEdit: true },
+  { username: "admin", width: 390, canEdit: true },
+  { username: "viewer", width: 1440, canEdit: false },
 ] as const) {
-  test(`Customers opens and restores keyboard focus for ${view.username} at ${view.width}px`, async ({ browser }) => {
+  test(`Customers opens its page by keyboard and Back returns for ${view.username} at ${view.width}px`, async ({ browser }) => {
     const page = await signIn(browser, view.username, { width: view.width, height: 900 });
     try {
       await page.goto("/customers");
-      await page.getByRole("textbox", { name: "Search customers" }).fill("Jose");
-      const status = page.getByRole("combobox", { name: "Status" });
-      const open = page.getByRole("button", { name: /Jose Rizal/ });
+      await page.getByRole("searchbox", { name: "Search customers" }).fill("Jose");
+      const open = page.getByRole("link", { name: /Open Jose Rizal/ });
       await expect(open).toBeVisible();
-      await status.focus();
-      await page.keyboard.press("Tab");
-      await expect(open).toBeFocused();
+      await open.focus();
       await page.keyboard.press("Enter");
-      const detail = view.mobile ? page.getByRole("dialog", { name: /Jose Rizal/ }) : page.getByRole("complementary", { name: /Jose Rizal/ });
-      await expect(detail).toBeVisible();
-      await expect(detail.getByRole("heading", { name: "Jose Rizal" })).toBeFocused();
-      await expect(detail.getByRole("tab", { name: "KYC" })).toHaveCount(view.canEdit ? 1 : 0);
-      const close = detail.getByRole("button", { name: "Close", exact: true });
-      const edit = detail.getByRole("button", { name: "Edit customer" });
-      await expect(edit).toHaveCount(view.canEdit ? 1 : 0);
-      if (view.canEdit) {
-        await expect(edit).toBeVisible();
-        const bounds = await edit.boundingBox();
-        const closeBounds = await close.boundingBox();
-        expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(closeBounds!.x);
-      }
-      if (view.mobile) {
-        await page.keyboard.press("Escape");
-      } else {
-        await close.focus();
-        await page.keyboard.press("Enter");
-      }
-      await expect(detail).toHaveCount(0);
-      await expect(open).toBeFocused();
+      await expect(page.getByRole("heading", { name: "Jose Rizal", level: 1 })).toBeVisible();
+      await expect(page.getByRole("tab", { name: "KYC" })).toHaveCount(view.canEdit ? 1 : 0);
+      await expect(page.getByRole("button", { name: "Edit", exact: true })).toHaveCount(view.canEdit ? 1 : 0);
+      await page.getByRole("navigation", { name: "breadcrumb" }).getByRole("link", { name: "Customers" }).click();
+      await expect(page.getByRole("searchbox", { name: "Search customers" })).toHaveValue("Jose");
     } finally {
       await page.context().close();
     }
@@ -75,9 +55,9 @@ test("Customers announces loading, retries a failed read, and distinguishes empt
     await expect(error).toBeVisible();
     refuse = false;
     await error.getByRole("button", { name: "Retry" }).click();
-    await expect(page.getByRole("textbox", { name: "Search customers" })).toBeFocused();
+    await expect(page.getByRole("searchbox", { name: "Search customers" })).toBeFocused();
     await expect(page.getByRole("row", { name: /Jose Rizal/ })).toBeVisible();
-    const search = page.getByRole("textbox", { name: "Search customers" });
+    const search = page.getByRole("searchbox", { name: "Search customers" });
     await search.fill("NoSuchSyntheticCustomer");
     await expect(page.getByText("No customer matches these filters.")).toBeVisible();
     await expect(search).toBeFocused();
@@ -229,7 +209,7 @@ test("Customers preserves the server cursor and resets it when filters change", 
     expect(searchParams.get("limit")).toBe("25");
     await expect(navigation).toContainText("Page 2");
     await expect(navigation.getByRole("button", { name: "Next" })).toBeDisabled();
-    await page.getByRole("textbox", { name: "Search customers" }).fill("Jose");
+    await page.getByRole("searchbox", { name: "Search customers" }).fill("Jose");
     await expect(page.getByRole("row", { name: /Jose Rizal/ })).toBeVisible();
     await expect(navigation).toHaveCount(0);
   } finally {

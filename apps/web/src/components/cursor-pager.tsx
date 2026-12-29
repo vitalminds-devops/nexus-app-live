@@ -10,9 +10,10 @@ export const PAGE_SIZE = 25;
  * Keyset paging (WEB-UI § 5): the API returns pages without totals, so the UI keeps the cursors it has seen
  * and offers Previous / Next. `reset()` goes back to the first page when filters change.
  */
-export function useCursor() {
-  const [stack, setStack] = useState<string[]>([]);
+export function useCursor(initial: string[] = []) {
+  const [stack, setStack] = useState<string[]>(initial);
   return {
+    stack,
     after: stack.at(-1),
     page: stack.length + 1,
     next: (lastId: string) => setStack((s) => [...s, lastId]),
