@@ -3,7 +3,8 @@ import { canManageJobOrderHold, CREATE_DISPATCH_ROLES, CREATE_SALES_ROLES, HOLD_
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
 import { monthBounds } from '../common/period.js';
-import { tenantWhere } from '../common/tenant-scope.js';
+import type { TenantQuery } from '../common/tenant-query.js';
+import { tenantList, tenantWhere } from '../common/tenant-scope.js';
 import { FilesService } from '../files/files.service.js';
 import type { JobOrder, JobOrderStatus, Prisma } from '../generated/prisma/client.js';
 import { LocationsService } from '../locations/locations.service.js';
@@ -142,9 +143,9 @@ export class JobOrdersService {
   }
 
   /** The four numbers of the job-order KPI strip, in the caller's read scope. */
-  async summary(user: AuthUser): Promise<JobOrdersSummary> {
-    const month = await monthBounds(this.prisma, user.tenantId);
-    const base = { AND: [this.scope(user)], deletedAt: null };
+  async summary(user: AuthUser, q: TenantQuery): Promise<JobOrdersSummary> {
+    const month = await monthBounds(this.prisma, user.tenantId ?? q.tenantId);
+    const base = { AND: [this.scope(user), tenantList(user, q.tenantId)], deletedAt: null };
     const inStatus = (status: JobOrderStatus[]) => this.prisma.jobOrder.count({ where: { ...base, status: { in: status } } });
     const [toVerify, forDispatch, inField, activatedThisMonth] = await Promise.all([
       inStatus(['FOR_VERIFICATION', 'FOR_VALIDATION', 'FOR_CONFIRMATION']),

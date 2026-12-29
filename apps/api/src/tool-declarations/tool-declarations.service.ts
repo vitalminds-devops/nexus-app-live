@@ -4,9 +4,10 @@ import { permissionScope, type ToolDeclarationsSummary } from '@nexus/shared';
 import { randomUUIDv7 } from 'node:crypto';
 import type { AuthUser } from '../auth/auth-user.js';
 import { monthBounds } from '../common/period.js';
-import { tenantWhere } from '../common/tenant-scope.js';
+import type { TenantQuery } from '../common/tenant-query.js';
+import { tenantList, tenantWhere } from '../common/tenant-scope.js';
 import { FilesService } from '../files/files.service.js';
-import type { Prisma } from '../generated/prisma/client.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { businessDay } from '../job-orders/numbers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateDeclarationDto, ListDeclarationsQuery, TechniciansQuery } from './tool-declarations.dto.js';
@@ -99,21 +100,19 @@ export class ToolDeclarationsService {
   }
 
   /** The strip: this month's declarations in the caller's read scope; a declaration "with files" has a live evidence file. */
-  async summary(user: AuthUser, q: TechniciansQuery): Promise<ToolDeclarationsSummary> {
-    const picked = this.pickedTenant(user, q.tenantId);
+  async summary(user: AuthUser, q: TenantQuery): Promise<ToolDeclarationsSummary> {
     const { start, end } = await monthBounds(this.prisma, user.tenantId ?? q.tenantId);
-    const rows = await this.prisma.toolDeclaration.findMany({
-      where: { AND: [this.scope(user), picked], deletedAt: null, createdAt: { gte: start, lt: end } },
-      select: { id: true, technicianId: true },
-    });
-    const withFile = new Set(
-      (await this.prisma.file.findMany({
-        where: { ownerType: 'TOOL_DECLARATION', ownerId: { in: rows.map((r) => r.id) }, deletedAt: null },
-        select: { ownerId: true },
-      })).map((f) => f.ownerId),
-    );
-    const withFiles = rows.filter((r) => withFile.has(r.id)).length;
-    return { declarations: rows.length, technicians: new Set(rows.map((r) => r.technicianId)).size, withFiles, withoutFiles: rows.length - withFiles };
+    const tenantId = tenantList(user, q.tenantId).tenantId ?? null;
+    const own = permissionScope(user.role, 'TECHNICIAN_PORTAL', 'R') === 'own' ? user.id : null;
+    const [r] = await this.prisma.$queryRaw<{ total: number; technicians: number; withFiles: number }[]>(Prisma.sql`
+      SELECT count(*)::int AS total, count(DISTINCT d.technician_id)::int AS technicians,
+             (count(*) FILTER (WHERE EXISTS (
+                SELECT 1 FROM files f WHERE f.owner_type = 'TOOL_DECLARATION' AND f.owner_id = d.id AND f.deleted_at IS NULL)))::int AS "withFiles"
+      FROM tool_declarations d
+      WHERE d.deleted_at IS NULL AND d.created_at >= ${start} AND d.created_at < ${end}
+        AND (${tenantId}::uuid IS NULL OR d.tenant_id = ${tenantId}::uuid)
+        AND (${own}::uuid IS NULL OR d.technician_id = ${own}::uuid)`);
+    return { declarations: r.total, technicians: r.technicians, withFiles: r.withFiles, withoutFiles: r.total - r.withFiles };
   }
 
   /** Active technicians the caller may filter by: the tenant's for staff, only themselves for a technician (own scope). */

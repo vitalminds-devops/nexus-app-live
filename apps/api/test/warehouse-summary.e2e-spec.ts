@@ -285,5 +285,6 @@ describe('KPI summary endpoints: warehouse (Task 6)', () => {
     expect(await body(stock, '/tool-declarations/summary')).toEqual({ declarations: 3, technicians: 2, withFiles: 2, withoutFiles: 1 });
     expect(await body(technician, '/tool-declarations/summary')).toEqual({ declarations: 2, technicians: 1, withFiles: 1, withoutFiles: 1 });
     expect(await body(adminB, '/tool-declarations/summary')).toEqual({ declarations: 1, technicians: 1, withFiles: 0, withoutFiles: 1 });
+    expect(await body(root, `/tool-declarations/summary?tenantId=${tenantA}`)).toEqual({ declarations: 3, technicians: 2, withFiles: 2, withoutFiles: 1 });
   });
 });

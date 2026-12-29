@@ -2,6 +2,7 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { AuthUser } from '../auth/auth-user.js';
+import { TenantQuery } from '../common/tenant-query.js';
 import { CurrentUser, Permission } from '../auth/decorators.js';
 import { uploadInterceptor } from '../files/files.controller.js';
 import {
@@ -58,7 +59,7 @@ export class WarehouseController {
   // The `summary` routes sit ahead of the `:id` routes so the word is not taken for an id.
   @Permission('WAREHOUSE', 'R')
   @Get('transfers/summary')
-  transfersSummary(@CurrentUser() user: AuthUser, @Query() q: RecoveryLookupQuery) {
+  transfersSummary(@CurrentUser() user: AuthUser, @Query() q: TenantQuery) {
     return this.summaries.transfers(user, q.tenantId);
   }
 
@@ -95,7 +96,7 @@ export class WarehouseController {
 
   @Permission('USAGE', 'R')
   @Get('usages/summary')
-  usageSummary(@CurrentUser() user: AuthUser, @Query() q: RecoveryLookupQuery) {
+  usageSummary(@CurrentUser() user: AuthUser, @Query() q: TenantQuery) {
     return this.summaries.usage(user, q.tenantId);
   }
 
@@ -121,13 +122,13 @@ export class WarehouseController {
   /** Serialized units per unit of measure (the Stock strip). `stock/summary` below is the per-material overview. */
   @Permission('WAREHOUSE', 'R')
   @Get('stock/kpis')
-  stockKpis(@CurrentUser() user: AuthUser, @Query() q: RecoveryLookupQuery) {
+  stockKpis(@CurrentUser() user: AuthUser, @Query() q: TenantQuery) {
     return this.summaries.stock(user, q.tenantId);
   }
 
   @Permission('WAREHOUSE', 'R')
   @Get('stock/movements/summary')
-  movementsSummary(@CurrentUser() user: AuthUser, @Query() q: RecoveryLookupQuery) {
+  movementsSummary(@CurrentUser() user: AuthUser, @Query() q: TenantQuery) {
     return this.summaries.movements(user, q.tenantId);
   }
 
@@ -140,7 +141,7 @@ export class WarehouseController {
   /** Serials per unit plus the reel figures (the Serials & reels strip). */
   @Permission('WAREHOUSE', 'R')
   @Get('serials/summary')
-  serialsSummary(@CurrentUser() user: AuthUser, @Query() q: RecoveryLookupQuery) {
+  serialsSummary(@CurrentUser() user: AuthUser, @Query() q: TenantQuery) {
     return this.summaries.serialsReels(user, q.tenantId);
   }
 
@@ -181,7 +182,7 @@ export class WarehouseController {
 
   @Permission('TERMINATED_SUBSCRIBERS', 'R')
   @Get('terminated-subscriber-recoveries/summary')
-  recoveriesSummary(@CurrentUser() user: AuthUser, @Query() q: RecoveryLookupQuery) {
+  recoveriesSummary(@CurrentUser() user: AuthUser, @Query() q: TenantQuery) {
     return this.summaries.recoveries(user, q.tenantId);
   }
 
@@ -212,7 +213,7 @@ export class WarehouseController {
 
   @Permission('WAREHOUSE', 'R')
   @Get('deliveries/summary')
-  deliveriesSummary(@CurrentUser() user: AuthUser, @Query() q: RecoveryLookupQuery) {
+  deliveriesSummary(@CurrentUser() user: AuthUser, @Query() q: TenantQuery) {
     return this.summaries.deliveries(user, q.tenantId);
   }
 

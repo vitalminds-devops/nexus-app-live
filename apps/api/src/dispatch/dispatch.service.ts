@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { permissionScope, type DispatchSummary } from '@nexus/shared';
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
-import { tenantForCreate, tenantWhere } from '../common/tenant-scope.js';
+import { tenantForCreate, tenantList, tenantWhere } from '../common/tenant-scope.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { assignedDispatch } from '../job-orders/dispatches.js';
 import { businessDay } from '../job-orders/numbers.js';
@@ -69,13 +69,14 @@ export class DispatchService {
 
   /** The day board's strip: dispatch rows of one business day, and active crews, in the caller's read scope. */
   async summary(user: AuthUser, q: DispatchSummaryQuery): Promise<DispatchSummary> {
-    const timezone = user.tenantId ? (await this.prisma.tenant.findUniqueOrThrow({ where: { id: user.tenantId } })).timezone : 'Asia/Manila';
+    const picked = user.tenantId ?? q.tenantId;
+    const timezone = picked ? (await this.prisma.tenant.findUniqueOrThrow({ where: { id: picked } })).timezone : 'Asia/Manila';
     const date = q.date ?? businessDay(new Date(), timezone);
-    const where = { AND: [this.dispatchScope(user)], dispatchDate: new Date(date) };
+    const where = { AND: [this.dispatchScope(user), tenantList(user, q.tenantId)], dispatchDate: new Date(date) };
     const [dispatches, stillOut, activeCrews] = await Promise.all([
       this.prisma.jobOrderDispatch.count({ where }),
       this.prisma.jobOrderDispatch.count({ where: { ...where, endedAt: null } }),
-      this.prisma.crew.count({ where: { AND: [this.crewScope(user)], isActive: true } }),
+      this.prisma.crew.count({ where: { AND: [this.crewScope(user), tenantList(user, q.tenantId)], isActive: true } }),
     ]);
     return { date, dispatches, stillOut, finished: dispatches - stillOut, activeCrews };
   }

@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
+import { TenantQuery } from '../common/tenant-query.js';
 import { CurrentUser, Permission } from '../auth/decorators.js';
 import { CreateCustomerDto, DuplicateCheckDto, ListCustomersQuery, UpdateCustomerDto } from './customers.dto.js';
 import { CustomersService } from './customers.service.js';
@@ -30,8 +31,8 @@ export class CustomersController {
 
   @Permission('JOB_ORDERS', 'R')
   @Get('summary')
-  summary(@CurrentUser() user: AuthUser) {
-    return this.customers.summary(user);
+  summary(@CurrentUser() user: AuthUser, @Query() q: TenantQuery) {
+    return this.customers.summary(user, q);
   }
 
   @Permission('JOB_ORDERS', 'R')

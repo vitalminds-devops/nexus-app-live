@@ -3,7 +3,8 @@ import { permissionScope, type LeadsSummary } from '@nexus/shared';
 import { createHash } from 'node:crypto';
 import type { AuthUser } from '../auth/auth-user.js';
 import { monthBounds } from '../common/period.js';
-import { tenantForCreate, tenantWhere } from '../common/tenant-scope.js';
+import type { TenantQuery } from '../common/tenant-query.js';
+import { tenantForCreate, tenantList, tenantWhere } from '../common/tenant-scope.js';
 import type { CreateCustomerDto } from '../customers/customers.dto.js';
 import { CustomersService } from '../customers/customers.service.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -132,9 +133,9 @@ export class LeadsService {
     });
   }
 
-  async summary(user: AuthUser): Promise<LeadsSummary> {
-    const month = await monthBounds(this.prisma, user.tenantId);
-    const where = { AND: [this.scope(user), { customer: { deletedAt: null } }] } satisfies Prisma.LeadWhereInput;
+  async summary(user: AuthUser, q: TenantQuery): Promise<LeadsSummary> {
+    const month = await monthBounds(this.prisma, user.tenantId ?? q.tenantId);
+    const where = { AND: [this.scope(user), tenantList(user, q.tenantId), { customer: { deletedAt: null } }] } satisfies Prisma.LeadWhereInput;
     const [leads, opportunities, closedThisMonth, lost] = await Promise.all([
       this.prisma.lead.count({ where: { ...where, status: 'LEAD' } }),
       this.prisma.lead.count({ where: { ...where, status: 'OPPORTUNITY' } }),

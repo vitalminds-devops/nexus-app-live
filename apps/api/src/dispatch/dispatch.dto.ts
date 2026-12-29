@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import { ArrayMaxSize, ArrayUnique, IsBoolean, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength } from 'class-validator';
+import { TenantQuery } from '../common/tenant-query.js';
 import { OmitOnly } from '../common/validation.js';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -30,7 +31,7 @@ export class BoardQuery {
   @Matches(DAY) date!: string;
 }
 
-export class DispatchSummaryQuery {
+export class DispatchSummaryQuery extends TenantQuery {
   /** Business day, YYYY-MM-DD; today in the tenant's timezone when omitted. */
   @IsOptional() @Matches(DAY) date?: string;
 }

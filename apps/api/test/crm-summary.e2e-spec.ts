@@ -26,6 +26,7 @@ describe('KPI summary endpoints: CRM areas (Task 6)', () => {
   let technicianId: string;
   let bcOfficer: string;
   let adminB: string;
+  let rootAuth: string;
   let seq = 0;
 
   beforeAll(async () => {
@@ -49,6 +50,7 @@ describe('KPI summary endpoints: CRM areas (Task 6)', () => {
     await resetDb(prisma);
     const root = await createSuperAdmin(prisma);
     rootId = root.id;
+    rootAuth = await bearer(app, root);
     tenantA = (await createTenant(prisma, root.id)).id;
     tenantB = (await createTenant(prisma, root.id)).id;
     admin = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'ADMIN' }));
@@ -61,6 +63,30 @@ describe('KPI summary endpoints: CRM areas (Task 6)', () => {
     technician = await bearer(app, tech);
     bcOfficer = await bearer(app, await createUser(prisma, { tenantId: tenantA, role: 'BC_OFFICER' }));
     adminB = await bearer(app, await createUser(prisma, { tenantId: tenantB, role: 'ADMIN' }));
+  });
+
+  it('a platform administrator narrows every CRM strip to one tenant, in that tenant\'s timezone', async () => {
+    // Honolulu is UTC-10: its month starts 10 hours after the UTC month does.
+    await prisma.tenant.update({ where: { id: tenantB }, data: { timezone: 'Pacific/Honolulu' } });
+    const local = new Date(Date.now() - 10 * 3_600_000);
+    const honoluluStart = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) + 10 * 3_600_000);
+    await customer(tenantA);
+    await customer(tenantB, { createdAt: new Date(honoluluStart.getTime() + MIN) });
+    await customer(tenantB, { createdAt: new Date(honoluluStart.getTime() - MIN) });
+    const cb = await customer(tenantB);
+    await jobOrder(tenantB, cb.id, 'ACTIVATED', { activatedAt: new Date(honoluluStart.getTime() - MIN) });
+    await jobOrder(tenantB, cb.id, 'FOR_DISPATCH');
+    await jobOrder(tenantA, (await customer(tenantA)).id, 'FOR_DISPATCH');
+
+    expect(await body(rootAuth, `/customers/summary?tenantId=${tenantB}`)).toEqual({ total: 3, active: 3, prospects: 0, newThisMonth: 2 });
+    expect((await body(rootAuth, '/customers/summary')).total).toBe(5);
+    expect(await body(rootAuth, `/job-orders/summary?tenantId=${tenantB}`)).toEqual({ toVerify: 0, forDispatch: 1, inField: 0, activatedThisMonth: 0 });
+    expect((await body(rootAuth, '/job-orders/summary')).forDispatch).toBe(2);
+    expect((await body(rootAuth, `/leads/summary?tenantId=${tenantB}`)).leads).toBe(0);
+    expect((await body(rootAuth, `/dispatches/summary?tenantId=${tenantB}`)).date).toBe(businessDay(new Date(), 'Pacific/Honolulu'));
+    expect((await body(rootAuth, `/business-center/summary?tenantId=${tenantB}`)).inquiries.total).toBe(0);
+    // A tenant administrator cannot widen to another tenant.
+    expect((await body(adminB, `/customers/summary?tenantId=${tenantA}`)).total).toBe(3);
   });
 
   it('requires a login', async () => {

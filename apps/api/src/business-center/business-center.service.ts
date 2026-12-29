@@ -3,7 +3,8 @@ import type { BusinessCenterSummary, LogOptionKind, SurveyType } from '@nexus/sh
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
 import { monthBounds } from '../common/period.js';
-import { tenantWhere } from '../common/tenant-scope.js';
+import type { TenantQuery } from '../common/tenant-query.js';
+import { tenantList, tenantWhere } from '../common/tenant-scope.js';
 import { Prisma, type CommunicationLog, type JobOrderStatus, type JobOrderType } from '../generated/prisma/client.js';
 import { JobOrdersService } from '../job-orders/job-orders.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -55,32 +56,37 @@ export class BusinessCenterService {
     });
   }
 
-  /** One block of four numbers per Business center sub-page, for the month in the tenant's timezone. */
-  async summary(user: AuthUser): Promise<BusinessCenterSummary> {
-    const { start, end } = await monthBounds(this.prisma, user.tenantId);
-    const tenant = tenantWhere(user);
+  /** One block of four numbers per Business center sub-page, for the month in the tenant's timezone. Aggregated in SQL. */
+  async summary(user: AuthUser, q: TenantQuery): Promise<BusinessCenterSummary> {
+    const { start, end } = await monthBounds(this.prisma, user.tenantId ?? q.tenantId);
+    const tenant = tenantList(user, q.tenantId);
     const inMonth = (column: string) => ({ AND: [tenant], [column]: { gte: start, lt: end } });
-    const [comm, calls, surveys, cx, inquiries] = await Promise.all([
-      this.prisma.communicationLog.findMany({ where: inMonth('startedAt'), select: { status: true, jobOrderId: true } }),
-      this.prisma.outboundCallLog.findMany({ where: inMonth('calledAt'), select: { callType: true, callStatus: true } }),
-      this.prisma.surveyCallLog.findMany({ where: inMonth('calledAt'), select: { type: true, callStatus: true } }),
-      this.prisma.customerExperienceLog.findMany({ where: inMonth('occurredAt'), select: { customerId: true, surveyType: true } }),
-      this.prisma.inquiry.groupBy({ by: ['type'], where: { AND: [tenant] }, _count: { _all: true } }),
+    const tenantId = tenant.tenantId ?? null;
+    const [comm, withJobOrder, calls, surveys, cx, [cxCustomers], inquiryMonth, inquiryTotal] = await Promise.all([
+      this.prisma.communicationLog.groupBy({ by: ['status'], where: inMonth('startedAt'), _count: { _all: true } }),
+      this.prisma.communicationLog.count({ where: { ...inMonth('startedAt'), jobOrderId: { not: null } } }),
+      this.prisma.outboundCallLog.groupBy({ by: ['callType', 'callStatus'], where: inMonth('calledAt'), _count: { _all: true } }),
+      this.prisma.surveyCallLog.groupBy({ by: ['type', 'callStatus'], where: inMonth('calledAt'), _count: { _all: true } }),
+      this.prisma.customerExperienceLog.groupBy({ by: ['surveyType'], where: inMonth('occurredAt'), _count: { _all: true } }),
+      this.prisma.$queryRaw<{ n: number }[]>(Prisma.sql`
+        SELECT count(DISTINCT customer_id)::int AS n FROM customer_experience_logs
+        WHERE (${tenantId}::uuid IS NULL OR tenant_id = ${tenantId}::uuid) AND occurred_at >= ${start} AND occurred_at < ${end}`),
+      this.prisma.inquiry.groupBy({ by: ['type'], where: inMonth('occurredAt'), _count: { _all: true } }),
+      this.prisma.inquiry.count({ where: { AND: [tenant] } }),
     ]);
-    const monthByType = await this.prisma.inquiry.groupBy({ by: ['type'], where: inMonth('occurredAt'), _count: { _all: true } });
-    const n = <T>(rows: T[], f: (r: T) => boolean) => rows.filter(f).length;
-    const typed = (type: string) => monthByType.find((g) => g.type === type)?._count._all ?? 0;
+    const sum = <T extends { _count: { _all: number } }>(rows: T[], f: (r: T) => boolean = () => true) =>
+      rows.filter(f).reduce((t, r) => t + r._count._all, 0);
     return {
       communicationLogs: {
-        thisMonth: comm.length,
-        open: n(comm, (r) => r.status !== 'RESOLVED'),
-        resolved: n(comm, (r) => r.status === 'RESOLVED'),
-        withJobOrder: n(comm, (r) => r.jobOrderId !== null),
+        thisMonth: sum(comm),
+        open: sum(comm, (r) => r.status !== 'RESOLVED'),
+        resolved: sum(comm, (r) => r.status === 'RESOLVED'),
+        withJobOrder,
       },
-      outboundCalls: { thisMonth: calls.length, ads: n(calls, (r) => r.callType === 'ADS'), pds: n(calls, (r) => r.callType === 'PDS'), contacted: n(calls, (r) => r.callStatus === 'CONTACTED') },
-      surveys: { thisMonth: surveys.length, pis: n(surveys, (r) => r.type === 'PIS'), prs: n(surveys, (r) => r.type === 'PRS'), contacted: n(surveys, (r) => r.callStatus === 'CONTACTED') },
-      cxLogs: { thisMonth: cx.length, customers: new Set(cx.map((r) => r.customerId)).size, pis: n(cx, (r) => r.surveyType === 'PIS'), prs: n(cx, (r) => r.surveyType === 'PRS') },
-      inquiries: { thisMonth: typed('CLIENT') + typed('NON_CLIENT'), client: typed('CLIENT'), nonClient: typed('NON_CLIENT'), total: inquiries.reduce((s, g) => s + g._count._all, 0) },
+      outboundCalls: { thisMonth: sum(calls), ads: sum(calls, (r) => r.callType === 'ADS'), pds: sum(calls, (r) => r.callType === 'PDS'), contacted: sum(calls, (r) => r.callStatus === 'CONTACTED') },
+      surveys: { thisMonth: sum(surveys), pis: sum(surveys, (r) => r.type === 'PIS'), prs: sum(surveys, (r) => r.type === 'PRS'), contacted: sum(surveys, (r) => r.callStatus === 'CONTACTED') },
+      cxLogs: { thisMonth: sum(cx), customers: cxCustomers.n, pis: sum(cx, (r) => r.surveyType === 'PIS'), prs: sum(cx, (r) => r.surveyType === 'PRS') },
+      inquiries: { thisMonth: sum(inquiryMonth), client: sum(inquiryMonth, (r) => r.type === 'CLIENT'), nonClient: sum(inquiryMonth, (r) => r.type === 'NON_CLIENT'), total: inquiryTotal },
     };
   }
 
