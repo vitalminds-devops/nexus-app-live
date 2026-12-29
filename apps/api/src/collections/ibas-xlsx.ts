@@ -39,7 +39,7 @@ const TOO_LARGE = 'Excel file is too large when unpacked';
  * One left-to-right pass, so text after an escaped underscore is never read again. A null and a surrogate that is not
  * part of a valid pair stay as typed: they are no character, and a lone surrogate would break the database's UTF-8.
  */
-const X_ESCAPE = /_x([0-9A-F]{4})_(?:_x(D[C-F][0-9A-F]{2})_)?/gi;
+const X_ESCAPE = /_x([0-9A-Fa-f]{4})_(?:_x(D[C-Fc-f][0-9A-Fa-f]{2})_)?/g;
 export const decodeXmlEscapes = (text: string) =>
   text.includes('_x')
     ? text.replace(X_ESCAPE, (all, unit: string, low?: string) => {

@@ -33,8 +33,9 @@ export interface IbasRow {
 }
 
 /**
- * A number as the same text whether it came from a CSV or an Excel cell: "100.50" and "1,234.50" read as 100.5 and 1234.5.
- * Only decimals change; whole numbers keep their digits, so an account number with leading zeros stays itself.
+ * The amount as the same text whether it came from a CSV or an Excel cell: "100.50" and "1,234.50" read as 100.5 and 1234.5.
+ * Only decimals change; whole numbers keep their digits. Applied to the amount column alone: in other columns (a reference such
+ * as 12.10 against 12.1) it would merge two different rows.
  */
 const hashText = (value: string) => {
   const plain = /^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(value) ? value.replace(/,/g, '') : value;
@@ -58,6 +59,7 @@ export function parseIbasGrid(grid: string[][]): IbasRow[] {
   const idx = Object.fromEntries(Object.entries(COLUMNS).map(([k, aliases]) => [k, col(aliases)])) as Record<keyof typeof COLUMNS, number>;
   if (idx.amount < 0) throw new IbasCsvError(`No amount column (expected one of: ${COLUMNS.amount.join(', ')})`);
 
+  const amountKey = names[idx.amount] || `column_${idx.amount + 1}`;
   const bad: number[] = [];
   const rows = lines.map((cells, n) => {
     const raw = Object.fromEntries(names.map((name, i) => [name || `column_${i + 1}`, (cells[i] ?? '').trim()]));
@@ -65,7 +67,7 @@ export function parseIbasGrid(grid: string[][]): IbasRow[] {
     const amount = (cells[idx.amount] ?? '').trim().replace(/,/g, '');
     if (!MONEY.test(amount)) bad.push(n + 2);
     return {
-      rowHash: createHash('sha256').update(JSON.stringify(Object.entries(raw).map(([k, v]) => [k, hashText(v)]).sort(([a], [b]) => a.localeCompare(b)))).digest('hex'),
+      rowHash: createHash('sha256').update(JSON.stringify(Object.entries(raw).map(([k, v]) => [k, k === amountKey ? hashText(v) : v]).sort(([a], [b]) => a.localeCompare(b)))).digest('hex'),
       amount: MONEY.test(amount) ? new Prisma.Decimal(amount) : new Prisma.Decimal(0),
       accountNumber: text(idx.accountNumber),
       receiptNumber: text(idx.receiptNumber),

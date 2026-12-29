@@ -240,6 +240,11 @@ describe('row hash', () => {
     const xlsx = await parseIbasUpload(await book([['AcctNo', 'Receipt No', 'Cash'], ['123', 'OR-1', cellAmount]]), XLSX);
     expect(xlsx[0].rowHash).toBe(csv[0].rowHash);
   });
+  it('does not merge rows that differ only by a dotted reference in another column', () => {
+    const hash = (note: string) => parseIbasCsv(`AcctNo,Cash,Note\n123,100,${note}\n`)[0].rowHash;
+    expect(hash('Ref 12.10')).not.toBe(hash('Ref 12.1'));
+    expect(hash('1.10')).not.toBe(hash('1.1'));
+  });
   it('still tells apart different amounts and keeps leading zeros of an account number', async () => {
     const hash = (acct: string, cash: string) => parseIbasCsv(`AcctNo,Cash\n${acct},${cash}\n`)[0].rowHash;
     expect(hash('123', '100.5')).not.toBe(hash('123', '100.05'));
