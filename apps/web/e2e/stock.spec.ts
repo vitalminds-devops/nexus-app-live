@@ -15,7 +15,7 @@ test.afterAll(async () => {
   await page?.context().close();
 });
 
-const kpi = (label: string) => page.locator("[data-kpi-strip] > div").filter({ hasText: label }).locator(".tabular-nums");
+const kpi = (label: string) => page.locator("[data-kpi-strip] > div").filter({ hasText: label }).locator(".tabular-nums").first();
 const rowOf = (code: string) => page.getByRole("row", { name: new RegExp(code) });
 
 test("the warehouse tab row links the sections and marks Stock current", async () => {
