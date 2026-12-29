@@ -32,7 +32,7 @@ export default function WarehouseLayout({ children }: { children: ReactNode }) {
     { href: "/warehouse/tool-declarations", label: "Tool declarations", allowed: can(me, "TECHNICIAN_PORTAL", "R") },
   ];
   const tabs = allTabs.filter((t) => t.allowed);
-  const active = (href: string) => (href === "/warehouse" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
+  const active = (href: string) => (href === "/warehouse" ? pathname === href || pathname.startsWith("/warehouse/stock/") : href === "/warehouse/serials" ? pathname.startsWith("/warehouse/serials") || pathname.startsWith("/warehouse/reels/") : pathname === href || pathname.startsWith(`${href}/`));
   if (!can(me, "WAREHOUSE", "R") || allTabs.some((t) => !t.allowed && active(t.href))) return <AccessDenied />;
 
   return (

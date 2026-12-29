@@ -41,7 +41,7 @@ test("W1 Adjust stock confirmed three times posts one adjustment", async () => {
   const before = await connectorAtMain();
   await admin.goto("/warehouse");
   const posts = counter(admin, "POST", /^\/stock-adjustments$/);
-  await admin.getByRole("button", { name: "Adjust stock" }).click();
+  await admin.getByRole("button", { name: "Adjust stock", exact: true }).click();
   const dialog = admin.getByRole("dialog");
   await dialog.getByLabel("Material", { exact: true }).selectOption({ label: connector });
   await dialog.getByLabel("Location", { exact: true }).selectOption({ label: "Main warehouse" });
@@ -150,16 +150,13 @@ test("W5 Adjust stock shows a failed location read inside the dialog and stays d
   await dialog.getByRole("button", { name: "Cancel" }).click();
 });
 
-test("W6 the Stock panel retries failed balances", async () => {
+test("W6 the material page retries failed balances", async () => {
   await unavailable(admin, /^\/stock\/balances$/);
-  await admin.goto("/warehouse");
-  await admin.getByRole("button", { name: "ONU-HG8145" }).click();
-  const panel = admin.getByRole("main").getByRole("complementary");
-  await expect(panel.getByText("Could not load balances.")).toBeVisible({ timeout: 15_000 });
+  await admin.goto(`/warehouse/stock/${ids.connector}`);
+  await expect(admin.getByText("Could not load balances.")).toBeVisible({ timeout: 15_000 });
   await admin.unrouteAll({ behavior: "ignoreErrors" });
-  await panel.getByRole("button", { name: "Retry" }).click();
-  await expect(panel.locator("dt", { hasText: "Main warehouse" })).toBeVisible();
-  await expect(panel.getByRole("heading", { name: "ONU-HG8145" })).toBeFocused();
+  await admin.getByRole("button", { name: "Retry" }).click();
+  await expect(admin.getByRole("cell", { name: "Main warehouse", exact: true })).toBeVisible();
 });
 
 test("W6 a failed technician list is announced with Retry", async () => {
@@ -174,7 +171,6 @@ test("W6 a failed technician list is announced with Retry", async () => {
 });
 
 const PANELS = [
-  { name: "Stock", route: "/warehouse", opener: (p: Page) => p.getByRole("button", { name: "ONU-HG8145" }) },
   { name: "Usage", route: "/warehouse/usage", opener: (p: Page) => p.locator("tbody tr").first().getByRole("button").first() },
   { name: "Tool declarations", route: "/warehouse/tool-declarations", opener: (p: Page) => p.locator("tbody tr").first().getByRole("button").first() },
 ];
@@ -223,16 +219,6 @@ test("W7 Deliveries: a sheet opened from a link returns focus to its row", async
   await expect(admin.locator("tbody tr").first().getByRole("button").first()).toBeFocused();
 });
 
-test("W7 Stock: closing a material that the search has hidden focuses the search", async () => {
-  await admin.goto("/warehouse");
-  await admin.getByRole("button", { name: "ONU-HG8145" }).click();
-  const search = admin.getByLabel("Search materials");
-  await search.fill("FC-");
-  await expect(admin.getByRole("button", { name: "ONU-HG8145" })).toHaveCount(0);
-  await admin.getByRole("main").getByRole("complementary").getByRole("button", { name: "Close" }).click();
-  await expect(search).toBeFocused();
-});
-
 test("W8 removing a delivery document is confirmed, sent once and read back", async () => {
   await admin.goto("/warehouse/deliveries");
   await admin.locator("tbody tr").first().getByRole("button").first().click();
@@ -270,7 +256,7 @@ test("W9 Setup create submitted three times posts once", async () => {
   await admin.getByRole("tab", { name: "Units" }).click();
   const posts = counter(admin, "POST", /^\/units$/);
   await admin.getByRole("button", { name: "New unit" }).click();
-  await admin.getByRole("dialog").getByLabel("Name", { exact: true }).fill("box");
+  await admin.getByRole("dialog").getByLabel(/^Name/).fill("box");
   await triple(admin.getByRole("dialog").locator("form"));
   await expect(admin.getByRole("dialog")).toBeHidden();
   await admin.waitForTimeout(500);
