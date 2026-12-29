@@ -21,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LoadError, RefsError } from "@/components/warehouse/list-parts";
 import { api, ApiError } from "@/lib/api";
 import { useReturnFocus } from "@/lib/focus";
@@ -144,9 +144,11 @@ export default function SetupPage() {
             </TabsTrigger>
           ))}
         </TabsList>
+        {/* Keyed by tab: each list starts on page 1 with no filter. */}
+        <TabsContent value={tab}>
+          <SetupList key={tab} tab={tab} spec={spec} list={lists[key]} materials={lists.materials.data} />
+        </TabsContent>
       </Tabs>
-      {/* Keyed by tab: each list starts on page 1 with no filter. */}
-      <SetupList key={tab} tab={tab} spec={spec} list={lists[key]} materials={lists.materials.data} />
     </>
   );
 }

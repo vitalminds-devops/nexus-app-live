@@ -33,7 +33,7 @@ function ReelView() {
   const reels = useWarehouseQuery<Reel[]>("/reels");
   if (reels.isError) return <AppRecovery title="Could not load the reel" description={reels.error.message} reload />;
   if (reels.isPending || refs.isPending) return <div className="space-y-4"><Skeleton className="h-24 w-full" /><Skeleton className="h-28 w-full" /><Skeleton className="h-48 w-full" /></div>;
-  const r = reels.data.find((x) => x.id === id);
+  const r = reels.data.find((x) => x.id === id.toLowerCase());
   if (!r) return <AppRecovery title="Reel not found" description="This reel does not exist, or it is not in your scope. Check the address or go back to the list." />;
 
   const material = refs.materials.get(r.materialId);

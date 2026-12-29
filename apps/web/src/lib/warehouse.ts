@@ -299,7 +299,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * Tenant scope and soft deletes are the list's own: another tenant's or a deleted serial comes back as `null`.
  * shortcut: replace with a by-id endpoint (and a movements filter by serial) when the API grows them.
  */
-export function useSerial(id: string) {
+export function useSerial(rawId: string) {
+  const id = rawId.toLowerCase(); // ids are stored lower case; an upper-case address still resolves
   const valid = UUID.test(id);
   const q = useWarehouseQuery<Serial[]>("/serials", { after: valid ? nextUuid(id) : undefined, limit: 1 }, valid);
   return { ...q, serial: q.data?.[0]?.id === id ? q.data[0] : q.data ? null : undefined, invalid: !valid };

@@ -119,3 +119,25 @@ test("Reels tab shows R-0001 with Set remaining and no menu, and opens the reel 
   await expect(page.getByRole("heading", { name: "R-0001" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Set remaining" })).toBeVisible();
 });
+
+test("the crumb from a serial opened on page 2 comes back to page 2", async () => {
+  await page.goto("/warehouse/serials");
+  await expect(rows()).toHaveCount(25);
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(page.getByText("Page 2")).toBeVisible();
+  const link = rows().first().getByRole("link");
+  const serialNo = await link.innerText();
+  await link.click();
+  await expect(page.getByRole("heading", { name: serialNo })).toBeVisible();
+  await page.getByRole("navigation", { name: "breadcrumb" }).getByRole("link", { name: "Serials & reels" }).click();
+  await expect(page.getByText("Page 2")).toBeVisible();
+  await expect(rows().first().getByRole("link")).toHaveText(serialNo);
+});
+
+test("an upper-case serial id in the address still opens the serial", async () => {
+  await page.goto("/warehouse/serials");
+  const href = await rows().first().getByRole("link").getAttribute("href");
+  const id = href!.split("/").pop()!.split("?")[0];
+  await page.goto(`/warehouse/serials/${id.toUpperCase()}`);
+  await expect(page.getByRole("button", { name: "Fix serial or MAC" })).toBeVisible();
+});

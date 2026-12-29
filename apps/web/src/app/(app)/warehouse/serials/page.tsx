@@ -15,7 +15,7 @@ import { ScrollableTable } from "@/components/scrollable-table";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LoadError } from "@/components/warehouse/list-parts";
 import { ReelBar, reelNearlyEmpty, ReelStatusGlyph, SerialStatusGlyph, useSerialActions } from "@/components/warehouse/serial-parts";
 import { qs } from "@/lib/format";
@@ -82,8 +82,10 @@ function SerialsAndReels() {
             Reels <Count n={reels.data?.length} />
           </TabsTrigger>
         </TabsList>
+        <TabsContent value={tab}>
+          {tab === "serials" ? <Serials filters={filters} set={set} summary={summary.data} onCount={setCount} initialPages={params.get("pages")?.split(",").filter(Boolean)} /> : <Reels filters={filters} set={set} all={reels} onCount={setCount} />}
+        </TabsContent>
       </Tabs>
-      {tab === "serials" ? <Serials filters={filters} set={set} summary={summary.data} onCount={setCount} /> : <Reels filters={filters} set={set} all={reels} onCount={setCount} />}
     </>
   );
 }
@@ -99,13 +101,13 @@ function Facets({ filters, set, serials }: { filters: Filters; set: (n: Partial<
   );
 }
 
-function Serials({ filters, set, summary, onCount }: { filters: Filters; set: (n: Partial<Filters>) => void; summary: SummaryRow[] | undefined; onCount: (s: string | undefined) => void }) {
+function Serials({ filters, set, summary, onCount, initialPages }: { filters: Filters; set: (n: Partial<Filters>) => void; summary: SummaryRow[] | undefined; onCount: (s: string | undefined) => void; /** Cursors of the pages already walked, to come back to a page. */ initialPages?: string[] }) {
   const me = useMe();
   const canFix = can(me, "WAREHOUSE", "U");
   const router = useRouter();
   const refs = useRefs();
   const actions = useSerialActions();
-  const cursor = useCursor();
+  const cursor = useCursor(initialPages);
   const [search, setSearch] = useState("");
   const serialNo = useDeferredValue(search.trim());
   const list = useWarehouseQuery<Serial[]>("/serials", { serialNo: serialNo || undefined, ...filters, after: cursor.after, limit: PAGE_SIZE });
@@ -116,7 +118,7 @@ function Serials({ filters, set, summary, onCount }: { filters: Filters; set: (n
   };
   const filtered = !!(serialNo || filters.status || filters.materialId || filters.locationId);
   const cols = canFix ? 6 : 5;
-  const listQuery = qs({ ...filters });
+  const listQuery = qs({ ...filters, pages: cursor.stack.join(",") || undefined });
 
   const kpis = useMemo<KpiItem[]>(() => {
     const rows = (summary ?? []).filter((r) => r.kind === "SERIALIZED");

@@ -33,7 +33,7 @@ export default function StockDetailPage() {
 }
 
 function StockDetail() {
-  const { id } = useParams<{ id: string }>();
+  const id = useParams<{ id: string }>().id.toLowerCase();
   const list = useSearchParams().get("list");
   const me = useMe();
   const refs = useRefs();
@@ -43,7 +43,7 @@ function StockDetail() {
   if (summary.error instanceof ApiError && (summary.error.status === 404 || summary.error.status === 400)) return <NotFound />;
   if (summary.isError) return <AppRecovery title="Could not load the material" description={summary.error.message} reload />;
   if (summary.isPending || refs.isPending) return <div className="space-y-4"><Skeleton className="h-24 w-full" /><Skeleton className="h-28 w-full" /><Skeleton className="h-64 w-full" /></div>;
-  const m = summary.data.find((r) => r.materialId === id);
+  const m = summary.data.find((r) => r.materialId === id.toLowerCase());
   // The summary lists the caller's tenant's active materials: anything else (another tenant, inactive, unknown) has no page.
   if (!m) return <NotFound />;
 
