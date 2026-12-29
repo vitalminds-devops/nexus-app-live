@@ -14,10 +14,9 @@ import {
 import { CalendarClock, ClipboardCheck, Plus, ShieldCheck, Truck, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Suspense, useState } from "react";
+import { Suspense } from "react";
 import { KpiStrip, type KpiItem } from "@/components/kpi-strip";
 import { JobOrderTable, useJobOrderCounts, type JobOrderFilters } from "@/components/job-order-queue";
-import { JobOrderSheet } from "@/components/job-order-sheet";
 import { useCanCreateJobOrder } from "@/components/new-job-order";
 import { PageHeader } from "@/components/page-header";
 import { FacetFilter } from "@/components/facet-filter";
@@ -49,11 +48,6 @@ function JobOrders() {
   const set = (next: JobOrderFilters) => router.replace(`/job-orders${qs({ ...next })}`, { scroll: false });
   const filtered = Object.values(filters).some(Boolean);
   const canCreate = useCanCreateJobOrder();
-  // The job order just created (the new-job-order page sends `open`), opened in its sheet.
-  // The id is read from the URL, and a dismissed one is remembered so the sheet stays closed.
-  const [dismissed, setDismissed] = useState<string | null>(null);
-  const opened = params.get("open");
-  const created = opened && opened !== dismissed ? opened : null;
   const counts = useJobOrderCounts();
   const n = (...s: JobOrderStatus[]) => s.reduce((t, k) => t + (counts.data?.[k] ?? 0), 0);
   const kpis: KpiItem[] = counts.data
@@ -93,7 +87,6 @@ function JobOrders() {
       </>} />
       {/* Keyed on the filters so paging starts again from the first page when they change. */}
       <JobOrderTable key={JSON.stringify(filters)} filters={filters} empty={filtered ? "No job orders match these filters." : "No job orders yet."} />
-      <JobOrderSheet id={created} onClose={() => (setDismissed(opened), router.replace(`/job-orders${qs({ ...filters })}`, { scroll: false }))} />
     </>
   );
 }

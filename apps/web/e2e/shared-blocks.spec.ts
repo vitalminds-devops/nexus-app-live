@@ -29,6 +29,11 @@ test("shared blocks: row actions, KPI strip, glyph, header", async ({ browser })
   await page.keyboard.press("Enter");
   await expect(log).toHaveText("primary a");
 
+  // A menu without a primary still shows "⋯"; the primary pill's name carries the row.
+  await expect(page.getByRole("button", { name: "Actions for Row D (menu only)" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Row D/ }).getByRole("button", { name: /^Do it/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Do it Row A", exact: true })).toBeVisible();
+
   // KPI strip: one card, four cells split by hairlines (gap-px over the border colour).
   const strip = page.locator("[data-kpi-strip]");
   await expect(strip.locator("> div")).toHaveCount(4);

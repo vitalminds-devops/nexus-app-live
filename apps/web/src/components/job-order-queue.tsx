@@ -16,7 +16,10 @@ import { ChevronDown, MoreHorizontal } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
-import { JobOrderSheet } from "@/components/job-order-sheet";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useJobOrderActions } from "@/components/job-order-moves";
+import { RowActions } from "@/components/row-actions";
 import { StageTracker } from "@/components/stage-tracker";
 import { TransitionDialog } from "@/components/transition-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -62,13 +65,12 @@ export function JobOrderQueue({ status, empty }: { status: JobOrderStatus; empty
 
 /**
  * Job orders matching `filters`, newest first, with keyset paging. A Status column appears when the list spans
- * statuses. Rows open the detail sheet; the row menu offers only the moves the server allows.
+ * statuses. Rows open the detail page; the row's pill and menu offer only the moves the server allows (`allowedMoves`).
  */
 export function JobOrderTable({ filters, empty }: { filters: JobOrderFilters; empty: string }) {
   const me = useMe();
   const cursor = useCursor();
   const [move, setMove] = useState<{ jo: JobOrderSummary; t: AllowedTransition } | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
   const list = useQuery({
     queryKey: ["job-orders", filters, cursor.after],
     queryFn: () => api<JobOrderSummary[]>("GET", `/job-orders${qs({ ...filters, after: cursor.after, limit: PAGE_SIZE })}`),
@@ -79,7 +81,7 @@ export function JobOrderTable({ filters, empty }: { filters: JobOrderFilters; em
   const region = useRef<HTMLDivElement>(null);
   const regionFocus = () => region.current?.closest<HTMLElement>("[role=tabpanel]") ?? region.current;
   // A move can take the row out of this list; then the first remaining row, else the region.
-  const rowFocus = () => region.current?.querySelector<HTMLElement>("button[data-open-row]") ?? regionFocus();
+  const rowFocus = () => region.current?.querySelector<HTMLElement>("a[data-open-row]") ?? regionFocus();
 
   return (
     <>
@@ -118,36 +120,7 @@ export function JobOrderTable({ filters, empty }: { filters: JobOrderFilters; em
               </TableRow>
             )}
             {list.data?.map((jo) => (
-              <TableRow
-                key={jo.id}
-                data-state={open === jo.id ? "selected" : undefined}
-                className="cursor-pointer"
-                onClick={(event) => {
-                  // Focus the row's button first so that closing the sheet returns focus to this row.
-                  event.currentTarget.querySelector<HTMLButtonElement>("button[data-open-row]")?.focus();
-                  setOpen(jo.id);
-                }}
-              >
-                <TableCell className="pl-4">
-                  <Button type="button" variant="ghost" data-open-row aria-label={`Open ${jo.joNumber}`} className="h-auto px-0 font-mono text-[13px] font-medium">
-                    {jo.joNumber}
-                  </Button>
-                </TableCell>
-                <TableCell className="font-medium whitespace-nowrap">{fullName(jo.customer)}</TableCell>
-                <TableCell className="hidden whitespace-nowrap text-muted-foreground md:table-cell">{JOB_ORDER_TYPE_LABEL[jo.type]}</TableCell>
-                <TableCell>
-                  <StageTracker status={jo.status} />
-                </TableCell>
-                <TableCell className="hidden md:table-cell">
-                  {jo.holdReason ? <Badge variant="secondary" className="rounded-full">{HOLD_REASON_LABEL[jo.holdReason]}</Badge> : null}
-                </TableCell>
-                <TableCell className="hidden whitespace-nowrap text-muted-foreground tabular-nums lg:table-cell">{dateTime(jo.joAt, tz)}</TableCell>
-                {canAct && (
-                  <TableCell className="pr-3 text-right" onClick={(e) => e.stopPropagation()}>
-                    <JobOrderActions jo={jo} onMove={(t) => setMove({ jo, t })} />
-                  </TableCell>
-                )}
-              </TableRow>
+              <JobOrderRow key={jo.id} jo={jo} tz={tz} canAct={canAct} from={qs({ ...filters })} onMove={(t) => setMove({ jo, t })} />
             ))}
             {list.isSuccess && list.data.length === 0 && (
               <TableRow>
@@ -168,11 +141,6 @@ export function JobOrderTable({ filters, empty }: { filters: JobOrderFilters; em
       )}
       </div>
       {move && <TransitionDialog jo={move.jo} transition={move.t} onClose={() => setMove(null)} fallbackFocus={rowFocus} />}
-      <JobOrderSheet
-        id={open}
-        onClose={() => setOpen(null)}
-        fallbackFocus={rowFocus}
-      />
     </>
   );
 }
@@ -253,5 +221,34 @@ export function JobOrderActions({ jo, onMove, button }: { jo: JobOrderSummary; o
         {canRelease && <DropdownMenuItem onSelect={() => hold.mutate(null)}>Release hold</DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function JobOrderRow({ jo, tz, canAct, from, onMove }: { jo: JobOrderSummary; tz?: string; canAct: boolean; from: string; onMove: (t: AllowedTransition) => void }) {
+  const router = useRouter();
+  const { primary, secondary, menu } = useJobOrderActions(jo, jo.allowedMoves, onMove);
+  const href = `/job-orders/${jo.id}${from ? `?list=${encodeURIComponent(from.slice(1))}` : ""}`;
+  return (
+    <TableRow className="cursor-pointer" onClick={() => router.push(href)}>
+      <TableCell className="pl-4">
+        <Link href={href} data-open-row aria-label={`Open ${jo.joNumber}`} className="font-mono text-[13px] font-medium underline-offset-4 hover:underline" onClick={(e) => e.stopPropagation()}>
+          {jo.joNumber}
+        </Link>
+      </TableCell>
+      <TableCell className="font-medium whitespace-nowrap">{fullName(jo.customer)}</TableCell>
+      <TableCell className="hidden whitespace-nowrap text-muted-foreground md:table-cell">{JOB_ORDER_TYPE_LABEL[jo.type]}</TableCell>
+      <TableCell>
+        <StageTracker status={jo.status} />
+      </TableCell>
+      <TableCell className="hidden md:table-cell">
+        {jo.holdReason ? <Badge variant="secondary" className="rounded-full">{HOLD_REASON_LABEL[jo.holdReason]}</Badge> : null}
+      </TableCell>
+      <TableCell className="hidden whitespace-nowrap text-muted-foreground tabular-nums lg:table-cell">{dateTime(jo.joAt, tz)}</TableCell>
+      {canAct && (
+        <TableCell className="pr-3 text-right">
+          <RowActions name={jo.joNumber} primary={primary} menu={[...(secondary ? [secondary] : []), ...menu]} />
+        </TableCell>
+      )}
+    </TableRow>
   );
 }

@@ -10,23 +10,26 @@ interface Item {
 }
 
 /**
- * A row's one primary action as an outlined pill, then a `⋯` menu with the rest (spec rule 5). No primary renders nothing;
- * an empty menu hides `⋯`. Clicks stay inside (keys are not stopped: that would swallow the menu's Escape), so they never open the row. Destructive items sort last.
+ * A row's one primary action as an outlined pill, then a `⋯` menu with the rest (spec rule 5). Nothing renders when there is neither a primary nor a menu;
+ * an empty menu hides `⋯`, and a menu without a primary still shows it. Clicks stay inside (keys are not stopped: that would swallow the menu's Escape), so they never open the row. Destructive items sort last.
  */
 export function RowActions({ primary, menu = [], name }: { primary?: Item & { disabled?: boolean }; menu?: Item[]; name: string }) {
-  if (!primary) return null;
   const items = [...menu].sort((a, b) => Number(!!a.destructive) - Number(!!b.destructive));
+  if (!primary && items.length === 0) return null;
   return (
     <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-      <Button
-        type="button"
-        variant="outline"
-        className={cn("rounded-full aria-disabled:cursor-not-allowed aria-disabled:bg-muted aria-disabled:text-muted-foreground", primary.destructive && "text-destructive")}
-        aria-disabled={primary.disabled || undefined}
-        onClick={() => !primary.disabled && primary.onSelect()}
-      >
-        {primary.label}
-      </Button>
+      {primary && (
+        <Button
+          type="button"
+          variant="outline"
+          className={cn("rounded-full aria-disabled:cursor-not-allowed aria-disabled:bg-muted aria-disabled:text-muted-foreground", primary.destructive && "text-destructive")}
+          aria-label={`${primary.label} ${name}`}
+          aria-disabled={primary.disabled || undefined}
+          onClick={() => !primary.disabled && primary.onSelect()}
+        >
+          {primary.label}
+        </Button>
+      )}
       {items.length > 0 && (
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>

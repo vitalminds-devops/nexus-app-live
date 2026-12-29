@@ -19,6 +19,7 @@ export default function SharedBlocksFixture() {
     { id: "a", name: "Row A", menu: [{ label: "Archive", onSelect: () => push("archive"), destructive: true }, { label: "Rename", onSelect: () => push("rename") }] },
     { id: "b", name: "Row B (empty menu)", menu: [] },
     { id: "c", name: "Row C (invalid)", menu: [], disabled: true },
+    { id: "d", name: "Row D (menu only)", menu: [{ label: "Open", onSelect: () => push("open d") }], noPrimary: true },
   ];
   return (
     <>
@@ -31,7 +32,7 @@ export default function SharedBlocksFixture() {
           {rows.map((r) => (
             <tr key={r.id} onClick={() => push(`open ${r.id}`)}>
               <td>{r.name}</td>
-              <td><RowActions name={r.name} primary={{ label: "Do it", onSelect: () => push(`primary ${r.id}`), disabled: r.disabled }} menu={r.menu} /></td>
+              <td><RowActions name={r.name} primary={r.noPrimary ? undefined : { label: "Do it", onSelect: () => push(`primary ${r.id}`), disabled: r.disabled }} menu={r.menu} /></td>
             </tr>
           ))}
         </tbody>

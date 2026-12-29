@@ -80,7 +80,7 @@ export function NewJobOrderPage() {
     onSuccess: (jo) => {
       toast.success(`${jo.joNumber} created, for dispatch`);
       void qc.invalidateQueries({ queryKey: ["job-orders"] });
-      router.push(`/job-orders?open=${jo.id}`);
+      router.push(`/job-orders/${jo.id}`);
     },
   });
 

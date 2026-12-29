@@ -47,6 +47,8 @@ export interface JobOrderSummary {
   installationSchedule: string | null;
   joAt: string;
   customer: { id: string; firstName: string; lastName: string; accountNumber: string | null; status: CustomerStatus };
+  /** Only on the list: the moves this caller may make, as GET /job-orders/:id/transitions returns them. */
+  allowedMoves?: AllowedTransition[];
 }
 
 export interface Lead {

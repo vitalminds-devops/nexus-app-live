@@ -88,26 +88,11 @@ test("Crews report a failed read and recover with Retry", async () => {
   await expect(page.getByText("Crew Alpha", { exact: true })).toBeVisible();
 });
 
-test("a row menu reports a failed transitions read and retries it", async () => {
-  const jo = await visit();
-  await failReads((url) => url.pathname === `/job-orders/${jo.id}/transitions`);
-  await page.goto("/job-orders?status=FOR_DISPATCH");
-  await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
-  const retry = page.getByRole("menuitem", { name: "Retry" });
-  await expect(retry).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole("menu")).toContainText("Controlled read failure");
-  await page.unrouteAll();
-  await retry.click();
-  await expect(page.getByRole("menuitem", { name: "Dispatched", exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
-});
-
 test("the dispatch dialog reports a failed crews read and recovers", async () => {
   const jo = await visit();
   await failReads((url) => url.pathname === "/crews");
   await page.goto("/job-orders?status=FOR_DISPATCH");
-  await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
-  await page.getByRole("menuitem", { name: "Dispatched", exact: true }).click();
+  await page.getByRole("button", { name: `Dispatch ${jo.joNumber}`, exact: true }).click();
   const dialog = page.getByRole("dialog", { name: `${jo.joNumber} → Dispatched` });
   const alert = dialog.getByRole("alert").filter({ hasText: "Controlled read failure" });
   await expect(alert).toBeVisible({ timeout: 15_000 });
@@ -173,21 +158,19 @@ test("a move that takes the row out of the list returns focus to the list", asyn
   await visit();
   const jo = await visit();
   await page.goto("/job-orders?status=FOR_DISPATCH");
-  await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
-  await page.getByRole("menuitem", { name: "Dispatched", exact: true }).click();
+  await page.getByRole("button", { name: `Dispatch ${jo.joNumber}`, exact: true }).click();
   const dialog = page.getByRole("dialog", { name: `${jo.joNumber} → Dispatched` });
   await pickDateTime(dialog.page(), dialog.getByLabel("Dispatch day and time"), `${future(6).day}T09:00`);
   await dialog.getByRole("button", { name: "Move to Dispatched" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole("button", { name: `Open ${jo.joNumber}` })).toHaveCount(0);
-  await expect(page.locator("button[data-open-row]").first()).toBeFocused();
+  await expect(page.getByRole("link", { name: `Open ${jo.joNumber}` })).toHaveCount(0);
+  await expect(page.locator("a[data-open-row]").first()).toBeFocused();
 });
 
 test("the transition dialog sends one request, stays open while saving and focuses a refusal", async () => {
   const jo = await visit();
   await page.goto("/job-orders?status=FOR_DISPATCH");
-  await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
-  await page.getByRole("menuitem", { name: "Dispatched", exact: true }).click();
+  await page.getByRole("button", { name: `Dispatch ${jo.joNumber}`, exact: true }).click();
   const dialog = page.getByRole("dialog", { name: `${jo.joNumber} → Dispatched` });
   // Today without a crew: the server refuses.
   await dialog.getByRole("button", { name: "Move to Dispatched" }).click();
@@ -223,9 +206,8 @@ test("the transition dialog sends one request, stays open while saving and focus
 
 test("removing an attachment asks first", async () => {
   const jo = await visit();
-  await page.goto("/job-orders?status=FOR_DISPATCH");
-  await page.getByRole("button", { name: `Open ${jo.joNumber}`, exact: true }).click();
-  const sheet = page.getByRole("dialog", { name: jo.joNumber, exact: true });
+  await page.goto(`/job-orders/${jo.id}`);
+  const sheet = page.locator("main");
   await sheet.getByRole("tab", { name: "Files" }).click();
   await sheet.getByLabel("Attachment file").setInputFiles("e2e/fixtures/sample.pdf");
   const remove = sheet.getByRole("button", { name: "Remove sample.pdf" });
@@ -242,7 +224,6 @@ test("removing an attachment asks first", async () => {
   await expect(remove).toHaveCount(0);
   await expect(sheet.getByRole("button", { name: "Upload" })).toBeFocused();
   expect(await call<unknown[]>("GET", `/job-orders/${jo.id}/attachments`, auth)).toHaveLength(0);
-  await page.keyboard.press("Escape");
 });
 
 test("New job order does not report KYC files missing when the KYC read failed", async () => {
@@ -258,35 +239,31 @@ test("New job order does not report KYC files missing when the KYC read failed",
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
 });
 
-test("a move dialog returns focus to the menu it came from", async () => {
+test("a move dialog returns focus to the control it came from", async () => {
   const jo = await visit();
   await page.goto("/job-orders");
-  const actions = page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true });
-  await actions.click();
-  await page.getByRole("menuitem", { name: "Dispatched", exact: true }).click();
+  const pill = page.getByRole("button", { name: `Dispatch ${jo.joNumber}`, exact: true });
+  await pill.click();
   const dialog = page.getByRole("dialog", { name: `${jo.joNumber} → Dispatched` });
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
-  // The job order is still in the list: back to its own menu, not the first row.
-  await expect(actions).toBeFocused();
+  // The job order is still in the list: back to its own pill, not the first row.
+  await expect(pill).toBeFocused();
 
-  await page.getByRole("button", { name: `Open ${jo.joNumber}`, exact: true }).click();
-  const sheet = page.getByRole("dialog", { name: jo.joNumber, exact: true });
-  const moveOrHold = sheet.getByRole("button", { name: "Move or hold", exact: true });
-  await moveOrHold.click();
-  await page.getByRole("menuitem", { name: "Dispatched", exact: true }).click();
+  await page.getByRole("link", { name: `Open ${jo.joNumber}`, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/job-orders/${jo.id}`));
+  const header = page.getByRole("button", { name: "Dispatch", exact: true });
+  await header.click();
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(moveOrHold).toBeFocused();
-  await page.keyboard.press("Escape");
+  await expect(header).toBeFocused();
 });
 
 test("a committed move closes the dialog even when the lists cannot refresh", async () => {
   const jo = await visit();
   await page.goto("/job-orders?status=FOR_DISPATCH");
-  await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
-  await page.getByRole("menuitem", { name: "Dispatched", exact: true }).click();
+  await page.getByRole("button", { name: `Dispatch ${jo.joNumber}`, exact: true }).click();
   const dialog = page.getByRole("dialog", { name: `${jo.joNumber} → Dispatched` });
   await pickDateTime(dialog.page(), dialog.getByLabel("Dispatch day and time"), `${future(8).day}T09:00`);
   // Every list read after the move hangs.
@@ -305,28 +282,11 @@ test("the dispatch dialog waits for the crews before it can save", async () => {
     await route.fallback();
   });
   await page.goto("/job-orders?status=FOR_DISPATCH");
-  await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
-  await page.getByRole("menuitem", { name: "Dispatched", exact: true }).click();
+  await page.getByRole("button", { name: `Dispatch ${jo.joNumber}`, exact: true }).click();
   const dialog = page.getByRole("dialog", { name: `${jo.joNumber} → Dispatched` });
   await expect(dialog.getByRole("button", { name: "Move to Dispatched" })).toBeDisabled();
   release();
   await expect(dialog.getByRole("button", { name: "Move to Dispatched" })).toBeEnabled();
-  await page.keyboard.press("Escape");
-});
-
-test("Retry in a row menu keeps keyboard focus in the menu", async () => {
-  const jo = await visit();
-  await failReads((url) => url.pathname === `/job-orders/${jo.id}/transitions`);
-  await page.goto("/job-orders?status=FOR_DISPATCH");
-  await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
-  const retry = page.getByRole("menuitem", { name: "Retry" });
-  await expect(retry).toBeVisible({ timeout: 15_000 });
-  await page.unrouteAll();
-  await retry.focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("menuitem", { name: "Dispatched", exact: true })).toBeVisible();
-  // The menu focuses its first item a frame after the refetch renders, so wait for it.
-  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest("[role=menu]"))).toBe(true);
   await page.keyboard.press("Escape");
 });
 
@@ -376,9 +336,8 @@ test("after a refused reorder focus stays on the row's controls", async () => {
 
 test("a failed attachment removal keeps focus in the confirmation and sends one request", async () => {
   const jo = await visit();
-  await page.goto("/job-orders?status=FOR_DISPATCH");
-  await page.getByRole("button", { name: `Open ${jo.joNumber}`, exact: true }).click();
-  const sheet = page.getByRole("dialog", { name: jo.joNumber, exact: true });
+  await page.goto(`/job-orders/${jo.id}`);
+  const sheet = page.locator("main");
   await sheet.getByRole("tab", { name: "Files" }).click();
   await sheet.getByLabel("Attachment file").setInputFiles("e2e/fixtures/sample.pdf");
   await sheet.getByRole("button", { name: "Remove sample.pdf" }).click();
@@ -398,7 +357,6 @@ test("a failed attachment removal keeps focus in the confirmation and sends one 
   expect(deletes).toBe(1);
   await confirm.getByRole("button", { name: "Cancel" }).click();
   expect(await call<unknown[]>("GET", `/job-orders/${jo.id}/attachments`, auth)).toHaveLength(1);
-  await page.keyboard.press("Escape");
 });
 
 test("a stale outcome form is refused again on retry", async () => {
@@ -406,8 +364,7 @@ test("a stale outcome form is refused again on retry", async () => {
   const [crew] = await call<Crew[]>("GET", "/crews", auth);
   const original = await call<{ openDispatchId: string; dispatchedAt: string }>("POST", `/job-orders/${jo.id}/transitions`, auth, { to: "DISPATCHED", crewId: crew.id });
   await page.goto("/job-orders?status=DISPATCHED");
-  await page.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
-  await page.getByRole("menuitem", { name: "Resolved", exact: true }).click();
+  await page.getByRole("button", { name: `Resolve ${jo.joNumber}`, exact: true }).click();
   const form = page.getByRole("dialog", { name: `${jo.joNumber} → Resolved` });
   await form.getByLabel("Customer account number").fill("ACC-STALE-RETRY");
   await call("POST", `/job-orders/${jo.id}/transitions`, auth, { to: "RESCHEDULED", note: "Reassign", expectedDispatchId: original.openDispatchId });
@@ -423,4 +380,60 @@ test("a stale outcome form is refused again on retry", async () => {
   }
   expect(await call<{ status: string }>("GET", `/job-orders/${jo.id}`, auth)).toMatchObject({ status: "DISPATCHED" });
   await page.keyboard.press("Escape");
+});
+
+test("a row opens its page, the pill makes the next move and the back link keeps the filters", async () => {
+  const [jo] = await dispatched(11, 1);
+  await page.goto("/job-orders?status=DISPATCHED");
+  const row = page.locator("tbody tr").filter({ hasText: jo.joNumber });
+  // Pill and menu never open the row; the red Cancel is last.
+  await row.getByRole("button", { name: `Actions for ${jo.joNumber}`, exact: true }).click();
+  await expect(page.getByRole("menuitem").last()).toHaveText("Cancel");
+  await expect(page.getByRole("menuitem", { name: "Cancel" })).toHaveAttribute("data-variant", "destructive");
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/status=DISPATCHED/);
+  await expect(page).not.toHaveURL(/job-orders\/[0-9a-f-]{36}/);
+  await row.locator("td").nth(1).click();
+  await expect(page).toHaveURL(new RegExp(`/job-orders/${jo.id}`));
+  await expect(page.getByRole("heading", { name: jo.joNumber })).toBeVisible();
+  const crumbs = page.getByRole("navigation", { name: "breadcrumb" });
+  await crumbs.getByRole("link", { name: "Job orders" }).click();
+  await expect(page).toHaveURL(/\/job-orders\?status=DISPATCHED/);
+});
+
+test("the detail page has the header actions, tabs and a not-found view", async () => {
+  const [jo] = await dispatched(13, 1);
+  await page.goto(`/job-orders/${jo.id}?from=customer:${customerId}`);
+  await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("Customers");
+  await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText(jo.joNumber);
+  await expect(page.getByRole("button", { name: /^Resolve$|^Mark installed$/ })).toBeVisible();
+  await expect(page.locator("[data-kpi-strip] > div")).toHaveCount(4);
+  for (const tab of ["Overview", "Dispatches", "Calls", "Files", "SAR"]) await expect(page.getByRole("tab", { name: tab })).toBeVisible();
+  await page.getByRole("button", { name: `More actions for ${jo.joNumber}` }).click();
+  await expect(page.getByRole("menuitem").last()).toHaveText("Cancel");
+  await page.keyboard.press("Escape");
+  await page.screenshot({ path: "test-results/jod-light.png", fullPage: true });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ path: "test-results/jod-dark.png", fullPage: true });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/job-orders/00000000-0000-4000-8000-000000000000");
+  await expect(page.getByRole("heading", { name: "Job order not found" })).toBeVisible();
+  await page.goto("/job-orders");
+  await expect(page.locator("tbody tr").first().getByRole("link")).toBeVisible();
+  await expect(page.locator("[data-kpi-strip]")).toBeVisible();
+  await page.screenshot({ path: "test-results/jol-light.png" });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ path: "test-results/jol-dark.png" });
+  await page.emulateMedia({ colorScheme: "light" });
+});
+
+test("a closed job order has no pill and no more-actions button", async () => {
+  const [jo] = await dispatched(12, 1);
+  const open = await call<{ openDispatchId: string }>("GET", `/job-orders/${jo.id}`, auth);
+  await call("POST", `/job-orders/${jo.id}/transitions`, auth, { to: "CANCELLED", note: "closing", completedAt: new Date(Date.parse(future(12).at) + 3600_000).toISOString(), expectedDispatchId: open.openDispatchId });
+  // A cancelled visit has no way back: no moves, no menu.
+  await page.goto("/job-orders?status=CANCELLED");
+  const row = page.locator("tbody tr").filter({ hasText: jo.joNumber });
+  await expect(row).toBeVisible();
+  await expect(row.getByRole("button")).toHaveCount(0);
 });

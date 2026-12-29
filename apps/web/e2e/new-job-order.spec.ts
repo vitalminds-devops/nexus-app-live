@@ -53,15 +53,16 @@ test("dispatch opens a repair for Maria from the Job orders page", async () => {
 
   await dispatch.getByLabel("Remarks for dispatch").fill("No internet since Monday; call the daughter first");
   await dispatch.getByRole("button", { name: "Create job order" }).click();
-  await expect(dispatch).toHaveURL(/\/job-orders\?open=/);
+  await expect(dispatch).toHaveURL(/\/job-orders\/[0-9a-f-]{36}$/);
 
-  // The new job order opens in its sheet, waiting for dispatch.
-  const sheet = dispatch.getByRole("dialog").filter({ hasText: "Repair · Maria Dela Cruz" });
-  await expect(sheet.getByText("For dispatch", { exact: true }).first()).toBeVisible();
-  await expect(sheet.getByText("No internet since Monday; call the daughter first")).toBeVisible();
-  const joNumber = (await sheet.getByRole("heading").first().textContent())!.trim();
+  // The new job order opens on its own page, waiting for dispatch.
+  await expect(dispatch.getByText("For dispatch", { exact: true }).first()).toBeVisible();
+  await expect(dispatch.getByText("No internet since Monday; call the daughter first")).toBeVisible();
+  await expect(dispatch.getByText("Repair", { exact: false }).first()).toBeVisible();
+  const joNumber = (await dispatch.getByRole("heading", { level: 1 }).textContent())!.trim();
   await expect(dispatch.getByText(`${joNumber} created, for dispatch`)).toBeVisible();
-  await dispatch.keyboard.press("Escape");
+  await expect(dispatch.getByRole("button", { name: "Dispatch", exact: true })).toBeVisible();
+  await dispatch.getByRole("navigation", { name: "breadcrumb" }).getByRole("link", { name: "Job orders" }).click();
   await expect(dispatch.locator("tbody tr").filter({ hasText: joNumber })).toBeVisible();
 });
 
@@ -87,13 +88,13 @@ test("dispatch opens an instant install from Converge for Jose", async () => {
   await next.click();
   await dispatch.getByRole("button", { name: "Create job order" }).click();
 
-  const sheet = dispatch.getByRole("dialog").filter({ hasText: "Activation · Jose Rizal" });
-  await expect(sheet.getByText("For dispatch", { exact: true }).first()).toBeVisible();
+  await expect(dispatch).toHaveURL(/\/job-orders\/[0-9a-f-]{36}$/);
+  const sheet = dispatch.getByRole("tabpanel", { name: "Overview" });
+  await expect(dispatch.getByText("For dispatch", { exact: true }).first()).toBeVisible();
   await expect(sheet.getByText("Instant install", { exact: true })).toBeVisible();
   await expect(sheet.getByText("Converge (main office)", { exact: true })).toBeVisible();
   await expect(sheet.getByText("CV-2026-0042", { exact: true })).toBeVisible();
   await expect(sheet.getByText("Fiber · Fiber 100", { exact: true })).toBeVisible();
-  await dispatch.keyboard.press("Escape");
 });
 
 test("an admin opens a visit from Lena's customer panel", async () => {
@@ -109,6 +110,7 @@ test("an admin opens a visit from Lena's customer panel", async () => {
   await dialog.getByLabel("Type", { exact: true }).selectOption({ label: "Visit" });
   await dialog.getByRole("button", { name: "Create job order" }).click();
   await expect(dialog).toBeHidden();
+  // The customer dialog still opens the sheet (Customers is restyled in its own task).
   await expect(admin.getByRole("dialog").filter({ hasText: "Visit · Lena Bautista" })).toBeVisible();
 });
 
@@ -120,10 +122,8 @@ test("dispatch opens an OSP job through the standard job-order flow", async () =
   await dispatch.getByRole("button", { name: "Continue" }).click();
   await dispatch.getByRole("button", { name: "Continue" }).click();
   await dispatch.getByRole("button", { name: "Create job order" }).click();
-  const sheet = dispatch.getByRole("dialog").filter({ hasText: "OSP · Maria Dela Cruz" });
-  await expect(sheet.getByRole("heading", { name: /^OSP-\d{8}-\d{4}$/ })).toBeVisible();
-  await expect(sheet.getByText("For dispatch", { exact: true }).first()).toBeVisible();
-  await dispatch.keyboard.press("Escape");
+  await expect(dispatch.getByRole("heading", { name: /^OSP-\d{8}-\d{4}$/ })).toBeVisible();
+  await expect(dispatch.getByText("For dispatch", { exact: true }).first()).toBeVisible();
 });
 
 test("a sales agent can't open a dispatch job order", async () => {
