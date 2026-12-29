@@ -1,8 +1,9 @@
 /// <reference types="multer" />
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { permissionScope } from '@nexus/shared';
+import { permissionScope, type ToolDeclarationsSummary } from '@nexus/shared';
 import { randomUUIDv7 } from 'node:crypto';
 import type { AuthUser } from '../auth/auth-user.js';
+import { monthBounds } from '../common/period.js';
 import { tenantWhere } from '../common/tenant-scope.js';
 import { FilesService } from '../files/files.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -95,6 +96,24 @@ export class ToolDeclarationsService {
       orderBy: { id: 'desc' },
       take: Math.min(q.limit ?? 50, 200),
     });
+  }
+
+  /** The strip: this month's declarations in the caller's read scope; a declaration "with files" has a live evidence file. */
+  async summary(user: AuthUser, q: TechniciansQuery): Promise<ToolDeclarationsSummary> {
+    const picked = this.pickedTenant(user, q.tenantId);
+    const { start, end } = await monthBounds(this.prisma, user.tenantId ?? q.tenantId);
+    const rows = await this.prisma.toolDeclaration.findMany({
+      where: { AND: [this.scope(user), picked], deletedAt: null, createdAt: { gte: start, lt: end } },
+      select: { id: true, technicianId: true },
+    });
+    const withFile = new Set(
+      (await this.prisma.file.findMany({
+        where: { ownerType: 'TOOL_DECLARATION', ownerId: { in: rows.map((r) => r.id) }, deletedAt: null },
+        select: { ownerId: true },
+      })).map((f) => f.ownerId),
+    );
+    const withFiles = rows.filter((r) => withFile.has(r.id)).length;
+    return { declarations: rows.length, technicians: new Set(rows.map((r) => r.technicianId)).size, withFiles, withoutFiles: rows.length - withFiles };
   }
 
   /** Active technicians the caller may filter by: the tenant's for staff, only themselves for a technician (own scope). */

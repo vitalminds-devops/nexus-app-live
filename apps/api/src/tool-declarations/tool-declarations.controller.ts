@@ -26,6 +26,13 @@ export class ToolDeclarationsController {
     return this.declarations.list(user, q);
   }
 
+  /** Before `:id`, which would take the path as an id. */
+  @Permission('TECHNICIAN_PORTAL', 'R')
+  @Get('summary')
+  summary(@CurrentUser() user: AuthUser, @Query() q: TechniciansQuery) {
+    return this.declarations.summary(user, q);
+  }
+
   /** Technicians to filter the staff list by. Before `:id`, which would take the path as an id. */
   @Permission('TECHNICIAN_PORTAL', 'R')
   @Get('technicians')
