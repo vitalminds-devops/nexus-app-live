@@ -1022,6 +1022,10 @@ describe('warehouse (Phase 4, 0008)', () => {
       const sn = await serialId('SN-B');
       const restore = (serial: string, extra: object = {}) => ({ kind: 'SERIAL_RESTORE', serialId: serial, reason: 'Found behind the rack', ...extra });
       await adjust(stock, restore(sn)).expect(409); // still GOOD: nothing to restore
+      const swapped = await serialId('SN-C'); // DEFECTIVE without a write-off, like a swapped-out unit
+      await prisma.serial.update({ where: { id: swapped }, data: { status: 'DEFECTIVE' } });
+      await adjust(stock, restore(swapped)).expect(409);
+      await prisma.serial.update({ where: { id: swapped }, data: { status: 'GOOD' } });
       await adjust(stock, writeOff(sn)).expect(201);
       await adjust(stock, restore(sn, { reason: undefined })).expect(400);
       await adjust(stock, restore(sn, { reasonCode: 'LOST' })).expect(400);

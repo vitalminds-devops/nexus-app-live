@@ -543,6 +543,9 @@ export class WarehouseService {
     const locationId = unit.locationId;
     if (unit.status !== 'DEFECTIVE' || !locationId) throw new ConflictException(`Only a DEFECTIVE serial in stock can be restored; this one is ${unit.status}`);
     return this.prisma.$transaction(async (tx) => {
+      // A swapped-out customer unit is also DEFECTIVE in stock; only a unit whose latest correction is a write-off comes back this way.
+      const latest = await tx.stockAdjustment.findFirst({ where: { serialId: unit.id }, orderBy: { id: 'desc' }, select: { kind: true } });
+      if (latest?.kind !== 'SERIAL_WRITE_OFF') throw new ConflictException('Only a serial that was written off can be restored');
       const { count } = await tx.serial.updateMany({
         where: { id: unit.id, tenantId: unit.tenantId, status: 'DEFECTIVE', locationId, deletedAt: null },
         data: { status: 'GOOD', updatedById: user.id },
