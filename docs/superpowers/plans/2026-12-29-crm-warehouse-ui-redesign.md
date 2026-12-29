@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Branch `ui/crm-inventory-warehouse-style`; never commit to or merge into `main`; never push without the owner asking.
+- Branch `ui/crm-warehouse-redesign`; never commit to or merge into `main`; never push without the owner asking.
 - Official shadcn only; never edit `apps/web/src/components/ui/*`; new primitives only via the documented procedure with `components.provenance.json` updated in the same commit; never touch `apps/web/ui-governance.json`. If a task needs a new primitive or an exception, stop and report to the owner.
 - No native controls (select, checkbox, date input): use shadcn Select/Checkbox/Calendar-popover; replace the existing `NativeSelect` on every page you restyle.
 - Every endpoint guarded (`@Roles()`), tenant-scoped, soft deletes only; business rules stay on the server.

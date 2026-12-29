@@ -3,7 +3,7 @@
 Status: every board below is approved by the owner and locked. This file records the rules in words so a session without the conversation can build them. The visual source is the Claude Design artifact (read-only reference, owner: the repo owner):
 https://claude.ai/artifact/EfMRHYbX6wBrXQXdJZ15FN (slug `6ea1a639-b09d-457e-b6ee-5e9052d77c71`). Board files are `project/<Name>.dc.html`; read one with the artifact `read_file` tool before building its page. Mock data in the boards is invented.
 
-Branch: `ui/crm-inventory-warehouse-style`. Official shadcn Radix Nova only (CLAUDE.md "UI and verification policy"): never edit `components/ui/*`, no exceptions in `ui-governance.json`, no native controls.
+Branch: `ui/crm-warehouse-redesign`. Official shadcn Radix Nova only (CLAUDE.md "UI and verification policy"): never edit `components/ui/*`, no exceptions in `ui-governance.json`, no native controls.
 
 ## Global rules (apply to every page)
 
