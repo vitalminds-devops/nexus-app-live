@@ -1,21 +1,23 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Boxes, Plus, Undo2, Warehouse, FileText } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useRef, useState } from "react";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
+import { FacetFilter } from "@/components/facet-filter";
+import { KpiStrip } from "@/components/kpi-strip";
+import { ListToolbar } from "@/components/list-toolbar";
 import { PageHeader } from "@/components/page-header";
-import { StatusBadge } from "@/components/status-badge";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { RowActions } from "@/components/row-actions";
+import { StatusGlyph } from "@/components/status-glyph";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { DeliverySheet } from "@/components/warehouse/delivery-sheet";
+import { TableCell, TableRow } from "@/components/ui/table";
+import { DELIVERY_ACCEPT, useDeliveryUpload } from "@/components/warehouse/delivery-upload";
+import { ListTable, OpenLink } from "@/components/warehouse/list-table";
 import { LoadError } from "@/components/warehouse/list-parts";
-import { useRowOpener } from "@/lib/focus";
-import { date, fullName } from "@/lib/format";
+import { ReverseDeliveryDialog } from "@/components/warehouse/reverse-delivery";
+import { date, fullName, qs } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
 import { useRefs, useWarehouseQuery, type Delivery } from "@/lib/warehouse";
@@ -33,30 +35,42 @@ function Deliveries() {
   const me = useMe();
   const refs = useRefs();
   const router = useRouter();
-  const pathname = usePathname();
   const params = useSearchParams();
-  // The open delivery lives in the URL so Movements and the new-delivery page can link straight to it.
-  const openId = params.get("open");
-  const [locationId, setLocationId] = useState("");
+  const locationId = params.get("locationId") ?? undefined;
   const cursor = useCursor();
-  // A sheet opened from a link (New delivery, Movements) has no row opener: fall back to its row, then the filter.
-  const lastOpen = useRef<string | null>(null);
-  useEffect(() => {
-    if (openId) lastOpen.current = openId;
-  }, [openId]);
-  const opener = useRowOpener(() => document.getElementById(`delivery-${lastOpen.current}`) ?? document.getElementById("deliveries-location"));
-  const list = useWarehouseQuery<Delivery[]>("/deliveries", { locationId: locationId || undefined, after: cursor.after, limit: PAGE_SIZE });
+  const list = useWarehouseQuery<Delivery[]>("/deliveries", { locationId, after: cursor.after, limit: PAGE_SIZE });
+  const upload = useDeliveryUpload();
+  const picker = useRef<HTMLInputElement>(null);
+  const uploadFor = useRef<string | null>(null);
+  // Kept after it closes so the dialog can return focus.
+  const [reverse, setReverse] = useState<{ delivery: Delivery; open: boolean } | null>(null);
+  // After a reversal the row has no actions left: focus goes to the table region.
+  const after = useRef<HTMLDivElement>(null);
+  const canCreate = can(me, "WAREHOUSE", "C");
+  const canReverse = can(me, "WAREHOUSE", "U");
+  const rows = list.data;
+  const listQuery = qs({ locationId });
+  const actions = canCreate || canReverse;
 
-  const open = (id: string | null) => router.replace(id ? `${pathname}?open=${id}` : pathname, { scroll: false });
+  const count = rows?.length;
+  const reversedN = rows?.filter((d) => d.reversal).length ?? 0;
+  // KPIs read the loaded page; tenant-wide numbers come with the summary endpoints.
+  const kpis = [
+    { icon: Boxes, label: "Deliveries", value: count ?? 0, note: "On this page" },
+    { icon: Undo2, label: "Reversed", value: reversedN, note: "On this page" },
+    { icon: Warehouse, label: "Locations", value: new Set(rows?.map((d) => d.locationId)).size, note: "On this page" },
+    { icon: FileText, label: "With MRF no.", value: rows?.filter((d) => d.mrfNumber).length ?? 0, note: "On this page" },
+  ];
 
   return (
     <div>
       <PageHeader
         title="Deliveries"
+        count={count === undefined ? undefined : `${count} deliveries on this page`}
         description="Stock received into a warehouse, with its documents."
         actions={
-          can(me, "WAREHOUSE", "C") && (
-            <Button asChild>
+          canCreate && (
+            <Button asChild className="rounded-full">
               <Link href="/warehouse/deliveries/new">
                 <Plus /> New delivery
               </Link>
@@ -64,85 +78,77 @@ function Deliveries() {
           )
         }
       />
-      <div className="mb-4 flex flex-wrap gap-3">
-        <NativeSelect
-          id="deliveries-location"
-          aria-label="Location"
-          value={locationId}
-          onChange={(e) => {
-            setLocationId(e.target.value);
-            cursor.reset();
-          }}
-          className="max-w-56"
-        >
-          <NativeSelectOption value="">All locations</NativeSelectOption>
-          {refs.locationList.map((l) => (
-            <NativeSelectOption key={l.id} value={l.id}>
-              {l.name}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </div>
+      <KpiStrip items={kpis} loading={list.isPending} />
+      <ListToolbar
+        facets={
+          <FacetFilter
+            label="Location"
+            value={locationId}
+            onChange={(v) => {
+              cursor.reset();
+              router.replace(`/warehouse/deliveries${qs({ locationId: v })}`, { scroll: false });
+            }}
+            options={refs.locationList.map((l) => ({ value: l.id, label: l.name }))}
+          />
+        }
+      />
+      <input
+        ref={picker}
+        type="file"
+        accept={DELIVERY_ACCEPT}
+        className="hidden"
+        aria-hidden
+        tabIndex={-1}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file && uploadFor.current) upload.mutate({ id: uploadFor.current, file });
+          e.target.value = "";
+        }}
+      />
       {list.isError ? (
         <LoadError error={list.error} onRetry={() => void list.refetch()} />
       ) : (
         <>
-          <Card className="overflow-hidden p-0">
-            <Table className="min-w-[640px]">
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="pl-4">Date</TableHead>
-                  <TableHead>Location</TableHead>
-                  <TableHead>MRF no.</TableHead>
-                  <TableHead>Shipping no.</TableHead>
-                  <TableHead className="pr-4">Created by</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {list.isPending &&
-                  Array.from({ length: 5 }, (_, i) => (
-                    <TableRow key={i}>
-                      <TableCell colSpan={5} className="pl-4">
-                        <Skeleton className="h-8 w-full" />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                {list.data?.map((d) => (
-                  <TableRow key={d.id} data-state={openId === d.id ? "selected" : undefined} aria-current={openId === d.id ? "true" : undefined} className="cursor-pointer" onClick={(e) => {
-                    opener.remember(e.currentTarget);
-                    open(d.id);
-                  }}>
+          <div ref={after} tabIndex={-1} className="outline-none">
+            <ListTable label="Deliveries table" columns={["Date", "Location", "MRF no.", "Shipping no.", "Created by"]} actions={actions} min={760} pending={list.isPending} empty={rows?.length === 0 ? (locationId ? "No delivery matches this location." : "No deliveries yet.") : undefined}>
+              {rows?.map((d) => {
+                const href = `/warehouse/deliveries/${d.id}${listQuery ? `?list=${encodeURIComponent(listQuery.slice(1))}` : ""}`;
+                const name = `delivery ${date(d.deliveryDate, "UTC")}`;
+                return (
+                  <TableRow key={d.id} className="cursor-pointer" onClick={() => router.push(href)}>
                     <TableCell className="pl-4 whitespace-nowrap">
-                      <button type="button" id={`delivery-${d.id}`} aria-pressed={openId === d.id} onClick={() => open(d.id)} className="rounded-sm text-left font-medium focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
-                        {/* a calendar day, stored at UTC midnight */}
-                        {date(d.deliveryDate, "UTC")}
-                      </button>
+                      {/* a calendar day, stored at UTC midnight */}
+                      <OpenLink href={href}>{date(d.deliveryDate, "UTC")}</OpenLink>
                       {d.reversal && (
-                        <span className="ml-2 align-middle">
-                          <StatusBadge tone="danger">Reversed</StatusBadge>
+                        <span className="ml-3 align-middle">
+                          <StatusGlyph shape="return" tone="danger">Reversed</StatusGlyph>
                         </span>
                       )}
                     </TableCell>
                     <TableCell>{refs.locations.get(d.locationId)?.name ?? "—"}</TableCell>
                     <TableCell>{d.mrfNumber ?? "—"}</TableCell>
                     <TableCell>{d.shippingNumber ?? "—"}</TableCell>
-                    <TableCell className="pr-4">{fullName(d.createdBy)}</TableCell>
+                    <TableCell className={actions ? undefined : "pr-4"}>{fullName(d.createdBy)}</TableCell>
+                    {actions && (
+                      <TableCell className="pr-3 text-right">
+                        {!d.reversal && (
+                          <RowActions
+                            name={name}
+                            primary={canCreate ? { label: "Upload", onSelect: () => { uploadFor.current = d.id; picker.current?.click(); } } : undefined}
+                            menu={canReverse ? [{ label: "Reverse delivery", destructive: true, onSelect: () => setReverse({ delivery: d, open: true }) }] : []}
+                          />
+                        )}
+                      </TableCell>
+                    )}
                   </TableRow>
-                ))}
-                {list.data?.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={5} className="py-12 text-center text-muted-foreground">
-                      {locationId ? "No delivery matches this location." : "No deliveries yet."}
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </Card>
-          <CursorPager cursor={cursor} rows={list.data} />
+                );
+              })}
+            </ListTable>
+          </div>
+          <CursorPager cursor={cursor} rows={rows} />
         </>
       )}
-      <DeliverySheet id={openId} onClose={() => open(null)} returnFocus={opener.restore} />
+      {reverse && <ReverseDeliveryDialog delivery={reverse.delivery} focusAfterSuccess={after} open={reverse.open} onOpenChange={(open) => setReverse((r) => r && { ...r, open })} />}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type ReactElement, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactElement, type RefObject } from "react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -21,15 +21,20 @@ export function invalidateUsage(qc: ReturnType<typeof useQueryClient>, jobOrderI
   void qc.invalidateQueries({ queryKey: ["job-order", jobOrderId] });
 }
 
-export function UndoUsageDialog({ usage: u, children, focusAfterSuccess, onReversed }: {
+/** With `children` it brings its own trigger; with `open` / `onOpenChange` a row action or page button drives it. */
+export function UndoUsageDialog({ usage: u, children, focusAfterSuccess, onReversed, open: controlled, onOpenChange }: {
   usage: Usage;
-  children: ReactElement;
+  children?: ReactElement;
   focusAfterSuccess: RefObject<HTMLElement | null>;
   onReversed?: (usage: Usage) => void;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const me = useMe();
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
+  const setOpen = onOpenChange ?? setOwn;
   const [reason, setReason] = useState("");
   const text = useRef<HTMLParagraphElement>(null);
   const reversed = useRef(false);
@@ -51,17 +56,21 @@ export function UndoUsageDialog({ usage: u, children, focusAfterSuccess, onRever
     },
   });
 
+  // Opened from outside (a menu item): start clean, as the trigger path does.
+  useEffect(() => {
+    if (!open) return;
+    reversed.current = false;
+    setReason("");
+    undo.reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset() is stable; only the opening matters
+  }, [open]);
+
   return (
     <AlertDialog open={open} onOpenChange={(nextOpen) => {
       if (undo.isPending) return;
-      if (nextOpen) {
-        reversed.current = false;
-        setReason("");
-        undo.reset();
-      }
       setOpen(nextOpen);
     }}>
-      <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
+      {children && <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>}
       <AlertDialogContent
         onOpenAutoFocus={(event) => {
           event.preventDefault();

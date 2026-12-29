@@ -3,19 +3,19 @@
 import { MATERIAL_KIND_LABEL } from "@nexus/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/customer-form";
 import { DatePicker } from "@/components/date-picker";
-import { PageHeader } from "@/components/page-header";
+import { DetailHeader } from "@/components/detail-header";
 import { StatusBadge } from "@/components/status-badge";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { NewFooter, PageTabs } from "@/components/warehouse/detail-parts";
 import { SerialEntry, type SerialRow } from "@/components/warehouse/serial-entry";
 import { api, ApiError } from "@/lib/api";
 import { useMe, useSession } from "@/lib/session";
@@ -147,7 +147,7 @@ export default function NewDeliveryPage() {
       setRemarks("");
       setItems([]);
       toast.success("Delivery saved. Attach its documents here.");
-      router.push(`/warehouse/deliveries?open=${d.id}`);
+      router.push(`/warehouse/deliveries/${d.id}`);
     },
     onError: (e) => {
       toast.error(e instanceof ApiError ? e.message : "Could not save the delivery");
@@ -172,103 +172,140 @@ export default function NewDeliveryPage() {
     materialId && setItems((xs) => [...xs, { key: nextKey(), materialId, serials: [], checked: "", reels: [newReel()], quantity: "" }]);
   const picked = new Set(items.map((i) => i.materialId));
 
-  return (
-    <div className="max-w-4xl">
-      <PageHeader title="New delivery" description="Receive stock into a warehouse. Attach its documents after saving." />
+  const [tab, setTab] = useState("details");
+  const detailsValid = !!locationId && !!deliveryDate;
+
+  const form = (
+    <>
       {/* Scanners end every read with Enter: never let one submit the form from a text field. */}
-      <form onSubmit={submit} onKeyDown={(e) => e.key === "Enter" && e.target instanceof HTMLInputElement && e.preventDefault()} className="space-y-6">
-        <Card className="gap-4 p-5">
-          <h2 className="text-lg font-semibold">Delivery</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Location" htmlFor="dl-location">
-              <NativeSelect id="dl-location" required value={locationId} onChange={(e) => setLocationId(e.target.value)} className="w-full!">
-                <NativeSelectOption value="">Select a location</NativeSelectOption>
-                {/* The API takes deliveries into WAREHOUSE locations only. */}
-                {refs.locationList
-                  .filter((l) => l.isActive && l.type === "WAREHOUSE")
-                  .map((l) => (
-                    <NativeSelectOption key={l.id} value={l.id}>
-                      {l.name}
-                    </NativeSelectOption>
-                  ))}
-              </NativeSelect>
-            </Field>
-            <Field label="Delivery date" htmlFor="dl-date">
-              <DatePicker id="dl-date" value={deliveryDate} onChange={setDeliveryDate} className="w-full" />
-            </Field>
-            <Field label="MRF no." htmlFor="dl-mrf">
-              <Input id="dl-mrf" maxLength={50} value={mrfNumber} onChange={(e) => setMrfNumber(e.target.value)} />
-            </Field>
-            <Field label="Shipping no." htmlFor="dl-shipping">
-              <Input id="dl-shipping" maxLength={50} value={shippingNumber} onChange={(e) => setShippingNumber(e.target.value)} />
-            </Field>
-            <Field label="Remarks" htmlFor="dl-remarks" className="sm:col-span-2">
-              <Textarea id="dl-remarks" rows={2} maxLength={2000} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
-            </Field>
-          </div>
-        </Card>
-
-        <Card className="gap-4 p-5">
-          <h2 className="text-lg font-semibold">Items</h2>
-          {items.map((i) => {
-            const m = refs.materials.get(i.materialId);
-            return (
-              <div key={i.key} className="space-y-4 rounded-lg border p-4">
-                <div className="flex items-start gap-3">
-                  <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-medium">{m?.code.slice(0, 2).toUpperCase()}</div>
-                  <div className="min-w-0 flex-1">
-                    <div className="font-medium">{m?.code}</div>
-                    <div className="truncate text-xs text-muted-foreground">{m?.description}</div>
+      <form id="new-delivery" onSubmit={submit} onKeyDown={(e) => e.key === "Enter" && e.target instanceof HTMLInputElement && e.preventDefault()} className="max-w-4xl">
+        <PageTabs
+          label="New delivery steps"
+          value={tab}
+          onValueChange={setTab}
+          tabs={[
+            {
+              value: "details",
+              label: "Details",
+              content: (
+                <Card className="gap-4 p-5">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="Location (required)" htmlFor="dl-location">
+                      <Select value={locationId} onValueChange={setLocationId}>
+                        <SelectTrigger id="dl-location" className="w-full">
+                          <SelectValue placeholder="Select a location" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {/* The API takes deliveries into WAREHOUSE locations only. */}
+                          {refs.locationList
+                            .filter((l) => l.isActive && l.type === "WAREHOUSE")
+                            .map((l) => (
+                              <SelectItem key={l.id} value={l.id}>
+                                {l.name}
+                              </SelectItem>
+                            ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    <Field label="Delivery date (required)" htmlFor="dl-date">
+                      <DatePicker id="dl-date" value={deliveryDate} onChange={setDeliveryDate} className="w-full" />
+                    </Field>
+                    <Field label="MRF no. (optional)" htmlFor="dl-mrf">
+                      <Input id="dl-mrf" maxLength={50} value={mrfNumber} onChange={(e) => setMrfNumber(e.target.value)} />
+                    </Field>
+                    <Field label="Shipping no. (optional)" htmlFor="dl-shipping">
+                      <Input id="dl-shipping" maxLength={50} value={shippingNumber} onChange={(e) => setShippingNumber(e.target.value)} />
+                    </Field>
+                    <Field label="Remarks (optional)" htmlFor="dl-remarks" className="sm:col-span-2">
+                      <Textarea id="dl-remarks" rows={2} maxLength={2000} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+                    </Field>
                   </div>
-                  {m && <StatusBadge tone="neutral">{MATERIAL_KIND_LABEL[m.kind]}</StatusBadge>}
-                  <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" aria-label={`Remove ${m?.code ?? "item"}`} onClick={() => setItems((xs) => xs.filter((x) => x.key !== i.key))}>
-                    <X />
-                  </Button>
-                </div>
-                {m?.kind === "SERIALIZED" ? (
-                  <SerialItem item={i} code={m.code} update={update} />
-                ) : m?.kind === "REEL" ? (
-                  <ReelRows item={i} update={update} />
-                ) : (
-                  <Field label={`Quantity${m ? ` (${refs.units.get(m.unitId)?.name ?? ""})` : ""}`} htmlFor={`qty-${i.key}`} className="max-w-48">
-                    <Input id={`qty-${i.key}`} type="number" min={1} step={1} required value={i.quantity} onChange={(e) => update(i.key, (x) => ({ ...x, quantity: e.target.value }))} />
-                    {i.quantity !== "" && !whole(i.quantity) && <p className="text-xs text-destructive">Enter a whole number of 1 or more.</p>}
-                  </Field>
-                )}
-              </div>
-            );
-          })}
-          {items.length < MAX_ITEMS ? (
-            <NativeSelect aria-label="Add material" value="" onChange={(e) => addMaterial(e.target.value)} className="w-full! sm:max-w-sm">
-              <NativeSelectOption value="">Add material</NativeSelectOption>
-              {refs.materialList
-                .filter((m) => m.isActive && !picked.has(m.id))
-                .map((m) => (
-                  <NativeSelectOption key={m.id} value={m.id}>
-                    {m.code} · {m.description}
-                  </NativeSelectOption>
-                ))}
-            </NativeSelect>
-          ) : (
-            <p className="text-sm text-muted-foreground">A delivery holds at most {MAX_ITEMS} materials. Save this one and start another.</p>
-          )}
-        </Card>
-
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          {blocker && (
-            <p className={`mr-auto text-sm ${problems ? "text-destructive" : "text-muted-foreground"}`} aria-live="polite">
-              {blocker}
-            </p>
-          )}
-          <Button variant="outline" asChild>
-            <Link href="/warehouse/deliveries">Cancel</Link>
-          </Button>
-          <Button type="submit" disabled={!valid || checking || save.isPending}>
-            {save.isPending ? "Saving…" : checking ? "Checking serials…" : "Save delivery"}
-          </Button>
-        </div>
+                </Card>
+              ),
+            },
+            {
+              value: "items",
+              label: "Items",
+              content: (
+                <Card className="gap-4 p-5">
+                  {items.map((i) => {
+                    const m = refs.materials.get(i.materialId);
+                    return (
+                      <div key={i.key} className="space-y-4 rounded-lg border p-4">
+                        <div className="flex items-start gap-3">
+                          <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-medium">{m?.code.slice(0, 2).toUpperCase()}</div>
+                          <div className="min-w-0 flex-1">
+                            <div className="font-medium">{m?.code}</div>
+                            <div className="truncate text-xs text-muted-foreground">{m?.description}</div>
+                          </div>
+                          {m && <StatusBadge tone="neutral">{MATERIAL_KIND_LABEL[m.kind]}</StatusBadge>}
+                          <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" aria-label={`Remove ${m?.code ?? "item"}`} onClick={() => setItems((xs) => xs.filter((x) => x.key !== i.key))}>
+                            <X />
+                          </Button>
+                        </div>
+                        {m?.kind === "SERIALIZED" ? (
+                          <SerialItem item={i} code={m.code} update={update} />
+                        ) : m?.kind === "REEL" ? (
+                          <ReelRows item={i} update={update} />
+                        ) : (
+                          <Field label={`Quantity${m ? ` (${refs.units.get(m.unitId)?.name ?? ""})` : ""}`} htmlFor={`qty-${i.key}`} className="max-w-48">
+                            <Input id={`qty-${i.key}`} type="number" min={1} step={1} required value={i.quantity} onChange={(e) => update(i.key, (x) => ({ ...x, quantity: e.target.value }))} />
+                            {i.quantity !== "" && !whole(i.quantity) && <p className="text-xs text-destructive">Enter a whole number of 1 or more.</p>}
+                          </Field>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {items.length < MAX_ITEMS ? (
+                    <Select value="" onValueChange={addMaterial}>
+                      <SelectTrigger aria-label="Add material" className="w-full sm:max-w-sm">
+                        <SelectValue placeholder="Add material" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {refs.materialList
+                          .filter((m) => m.isActive && !picked.has(m.id))
+                          .map((m) => (
+                            <SelectItem key={m.id} value={m.id}>
+                              {m.code} · {m.description}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">A delivery holds at most {MAX_ITEMS} materials. Save this one and start another.</p>
+                  )}
+                  {items.length === 0 && <p className="text-sm text-muted-foreground">Add at least one material with a quantity.</p>}
+                </Card>
+              ),
+            },
+          ]}
+        />
+        {tab === "details" ? (
+          <NewFooter key="next" hint={detailsValid ? "Ready for the items." : "Next is enabled once a location is chosen."} cancelHref="/warehouse/deliveries" label="Next: Items" disabled={!detailsValid} onClick={() => setTab("items")} />
+        ) : (
+          <NewFooter
+            key="save"
+            hint={blocker ?? "Ready to save."}
+            problem={problems}
+            cancelHref="/warehouse/deliveries"
+            label={save.isPending ? "Saving…" : checking ? "Checking serials…" : "Save delivery"}
+            disabled={!valid || checking || save.isPending}
+            submit
+          />
+        )}
       </form>
-    </div>
+    </>
+  );
+
+  return (
+    <>
+      <DetailHeader
+        crumbs={[{ label: "Warehouse", href: "/warehouse" }, { label: "Deliveries", href: "/warehouse/deliveries" }, { label: "New delivery" }]}
+        title="New delivery"
+        meta={["Receive stock into a warehouse. Attach its documents after saving."]}
+      />
+      {form}
+    </>
   );
 }
 

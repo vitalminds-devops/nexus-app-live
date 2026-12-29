@@ -2,7 +2,7 @@
 
 import { REVERSAL_BLOCK_REASON_LABEL } from "@nexus/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type ReactElement, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactElement, type RefObject } from "react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -10,18 +10,23 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError } from "@/lib/api";
-import { blockers, type DeliveryDetail } from "@/lib/warehouse";
+import { blockers } from "@/lib/warehouse";
 
 /** Every read a delivery reversal changes. */
 const READS = ["/deliveries", "/stock/summary", "/stock/balances", "/stock/movements", "/serials", "/reels", "/dashboards/warehouse"];
 
-export function ReverseDeliveryDialog({ delivery: d, children, focusAfterSuccess }: {
-  delivery: DeliveryDetail;
-  children: ReactElement;
+/** With `children` it brings its own trigger; with `open` / `onOpenChange` a row menu or page action drives it. */
+export function ReverseDeliveryDialog({ delivery: d, children, focusAfterSuccess, open: controlled, onOpenChange }: {
+  delivery: { id: string };
+  children?: ReactElement;
   focusAfterSuccess: RefObject<HTMLElement | null>;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
+  const setOpen = onOpenChange ?? setOwn;
   const [reason, setReason] = useState("");
   const text = useRef<HTMLParagraphElement>(null);
   const reversed = useRef(false);
@@ -44,18 +49,21 @@ export function ReverseDeliveryDialog({ delivery: d, children, focusAfterSuccess
     },
   });
   const blocking = blockers(reverse.error);
+  // Opened from outside (a menu item): start clean, as the trigger path does.
+  useEffect(() => {
+    if (!open) return;
+    reversed.current = false;
+    setReason("");
+    reverse.reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset() is stable; only the opening matters
+  }, [open]);
 
   return (
     <AlertDialog open={open} onOpenChange={(nextOpen) => {
       if (reverse.isPending) return;
-      if (nextOpen) {
-        reversed.current = false;
-        setReason("");
-        reverse.reset();
-      }
       setOpen(nextOpen);
     }}>
-      <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
+      {children && <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>}
       <AlertDialogContent
         onOpenAutoFocus={(event) => {
           event.preventDefault();
