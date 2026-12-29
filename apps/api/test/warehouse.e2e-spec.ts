@@ -957,6 +957,39 @@ describe('warehouse (Phase 4, 0008)', () => {
       expect(await prisma.stockAdjustment.count()).toBe(1);
     });
 
+    it('restores a written-off serial to GOOD with a reason, as a new document', async () => {
+      await stockMain();
+      const sn = await serialId('SN-B');
+      const restore = (serial: string, extra: object = {}) => ({ kind: 'SERIAL_RESTORE', serialId: serial, reason: 'Found behind the rack', ...extra });
+      await adjust(stock, restore(sn)).expect(409); // still GOOD: nothing to restore
+      await adjust(stock, writeOff(sn)).expect(201);
+      await adjust(stock, restore(sn, { reason: undefined })).expect(400);
+      await adjust(stock, restore(sn, { reasonCode: 'LOST' })).expect(400);
+      await adjust(viewer, restore(sn)).expect(403);
+      await adjust(adminB, restore(sn)).expect(404);
+      expect(await balance(modem, main)).toBe(2);
+
+      const r = await adjust(stock, restore(sn)).expect(201);
+      expect(r.body).toMatchObject({ kind: 'SERIAL_RESTORE', quantityDelta: 1, serialId: sn, materialId: modem, locationId: main, reason: 'Found behind the rack' });
+      expect(await serial(sn)).toMatchObject({ status: 'GOOD', locationId: main, deletedAt: null });
+      expect(await balance(modem, main)).toBe(3);
+      expect(await prisma.stockAdjustment.count({ where: { serialId: sn } })).toBe(2); // the write-off stays
+      await adjust(stock, restore(sn)).expect(409);
+      await ledgerAgrees(modem);
+      await adjust(stock, writeOff(sn)).expect(201); // can be written off again
+    });
+
+    it('lets one of two simultaneous restores win and the other get 409', async () => {
+      await stockMain();
+      const sn = await serialId('SN-B');
+      await adjust(stock, writeOff(sn)).expect(201);
+      const body = { kind: 'SERIAL_RESTORE', serialId: sn, reason: 'Found' };
+      const results = await Promise.all([adjust(stock, body), adjust(stock, body)]);
+      expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+      expect(await balance(modem, main)).toBe(3);
+      await ledgerAgrees(modem);
+    });
+
     it('enters a found serial as GOOD stock and names the clashing field', async () => {
       await stockMain();
       const found = { kind: 'SERIAL_FOUND', materialId: modem, locationId: main, serialNo: 'SN-NEW', macAddress: 'BB:01', reason: 'Found in van' };

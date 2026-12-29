@@ -78,7 +78,35 @@ for (const scheme of SCHEMES) {
     await expect(trigger).toBeFocused();
     // A defective serial can no longer be written off, only fixed.
     await trigger.press("Enter");
-    await expect(staff.getByRole("menuitem")).toHaveText(["Fix serial or MAC"]);
+    await expect(staff.getByRole("menuitem")).toHaveText(["Fix serial or MAC", "Restore to stock"]);
+    await staff.keyboard.press("Escape");
+  });
+
+  test(`restore a written-off serial from the row menu (${scheme})`, async () => {
+    await staff.emulateMedia({ colorScheme: scheme });
+    const serialNo = `HWTC5A3C101${n + 6}`;
+    const [found] = await apiCall<{ id: string }[]>("GET", `/serials?serialNo=${serialNo}`, token);
+    await apiCall("POST", "/stock-adjustments", token, { kind: "SERIAL_WRITE_OFF", serialId: found.id, reasonCode: "LOST", reason: "Not found at the count" });
+    await findSerial(serialNo);
+    await expect(rowOf(serialNo)).toContainText("Defective");
+    const posts = counter(staff, "POST", /^\/stock-adjustments$/);
+    const trigger = await pickFromMenu(serialNo, "Restore to stock");
+    await expect(dialog()).toContainText(serialNo);
+    await expect(dialog().getByLabel("Kind")).toHaveCount(0);
+    await expect(dialog().getByLabel("Write-off reason")).toHaveCount(0);
+    await dialog().getByLabel("Reason", { exact: true }).fill("Found behind the rack");
+    await shot("restore-form");
+    await dialog().getByRole("button", { name: "Restore", exact: true }).click();
+    await expect(dialog().getByRole("button", { name: "Confirm restore" })).toBeVisible();
+    await shot("restore-confirm");
+    await triple(dialog().locator("form"));
+    await expect(dialog()).toBeHidden();
+    await expect(rowOf(serialNo)).toContainText("Good");
+    expect(posts).toHaveLength(1);
+    await expect(trigger).toBeFocused();
+    // Good again: it can be written off, not restored.
+    await trigger.press("Enter");
+    await expect(staff.getByRole("menuitem")).toHaveText(["Fix serial or MAC", "Write off"]);
     await staff.keyboard.press("Escape");
   });
 

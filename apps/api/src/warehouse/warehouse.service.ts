@@ -48,6 +48,7 @@ const ADJUSTMENT_FIELDS: Record<AdjustmentKind, { required: (keyof CreateAdjustm
   SERIAL_WRITE_OFF: { required: ['serialId', 'reasonCode'] },
   SERIAL_FOUND: { required: ['materialId', 'locationId', 'serialNo'], optional: ['macAddress'] },
   REEL_SET: { required: ['reelId', 'meters', 'expectedMeters'] },
+  SERIAL_RESTORE: { required: ['serialId'] },
 };
 const LINKED_SERIAL = 'This serial is linked to a job order or pull-out record, which keeps its own copy of the number. Correct the serial on that record instead.';
 
@@ -503,6 +504,7 @@ export class WarehouseService {
     if (kind === 'SERIAL_WRITE_OFF') return this.writeOffSerial(user, dto);
     if (kind === 'SERIAL_FOUND') return this.foundSerial(user, dto);
     if (kind === 'REEL_SET') return this.setReel(user, dto);
+    if (kind === 'SERIAL_RESTORE') return this.restoreSerial(user, dto);
     return this.adjustCount(user, dto);
   }
 
@@ -530,6 +532,24 @@ export class WarehouseService {
       return this.record(tx, user, {
         tenantId: unit.tenantId, kind: 'SERIAL_WRITE_OFF', materialId: unit.materialId, locationId, quantityDelta: -1,
         serialId: unit.id, reasonCode: dto.reasonCode, reason: dto.reason,
+      });
+    });
+  }
+
+  /** A written-off serial that turned up: DEFECTIVE → GOOD where it sits, posting +1. A new document; the write-off stays in history. */
+  private async restoreSerial(user: AuthUser, dto: CreateAdjustmentDto) {
+    const unit = await this.prisma.serial.findFirst({ where: { AND: [{ id: dto.serialId!, deletedAt: null }, tenantWhere(user)] } });
+    if (!unit) throw new NotFoundException('Unknown serial');
+    const locationId = unit.locationId;
+    if (unit.status !== 'DEFECTIVE' || !locationId) throw new ConflictException(`Only a DEFECTIVE serial in stock can be restored; this one is ${unit.status}`);
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.serial.updateMany({
+        where: { id: unit.id, tenantId: unit.tenantId, status: 'DEFECTIVE', locationId, deletedAt: null },
+        data: { status: 'GOOD', updatedById: user.id },
+      });
+      if (count !== 1) throw new ConflictException('The serial changed meanwhile; reload and retry');
+      return this.record(tx, user, {
+        tenantId: unit.tenantId, kind: 'SERIAL_RESTORE', materialId: unit.materialId, locationId, quantityDelta: 1, serialId: unit.id, reason: dto.reason,
       });
     });
   }

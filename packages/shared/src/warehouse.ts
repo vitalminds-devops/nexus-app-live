@@ -23,8 +23,8 @@ export const MOVEMENT_TYPES = [
 ] as const;
 export type MovementType = (typeof MOVEMENT_TYPES)[number];
 
-/** Stock correction kinds (0015): a bulk count, a serial written off or found, a reel's remaining meters set. */
-export const ADJUSTMENT_KINDS = ['COUNT', 'SERIAL_WRITE_OFF', 'SERIAL_FOUND', 'REEL_SET'] as const;
+/** Stock correction kinds (0015): a bulk count, a serial written off, found or restored, a reel's remaining meters set. */
+export const ADJUSTMENT_KINDS = ['COUNT', 'SERIAL_WRITE_OFF', 'SERIAL_FOUND', 'REEL_SET', 'SERIAL_RESTORE'] as const;
 export type AdjustmentKind = (typeof ADJUSTMENT_KINDS)[number];
 
 export const WRITE_OFF_REASONS = ['LOST', 'DAMAGED', 'OTHER'] as const;

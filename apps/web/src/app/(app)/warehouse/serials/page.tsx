@@ -156,7 +156,7 @@ function Serials() {
                           label={s.serialNo}
                           items={[
                             { text: "Fix serial or MAC", run: () => setFixing(s) },
-                            ...(s.status === "GOOD" ? [{ text: "Write off", run: () => setWritingOff(s) }] : []),
+                            ...(s.status === "GOOD" ? [{ text: "Write off", run: () => setWritingOff(s) }] : []), ...(s.status === "DEFECTIVE" ? [{ text: "Restore to stock", run: () => setWritingOff(s) }] : []),
                           ]}
                         />
                       </TableCell>
@@ -177,7 +177,7 @@ function Serials() {
         </>
       )}
       {fixing && <FixSerialDialog serial={fixing} open onOpenChange={(o) => !o && setFixing(null)} />}
-      {writingOff && <AdjustDialog open onOpenChange={(o) => !o && setWritingOff(null)} kind="SERIAL_WRITE_OFF" serial={writingOff} />}
+      {writingOff && <AdjustDialog open onOpenChange={(o) => !o && setWritingOff(null)} serial={writingOff} />}
     </>
   );
 }
