@@ -61,7 +61,9 @@ function IbasDay({ day }: { day: string }) {
   const settled = upload.isSuccess || upload.isError;
   // The form is disabled while it uploads, which drops keyboard focus to the page.
   useEffect(() => {
-    if (settled && document.activeElement === document.body) document.getElementById("ibas-file")?.focus();
+    // A fast refusal re-enables the form before the browser drops focus, so the submit button can still hold it.
+    const active = document.activeElement;
+    if (settled && (active === document.body || (active instanceof HTMLButtonElement && active.type === "submit" && active.form?.contains(document.getElementById("ibas-file"))))) document.getElementById("ibas-file")?.focus();
   }, [settled]);
   return (
     <div className="space-y-6">
