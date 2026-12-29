@@ -56,8 +56,7 @@ test("Dispatch hands off a visit to a replacement crew and records the outcome",
 
   await staff.goto("/dispatch");
   await staff.getByRole("link", { name: /^For dispatch/ }).click();
-  await staff.getByRole("button", { name: `Actions for ${joNumber}`, exact: true }).click();
-  await staff.getByRole("menuitem", { name: "Dispatched", exact: true }).click();
+  await staff.getByRole("button", { name: `Dispatch ${joNumber}`, exact: true }).click();
   const assignment = staff.getByRole("dialog", { name: `${joNumber} → Dispatched` });
   await assignment.getByLabel("Leader", { exact: true }).selectOption({ label: "Teo Ramos · Crew Alpha" });
   await expect(assignment.getByRole("checkbox", { name: "Lia Cruz" })).toBeChecked();
@@ -79,7 +78,8 @@ test("Dispatch hands off a visit to a replacement crew and records the outcome",
 
   await viewer.goto("/job-orders?status=DISPATCHED");
   await viewer.getByRole("row").filter({ hasText: joNumber }).click();
-  const viewerSheet = viewer.getByRole("dialog", { name: joNumber, exact: true });
+  await expect(viewer).toHaveURL(new RegExp(`/job-orders/${id}`));
+  const viewerSheet = viewer.locator("main");
   await viewerSheet.getByRole("tab", { name: "Dispatches", exact: true }).click();
   await expect(viewerSheet.getByText("Attempt 1 · Crew Alpha")).toBeVisible();
   await expect(viewerSheet.getByRole("button", { name: "Change crew" })).toHaveCount(0);
@@ -141,8 +141,7 @@ test("an open outcome form cannot close a replacement with the same dispatch tim
   const transition = (data: object) => api(`${path}/transitions`, data);
   const original = await transition({ to: "DISPATCHED", crewId });
   await staff.goto("/job-orders?status=DISPATCHED");
-  await staff.getByRole("button", { name: `Actions for ${joNumber}`, exact: true }).click();
-  await staff.getByRole("menuitem", { name: "Resolved", exact: true }).click();
+  await staff.getByRole("button", { name: `Resolve ${joNumber}`, exact: true }).click();
   const form = staff.getByRole("dialog", { name: `${joNumber} → Resolved` });
   await form.getByLabel("Customer account number").fill("ACC-STALE");
 

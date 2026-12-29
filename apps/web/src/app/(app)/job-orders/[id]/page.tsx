@@ -71,9 +71,8 @@ function JobOrderView() {
 
   const from = search.get("from");
   const list = search.get("list");
-  const customerId = from?.startsWith("customer:") ? from.slice("customer:".length) : null;
-  const crumbs = customerId
-    ? [{ label: "Customers", href: "/customers" }, { label: fullName(j.customer), href: `/customers/${customerId}` }, { label: j.joNumber }]
+  const crumbs = from?.startsWith("customer:")
+    ? [{ label: "Customers", href: "/customers" }, { label: fullName(j.customer), href: `/customers/${j.customer.id}` }, { label: j.joNumber }]
     : [{ label: "Job orders", href: `/job-orders${list ? `?${list}` : ""}` }, { label: j.joNumber }];
   const stage = JOB_ORDER_STAGE[j.status];
   const schedule = j.installationSchedule ? date(j.installationSchedule, tz) : j.instantInstall ? "Instant" : "Not set";
@@ -91,7 +90,12 @@ function JobOrderView() {
           </>
         }
         meta={[JOB_ORDER_TYPE_LABEL[j.type], fullName(j.customer), `Opened ${date(j.joAt, tz)}`]}
-        actions={canMove && <HeaderActions primary={actions.primary} secondary={actions.secondary} menu={actions.menu} name={j.joNumber} />}
+        actions={canMove && (moves.isError ? (
+          <div role="alert" className="flex items-center gap-2 text-sm text-destructive">
+            Could not load actions: {moves.error.message}
+            <Button variant="outline" size="sm" onClick={() => void moves.refetch()}>Retry</Button>
+          </div>
+        ) : <HeaderActions primary={actions.primary} secondary={actions.secondary} menu={actions.menu} name={j.joNumber} />)}
       />
 
       <Card className="mb-4 gap-4 p-5">

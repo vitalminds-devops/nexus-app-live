@@ -437,3 +437,31 @@ test("a closed job order has no pill and no more-actions button", async () => {
   await expect(row).toBeVisible();
   await expect(row.getByRole("button")).toHaveCount(0);
 });
+
+test("the detail page reports a failed actions read and retries it", async () => {
+  const jo = await visit();
+  await failReads((url) => url.pathname === `/job-orders/${jo.id}/transitions`);
+  await page.goto(`/job-orders/${jo.id}`);
+  const alert = page.getByRole("alert").filter({ hasText: "Could not load actions" });
+  await expect(alert).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Dispatch", exact: true })).toHaveCount(0);
+  await page.unrouteAll();
+  await alert.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByRole("button", { name: "Dispatch", exact: true })).toBeVisible();
+  await expect(alert).toHaveCount(0);
+});
+
+test("the back link returns to the same list page", async () => {
+  for (let i = 0; i < 26; i++) await visit();
+  await page.goto("/job-orders");
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(page.getByText("Page 2")).toBeVisible();
+  const link = page.getByRole("link", { name: /^Open / }).first();
+  const number = (await link.textContent())!.trim();
+  await link.click();
+  await expect(page.getByRole("heading", { name: number })).toBeVisible();
+  await page.getByRole("navigation", { name: "breadcrumb" }).getByRole("link", { name: "Job orders" }).click();
+  await expect(page).toHaveURL(/pages=/);
+  await expect(page.getByText("Page 2")).toBeVisible();
+  await expect(page.getByRole("link", { name: `Open ${number}` })).toBeVisible();
+});

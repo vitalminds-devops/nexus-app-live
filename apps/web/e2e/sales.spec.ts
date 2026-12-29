@@ -165,7 +165,7 @@ const countIs = (page: Page, name: string, count: number) =>
 
 function responseTo(page: Page, method: string, pathname: string) {
   return page.waitForResponse((response) =>
-    response.request().method() === method && new URL(response.url()).pathname === pathname);
+    response.request().method() === method && new URL(response.url()).origin === API && new URL(response.url()).pathname === pathname);
 }
 
 async function reference(admin: Page, section: string, noun: string, fill: (dialog: Locator) => Promise<void>) {
@@ -227,9 +227,17 @@ async function fillDeal(dialog: Locator, planName: string, sourceName: string) {
   await dialog.getByLabel("Installation type").fill("New installation");
 }
 
+// Row verbs for the moves these tests make (the row's pill or, when it is not the primary, its menu).
+const VERB: Record<string, string> = { "For validation": "Verify", "For confirmation": "Validate", "For dispatch": "Confirm", Dispatched: "Dispatch", Activated: "Activate" };
+
 async function move(page: Page, jo: string, to: string, fill?: (dialog: Locator) => Promise<void>) {
-  await queueActions(page, jo).click();
-  await page.getByRole("menuitem", { name: to, exact: true }).click();
+  await expect(page.getByRole("link", { name: `Open ${jo}` }).or(rowFor(page, jo)).first()).toBeVisible();
+  const pill = page.getByRole("button", { name: `${VERB[to]} ${jo}`, exact: true });
+  if (await pill.count()) await pill.click();
+  else {
+    await queueActions(page, jo).click();
+    await page.getByRole("menuitem", { name: VERB[to], exact: true }).click();
+  }
   const dialog = page.getByRole("dialog", { name: `${jo} → ${to}`, exact: true });
   await fill?.(dialog);
   await dialog.getByRole("button", { name: `Move to ${to}`, exact: true }).click();
@@ -238,7 +246,7 @@ async function move(page: Page, jo: string, to: string, fill?: (dialog: Locator)
 
 async function hold(page: Page, jo: string, reason: string) {
   await queueActions(page, jo).click();
-  await page.getByRole("menuitem", { name: reason, exact: true }).click();
+  await page.getByRole("menuitem", { name: `Put on hold: ${reason}`, exact: true }).click();
   await expect(rowFor(page, jo)).toContainText(reason);
 }
 
@@ -346,9 +354,9 @@ test("a KYC-gated lead reaches activation through the Sales queues", async ({ br
     await expect(queueActions(sales, jobOrder.joNumber)).toHaveCount(0);
     const details = responseTo(sales, "GET", `/job-orders/${jobOrder.id}`);
     await rowFor(sales, prospect).click();
-    const sheet = sales.getByRole("dialog");
-    await expect(sheet.getByText(/^9 Installation Street,/)).toBeVisible();
-    await expect(sheet.getByRole("button", { name: "Move or hold" })).toHaveCount(0);
+    await expect(sales).toHaveURL(new RegExp(`/job-orders/${jobOrder.id}`));
+    await expect(sales.getByText(/^9 Installation Street,/)).toBeVisible();
+    await expect(sales.getByRole("button", { name: /^More actions for / })).toHaveCount(0);
     expect(await (await details).json()).toMatchObject({
       ...address,
       customerId: lead.customerId,
@@ -375,10 +383,8 @@ test("a KYC-gated lead reaches activation through the Sales queues", async ({ br
     const historyAfter = await cx.request.get(`${url}/history`, { headers });
     expect(historyAfter.ok()).toBe(true);
     expect(await historyAfter.json()).toEqual(history);
-    await queueActions(cx, jo.joNumber).click();
-    await expect(cx.getByRole("menuitem", { name: "No moves for your role" })).toBeVisible();
-    await expect(cx.getByRole("menuitem", { name: "For compliance" })).toHaveCount(0);
-    await cx.keyboard.press("Escape");
+    // No moves and no holds for this role: the row has neither a pill nor a menu.
+    await expect(queueActions(cx, jo.joNumber)).toHaveCount(0);
 
     await support.goto(`${leadPath}?tab=FOR_VERIFICATION`);
     await countIs(support, "Verification", 1);
@@ -389,10 +395,7 @@ test("a KYC-gated lead reaches activation through the Sales queues", async ({ br
     await expect(rowFor(support, jo.joNumber)).toContainText("For compliance");
     await cx.reload();
     await expect(rowFor(cx, jo.joNumber)).toContainText("For compliance");
-    await queueActions(cx, jo.joNumber).click();
-    await expect(cx.getByRole("menuitem", { name: "No moves for your role" })).toBeVisible();
-    await expect(cx.getByRole("menuitem", { name: "Release hold" })).toHaveCount(0);
-    await cx.keyboard.press("Escape");
+    await expect(queueActions(cx, jo.joNumber)).toHaveCount(0);
 
     await move(support, jo.joNumber, "For validation");
     await countIs(support, "Verification", 0);
@@ -461,7 +464,7 @@ test("a KYC-gated lead reaches activation through the Sales queues", async ({ br
     const order = await dispatchDetails;
     expect(order.ok()).toBe(true);
     expect(await order.json()).toMatchObject({ status: "FOR_DISPATCH", installationSchedule, holdReason: null });
-    await dispatch.keyboard.press("Escape");
+    await dispatch.goBack();
     await move(dispatch, jo.joNumber, "Dispatched", async (dialog) => {
       await dialog.getByLabel("Leader", { exact: true }).selectOption({ label: "Teo Ramos · Crew Alpha" });
       await expect(dialog.getByRole("checkbox", { name: "Lia Cruz" })).toBeChecked();

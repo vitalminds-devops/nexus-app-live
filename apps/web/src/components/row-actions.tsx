@@ -30,6 +30,7 @@ export function RowActions({ primary, menu = [], name }: { primary?: Item & { di
           {primary.label}
         </Button>
       )}
+      {primary && items.length === 0 && <span aria-hidden className="size-8 shrink-0" />}
       {items.length > 0 && (
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>

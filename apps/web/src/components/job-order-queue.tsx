@@ -67,9 +67,9 @@ export function JobOrderQueue({ status, empty }: { status: JobOrderStatus; empty
  * Job orders matching `filters`, newest first, with keyset paging. A Status column appears when the list spans
  * statuses. Rows open the detail page; the row's pill and menu offer only the moves the server allows (`allowedMoves`).
  */
-export function JobOrderTable({ filters, empty }: { filters: JobOrderFilters; empty: string }) {
+export function JobOrderTable({ filters, empty, initialPages }: { filters: JobOrderFilters; empty: string; /** Cursors of the pages already walked, to come back to a page. */ initialPages?: string[] }) {
   const me = useMe();
-  const cursor = useCursor();
+  const cursor = useCursor(initialPages);
   const [move, setMove] = useState<{ jo: JobOrderSummary; t: AllowedTransition } | null>(null);
   const list = useQuery({
     queryKey: ["job-orders", filters, cursor.after],
@@ -120,7 +120,7 @@ export function JobOrderTable({ filters, empty }: { filters: JobOrderFilters; em
               </TableRow>
             )}
             {list.data?.map((jo) => (
-              <JobOrderRow key={jo.id} jo={jo} tz={tz} canAct={canAct} from={qs({ ...filters })} onMove={(t) => setMove({ jo, t })} />
+              <JobOrderRow key={jo.id} jo={jo} tz={tz} canAct={canAct} from={qs({ ...filters, pages: cursor.stack.join(",") || undefined })} onMove={(t) => setMove({ jo, t })} />
             ))}
             {list.isSuccess && list.data.length === 0 && (
               <TableRow>
