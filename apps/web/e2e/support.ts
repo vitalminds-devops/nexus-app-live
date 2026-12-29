@@ -3,8 +3,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
-export const WEB = "http://localhost:3101";
-export const API = "http://localhost:3100";
+export const WEB = `http://localhost:${process.env.E2E_WEB_PORT ?? 3101}`;
+export const API = `http://localhost:${process.env.E2E_API_PORT ?? 3100}`;
 export const PASSWORD = "Correct-horse-9";
 export const REPO = path.resolve(__dirname, "../../..");
 const API_DIR = path.join(REPO, "apps/api");

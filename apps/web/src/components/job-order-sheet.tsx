@@ -50,7 +50,7 @@ const STEP_OF: Partial<Record<JobOrderStatus, number>> = {
   RESOLVED: 5,
 };
 
-const NEXT: Record<JobOrderStatus, string> = {
+export const NEXT: Record<JobOrderStatus, string> = {
   FOR_VERIFICATION: "Next: Sales Support verifies the deal and its KYC documents.",
   FOR_VALIDATION: "Next: Sales Support validates the account.",
   FOR_CONFIRMATION: "Next: Sales Support or a BC officer confirms with the customer and sets the installation schedule.",
@@ -115,35 +115,16 @@ function Stepper({ status, history }: { status: JobOrderStatus; history?: Status
   );
 }
 
-/**
- * One job order. Overview: progress, what happens next, the deal, materials, its history, and the moves this user may make.
- * The other tabs hold the records that hang off it: dispatch attempts, calls, attachments and, for a pull-out, its record.
- */
-export function JobOrderSheet({ id, onClose, fallbackFocus }: { id: string | null; onClose: () => void; fallbackFocus?: () => HTMLElement | null | undefined }) {
+
+/** Details, field data, materials and history of one job order: the overview body of the sheet and of the detail page. */
+export function JobOrderPanels({ j, history }: { j: JobOrderDetail; history: StatusHistoryEntry[] | undefined }) {
   const me = useMe();
   const tz = me.tenant?.timezone;
-  const [move, setMove] = useState<AllowedTransition | null>(null);
-  // No Trigger opens this sheet, so focus goes back to whatever opened it.
-  const returnFocus = useReturnFocus(fallbackFocus);
-  // A technician's job orders stay readable without signal (0013 § 20); nobody else's are kept on the device.
-  const fieldUser = me.role === "TECHNICIAN" ? userKeyOf(me.id, me.tenantId) : null;
-  const jo = useQuery({
-    queryKey: ["job-order", id],
-    queryFn: () => offlineRead(fieldUser, `job-order:${id}`, () => api<JobOrderDetail>("GET", `/job-orders/${id}`)),
-    enabled: !!id,
-    networkMode: "offlineFirst",
-  });
-  const history = useQuery({
-    queryKey: ["job-order", id, "history"],
-    queryFn: () => api<StatusHistoryEntry[]>("GET", `/job-orders/${id}/history`),
-    enabled: !!id,
-  });
   // Sales reference data; roles without Sales read (technicians, inventory staff) see "—" instead of a 403.
-  const salesData = !!id && can(me, "SALES", "R");
+  const salesData = can(me, "SALES", "R");
   const plans = useQuery({ queryKey: ["plans"], queryFn: () => api<Plan[]>("GET", "/plans"), enabled: salesData });
   const sources = useQuery({ queryKey: ["sales-sources"], queryFn: () => api<Named[]>("GET", "/sales-sources"), enabled: salesData });
 
-  const j = jo.data;
   const plan = plans.data?.find((p) => p.id === j?.planId);
   const address = j && [j.serviceStreet, j.serviceBarangay, j.serviceCity, j.serviceProvince].filter(Boolean).join(", ");
   const details: [string, string][] = j
@@ -175,6 +156,89 @@ export function JobOrderSheet({ id, onClose, fallbackFocus }: { id: string | nul
         ] as [string, string | null][]
       ).filter((row): row is [string, string] => !!row[1])
     : [];
+
+
+  return (
+    <div className="space-y-8">
+      <section>
+        <h3 className={SECTION}>Details</h3>
+        <dl className="divide-y text-sm">
+          {details.map(([k, v]) => (
+            <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 py-2.5">
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className="text-right font-medium break-words">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      {field.length > 0 && (
+        <section>
+          <h3 className={SECTION}>Field</h3>
+          <dl className="divide-y text-sm">
+            {field.map(([k, v]) => (
+              <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 py-2.5">
+                <dt className="text-muted-foreground">{k}</dt>
+                <dd className="text-right font-medium break-words">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      <JobOrderMaterials jo={j} />
+
+      <section>
+        <h3 className={SECTION}>History</h3>
+        <ol className="ml-1.5 space-y-5 border-l pl-5">
+          {history?.toReversed().map((h) => (
+            <li key={h.id} className="relative text-sm">
+              {/* Centred on the 1 px line: pl-5 (20 px) + half the 10 px dot. */}
+              <span className="absolute top-1 -left-[25.5px] size-2.5 rounded-full bg-muted-foreground ring-4 ring-background" aria-hidden />
+              <div className="font-medium">
+                {h.fromStatus === h.toStatus
+                  ? h.toHoldReason
+                    ? `On hold: ${HOLD_REASON_LABEL[h.toHoldReason]}`
+                    : "Hold released"
+                  : h.fromStatus
+                    ? `${JOB_ORDER_STATUS_LABEL[h.fromStatus]} → ${JOB_ORDER_STATUS_LABEL[h.toStatus]}`
+                    : `Created in ${JOB_ORDER_STATUS_LABEL[h.toStatus]}`}
+              </div>
+              <div className="mt-0.5 text-xs text-muted-foreground">
+                {fullName(h.createdBy)} · {dateTime(h.createdAt, tz)}
+              </div>
+              {h.note && <p className="mt-2 rounded-md bg-muted px-3 py-2 text-sm">{h.note}</p>}
+            </li>
+          ))}
+        </ol>
+      </section>
+    </div>
+  );
+}
+
+/**
+ * One job order. Overview: progress, what happens next, the deal, materials, its history, and the moves this user may make.
+ * The other tabs hold the records that hang off it: dispatch attempts, calls, attachments and, for a pull-out, its record.
+ */
+export function JobOrderSheet({ id, onClose, fallbackFocus }: { id: string | null; onClose: () => void; fallbackFocus?: () => HTMLElement | null | undefined }) {
+  const me = useMe();
+  const [move, setMove] = useState<AllowedTransition | null>(null);
+  // No Trigger opens this sheet, so focus goes back to whatever opened it.
+  const returnFocus = useReturnFocus(fallbackFocus);
+  // A technician's job orders stay readable without signal (0013 § 20); nobody else's are kept on the device.
+  const fieldUser = me.role === "TECHNICIAN" ? userKeyOf(me.id, me.tenantId) : null;
+  const jo = useQuery({
+    queryKey: ["job-order", id],
+    queryFn: () => offlineRead(fieldUser, `job-order:${id}`, () => api<JobOrderDetail>("GET", `/job-orders/${id}`)),
+    enabled: !!id,
+    networkMode: "offlineFirst",
+  });
+  const history = useQuery({
+    queryKey: ["job-order", id, "history"],
+    queryFn: () => api<StatusHistoryEntry[]>("GET", `/job-orders/${id}/history`),
+    enabled: !!id,
+  });
+  const j = jo.data;
 
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()}>
@@ -228,58 +292,7 @@ export function JobOrderSheet({ id, onClose, fallbackFocus }: { id: string | nul
                   {can(me, "JOB_ORDERS", "U") && <JobOrderActions jo={j} onMove={setMove} button />}
                 </div>
 
-                <section>
-                  <h3 className={SECTION}>Details</h3>
-                  <dl className="divide-y text-sm">
-                    {details.map(([k, v]) => (
-                      <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 py-2.5">
-                        <dt className="text-muted-foreground">{k}</dt>
-                        <dd className="text-right font-medium break-words">{v}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </section>
-
-                {field.length > 0 && (
-                  <section>
-                    <h3 className={SECTION}>Field</h3>
-                    <dl className="divide-y text-sm">
-                      {field.map(([k, v]) => (
-                        <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 py-2.5">
-                          <dt className="text-muted-foreground">{k}</dt>
-                          <dd className="text-right font-medium break-words">{v}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </section>
-                )}
-
-                <JobOrderMaterials jo={j} />
-
-                <section>
-                  <h3 className={SECTION}>History</h3>
-                  <ol className="ml-1.5 space-y-5 border-l pl-5">
-                    {history.data?.toReversed().map((h) => (
-                      <li key={h.id} className="relative text-sm">
-                        {/* Centred on the 1 px line: pl-5 (20 px) + half the 10 px dot. */}
-                        <span className="absolute top-1 -left-[25.5px] size-2.5 rounded-full bg-muted-foreground ring-4 ring-background" aria-hidden />
-                        <div className="font-medium">
-                          {h.fromStatus === h.toStatus
-                            ? h.toHoldReason
-                              ? `On hold: ${HOLD_REASON_LABEL[h.toHoldReason]}`
-                              : "Hold released"
-                            : h.fromStatus
-                              ? `${JOB_ORDER_STATUS_LABEL[h.fromStatus]} → ${JOB_ORDER_STATUS_LABEL[h.toStatus]}`
-                              : `Created in ${JOB_ORDER_STATUS_LABEL[h.toStatus]}`}
-                        </div>
-                        <div className="mt-0.5 text-xs text-muted-foreground">
-                          {fullName(h.createdBy)} · {dateTime(h.createdAt, tz)}
-                        </div>
-                        {h.note && <p className="mt-2 rounded-md bg-muted px-3 py-2 text-sm">{h.note}</p>}
-                      </li>
-                    ))}
-                  </ol>
-                </section>
+                <JobOrderPanels j={j} history={history.data} />
               </div>
             </TabsContent>
             <TabsContent value="dispatches" className="px-6 py-6">

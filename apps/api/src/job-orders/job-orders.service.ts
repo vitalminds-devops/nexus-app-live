@@ -130,7 +130,8 @@ export class JobOrdersService {
       orderBy: { id: 'desc' },
       take: Math.min(q.limit ?? 50, 200),
     });
-    return orders.map(withOpenDispatchId);
+    // The caller's allowed moves ride along so the list can offer the next step without a read per row.
+    return orders.map((o) => ({ ...withOpenDispatchId(o), allowedMoves: allowedTargets(o, user.role) }));
   }
 
   /** Job orders per status in the caller's read scope, for the counts on the pipeline tabs. */

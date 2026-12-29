@@ -40,6 +40,15 @@
       ],
       "registryDependencies": []
     },
+    "breadcrumb": {
+      "source": "https://ui.shadcn.com/r/styles/radix-nova/breadcrumb.json",
+      "registrySha256": "7d80a0e01e31281ce987a99139731fd2d8f2f3dacc190f6b9c5a7bad6825e860",
+      "generatedSha256": "817646c6408778a75ebdbe84fe7ce5aec8a48bfacd608c204aafaa82ff302919",
+      "dependencies": [
+        "cn"
+      ],
+      "registryDependencies": []
+    },
     "button": {
       "source": "https://ui.shadcn.com/r/styles/radix-nova/button.json",
       "registrySha256": "c07a8feb7b7ed07ad5279023e45ce23ed7b5b94c7dba3de5c08f30a2aa037de3",

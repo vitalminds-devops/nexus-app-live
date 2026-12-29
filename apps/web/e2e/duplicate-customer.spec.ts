@@ -79,25 +79,20 @@ for (const scheme of ["light", "dark"] as const) {
     expect(await santos()).toHaveLength(2);
   });
 
-  test(`Use this customer opens the existing customer by keyboard (${scheme})`, async ({ browser }) => {
+  test(`Use this customer opens the existing customer's page by keyboard (${scheme})`, async ({ browser }) => {
     await seedCustomer("admin");
     const page = await signIn(browser, "admin");
     await page.emulateMedia({ colorScheme: scheme });
-    const heading = page.getByRole("heading", { name: "Maria Santos" });
-    // The second round starts with that customer's detail already open.
-    for (const alreadyOpen of [false, true]) {
-      if (!alreadyOpen) await page.goto("/customers");
-      await expect(heading).toHaveCount(alreadyOpen ? 1 : 0);
-      await page.getByRole("button", { name: "New customer" }).click();
-      const form = page.getByRole("dialog", { name: "New customer" });
-      await fillPerson(page, form);
-      await saveButton(form).click();
-      await focusUse(page);
-      await page.screenshot({ path: test.info().outputPath(`use-${scheme}.png`), animations: "disabled" });
-      await page.keyboard.press("Enter");
-      await expect(form).toBeHidden();
-      await expect(heading).toBeFocused();
-    }
+    await page.goto("/customers");
+    await page.getByRole("button", { name: "New customer" }).click();
+    const form = page.getByRole("dialog", { name: "New customer" });
+    await fillPerson(page, form);
+    await saveButton(form).click();
+    await focusUse(page);
+    await page.screenshot({ path: test.info().outputPath(`use-${scheme}.png`), animations: "disabled" });
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/customers\/[0-9a-f-]{36}/);
+    await expect(page.getByRole("heading", { name: "Maria Santos", level: 1 })).toBeVisible();
     expect(await santos()).toHaveLength(1);
   });
 }
