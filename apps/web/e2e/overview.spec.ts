@@ -299,7 +299,7 @@ test("Setup: reorder level is saved once, shows in the table and Overview, and c
     await expect(dialog).toContainText("In the material's own unit (meters for reels). Warehouses only.");
     await dialog.getByLabel("Reorder level").fill("abc");
     await expect(dialog.getByText("Enter a whole number, 0 or more.")).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "Save changes" })).toHaveAttribute("aria-disabled", "true");
     await dialog.getByLabel("Reorder level").fill("25");
     await expect(dialog.getByText("Enter a whole number, 0 or more.")).toHaveCount(0);
     await triple(dialog.locator("form"));
