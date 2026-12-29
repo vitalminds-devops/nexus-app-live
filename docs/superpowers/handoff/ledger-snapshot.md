@@ -30,10 +30,11 @@ Task 2a: fix round 1/5 (4 addressed, 0 open; commits 18947e1..288f1ec). Task 2a:
 Task 2a minor (deferred): sales.spec ~387/398 dropped the "No moves"/"Release hold" menuitem-absent checks (CX-role pill absence no longer asserted); customer-crumb test checks text not href; sheet Move-or-hold menu untested; no API e2e for cross-tenant/soft-deleted GET /job-orders/:id.
 Task 4: built (PR #89, head 51c8af1, CI all green: Static, API E2E, Browser E2E). Review running. Concerns: serial/reel History card omitted (no API filter); serial detail via after=<id+1>&limit=1 shortcut; AdjustDialog, FixSerialDialog, Movements and Usage filters still native selects (-> Task 3b sweep).
 Parallel stream: Task 5 in worktree ../nexus-wt-wh2, branch ui/redesign-warehouse-2, base 51c8af1 (PR base ui/redesign-warehouse).
-Owner stop-time 5pm: handoff pushed to origin/docs/redesign-handoff (owner approved).
+Owner stop-time 5pm: handoff folder prepared in worktree nexus-wt-handoff (branch docs/redesign-handoff), push blocked by auto-mode check, awaiting owner.
 Current: Task 3 (running); Task 4 review (running); Task 5 (running)
 Task 4: review done (spec ok, quality approved, 0 Critical; 3 Important). Fix round 1/5 dispatched (resumed implementer): back link keeps page; plus minors (tab panels/aria-controls, pill label, serial id case).
 Ruling: no local screenshots for Warehouse (resource limit; CI only). One visual pass of all Warehouse + CRM pages in light/dark with screenshots is required in Task 7 on a full stack, then inspected.
 Ruling: AdjustDialog (10 native selects) and FixSerialDialog go into Task 3b sweep; Movements/Usage filters are Task 5 pages (Task 5 replaces them).
 Task 4 minor (deferred): Setup header lacks "total"; Setup pager faked with a slice; serial History card omitted (needs API filter by serial/reel); three small spec weakenings (phone KPI one-line check, W6 focus-after-Retry, no focus-return after Back).
 Task 5 branch ui/redesign-warehouse-2 is based on 51c8af1: it must merge the Task 4 fix commit when that lands (no rebase).
+Task 3 + 5: owner left at 5pm; WIP saved on origin/wip/task-3 (16e558f) and origin/wip/task-5 (10d3810), see HANDOFF.md. Task 4 fix round pushed (62a655b), CI pending.

@@ -27,6 +27,19 @@ Branch order to land (owner merges, not Claude): #88 (API) and #89/#90 (Warehous
 
 Check `git log origin/<branch>` and the PR check results first: an in-flight task may have pushed after this was written. Trust git and CI over this file.
 
+## Unfinished work saved on WIP branches (written 16:55)
+
+Both are real, unreviewed, partly unverified. Continue on them, do not start over.
+
+- `origin/wip/task-3` (commit 16e558f, based on 288f1ec): Task 3.
+  - Built, lint and typecheck clean: Sales leads list restyle (KPI strip, Status facet, pill plus menu), lead page `/sales/leads/[id]`, lead dialogs moved to `components/lead-dialogs.tsx`, Close deal pill grey until plan and KYC valid. Dispatch board as one table per municipality (drag reorder, Crew facet, Assign crew / Record result pill, Change crew and Set group in the menu), crews table and `/dispatch/crews/[id]`, new RecordResultDialog.
+  - Not verified: a first Playwright run left failures in pipeline and sales which were edited without a re-run; a second run (pipeline, sales, dispatch, job-orders-dispatch) never finished. No screenshots.
+  - Not started: Business Center record lists and detail pages (plan: one `business-center/[kind]/[id]` route plus a new `RecordTable`, leave `LogTable` alone, collections and outages use it), removing `JobOrderSheet` from Business Center pages, progress report line, CI watch.
+  - Known workarounds: the API has no read-by-id for crews or Business Center records and the task may not change the API, so the crew page finds the crew in the crews list and Business Center pages walk list pages. Consider a small API task (read-by-id endpoints) instead. `job-order-sheet.tsx` cannot be deleted yet: `warehouse/usage` and `today` import it and `job-orders/[id]` uses its `JobOrderPanels`.
+  - To land it: branch from it, run the specs in groups, fix, push to `ui/crm-warehouse-redesign` through a draft PR so CI runs, then review.
+- `origin/wip/task-5` (commit 10d3810, based on `ui/redesign-warehouse` 51c8af1): Task 5 Warehouse pages 2 to 8. Read the commit body for what is done and broken. It does not include Task 4's later fix commit 62a655b: merge `origin/ui/redesign-warehouse` into it (no rebase).
+Newer WIP commits may exist on both branches: check `git log origin/wip/task-3 origin/wip/task-5`.
+
 ## Task numbering (the plan and the ledger use these)
 
 Plan tasks 0 to 7. Task 2 was run as 2a (job orders) and 2b (customers). Added later, not in the plan text: **Task 3b** (native select sweep) and **Task 6b** (wire the KPI strips to the Task 6 summary endpoints, after PR #88 is merged). Task 7 is the progress report plus the final fresh-context review, run last. A task "brief" is just the plan header (Global Constraints) plus that task's section; the superpowers skill's `scripts/task-brief` builds it, but you can also hand the subagent the plan path and the task number.
