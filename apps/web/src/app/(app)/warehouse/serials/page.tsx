@@ -167,7 +167,7 @@ function Serials({ filters, set, summary, onCount }: { filters: Filters; set: (n
                   return (
                     <TableRow key={s.id} className="cursor-pointer" onClick={() => router.push(href)}>
                       <TableCell className="pl-4">
-                        <Link href={href} data-open-row aria-label={`Open ${s.serialNo}`} className={OPEN} onClick={(e) => e.stopPropagation()}>
+                        <Link href={href} data-open-row className={OPEN} onClick={(e) => e.stopPropagation()}>
                           {s.serialNo}
                         </Link>
                       </TableCell>
@@ -257,7 +257,7 @@ function Reels({ filters, set, all, onCount }: { filters: Filters; set: (n: Part
                 return (
                   <TableRow key={r.id} className="cursor-pointer" onClick={() => router.push(href)}>
                     <TableCell className="pl-4">
-                      <Link href={href} data-open-row aria-label={`Open ${r.reelNo}`} className={OPEN} onClick={(e) => e.stopPropagation()}>
+                      <Link href={href} data-open-row className={OPEN} onClick={(e) => e.stopPropagation()}>
                         {r.reelNo}
                       </Link>
                     </TableCell>

@@ -41,7 +41,8 @@ test("Save stays grey until the required fields are valid", async () => {
   await page.getByRole("button", { name: "New unit" }).click();
   const save = dialog().getByRole("button", { name: "Create" });
   await expect(save).toHaveAttribute("aria-disabled", "true");
-  await save.click();
+  // Playwright treats aria-disabled as not actionable, so force the click: it must do nothing.
+  await save.click({ force: true });
   await expect(dialog()).toBeVisible();
   await dialog().getByLabel("Name").fill("crate");
   await expect(save).not.toHaveAttribute("aria-disabled", "true");

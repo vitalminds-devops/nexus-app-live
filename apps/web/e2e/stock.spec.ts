@@ -58,6 +58,7 @@ test("a row has the pill Adjust stock and a menu with View movements, and no sid
 });
 
 test("View movements opens Movements for that material", async () => {
+  await page.goto("/warehouse");
   await rowOf("ONU-HG8145").getByRole("button", { name: "Actions for ONU-HG8145" }).click();
   await page.getByRole("menuitem", { name: "View movements" }).click();
   await expect(page).toHaveURL(/\/warehouse\/movements\?materialId=/);
@@ -66,7 +67,7 @@ test("View movements opens Movements for that material", async () => {
 
 test("a row opens the material page: KPI strip, Overview, Movements and Serials tabs", async () => {
   await page.goto("/warehouse");
-  await rowOf("ONU-HG8145").getByRole("link", { name: "Open ONU-HG8145" }).click();
+  await rowOf("ONU-HG8145").getByRole("link", { name: "ONU-HG8145", exact: true }).click();
   await expect(page).toHaveURL(/\/warehouse\/stock\/[0-9a-f-]{36}/);
   await expect(page.getByRole("heading", { name: "ONU-HG8145" })).toBeVisible();
   await expect(kpi("In warehouses")).toHaveText(/^25\s*pc$/);
@@ -87,7 +88,7 @@ test("the back crumb returns to the Stock list with its filters", async () => {
   await page.getByRole("button", { name: "Kind", exact: true }).click();
   await page.getByRole("menuitemcheckbox", { name: "Serialized" }).click();
   await page.keyboard.press("Escape");
-  await rowOf("ONU-HG8145").getByRole("link", { name: "Open ONU-HG8145" }).click();
+  await rowOf("ONU-HG8145").getByRole("link", { name: "ONU-HG8145", exact: true }).click();
   await page.getByRole("navigation", { name: "breadcrumb" }).getByRole("link", { name: "Stock" }).click();
   await expect(page).toHaveURL(/\/warehouse\?kind=SERIALIZED/);
   await expect(page.getByRole("button", { name: "Kind: Serialized" })).toBeVisible();

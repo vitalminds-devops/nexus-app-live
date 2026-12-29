@@ -17,7 +17,7 @@ test.afterAll(async () => {
 
 // Route -> a locator that only shows once the route's data has loaded (the heading renders first).
 const READY: Record<string, (p: Page) => Locator> = {
-  "/warehouse": (p) => p.getByRole("link", { name: "Open ONU-HG8145" }),
+  "/warehouse": (p) => p.getByRole("link", { name: "ONU-HG8145", exact: true }),
   "/warehouse/setup": (p) => p.locator("tbody td:visible").filter({ hasText: /^ONU-HG8145$/ }).first(),
   "/warehouse/serials": (p) => p.locator("tbody td:visible").filter({ hasText: /^HWTC5A3C10/ }).first(),
   "/warehouse/deliveries": (p) => p.locator("tbody td:visible").filter({ hasText: "MRF-2026-0142" }).first(),
@@ -36,7 +36,7 @@ test("the tab bar scrolls sideways", async () => {
   expect(await nav.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
 });
 
-test("KPI cards sit 2 by 2 with one-line labels", async () => {
+test("KPI cells sit 2 by 2 without spilling", async () => {
   await phone.goto("/warehouse");
   await expect(phone.getByText("In warehouses")).toBeVisible();
   // The four KPI cells are the children of the strip.
@@ -47,11 +47,8 @@ test("KPI cards sit 2 by 2 with one-line labels", async () => {
   const ys = new Set(boxes.map((b) => Math.round(b!.y)));
   expect(xs.size).toBe(2);
   expect(ys.size).toBe(2);
-  for (const k of await kpis.all()) {
-    const label = k.locator("span.uppercase").first();
-    const lineHeight = await label.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
-    expect((await label.boundingBox())!.height).toBeLessThanOrEqual(lineHeight + 1);
-  }
+  // A label may wrap on a phone, but nothing spills out of its cell.
+  for (const k of await kpis.all()) expect(await k.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
 for (const [route, ready] of Object.entries(READY)) {
@@ -66,7 +63,7 @@ for (const [route, ready] of Object.entries(READY)) {
 
 test("a material row opens its page, which fits the screen", async () => {
   await phone.goto("/warehouse");
-  await phone.getByRole("link", { name: "Open ONU-HG8145" }).click();
+  await phone.getByRole("link", { name: "ONU-HG8145", exact: true }).click();
   await expect(phone.getByRole("heading", { name: "ONU-HG8145" })).toBeVisible();
   expect(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

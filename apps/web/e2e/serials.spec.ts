@@ -90,7 +90,7 @@ test("Good rows offer Write off (red), Defective rows Restore to stock, others n
 test("a serial row opens the serial page, and the crumb goes back with the filters", async () => {
   await page.getByLabel("Search serial numbers").fill("HWTC5A3C1010");
   await facet("Status", "Good");
-  await rows().first().getByRole("link", { name: "Open HWTC5A3C1010" }).click();
+  await rows().first().getByRole("link", { name: "HWTC5A3C1010", exact: true }).click();
   await expect(page).toHaveURL(/\/warehouse\/serials\/[0-9a-f-]{36}/);
   await expect(page.getByRole("heading", { name: "HWTC5A3C1010" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Fix serial or MAC" })).toBeVisible();
@@ -114,7 +114,7 @@ test("Reels tab shows R-0001 with Set remaining and no menu, and opens the reel 
   await expect(row.getByRole("cell", { name: "R-0001", exact: true })).toBeVisible();
   await expect(row.getByRole("button", { name: "Set remaining R-0001" })).toBeVisible();
   await expect(row.getByRole("button", { name: /^Actions for/ })).toHaveCount(0);
-  await row.getByRole("link", { name: "Open R-0001" }).click();
+  await row.getByRole("link", { name: "R-0001", exact: true }).click();
   await expect(page).toHaveURL(/\/warehouse\/reels\/[0-9a-f-]{36}/);
   await expect(page.getByRole("heading", { name: "R-0001" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Set remaining" })).toBeVisible();

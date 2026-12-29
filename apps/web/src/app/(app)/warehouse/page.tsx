@@ -177,7 +177,7 @@ function Stock() {
                         <div className="flex items-center gap-3">
                           <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-semibold">{r.code.slice(0, 2).toUpperCase()}</div>
                           <div className="min-w-0">
-                            <Link href={href} data-open-row aria-label={`Open ${r.code}`} className="block max-w-full truncate rounded-sm font-mono text-[13px] font-medium underline-offset-4 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none" onClick={(e) => e.stopPropagation()}>
+                            <Link href={href} data-open-row className="block max-w-full truncate rounded-sm font-mono text-[13px] font-medium underline-offset-4 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none" onClick={(e) => e.stopPropagation()}>
                               {r.code}
                             </Link>
                             <div className="max-w-64 truncate text-xs text-muted-foreground">{r.description}</div>

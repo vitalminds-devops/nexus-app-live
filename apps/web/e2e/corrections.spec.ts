@@ -199,7 +199,7 @@ for (const scheme of SCHEMES) {
     await expect(d).toBeHidden();
     await staff.goto("/warehouse/serials");
     await staff.getByRole("tab", { name: /^Reels/ }).click();
-    await expect(staff.locator("tbody tr").filter({ hasText: reel.reelNo })).toContainText(`${next} m`);
+    await expect(staff.locator("tbody tr").filter({ hasText: reel.reelNo })).toContainText(`${next.toLocaleString("en-US")} m`);
   });
 
   test(`fix a MAC, and the serial number of an installed serial is refused (${scheme})`, async () => {

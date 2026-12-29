@@ -29,7 +29,7 @@ test("the serials table is named, reachable by Tab and scrolls by keyboard when 
     const next = pagination.getByRole("button", { name: "Next" });
     // The first Tab stop after the filters is the first row's serial link; the pager is reached from there.
     await locations.press("Tab");
-    await expect(page.getByRole("link", { name: /^Open / }).first()).toBeFocused();
+    await expect(page.getByRole("table").getByRole("link").first()).toBeFocused();
     await next.focus();
     await next.press("Enter");
     await expect(pagination.getByText("Page 2")).toBeVisible();
