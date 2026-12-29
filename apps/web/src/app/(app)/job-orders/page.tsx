@@ -15,12 +15,13 @@ import { CalendarClock, ClipboardCheck, Plus, ShieldCheck, Truck, X } from "luci
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Suspense, useState } from "react";
-import { KpiCards, type Kpi } from "@/components/kpi-cards";
+import { KpiStrip, type KpiItem } from "@/components/kpi-strip";
 import { JobOrderTable, useJobOrderCounts, type JobOrderFilters } from "@/components/job-order-queue";
 import { JobOrderSheet } from "@/components/job-order-sheet";
 import { useCanCreateJobOrder } from "@/components/new-job-order";
 import { PageHeader } from "@/components/page-header";
 import { FacetFilter } from "@/components/facet-filter";
+import { ListToolbar } from "@/components/list-toolbar";
 import { Button } from "@/components/ui/button";
 import { qs } from "@/lib/format";
 
@@ -55,14 +56,14 @@ function JobOrders() {
   const created = opened && opened !== dismissed ? opened : null;
   const counts = useJobOrderCounts();
   const n = (...s: JobOrderStatus[]) => s.reduce((t, k) => t + (counts.data?.[k] ?? 0), 0);
-  const kpis: Kpi[] | undefined = counts.data
+  const kpis: KpiItem[] = counts.data
     ? [
         { label: "To verify", icon: ClipboardCheck, note: "For verification or validation", value: n("FOR_VERIFICATION", "FOR_VALIDATION") },
         { label: "For dispatch", icon: CalendarClock, note: "Confirmed, waiting for a crew", value: n("FOR_DISPATCH") },
         { label: "In the field", icon: Truck, note: "Dispatched to a crew", value: n("DISPATCHED") },
         { label: "Activated", icon: ShieldCheck, note: "Installed and live", value: n("ACTIVATED") },
       ]
-    : undefined;
+    : [];
 
   return (
     <>
@@ -79,8 +80,8 @@ function JobOrders() {
           )
         }
       />
-      {!counts.isError && <KpiCards kpis={kpis} />}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      {!counts.isError && <KpiStrip items={kpis} loading={!counts.data} />}
+      <ListToolbar facets={<>
         <FacetFilter label="Status" value={filters.status} onChange={(status) => set({ ...filters, status })} options={JOB_ORDER_STATUSES.map((v) => ({ value: v, label: JOB_ORDER_STATUS_LABEL[v] }))} />
         <FacetFilter label="Type" value={filters.type} onChange={(type) => set({ ...filters, type })} options={JOB_ORDER_TYPES.map((v) => ({ value: v, label: JOB_ORDER_TYPE_LABEL[v] }))} />
         <FacetFilter label="Hold" value={filters.holdReason} onChange={(holdReason) => set({ ...filters, holdReason })} options={HOLD_REASONS.map((v) => ({ value: v, label: HOLD_REASON_LABEL[v] }))} />
@@ -89,7 +90,7 @@ function JobOrders() {
             <X /> Clear filters
           </Button>
         )}
-      </div>
+      </>} />
       {/* Keyed on the filters so paging starts again from the first page when they change. */}
       <JobOrderTable key={JSON.stringify(filters)} filters={filters} empty={filtered ? "No job orders match these filters." : "No job orders yet."} />
       <JobOrderSheet id={created} onClose={() => (setDismissed(opened), router.replace(`/job-orders${qs({ ...filters })}`, { scroll: false }))} />

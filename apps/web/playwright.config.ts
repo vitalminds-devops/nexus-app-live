@@ -48,7 +48,7 @@ export default defineConfig({
     {
       // Always rebuilt, so the web never carries a build pointed at another API.
       command: `pnpm exec next build && pnpm exec next start -p ${process.env.E2E_WEB_PORT ?? 3101}`,
-      env: { NEXT_PUBLIC_API_URL: API },
+      env: { NEXT_PUBLIC_API_URL: API, NEXT_PUBLIC_E2E_FIXTURES: "1" },
       url: `${WEB}/login`,
       reuseExistingServer: false,
       timeout: 300_000,
