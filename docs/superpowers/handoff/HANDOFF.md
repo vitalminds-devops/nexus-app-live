@@ -20,16 +20,37 @@ Nothing is merged. Never commit to `main`, never merge a PR without the owner (C
 ## State when this was written
 
 Done and reviewed: Task 0 (job orders list), Task 1 (shared blocks), Task 2a (job orders detail page, fix round done, CI green on 288f1ec), Task 2b (Customers), Task 6 (API KPI summaries, CI green).
-In flight on the work machine when this was written: Task 3 (Sales, Dispatch, Business Center) and Task 4 (Warehouse shell, Stock, Serials & reels, Setup; CI was being fixed).
-Not started: Task 3b (replace remaining native selects: `customer-form.tsx`, job order transition dialog, new-job-order form), Task 5 (the other seven Warehouse pages), Task 7 (progress report, final review).
+Built, CI green, review pending when written: Task 4 (Warehouse shell, Stock, Serials & reels, Setup; PR #89, head 51c8af1).
+In flight when written: Task 3 (Sales, Dispatch, Business Center, on `ui/crm-warehouse-redesign`) and Task 5 (the other seven Warehouse pages, branch `ui/redesign-warehouse-2`, PR base `ui/redesign-warehouse`). Whatever those pushed is on GitHub; whatever they had not pushed is lost, so re-dispatch from the plan if the branch has no commit for them.
+Not started: Task 3b (replace remaining native selects: `customer-form.tsx`, job order transition dialog, new-job-order form, Adjust and Fix serial dialogs, Movements and Usage filters), Task 7 (progress report, final review).
+Branch order to land (owner merges, not Claude): #88 (API) and #89/#90 (Warehouse) into `ui/crm-warehouse-redesign`, then wire the KPI strips to the real summary endpoints, then Task 3b, then Task 7.
 
 Check `git log origin/<branch>` and the PR check results first: an in-flight task may have pushed after this was written. Trust git and CI over this file.
+
+## Task numbering (the plan and the ledger use these)
+
+Plan tasks 0 to 7. Task 2 was run as 2a (job orders) and 2b (customers). Added later, not in the plan text: **Task 3b** (native select sweep) and **Task 6b** (wire the KPI strips to the Task 6 summary endpoints, after PR #88 is merged). Task 7 is the progress report plus the final fresh-context review, run last. A task "brief" is just the plan header (Global Constraints) plus that task's section; the superpowers skill's `scripts/task-brief` builds it, but you can also hand the subagent the plan path and the task number.
+
+## Where files are (this note wins over the spec and plan wording)
+
+- Design boards: `docs/superpowers/handoff/design-boards/*.dc.html`. The spec and plan point at a scratchpad path and the Claude Design artifact; ignore those, they do not exist on another machine and subagents cannot read the artifact. Give subagents the board folder path instead.
+- The superpowers skill scripts (`task-brief`, `review-package`, `sdd-workspace`) come with the superpowers plugin, not from this repo. Their location depends on the plugin install; find them under the plugin's `skills/subagent-driven-development/scripts`. The ledger workspace (`.superpowers/sdd/<plan>/`) is git-ignored: rebuild it from `ledger-snapshot.md`.
+- Per-task reports and reviews from the first machine are gone (git-ignored). The ledger lines summarize every review result and deferred minor.
+
+## Permissions and pushing
+
+CLAUDE.md says agents do not merge PRs and do not push to `main`. The owner approved (2026-12-29) pushing the stream branches and opening draft PRs against `ui/crm-warehouse-redesign` so CI can run the browser and API tests, because tests do not run locally. That approval covers those branches; a brand new branch still needs the owner's OK. Never merge; never push `main`.
+
+## What to check first on resume
+
+`git fetch --all` then `git log origin/<branch>` for `ui/crm-warehouse-redesign`, `ui/redesign-warehouse`, `ui/redesign-warehouse-2`, `ui/redesign-api-summaries`, and `gh pr list` / `gh pr checks <n>`. If `origin/ui/redesign-warehouse-2` does not exist, Task 5 was never pushed and must be re-dispatched from the plan (its base is `ui/redesign-warehouse`). If `ui/crm-warehouse-redesign` has no Sales/Dispatch/Business Center commits after `288f1ec`, Task 3 must be re-dispatched. Task 4 may have a fix-round commit after `51c8af1` (back link keeps the list page); Task 5's branch must merge it (no rebase). PR numbers: #87 main redesign, #88 API, #89 Warehouse part 1; Task 5's PR number is whatever `gh pr list` shows.
 
 ## Set up at home
 
 1. Clone `https://github.com/vitalminds-devops/nexus-app-live.git`, then `git fetch --all`, `git switch ui/crm-warehouse-redesign`.
 2. Node 24 and pnpm. `pnpm install`, then `pnpm --filter @nexus/shared --filter @nexus/verifi-shared build`, then `pnpm --filter @nexus/api db:generate`.
 3. Claude Code with the `superpowers` plugin (the plan uses `superpowers:subagent-driven-development`).
+3b. Copy `apps/api/.env.example` to `apps/api/.env` and `apps/web/.env.example` to `apps/web/.env.local` as CLAUDE.md says, with your own local values. The plan's remark that credentials are "already in apps/api/.env" only applied to the first machine.
 4. **Tests run in GitHub CI.** The shared test database `nexus_test` is on the office network and its credentials are not in git; do not copy them over. Locally run only `pnpm lint`, `pnpm typecheck`, `pnpm test:governance`. Push and read `gh pr checks` / `gh run view --log-failed` for Playwright and API e2e. If you want local Playwright, point `TEST_DATABASE_URL` at your own throwaway Postgres (never the shared one, never a real one: tests truncate it).
 5. `gh auth login` for the repo.
 
@@ -38,6 +59,15 @@ Check `git log origin/<branch>` and the PR check results first: an in-flight tas
 Tell Claude: "Resume the CRM/Warehouse UI redesign from `docs/superpowers/handoff/HANDOFF.md`, using superpowers subagent-driven-development." It should recreate the ledger from `ledger-snapshot.md` at `.superpowers/sdd/2026-12-29-crm-warehouse-ui-redesign/progress.md` (the workspace is git-ignored), run `scripts/task-brief` for the next task, and continue with: implementer subagent per task, review, fix loop, push, CI. Owner standing order: run tasks in parallel (separate worktrees, CI for DB tests) whenever one is available.
 
 Rules that bind every task are in the plan header and CLAUDE.md: official shadcn Radix Nova only, never edit `components/ui/*`, no `ui-governance.json` changes, no native controls, status shown as glyph plus text, row actions as an outlined pill plus a ⋯ menu (no ⋯ when empty, no "View details" item; the row click opens the detail page), server enforces business rules.
+
+## Owner preferences (they do not travel with the session)
+
+- Run tasks in parallel whenever one is available: one git worktree and one branch per stream, draft PR with base `ui/crm-warehouse-redesign` (or the stream it builds on), CI for the database-backed tests. At most two or three streams: the machine is resource-limited.
+- Never commit to or merge into `main`. Never merge a PR (the owner does). Do not push to a branch the owner has not seen before; a new docs or stream branch needs their OK.
+- Subagents: pick an explicit model per dispatch, one implementer per task, a separate reviewer after each, a fix loop of at most five rounds, ledger lines after each step. Never stop processes you did not start.
+- Say an artifact was "created" or "updated", never "published".
+- Keep replies short and plain; start status updates with the task board.
+- Never put credentials (test database, staging logins) in git, memory or prompts.
 
 ## Open items for the final review
 
