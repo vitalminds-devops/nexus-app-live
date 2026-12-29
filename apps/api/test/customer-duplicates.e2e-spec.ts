@@ -52,6 +52,13 @@ describe('customer duplicate check (0007)', () => {
     expect(await matches(support, { ...base, lastName: ' santos. ', mobileNumber: '639171234567', birthday: '1990-05-17T00:00:00.000Z' })).toEqual(expected);
   });
 
+  it('ignores spacing in the name and leaves the middle name out of the match (0007)', async () => {
+    const c = await create(agent, { ...base, firstName: 'MA. TERESA', middleName: 'Reyes' });
+    for (const firstName of ['MA TERESA', 'Ma.Teresa', 'MATERESA']) expect(await matches(support, { ...base, firstName })).toHaveLength(1);
+    expect((await matches(support, { ...base, firstName: 'MA TERESA' }))[0].id).toBe(c.id);
+    expect(await matches(support, { ...base, firstName: 'Ma Teresita' })).toEqual([]);
+  });
+
   it('shows an agent a match created by someone else, without opening that customer to them', async () => {
     const c = await create(otherAgent);
     expect(await matches(agent, base)).toHaveLength(1);
