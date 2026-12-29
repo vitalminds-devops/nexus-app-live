@@ -85,9 +85,24 @@ describe('cell text', () => {
     ['shared text', '<c r="A1" t="s"><v>0</v></c>', 'Peña & "Co" &lt;'],
     ['shared rich text', '<c r="A1" t="s"><v>1</v></c>', 'Juan Cruz'],
     ['shared text with a reading aid', '<c r="A1" t="s"><v>2</v></c>', 'Cruz'],
+    ['an escaped letter in inline text', '<c r="A1" t="inlineStr"><is><t>_x0041_BC</t></is></c>', 'ABC'],
+    ['an escape in lower case hex', '<c r="A1" t="inlineStr"><is><t>Pe_x00f1_a</t></is></c>', 'Peña'],
+    ['an escaped tab', '<c r="A1" t="inlineStr"><is><t>a_x0009_b</t></is></c>', 'a\tb'],
+    ['an escaped underscore that keeps the text after it literal', '<c r="A1" t="inlineStr"><is><t>_x005F_x0041_</t></is></c>', '_x0041_'],
+    ['an escaped null, which stays as typed', '<c r="A1" t="inlineStr"><is><t>a_x0000_b</t></is></c>', 'a_x0000_b'],
+    ['a surrogate pair', '<c r="A1" t="inlineStr"><is><t>_xD83D__xDE00_</t></is></c>', '\u{1F600}'],
+    ['a surrogate pair after an escaped underscore', '<c r="A1" t="inlineStr"><is><t>_x005F__xD83D__xDE00_</t></is></c>', '_\u{1F600}'],
+    ['an escaped underscore before text that looks like a pair', '<c r="A1" t="inlineStr"><is><t>_x005F_xD83D__xDE00_</t></is></c>', '_xD83D__xDE00_'],
+    ['a lone high surrogate', '<c r="A1" t="inlineStr"><is><t>a_xD83D_b</t></is></c>', 'a_xD83D_b'],
+    ['a lone low surrogate', '<c r="A1" t="inlineStr"><is><t>a_xDE00_b</t></is></c>', 'a_xDE00_b'],
+    ['a high surrogate then a letter', '<c r="A1" t="inlineStr"><is><t>_xD83D__x0041_</t></is></c>', '_xD83D_A'],
+    ['a letter then a lone low surrogate', '<c r="A1" t="inlineStr"><is><t>_x0041__xDE00_</t></is></c>', 'A_xDE00_'],
+    ['an escape that is not four hex digits', '<c r="A1" t="inlineStr"><is><t>_x41_ _xZZZZ_ _x00411_</t></is></c>', '_x41_ _xZZZZ_ _x00411_'],
+    ['an escape in shared text', '<c r="A1" t="s"><v>3</v></c>', 'Cruz\u{1F600}'],
+    ['an escape in a number, which is not text', '<c r="A1"><v>12</v></c>', '12'],
     ['a cell without a reference', '<c t="inlineStr"><is><t>x</t></is></c>', 'x'],
   ])('reads %s', async (_name, cell, expected) => {
-    const shared = strings('<si><t>Peña &amp; "Co" &amp;lt;</t></si><si><r><t>Juan </t></r><r><t>Cruz</t></r></si><si><t>Cruz</t><rPh sb="0" eb="4"><t>kurusu</t></rPh></si>');
+    const shared = strings('<si><t>Peña &amp; "Co" &amp;lt;</t></si><si><r><t>Juan </t></r><r><t>Cruz</t></r></si><si><t>Cruz</t><rPh sb="0" eb="4"><t>kurusu</t></rPh></si><si><t>Cruz_xD83D__xDE00_</t></si>');
     expect(await readXlsxGrid(single(`<row r="1">${cell}</row>`, formats, shared))).toEqual([[expected]]);
   });
 
@@ -213,4 +228,26 @@ describe('parseIbasUpload', () => {
     expect(fromXlsx).toEqual(parseIbasCsv(csv));
     expect(await parseIbasUpload(Buffer.from(csv), 'text/csv')).toEqual(fromXlsx);
   }, 30_000);
+});
+
+describe('row hash', () => {
+  it.each([
+    ['trailing zeros', '100.50', 100.5],
+    ['a whole amount written with decimals', '100.00', 100],
+    ['thousands separators', '"1,234.50"', 1234.5],
+  ])('is the same for the CSV and the XLSX when the amount has %s', async (_name, csvAmount, cellAmount) => {
+    const csv = parseIbasCsv(`AcctNo,Receipt No,Cash\n123,OR-1,${csvAmount}\n`);
+    const xlsx = await parseIbasUpload(await book([['AcctNo', 'Receipt No', 'Cash'], ['123', 'OR-1', cellAmount]]), XLSX);
+    expect(xlsx[0].rowHash).toBe(csv[0].rowHash);
+  });
+  it('does not merge rows that differ only by a dotted reference in another column', () => {
+    const hash = (note: string) => parseIbasCsv(`AcctNo,Cash,Note\n123,100,${note}\n`)[0].rowHash;
+    expect(hash('Ref 12.10')).not.toBe(hash('Ref 12.1'));
+    expect(hash('1.10')).not.toBe(hash('1.1'));
+  });
+  it('still tells apart different amounts and keeps leading zeros of an account number', async () => {
+    const hash = (acct: string, cash: string) => parseIbasCsv(`AcctNo,Cash\n${acct},${cash}\n`)[0].rowHash;
+    expect(hash('123', '100.5')).not.toBe(hash('123', '100.05'));
+    expect(hash('00123', '100')).not.toBe(hash('123', '100'));
+  });
 });
