@@ -73,32 +73,35 @@ for (const view of [
   });
 }
 
-test("View job order from a closed lead's menu returns focus to that menu", async ({ browser }) => {
+test("a closed lead's pill opens its job order and a dialog opened from a pill returns focus to it", async ({ browser }) => {
   const page = await signIn(browser, "admin");
   try {
-    await page.goto("/sales?tab=leads");
-    await page.getByRole("group", { name: "Show" }).getByRole("button", { name: "Closed deals" }).click();
-    const trigger = page.getByRole("button", { name: "Actions for Cora Pipeline" });
-    await trigger.focus();
-    await page.keyboard.press("Enter");
-    await page.getByRole("menuitem", { name: "View job order" }).press("Enter");
-    const sheet = page.getByRole("dialog", { name: closed.jobOrder!.joNumber });
-    await expect(sheet).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(sheet).toHaveCount(0);
-    // Radix restores focus in a timeout after unmount; allow 1 s, not the default 5 s (the baseline stayed on BODY).
-    await expect.poll(focusedLabel(page), { timeout: 1000 }).toBe("Actions for Cora Pipeline");
+    await page.goto("/sales?tab=leads&show=closed");
+    const view = page.getByRole("button", { name: "View job order Cora Pipeline" });
+    await expect(page.getByRole("button", { name: "Actions for Cora Pipeline" })).toHaveCount(0);
+    await view.click();
+    await expect(page).toHaveURL(new RegExp(`/job-orders/${closed.jobOrder!.id}`));
+    await expect(page.getByRole("heading", { name: closed.jobOrder!.joNumber })).toBeVisible();
 
-    // A dialog opened from the same menu returns focus to it too.
-    await page.getByRole("group", { name: "Show" }).getByRole("button", { name: "Open leads" }).click();
-    const kay = page.getByRole("button", { name: "Actions for Kay Pipeline" });
+    await page.goto("/sales?tab=leads");
+    const kay = page.getByRole("button", { name: "Close deal Kay Pipeline" });
     await kay.focus();
     await page.keyboard.press("Enter");
-    await page.getByRole("menuitem", { name: "Close deal" }).press("Enter");
     const dialog = page.getByRole("dialog", { name: "Close deal" });
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Cancel" }).press("Enter");
     await expect(dialog).toHaveCount(0);
+    await expect.poll(focusedLabel(page), { timeout: 1000 }).toBe("Close deal Kay Pipeline");
+
+    // A dialog opened from the menu returns focus to the menu button.
+    const menu = page.getByRole("button", { name: "Actions for Kay Pipeline" });
+    await menu.focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("menuitem", { name: "Edit lead" }).press("Enter");
+    const edit = page.getByRole("dialog", { name: "Edit lead" });
+    await expect(edit).toBeVisible();
+    await edit.getByRole("button", { name: "Cancel" }).press("Enter");
+    await expect(edit).toHaveCount(0);
     await expect.poll(focusedLabel(page), { timeout: 1000 }).toBe("Actions for Kay Pipeline");
   } finally {
     await page.context().close();
@@ -117,7 +120,7 @@ test("Leads and queues report a failed read and recover with Retry", async ({ br
     refuse = false;
     await leadsError.getByRole("button", { name: "Retry" }).press("Enter");
     await expect(page.getByRole("row", { name: /Lou Pipeline/ })).toBeVisible();
-    await expect(page.getByRole("combobox", { name: "Lead status" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Status", exact: true })).toBeFocused();
 
     refuse = true;
     await page.getByRole("tab", { name: /^verification/i }).click();
@@ -160,14 +163,13 @@ test("close deal does not report KYC files missing when the KYC read fails", asy
     let refuse = true;
     await failReads(page, (url) => refuse && url.pathname.endsWith("/kyc-files"));
     await page.goto("/sales?tab=leads");
-    await page.getByRole("button", { name: "Actions for Val Pipeline" }).click();
-    await page.getByRole("menuitem", { name: "Close deal" }).click();
+    await page.getByRole("button", { name: "Close deal Val Pipeline" }).click();
     const dialog = page.getByRole("dialog", { name: "Close deal" });
     await dialog.getByLabel("Plan", { exact: true }).selectOption({ label: "Fiber · Fiber ID" });
     const error = dialog.getByRole("alert").filter({ hasText: "Controlled read failure" });
     await expect(error).toBeVisible();
     await expect(dialog.getByText(/KYC files? missing/)).toHaveCount(0);
-    await expect(dialog.locator("button[type=submit]")).toBeDisabled();
+    await expect(dialog.locator("button[type=submit]")).toHaveAttribute("aria-disabled", "true");
     refuse = false;
     await error.getByRole("button", { name: "Retry" }).click();
     await expect(dialog.getByRole("button", { name: "1 KYC file missing" })).toBeVisible();
@@ -180,8 +182,7 @@ test("close deal reports address errors at their fields and keeps focus in the f
   const page = await signIn(browser, "admin", { width: 390, height: 844 });
   try {
     await page.goto("/sales?tab=leads");
-    await page.getByRole("button", { name: "Actions for Val Pipeline" }).click();
-    await page.getByRole("menuitem", { name: "Close deal" }).click();
+    await page.getByRole("button", { name: "Close deal Val Pipeline" }).click();
     const dialog = page.getByRole("dialog", { name: "Close deal" });
     await dialog.getByLabel("Plan", { exact: true }).selectOption({ label: "Fiber · Fiber 100" });
     await dialog.getByLabel("Sales source").selectOption({ index: 1 });
@@ -214,8 +215,7 @@ test("a close deal retried after a lost response refreshes the lists and keeps o
       await route.fetch(); // the server commits; the browser never sees the answer
       await route.abort("failed");
     });
-    await page.getByRole("button", { name: "Actions for Lou Pipeline" }).click();
-    await page.getByRole("menuitem", { name: "Close deal" }).click();
+    await page.getByRole("button", { name: "Close deal Lou Pipeline" }).click();
     const dialog = page.getByRole("dialog", { name: "Close deal" });
     await dialog.getByLabel("Plan", { exact: true }).selectOption({ label: "Fiber · Fiber 100" });
     await dialog.getByLabel("Sales source").selectOption({ index: 1 });
@@ -252,8 +252,7 @@ test("close deal ignores repeated submits and cannot be dismissed while saving",
       await held;
       await route.continue();
     });
-    await page.getByRole("button", { name: "Actions for Kay Pipeline" }).click();
-    await page.getByRole("menuitem", { name: "Close deal" }).click();
+    await page.getByRole("button", { name: "Close deal Kay Pipeline" }).click();
     const dialog = page.getByRole("dialog", { name: "Close deal" });
     await dialog.getByLabel("Plan", { exact: true }).selectOption({ label: "Fiber · Fiber 100" });
     await dialog.getByLabel("Sales source").selectOption({ index: 1 });
@@ -268,12 +267,9 @@ test("close deal ignores repeated submits and cannot be dismissed while saving",
     await expect(dialog).toBeHidden();
     expect(posts).toBe(1);
 
-    // The new job order opens; the lead has left the open list, so closing the sheet returns focus to the filter.
-    const sheet = page.getByRole("dialog", { name: /^ACT-/ });
-    await expect(sheet).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(sheet).toHaveCount(0);
-    await expect.poll(focusedLabel(page), { timeout: 1000 }).toBe("Lead status");
+    // The new job order opens as a page.
+    await expect(page).toHaveURL(/\/job-orders\/[0-9a-f-]{36}/);
+    await expect(page.getByRole("heading", { name: /^ACT-/ })).toBeVisible();
   } finally {
     await page.context().close();
   }
@@ -334,6 +330,71 @@ test("a move that took its row out of the queue focuses the next row", async ({ 
     // Kay's close deal (earlier test) is still waiting for verification; Cora's row is gone.
     await expect.poll(focusedLabel(page), { timeout: 1000 }).toMatch(/^Open ACT-/);
     expect(await focusedLabel(page)()).not.toBe(`Open ${jo}`);
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("a lead row opens its page; the pill and the menu do not, and the crumb restores the filters", async ({ browser }) => {
+  const page = await signIn(browser, "admin");
+  try {
+    await page.goto("/sales?tab=leads&status=LEAD");
+    const row = page.getByRole("row", { name: /Val Pipeline/ });
+    // The pill and the menu button stay on the list.
+    await row.getByRole("button", { name: "Close deal Val Pipeline" }).click();
+    await page.getByRole("dialog", { name: "Close deal" }).getByRole("button", { name: "Cancel" }).click();
+    await row.getByRole("button", { name: "Actions for Val Pipeline" }).click();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/\/sales\?/);
+    // Enter on the main column's link, and a click on the row, open the page.
+    await row.getByRole("link", { name: "Open Val Pipeline" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/sales\/leads\/[0-9a-f-]{36}/);
+    await expect(page.getByRole("heading", { name: "Val Pipeline", level: 1 })).toBeVisible();
+    const crumbs = page.getByRole("navigation", { name: "breadcrumb" });
+    await expect(crumbs.getByRole("link", { name: "Pipeline" })).toBeVisible();
+    for (const label of ["Lead status", "Plan", "KYC files", "Created"]) await expect(page.locator("[data-kpi-strip]").getByText(label, { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Close deal", exact: true })).toBeVisible();
+    await crumbs.getByRole("link", { name: "Pipeline" }).click();
+    await expect(page).toHaveURL(/status=LEAD/);
+    await expect(page.getByRole("button", { name: "Status: Lead" })).toBeVisible();
+    await page.getByRole("row", { name: /Kay Pipeline/ }).getByText("Kay Pipeline").click();
+    await expect(page).toHaveURL(/\/sales\/leads\//);
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("a closed deal's lead page links to its job order, and an unknown lead is not found", async ({ browser }) => {
+  const page = await signIn(browser, "admin");
+  try {
+    await page.goto(`/sales/leads/${(await call<Lead[]>("GET", "/leads?closed=true", admin))[0].id}`);
+    await expect(page.getByRole("heading", { name: "Cora Pipeline", level: 1 })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Edit lead" })).toHaveCount(0);
+    await page.getByRole("link", { name: "View job order" }).click();
+    await expect(page).toHaveURL(new RegExp(`/job-orders/${closed.jobOrder!.id}`));
+    for (const id of [randomUUID(), "not-a-uuid"]) {
+      await page.goto(`/sales/leads/${id}`);
+      await expect(page.getByRole("heading", { name: "Lead not found" })).toBeVisible();
+    }
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("Edit lead on the lead page saves and Close deal there opens the job order", async ({ browser }) => {
+  const page = await signIn(browser, "admin");
+  try {
+    const val = (await call<(Lead & { customer: { firstName: string } })[]>("GET", "/leads?closed=false", admin)).find((l) => l.customer.firstName === "Val")!;
+    await page.goto(`/sales/leads/${val.id}`);
+    await page.getByRole("button", { name: "Edit lead" }).click();
+    const edit = page.getByRole("dialog", { name: "Edit lead" });
+    await edit.getByLabel("Remarks").fill("Called twice");
+    await edit.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(edit).toBeHidden();
+    await expect(page.getByText("Called twice")).toBeVisible();
+    await page.getByRole("button", { name: "Close deal", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Close deal" })).toBeVisible();
   } finally {
     await page.context().close();
   }

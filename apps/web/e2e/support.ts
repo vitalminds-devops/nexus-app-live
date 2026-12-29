@@ -164,11 +164,10 @@ export async function clearDay(trigger: Locator) {
   await trigger.page().getByRole("button", { name: "Clear", exact: true }).click();
 }
 
-/** Moves a dispatch card one place by keyboard, as a screen-reader user would: Space picks up, an arrow key moves, Space drops. */
+/** Moves a dispatch row one place by keyboard, as a screen-reader user would: Space picks up, an arrow key moves, Space drops. */
 export async function moveCard(page: Page, joNumber: string, to: "earlier" | "later") {
-  // Two columns from 1280 px wide: neighbours are then side by side, otherwise one above the other.
-  const wide = (page.viewportSize()?.width ?? 0) >= 1280;
-  const key = wide ? (to === "earlier" ? "ArrowLeft" : "ArrowRight") : to === "earlier" ? "ArrowUp" : "ArrowDown";
+  // A run is one table: neighbours are one above the other.
+  const key = to === "earlier" ? "ArrowUp" : "ArrowDown";
   // dnd-kit announces every step in its live region: wait for each one instead of sleeping.
   const announcement = page.locator('[role="status"][id^="DndLiveRegion"]');
   await page.getByRole("button", { name: `Reorder ${joNumber}` }).focus();

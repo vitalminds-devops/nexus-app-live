@@ -15,7 +15,8 @@ import type { Crew, DispatchAttempt } from "@/lib/types";
 export function ChangeDispatchCrewDialog({ jobOrderId, tenantId, attempt, onClose }: {
   jobOrderId: string;
   tenantId: string;
-  attempt: DispatchAttempt;
+  /** The open attempt: only its id and current crew are read, so a board row passes the same shape. */
+  attempt: Pick<DispatchAttempt, "id"> & { crew: { id: string } | null };
   onClose: () => void;
 }) {
   const qc = useQueryClient();

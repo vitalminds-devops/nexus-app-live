@@ -1,52 +1,70 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MapPin, MoreHorizontal, Package, Plus } from "lucide-react";
+import { CalendarClock, Plus, TriangleAlert, UsersRound, ClipboardList } from "lucide-react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { initials } from "@/components/app-sidebar";
 import { Field } from "@/components/customer-form";
-import { StatusBadge } from "@/components/status-badge";
+import { FacetFilter } from "@/components/facet-filter";
+import { useJobOrderCounts } from "@/components/job-order-queue";
+import { KpiStrip } from "@/components/kpi-strip";
+import { ListToolbar } from "@/components/list-toolbar";
+import { RowActions } from "@/components/row-actions";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { StatusGlyph } from "@/components/status-glyph";
 import { LoadError } from "@/components/warehouse/list-parts";
 import { api, ApiError } from "@/lib/api";
-import { useAfterMenuCloses, useReturnFocus } from "@/lib/focus";
+import { useReturnFocus } from "@/lib/focus";
 import { fullName, qs } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe, useSession } from "@/lib/session";
 import type { Crew, Person } from "@/lib/types";
-import { cn } from "@/lib/utils";
 
-/** Crews (I-F3): a leader, an optional driver and members, all technicians. The API returns the list whole. */
-export function CrewsPanel() {
+export interface CrewBalance {
+  materialId: string;
+  locationId: string;
+  quantity: string | number;
+  material: { code: string; description: string; kind: "SERIALIZED" | "REEL" | "BULK" };
+}
+
+/** What each crew holds: one read of every balance, grouped by location. Dispatch may read the warehouse. */
+export function useCrewStock() {
   const me = useMe();
-  const qc = useQueryClient();
-  const [showInactive, setShowInactive] = useState(false);
-  const [editing, setEditing] = useState<Crew | "new" | null>(null);
-  const canCreate = can(me, "DISPATCH", "C");
-  const canEdit = can(me, "DISPATCH", "U");
-  const menu = useAfterMenuCloses();
-  const crews = useQuery({
-    queryKey: ["crews", { showInactive }],
-    queryFn: () => api<Crew[]>("GET", `/crews${qs({ includeInactive: showInactive || undefined })}`),
-  });
-  // What each crew holds: one read of every balance, grouped by location below. Dispatch may read the warehouse.
   const canSeeStock = can(me, "WAREHOUSE", "R");
   const stock = useQuery({ queryKey: ["/stock/balances", { crews: true }], queryFn: () => api<CrewBalance[]>("GET", "/stock/balances"), enabled: canSeeStock });
-  const setActive = useMutation({
+  return { canSeeStock, stock, heldBy: (c: Crew) => (stock.data ?? []).filter((b) => b.locationId === c.stockLocationId && Number(b.quantity) > 0) };
+}
+
+/** Why a crew cannot take a dispatch for today (the server needs a leader and at least one member), or "" when it can. */
+export function missingForDispatch(c: Crew) {
+  const noLeader = !c.leader;
+  const noMember = c.members.length === 0;
+  return noLeader && noMember ? "Needs a leader and a member" : noLeader ? "Needs a leader" : noMember ? "Needs a member" : "";
+}
+
+/** Today's load as "3 out · 2 done", or "" when the crew has no dispatches today. */
+export const todayText = (c: Crew) => {
+  const total = c.dispatchesToday ?? 0;
+  const out = c.dispatchesOpenToday ?? total;
+  return total ? [out ? `${out} out` : "", total - out ? `${total - out} done` : ""].filter(Boolean).join(" · ") : "";
+};
+
+/** Activate or deactivate a crew (PATCH /crews/:id). Shared by the list's menu and the crew page. */
+export function useSetCrewActive() {
+  const qc = useQueryClient();
+  return useMutation({
     mutationFn: (crew: Crew) => api("PATCH", `/crews/${crew.id}`, { isActive: !crew.isActive }),
     onSuccess: (_, crew) => {
       toast.success(crew.isActive ? `${crew.name} deactivated` : `${crew.name} reactivated`);
@@ -54,30 +72,55 @@ export function CrewsPanel() {
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : "Could not change the crew"),
   });
+}
+
+/** Crews (I-F3): a leader, an optional driver and members, all technicians. The API returns the list whole, so there is no pager. */
+export function CrewsPanel() {
+  const me = useMe();
+  const router = useRouter();
+  const params = useSearchParams();
+  const showInactive = params.get("inactive") === "1";
+  const [editing, setEditing] = useState<Crew | "new" | null>(null);
+  const canCreate = can(me, "DISPATCH", "C");
+  const canEdit = can(me, "DISPATCH", "U");
+  const counts = useJobOrderCounts();
+  const crews = useQuery({
+    queryKey: ["crews", { showInactive }],
+    queryFn: () => api<Crew[]>("GET", `/crews${qs({ includeInactive: showInactive || undefined })}`),
+  });
+  const { canSeeStock, stock, heldBy } = useCrewStock();
+  const setActive = useSetCrewActive();
+  const list = crews.data ?? [];
+  const back = showInactive ? "?tab=crews&inactive=1" : "?tab=crews";
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Label className="flex items-center gap-2 text-sm font-normal">
-          <Checkbox checked={showInactive} onCheckedChange={(v) => setShowInactive(v === true)} /> Show inactive crews
-        </Label>
-        <span className="ml-auto text-sm text-muted-foreground tabular-nums">
-          {crews.data ? `${crews.data.length} ${crews.data.length === 1 ? "crew" : "crews"}` : ""}
-        </span>
-        {canCreate && (
-          <Button onClick={() => setEditing("new")}>
-            <Plus /> New crew
-          </Button>
-        )}
-      </div>
+      {!crews.isError && (
+        <KpiStrip
+          loading={crews.isPending}
+          items={[
+            { icon: UsersRound, label: "Crews", value: list.filter((c) => c.isActive).length, note: showInactive ? "Active, on this list" : "Active crews" },
+            { icon: CalendarClock, label: "Out now", value: list.filter((c) => (c.dispatchesOpenToday ?? 0) > 0).length, note: "Crews with a dispatch still out" },
+            { icon: TriangleAlert, label: "Need attention", value: list.filter((c) => c.isActive && missingForDispatch(c)).length, note: "No leader or no member" },
+            { icon: ClipboardList, label: "Waiting for dispatch", value: counts.data?.FOR_DISPATCH ?? 0, note: "Confirmed, not yet planned" },
+          ]}
+        />
+      )}
+      <ListToolbar
+        facets={<>
+          <FacetFilter label="Inactive crews" value={showInactive ? "shown" : undefined} onChange={(v) => router.replace(v ? "?tab=crews&inactive=1" : "?tab=crews", { scroll: false })} options={[{ value: "shown", label: "Shown" }]} />
+          {canCreate && (
+            <Button className="ml-auto rounded-full" onClick={() => setEditing("new")}>
+              <Plus /> New crew
+            </Button>
+          )}
+        </>}
+      />
       {crews.isError ? (
         <LoadError error={crews.error} onRetry={() => void crews.refetch()} />
       ) : crews.isPending ? (
-        <div className="grid gap-3 xl:grid-cols-2">
-          <Skeleton className="h-52" />
-          <Skeleton className="h-52" />
-        </div>
-      ) : crews.data.length === 0 ? (
+        <Skeleton className="h-52 w-full" />
+      ) : list.length === 0 ? (
         <Empty className="border">
           <EmptyHeader>
             <EmptyTitle>No crews yet.</EmptyTitle>
@@ -85,155 +128,72 @@ export function CrewsPanel() {
           </EmptyHeader>
         </Empty>
       ) : (
-        <div className="grid gap-3 xl:grid-cols-2">
-          {crews.data.map((c) => (
-            <Card key={c.id} className={cn("gap-4 px-4 py-4", !c.isActive && "bg-muted/40")}>
-              <div className="flex items-start gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <h2 className="text-base font-semibold">{c.name}</h2>
-                    {!c.isActive && <StatusBadge tone="neutral">Inactive</StatusBadge>}
-                    {c.isActive && missingForDispatch(c) && <StatusBadge tone="warning">{missingForDispatch(c)}</StatusBadge>}
-                  </div>
-                  <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <MapPin className="size-3.5 shrink-0" aria-hidden />
-                    {c.area ?? "No area set"}
-                  </p>
-                </div>
-                {c.dispatchesToday !== undefined && <TodayBadge crew={c} />}
-                {canEdit && (
-                  <DropdownMenu modal={false}>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon-sm" className="-mt-1 -mr-1" aria-label={`Actions for ${c.name}`}>
-                        <MoreHorizontal />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" onCloseAutoFocus={menu.onCloseAutoFocus}>
-                      <DropdownMenuItem onSelect={menu.select(() => setEditing(c))}>Edit</DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => setActive.mutate(c)}>{c.isActive ? "Deactivate" : "Reactivate"}</DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Role label="Leader" person={c.leader} empty="No leader assigned" />
-                <Role label="Driver" person={c.driver} empty="No driver assigned" />
-              </div>
-              <div className="border-t pt-3">
-                <p className="mb-2 text-xs font-medium text-muted-foreground">
-                  Members <span className="tabular-nums">({c.members.length})</span>
-                </p>
-                {c.members.length ? (
-                  <ul className="flex flex-wrap gap-1.5">
-                    {c.members.map((m) => (
-                      <li key={m.user.id} className="flex items-center gap-1.5 rounded-full border bg-background py-0.5 pr-2.5 pl-0.5 text-sm">
-                        <Avatar size="sm">
-                          <AvatarFallback>{initials(m.user.firstName, m.user.lastName)}</AvatarFallback>
-                        </Avatar>
-                        {fullName(m.user)}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-sm text-muted-foreground">No members yet.</p>
-                )}
-              </div>
-              {canSeeStock && <Carrying crew={c} stock={stock} />}
-            </Card>
-          ))}
-        </div>
+        <Card className="overflow-hidden p-0">
+          <Table>
+            <TableHeader className="bg-muted/40">
+              <TableRow>
+                <TableHead className="h-10 pl-4">Crew</TableHead>
+                <TableHead className="hidden md:table-cell">Area</TableHead>
+                <TableHead className="hidden lg:table-cell">Leader</TableHead>
+                <TableHead className="hidden xl:table-cell">Driver</TableHead>
+                <TableHead className="hidden sm:table-cell">Members</TableHead>
+                <TableHead>Today</TableHead>
+                {canSeeStock && <TableHead className="hidden xl:table-cell">Stock held</TableHead>}
+                <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {list.map((c) => {
+                const href = `/dispatch/crews/${c.id}?list=${encodeURIComponent(back.slice(1))}`;
+                const warn = c.isActive ? missingForDispatch(c) : "";
+                const today = todayText(c);
+                const held = heldBy(c);
+                return (
+                  <TableRow key={c.id} className="cursor-pointer" onClick={() => router.push(href)}>
+                    <TableCell className="pl-4 whitespace-nowrap">
+                      <Link href={href} data-open-row aria-label={`Open ${c.name}`} className="font-medium underline-offset-4 hover:underline" onClick={(e) => e.stopPropagation()}>
+                        {c.name}
+                      </Link>
+                      {!c.isActive && <span className="ml-2 text-xs text-muted-foreground">Inactive</span>}
+                      {warn && <span className="ml-2 inline-flex align-middle"><StatusGlyph shape="triangle" tone="warning">{warn}</StatusGlyph></span>}
+                    </TableCell>
+                    <TableCell className="hidden whitespace-nowrap text-muted-foreground md:table-cell">{c.area ?? "No area set"}</TableCell>
+                    <TableCell className="hidden whitespace-nowrap lg:table-cell">{c.leader ? fullName(c.leader) : <span className="text-muted-foreground">No leader assigned</span>}</TableCell>
+                    <TableCell className="hidden whitespace-nowrap text-muted-foreground xl:table-cell">{c.driver ? fullName(c.driver) : "No driver assigned"}</TableCell>
+                    <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">{c.members.length}<span className="sr-only"> members</span></TableCell>
+                    <TableCell className="whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      {today ? (
+                        <Link href={`/dispatch?tab=board&crew=${c.id}`} aria-label={`${c.name}: ${today} today. Show them on the Board`} className="text-sm font-medium underline underline-offset-4 tabular-nums">
+                          Today · {today}
+                        </Link>
+                      ) : <span className="text-muted-foreground">No dispatches today</span>}
+                    </TableCell>
+                    {canSeeStock && (
+                      <TableCell className="hidden whitespace-nowrap text-muted-foreground tabular-nums xl:table-cell">
+                        {!c.stockLocationId ? "No stock location set." : stock.isPending ? "…" : stock.isError ? "Stock could not be loaded." : held.length ? `${held.length} ${held.length === 1 ? "material" : "materials"}` : "Nothing on hand."}
+                      </TableCell>
+                    )}
+                    <TableCell className="pr-3 text-right">
+                      <RowActions
+                        name={c.name}
+                        primary={canEdit ? { label: "Edit", onSelect: () => setEditing(c) } : undefined}
+                        menu={canEdit ? [{ label: c.isActive ? "Deactivate" : "Reactivate", onSelect: () => setActive.mutate(c) }] : []}
+                      />
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </Card>
       )}
       {editing && <CrewDialog crew={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
     </>
   );
 }
 
-interface CrewBalance {
-  materialId: string;
-  locationId: string;
-  quantity: string | number;
-  material: { code: string; description: string; kind: "SERIALIZED" | "REEL" | "BULK" };
-}
-
-/** Why a crew cannot take a dispatch for today (the server needs a leader and at least one member), or "" when it can. */
-function missingForDispatch(c: Crew) {
-  const noLeader = !c.leader;
-  const noMember = c.members.length === 0;
-  return noLeader && noMember ? "Needs a leader and a member" : noLeader ? "Needs a leader" : noMember ? "Needs a member" : "";
-}
-
-/** Today's load, linking to the Board filtered to this crew: "3 out · 2 done", or "No dispatches today". */
-function TodayBadge({ crew: c }: { crew: Crew }) {
-  const total = c.dispatchesToday ?? 0;
-  if (!total) return <Badge variant="outline">No dispatches today</Badge>;
-  const out = c.dispatchesOpenToday ?? total;
-  const done = total - out;
-  const text = [out ? `${out} out` : "", done ? `${done} done` : ""].filter(Boolean).join(" · ");
-  return (
-    <Badge variant="secondary" className="tabular-nums" asChild>
-      <Link href={`/dispatch?tab=board&crew=${c.id}`} aria-label={`${c.name}: ${text} today. Show them on the Board`}>
-        Today · {text}
-      </Link>
-    </Badge>
-  );
-}
-
-/** What the crew holds, from the balances of its stock location; the same numbers as Warehouse → Stock. */
-function Carrying({ crew: c, stock }: { crew: Crew; stock: { isPending: boolean; isError: boolean; data?: CrewBalance[] } }) {
-  const items = (stock.data ?? []).filter((b) => b.locationId === c.stockLocationId && Number(b.quantity) > 0);
-  const shown = items.slice(0, 4);
-  return (
-    <div className="border-t pt-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Package className="size-3.5" aria-hidden /> Carrying
-        </p>
-        {c.stockLocationId && (
-          <Link href="/warehouse" className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-            View stock
-          </Link>
-        )}
-      </div>
-      {!c.stockLocationId ? (
-        <p className="text-sm text-muted-foreground">No stock location set.</p>
-      ) : stock.isPending ? (
-        <Skeleton className="h-6 w-2/3" />
-      ) : stock.isError ? (
-        <p className="text-sm text-muted-foreground">Stock could not be loaded.</p>
-      ) : items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nothing on hand.</p>
-      ) : (
-        <ul className="flex flex-wrap gap-1.5">
-          {shown.map((b) => (
-            <li key={b.materialId} className="rounded-md bg-muted px-2 py-0.5 text-sm tabular-nums">
-              {b.material.description}
-              <span className="ml-1.5 border-l pl-1.5 font-medium">{Number(b.quantity).toLocaleString("en-PH")}{b.material.kind === "REEL" ? " m" : ""}</span>
-            </li>
-          ))}
-          {items.length > shown.length && <li className="px-1 py-0.5 text-sm text-muted-foreground">+{items.length - shown.length} more</li>}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-/** A named role on a crew: the person with their initials, or what is missing. */
-function Role({ label, person, empty }: { label: string; person: Person | null; empty: string }) {
-  return (
-    <div className="flex items-center gap-2.5">
-      <Avatar>
-        <AvatarFallback>{person ? initials(person.firstName, person.lastName) : "–"}</AvatarFallback>
-      </Avatar>
-      <div className="min-w-0">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className={cn("truncate text-sm", person ? "font-medium" : "text-muted-foreground")}>{person ? fullName(person) : empty}</p>
-      </div>
-    </div>
-  );
-}
-
 /** Create or edit a crew. Members replace the current ones; past dispatches keep their own snapshot. */
-function CrewDialog({ crew, onClose }: { crew?: Crew; onClose: () => void }) {
+export function CrewDialog({ crew, onClose }: { crew?: Crew; onClose: () => void }) {
   const qc = useQueryClient();
   const { tenantId } = useSession();
   const [error, setError] = useState<string | null>(null);

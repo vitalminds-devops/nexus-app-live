@@ -199,8 +199,12 @@ async function configureSales(admin: Page) {
 }
 
 async function leadAction(page: Page, customer: string, action: string) {
-  await page.getByRole("button", { name: `Actions for ${customer}`, exact: true }).click();
-  await page.getByRole("menuitem", { name: action, exact: true }).click();
+  // Close deal is the row's pill; Edit lead is in its menu.
+  if (action === "Close deal") await page.getByRole("button", { name: `Close deal ${customer}`, exact: true }).click();
+  else {
+    await page.getByRole("button", { name: `Actions for ${customer}`, exact: true }).click();
+    await page.getByRole("menuitem", { name: action, exact: true }).click();
+  }
   return page.getByRole("dialog", { name: action, exact: true });
 }
 
@@ -316,7 +320,13 @@ test("a KYC-gated lead reaches activation through the Sales queues", async ({ br
     await countIs(sales, "Verification", 0);
     const dialog = await leadAction(sales, prospect, "Close deal");
     await fillDeal(dialog, `Fiber · ${plan}`, source);
-    await expect(dialog.getByRole("button", { name: "1 KYC file missing" })).toBeDisabled();
+    const grey = dialog.getByRole("button", { name: "1 KYC file missing" });
+    await expect(grey).toHaveAttribute("aria-disabled", "true");
+    // Enter and click ignore the grey pill: no request leaves.
+    let closes = 0;
+    sales.on("request", (r) => r.method() === "POST" && r.url().endsWith("/close-deal") && closes++);
+    await grey.press("Enter");
+    await grey.click();
     const headers = { Authorization: lead.authorization };
     const persisted = await sales.request.get(`${API}/leads/${lead.id}`, { headers });
     expect(persisted.ok()).toBe(true);
@@ -332,7 +342,8 @@ test("a KYC-gated lead reaches activation through the Sales queues", async ({ br
     await upload[0].setFiles(path.join(__dirname, "fixtures", "sample.pdf"));
     await expect(dialog.getByRole("button", { name: "Download sample.pdf" })).toBeVisible();
     const close = dialog.getByRole("button", { name: "Close deal", exact: true });
-    await expect(close).toBeEnabled();
+    await expect(close).not.toHaveAttribute("aria-disabled", "true");
+    expect(closes).toBe(0);
     await dialog.getByRole("radio", { name: "Another address", exact: true }).click();
     await expect(dialog.getByRole("radio", { name: "Another address", exact: true })).toBeChecked();
     await close.click();
@@ -516,7 +527,7 @@ test("close deal can use the customer address and omit external attribution", as
   await dialog.getByRole("radio", { name: "The customer's address", exact: true }).click();
   await expect(dialog.getByRole("radio", { name: "The customer's address", exact: true })).toBeChecked();
   const closed = responseTo(sales, "POST", `/leads/${id}/close-deal`);
-  const details = sales.waitForResponse((response) => response.request().method() === "GET" &&
+  const details = sales.waitForResponse((response) => response.request().method() === "GET" && new URL(response.url()).origin === API &&
     /^\/job-orders\/[0-9a-f-]{36}$/.test(new URL(response.url()).pathname) && response.ok());
   await dialog.getByRole("button", { name: "Close deal", exact: true }).click();
   const result = await closed;

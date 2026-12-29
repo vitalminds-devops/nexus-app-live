@@ -21,8 +21,10 @@ async function dispatchApi(page: Page) {
 }
 
 async function openBoardOrder(page: Page, number: string) {
-  await page.getByRole("button", { name: new RegExp(`\\b${number}\\b`) }).filter({ hasText: number }).click();
-  return page.getByRole("dialog", { name: number, exact: true });
+  // The row's main column is a link to the job order page.
+  await page.getByRole("link", { name: `Open ${number}`, exact: true }).click();
+  await expect(page.getByRole("heading", { name: number, level: 1 })).toBeVisible();
+  return page.locator("main");
 }
 
 async function expectToday(page: Page, number: string, list?: "To do" | "Done") {
@@ -91,7 +93,7 @@ test("Dispatch hands off a visit to a replacement crew and records the outcome",
   await change.getByRole("button", { name: "Save" }).click();
   await expect(change).toBeHidden();
   await staff.reload();
-  sheet = await openBoardOrder(staff, joNumber);
+  sheet = staff.locator("main");
   await sheet.getByRole("tab", { name: "Dispatches", exact: true }).click();
   await expect(attempt()).toHaveCount(1);
   await expect(attempt()).toContainText("Crew Bravo");
@@ -103,8 +105,7 @@ test("Dispatch hands off a visit to a replacement crew and records the outcome",
 
   const historyBefore = await api(`${orderPath}/history`);
   await sheet.getByRole("tab", { name: "Overview", exact: true }).click();
-  await sheet.getByRole("button", { name: "Move or hold", exact: true }).click();
-  await staff.getByRole("menuitem", { name: "Resolved", exact: true }).click();
+  await sheet.getByRole("button", { name: "Resolve", exact: true }).click();
   const outcome = staff.getByRole("dialog", { name: `${joNumber} → Resolved` });
   const account = outcome.getByLabel("Customer account number");
   const submit = outcome.getByRole("button", { name: "Move to Resolved" });
@@ -118,7 +119,7 @@ test("Dispatch hands off a visit to a replacement crew and records the outcome",
   await submit.click();
   await expect(outcome).toBeHidden();
   await staff.reload();
-  sheet = await openBoardOrder(staff, joNumber);
+  sheet = staff.locator("main");
   await expect(sheet.getByText("Resolved", { exact: true }).first()).toBeVisible();
   await expect(sheet.getByText("ACC-PHASE3-VISIT", { exact: true })).toBeVisible();
   const history = sheet.getByRole("listitem").filter({ hasText: "Dispatched → Resolved" });
@@ -184,7 +185,8 @@ test("Dispatch restores keyboard order and groups and retries the selected day",
   const picker = staff.getByRole("button", { name: /^Dispatch day/ });
   await pickDay(staff, "Dispatch day", day);
   for (const [i, number] of numbers.entries()) {
-    await staff.getByRole("button", { name: `Set group for ${number}` }).click();
+    await staff.getByRole("button", { name: `Actions for ${number}` }).click();
+    await staff.getByRole("menuitem", { name: "Set group" }).click();
     const dialog = staff.getByRole("dialog", { name: "Municipality group" });
     await dialog.getByLabel("Group (leave empty to clear)").fill(i < 2 ? "Calapan" : "Naujan");
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
@@ -193,8 +195,8 @@ test("Dispatch restores keyboard order and groups and retries the selected day",
   const calapan = staff.getByRole("region", { name: "Calapan" });
   const naujan = staff.getByRole("region", { name: "Naujan" });
   const assertOrder = async () => {
-    await expect(calapan.getByRole("button").filter({ hasText: /VIS-/ })).toHaveText([new RegExp(numbers[1]), new RegExp(numbers[0])]);
-    await expect(naujan.getByRole("button").filter({ hasText: /VIS-/ })).toContainText(numbers[2]);
+    await expect(calapan.getByRole("row").filter({ hasText: /VIS-/ })).toHaveText([new RegExp(numbers[1]), new RegExp(numbers[0])]);
+    await expect(naujan.getByRole("row").filter({ hasText: /VIS-/ })).toContainText(numbers[2]);
   };
   const sequence = staff.waitForResponse((response) => response.request().method() === "PUT" && new URL(response.url()).pathname === "/dispatches/sequence");
   await moveCard(staff, numbers[1], "earlier");
@@ -233,29 +235,86 @@ test("Dispatch restores keyboard order and groups and retries the selected day",
   await retry();
 });
 
-test("Crews shows each crew's people, today's load and what it carries", async ({ browser }) => {
+test("Crews lists each crew's people, today's load and what it carries, and a row opens the crew page", async ({ browser }) => {
   test.setTimeout(60_000);
   await resetAndSeedDispatch();
   const staff = await signIn(browser, "dispatch");
   await staff.goto("/dispatch");
   await staff.getByRole("tab", { name: "Crews" }).click();
-  const card = (name: string) => staff.locator('[data-slot="card"]').filter({ has: staff.getByRole("heading", { name }) });
-  const alpha = card("Crew Alpha");
-  await expect(alpha).toContainText("Leader");
+  const row = (name: string) => staff.getByRole("row").filter({ has: staff.getByRole("link", { name: `Open ${name}`, exact: true }) });
+  const alpha = row("Crew Alpha");
   await expect(alpha).toContainText("Teo Ramos");
   await expect(alpha).toContainText("No driver assigned");
-  await expect(alpha).toContainText("Members (1)");
-  await expect(alpha.getByRole("listitem").filter({ hasText: "Lia Cruz" })).toHaveCount(1);
+  await expect(alpha).toContainText("1 members");
   // The dispatch fixture puts five of today's visits on Crew Alpha: four have ended, one is still out.
   await expect(alpha).toContainText("Today · 1 out · 4 done");
   // Its stock location holds what the fixture transferred to it and has not used.
-  await expect(alpha.getByRole("listitem").filter({ hasText: "GPON ONU modem" })).toContainText("3");
-  const bravo = card("Crew Bravo");
+  await expect(alpha).toContainText(/\d+ materials?/);
+  const bravo = row("Crew Bravo");
   await expect(bravo).toContainText("Rene Santos");
   await expect(bravo).toContainText("No dispatches today");
   await expect(bravo).toContainText("No stock location set.");
   // A just-clicked tab keeps no heavy focus box.
   expect(await staff.getByRole("tab", { name: "Crews" }).evaluate((t) => getComputedStyle(t).outlineStyle)).toBe("none");
+  // The main column is a link: Enter opens the crew page. The pill does not.
+  await alpha.getByRole("button", { name: "Edit Crew Alpha" }).click();
+  await staff.getByRole("dialog", { name: "Edit Crew Alpha" }).getByRole("button", { name: "Cancel" }).click();
+  await expect(staff).toHaveURL(/tab=crews/);
+  await alpha.getByRole("link", { name: "Open Crew Alpha" }).focus();
+  await staff.keyboard.press("Enter");
+  await expect(staff).toHaveURL(/\/dispatch\/crews\/[0-9a-f-]{36}/);
+  await expect(staff.getByRole("heading", { name: "Crew Alpha", level: 1 })).toBeVisible();
+  await staff.getByRole("tab", { name: "Today" }).click();
+  await expect(staff.getByRole("row").filter({ hasText: /VIS-|ACT-|REP-/ })).toHaveCount(5);
+  await staff.getByRole("tab", { name: "Stock" }).click();
+  await expect(staff.getByRole("row").filter({ hasText: "GPON ONU modem" })).toContainText("3");
+  await staff.getByRole("link", { name: "Crews", exact: true }).click();
+  await expect(staff).toHaveURL(/\/dispatch\?tab=crews/);
+  await expect(staff.getByRole("link", { name: "Open Crew Alpha" })).toBeVisible();
+});
+
+test("a deactivated crew leaves the list until the Inactive crews facet shows it", async ({ browser }) => {
+  test.setTimeout(60_000);
+  await resetAndSeedDispatch();
+  const staff = await signIn(browser, "dispatch");
+  await staff.goto("/dispatch?tab=crews");
+  await staff.getByRole("button", { name: "Actions for Crew Bravo" }).click();
+  await staff.getByRole("menuitem", { name: "Deactivate" }).click();
+  await expect(staff.getByRole("link", { name: "Open Crew Bravo" })).toHaveCount(0);
+  await staff.getByRole("button", { name: "Inactive crews" }).click();
+  await staff.getByRole("menuitemcheckbox", { name: "Shown" }).click();
+  await expect(staff).toHaveURL(/inactive=1/);
+  await expect(staff.getByRole("row").filter({ has: staff.getByRole("link", { name: "Open Crew Bravo" }) })).toContainText("Inactive");
+  // The crew page reads inactive crews too.
+  await staff.getByRole("link", { name: "Open Crew Bravo" }).click();
+  await expect(staff.getByText("Inactive", { exact: true }).first()).toBeVisible();
+});
+
+test("an unknown crew is not found", async ({ browser }) => {
+  await resetAndSeedDispatch();
+  const staff = await signIn(browser, "dispatch");
+  for (const id of ["00000000-0000-4000-8000-000000000000", "not-a-uuid"]) {
+    await staff.goto(`/dispatch/crews/${id}`);
+    await expect(staff.getByRole("heading", { name: "Crew not found" })).toBeVisible();
+  }
+});
+
+test("a board row opens its job order; the pill, the menu and the handle do not; a crewless row offers Assign crew", async ({ browser }) => {
+  test.setTimeout(60_000);
+  await resetAndSeedDispatch();
+  const staff = await signIn(browser, "dispatch");
+  await staff.goto("/dispatch");
+  const rows = staff.getByRole("row").filter({ has: staff.getByRole("link", { name: /^Open / }) });
+  const first = rows.first();
+  const number = (await first.getByRole("link", { name: /^Open / }).getAttribute("aria-label"))!.replace("Open ", "");
+  await first.getByRole("button", { name: `Reorder ${number}` }).click();
+  await first.getByRole("button", { name: `Actions for ${number}` }).click();
+  await staff.keyboard.press("Escape");
+  await expect(staff).toHaveURL(/\/dispatch$/);
+  await first.getByRole("link", { name: `Open ${number}` }).focus();
+  await staff.keyboard.press("Enter");
+  await expect(staff).toHaveURL(/\/job-orders\/[0-9a-f-]{36}/);
+  await expect(staff.getByRole("heading", { name: number, level: 1 })).toBeVisible();
 });
 
 test("a crew that cannot take today's dispatches says why", async ({ browser }) => {
@@ -265,10 +324,10 @@ test("a crew that cannot take today's dispatches says why", async ({ browser }) 
   const api = await dispatchApi(staff);
   await api("/crews", { name: "Crew Empty" });
   await staff.goto("/dispatch?tab=crews");
-  const empty = staff.locator('[data-slot="card"]').filter({ has: staff.getByRole("heading", { name: "Crew Empty" }) });
-  await expect(empty).toContainText("Needs a leader and a member");
+  const row = (name: string) => staff.getByRole("row").filter({ has: staff.getByRole("link", { name: `Open ${name}`, exact: true }) });
+  await expect(row("Crew Empty")).toContainText("Needs a leader and a member");
   // A complete crew shows no such warning.
-  await expect(staff.locator('[data-slot="card"]').filter({ has: staff.getByRole("heading", { name: "Crew Alpha" }) })).not.toContainText("Needs a");
+  await expect(row("Crew Alpha")).not.toContainText("Needs a");
 });
 
 test("a crew's load opens the Board filtered to that crew, without reordering", async ({ browser }) => {
@@ -278,12 +337,13 @@ test("a crew's load opens the Board filtered to that crew, without reordering", 
   await staff.goto("/dispatch?tab=crews");
   await staff.getByRole("link", { name: /Crew Alpha: .* today\. Show them on the Board/ }).click();
   await expect(staff).toHaveURL(/tab=board&crew=/);
-  const chip = staff.getByRole("button", { name: "Show every crew" });
-  await expect(chip).toContainText("Crew Alpha");
-  await expect(staff.getByText("5 dispatches")).toBeVisible();
+  const facet = staff.getByRole("button", { name: "Crew: Crew Alpha" });
+  await expect(facet).toBeVisible();
+  await expect(staff.getByRole("link", { name: /^Open / })).toHaveCount(5);
   // Reordering the whole day from a filtered view would mislead, so the handles are off.
   await expect(staff.getByRole("button", { name: /^Reorder / })).toHaveCount(0);
-  await chip.click();
+  await facet.click();
+  await staff.getByRole("menuitem", { name: "Clear filter" }).click();
   await expect(staff).toHaveURL(/tab=board$/);
   await expect(staff.getByRole("button", { name: /^Reorder / })).toHaveCount(5);
 });

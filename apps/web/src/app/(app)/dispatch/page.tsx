@@ -51,7 +51,7 @@ function Dispatch() {
         title="Dispatch"
         description="Plan each day's dispatches by municipality and keep the crews up to date."
         actions={
-          <Button variant="outline" asChild>
+          <Button variant="outline" className="rounded-full" asChild>
             <Link href="/job-orders?status=FOR_DISPATCH">
               <ListTodo /> For dispatch
               {waiting !== undefined && <Badge className="tabular-nums">{waiting}</Badge>}
@@ -71,7 +71,7 @@ function Dispatch() {
           </TabsList>
         </div>
         <TabsContent value="board">
-          <DispatchBoard crewId={crewId} onClearCrew={() => router.replace("?tab=board", { scroll: false })} />
+          <DispatchBoard crewId={crewId} onCrewChange={(id) => router.replace(id ? `?tab=board&crew=${id}` : "?tab=board", { scroll: false })} />
         </TabsContent>
         <TabsContent value="crews">
           <CrewsPanel />

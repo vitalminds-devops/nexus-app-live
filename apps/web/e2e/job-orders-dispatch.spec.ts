@@ -58,9 +58,8 @@ test("Edit crew with a failed technicians read cannot clear the leader", async (
   const before = (await call<Crew[]>("GET", "/crews", auth)).find((c) => c.name === "Crew Bravo")!;
   await failReads((url) => url.pathname === "/users/lookup");
   await page.goto("/dispatch?tab=crews");
-  const actions = page.getByRole("button", { name: "Actions for Crew Bravo" });
+  const actions = page.getByRole("button", { name: "Edit Crew Bravo" });
   await actions.click();
-  await page.getByRole("menuitem", { name: "Edit" }).click();
   const dialog = page.getByRole("dialog", { name: "Edit Crew Bravo" });
   const alert = dialog.getByRole("alert").filter({ hasText: "Controlled read failure" });
   await expect(alert).toBeVisible({ timeout: 15_000 });
@@ -71,7 +70,7 @@ test("Edit crew with a failed technicians read cannot clear the leader", async (
   await expect(dialog.getByRole("button", { name: "Save" })).toBeEnabled();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  // Opened from its row menu: focus goes back to that menu's button.
+  // Opened from its row's pill: focus goes back to that pill.
   await expect(actions).toBeFocused();
   const after = (await call<Crew[]>("GET", "/crews", auth)).find((c) => c.name === "Crew Bravo")!;
   expect(after).toMatchObject({ leaderId: before.leaderId, driverId: before.driverId });
@@ -121,22 +120,24 @@ test("keyboard reordering keeps focus on the moved row", async () => {
   await expect(page.getByRole("button", { name: `Reorder ${b.joNumber}` })).toBeFocused();
 });
 
-test("the group dialog returns focus to its button", async () => {
+test("the group dialog returns focus to the row's menu button", async () => {
   const [jo] = await dispatched(5, 1);
   await page.goto("/dispatch");
   await pickDay(page, "Dispatch day", future(5).day);
-  const button = page.getByRole("button", { name: `Set group for ${jo.joNumber}` });
+  const button = page.getByRole("button", { name: `Actions for ${jo.joNumber}` });
   const dialog = page.getByRole("dialog", { name: "Municipality group" });
   await button.click();
+  await page.getByRole("menuitem", { name: "Set group" }).click();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(button).toBeFocused();
   await button.click();
+  await page.getByRole("menuitem", { name: "Set group" }).click();
   await dialog.getByLabel("Group (leave empty to clear)").fill("Calapan");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Calapan" })).toBeVisible();
-  await expect(page.getByRole("button", { name: `Set group for ${jo.joNumber}` })).toBeFocused();
+  await expect(page.getByRole("button", { name: `Actions for ${jo.joNumber}` })).toBeFocused();
 });
 
 test("a refused reorder reloads the board", async () => {
@@ -150,8 +151,8 @@ test("a refused reorder reloads the board", async () => {
   const refused = page.waitForResponse((r) => r.request().method() === "PUT" && new URL(r.url()).pathname === "/dispatches/sequence");
   await moveCard(page, b.joNumber, "earlier");
   expect((await refused).status()).toBe(400);
-  await expect(page.getByRole("button", { name: `Set group for ${a.joNumber}` })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: `Set group for ${b.joNumber}` })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Actions for ${a.joNumber}` })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: `Actions for ${b.joNumber}` })).toBeVisible();
 });
 
 test("a move that takes the row out of the list returns focus to the list", async () => {
@@ -329,7 +330,7 @@ test("after a refused reorder focus stays on the row's controls", async () => {
   const [attempt] = await call<{ id: string; crew: { id: string } }[]>("GET", `/job-orders/${a.id}/dispatches`, auth);
   await call("PUT", `/job-orders/${a.id}/dispatch`, auth, { crewId: attempt.crew.id, expectedDispatchId: attempt.id, dispatchedAt: future(10).at });
   await moveCard(page, b.joNumber, "earlier");
-  await expect(page.getByRole("button", { name: `Set group for ${a.joNumber}` })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: `Actions for ${a.joNumber}` })).toHaveCount(0);
   // b is alone on the day after the reload: focus returns to its handle.
   await expect(page.getByRole("button", { name: `Reorder ${b.joNumber}` })).toBeFocused();
 });
