@@ -1412,6 +1412,7 @@ enum AdjustmentKind {
   SERIAL_WRITE_OFF
   SERIAL_FOUND
   REEL_SET
+  SERIAL_RESTORE
 }
 
 enum WriteOffReason {

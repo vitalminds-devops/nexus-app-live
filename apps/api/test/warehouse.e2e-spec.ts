@@ -151,6 +151,66 @@ describe('warehouse (Phase 4, 0008)', () => {
     });
   });
 
+  describe('lock-order conflicts', () => {
+    // Two documents that touch the same balance rows in opposite order: PostgreSQL aborts one as a deadlock victim.
+    // That must read as a retryable 409, never a 500, and must leave no half-written document.
+    it('answers 409 when a transfer is chosen as the deadlock victim', async () => {
+      await stockMain();
+      const unit = (await prisma.unit.findFirstOrThrow()).id;
+      const other = await id(post(stock, '/materials', { code: 'FC-2', description: 'Second connector', unitId: unit, kind: 'BULK' }));
+      await post(stock, '/deliveries', { locationId: main, deliveryDate: '2026-11-22', mrfNumber: 'MRF-2', items: [{ materialId: other, quantity: 10 }] }).expect(201);
+
+      const held = deferred<void>();
+      const release = deferred<void>();
+      const rival = prisma.$transaction(async (tx) => {
+        // Only the transfer's own session may notice the deadlock, so it is the one aborted.
+        await tx.$executeRaw`SET LOCAL deadlock_timeout = '30s'`;
+        await tx.$queryRaw`SELECT 1 FROM stock_balances WHERE material_id = ${other}::uuid AND location_id = ${main}::uuid FOR UPDATE`;
+        held.resolve();
+        await release.promise;
+        await tx.$queryRaw`SELECT 1 FROM stock_balances WHERE material_id = ${connector}::uuid AND location_id = ${main}::uuid FOR UPDATE`;
+      }, { timeout: 30_000 });
+      await held.promise;
+
+      const transfer = post(stock, '/transfers', {
+        fromLocationId: main, toLocationId: crewLoc, remarks: 'Opposite order',
+        items: [{ materialId: connector, quantity: 5 }, { materialId: other, quantity: 5 }],
+      }).then((r) => r);
+      await untilBlocked(prisma); // the transfer holds (connector, main) and waits for (other, main)
+      release.resolve();
+      const [res] = await Promise.all([transfer, rival]);
+      expect(res.status).toBe(409);
+      expect(res.body.message).toMatch(/retry/i);
+      expect(await prisma.transfer.count()).toBe(0);
+      expect(await balance(connector, main)).toBe(50);
+    }, 60_000);
+  });
+
+  describe('lock-order conflicts on reels', () => {
+    it('answers 409 when a reel correction is chosen as the deadlock victim', async () => {
+      await stockMain();
+      const reel = await reelId();
+      const held = deferred<void>();
+      const release = deferred<void>();
+      const rival = prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SET LOCAL deadlock_timeout = '30s'`;
+        await tx.$queryRaw`SELECT 1 FROM stock_balances WHERE material_id = ${cable}::uuid AND location_id = ${main}::uuid FOR UPDATE`;
+        held.resolve();
+        await release.promise;
+        await tx.$queryRaw`SELECT 1 FROM reels WHERE id = ${reel}::uuid FOR UPDATE`;
+      }, { timeout: 30_000 });
+      await held.promise;
+      // The correction locks the reel row, then waits for the balance row the rival holds.
+      const fix = post(stock, '/stock-adjustments', { kind: 'REEL_SET', reelId: reel, meters: 1500, expectedMeters: 2000, reason: 'Measured' }).then((r) => r);
+      await untilBlocked(prisma);
+      release.resolve();
+      const [res] = await Promise.all([fix, rival]);
+      expect(res.status).toBe(409);
+      expect((await prisma.reel.findUniqueOrThrow({ where: { id: reel } })).remainingMeters).toBe(2000);
+      expect(await prisma.stockAdjustment.count()).toBe(0);
+    }, 60_000);
+  });
+
   describe('transfers by number', () => {
     it('moves serials and reels named by number', async () => {
       await stockMain();
@@ -955,6 +1015,43 @@ describe('warehouse (Phase 4, 0008)', () => {
       await prisma.serial.update({ where: { id: a }, data: { status: 'INSTALLED', locationId: null } });
       await adjust(stock, writeOff(a)).expect(409);
       expect(await prisma.stockAdjustment.count()).toBe(1);
+    });
+
+    it('restores a written-off serial to GOOD with a reason, as a new document', async () => {
+      await stockMain();
+      const sn = await serialId('SN-B');
+      const restore = (serial: string, extra: object = {}) => ({ kind: 'SERIAL_RESTORE', serialId: serial, reason: 'Found behind the rack', ...extra });
+      await adjust(stock, restore(sn)).expect(409); // still GOOD: nothing to restore
+      const swapped = await serialId('SN-C'); // DEFECTIVE without a write-off, like a swapped-out unit
+      await prisma.serial.update({ where: { id: swapped }, data: { status: 'DEFECTIVE' } });
+      await adjust(stock, restore(swapped)).expect(409);
+      await prisma.serial.update({ where: { id: swapped }, data: { status: 'GOOD' } });
+      await adjust(stock, writeOff(sn)).expect(201);
+      await adjust(stock, restore(sn, { reason: undefined })).expect(400);
+      await adjust(stock, restore(sn, { reasonCode: 'LOST' })).expect(400);
+      await adjust(viewer, restore(sn)).expect(403);
+      await adjust(adminB, restore(sn)).expect(404);
+      expect(await balance(modem, main)).toBe(2);
+
+      const r = await adjust(stock, restore(sn)).expect(201);
+      expect(r.body).toMatchObject({ kind: 'SERIAL_RESTORE', quantityDelta: 1, serialId: sn, materialId: modem, locationId: main, reason: 'Found behind the rack' });
+      expect(await serial(sn)).toMatchObject({ status: 'GOOD', locationId: main, deletedAt: null });
+      expect(await balance(modem, main)).toBe(3);
+      expect(await prisma.stockAdjustment.count({ where: { serialId: sn } })).toBe(2); // the write-off stays
+      await adjust(stock, restore(sn)).expect(409);
+      await ledgerAgrees(modem);
+      await adjust(stock, writeOff(sn)).expect(201); // can be written off again
+    });
+
+    it('lets one of two simultaneous restores win and the other get 409', async () => {
+      await stockMain();
+      const sn = await serialId('SN-B');
+      await adjust(stock, writeOff(sn)).expect(201);
+      const body = { kind: 'SERIAL_RESTORE', serialId: sn, reason: 'Found' };
+      const results = await Promise.all([adjust(stock, body), adjust(stock, body)]);
+      expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+      expect(await balance(modem, main)).toBe(3);
+      await ledgerAgrees(modem);
     });
 
     it('enters a found serial as GOOD stock and names the clashing field', async () => {

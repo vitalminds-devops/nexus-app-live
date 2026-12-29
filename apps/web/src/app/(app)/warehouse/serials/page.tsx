@@ -79,7 +79,7 @@ function Serials() {
   const canFix = can(me, "WAREHOUSE", "U");
   const cols = canFix ? 6 : 5;
   const [fixing, setFixing] = useState<Serial | null>(null);
-  const [writingOff, setWritingOff] = useState<Serial | null>(null);
+  const [correcting, setCorrecting] = useState<Serial | null>(null);
   const refs = useRefs();
   const cursor = useCursor();
   const [search, setSearch] = useState("");
@@ -156,7 +156,8 @@ function Serials() {
                           label={s.serialNo}
                           items={[
                             { text: "Fix serial or MAC", run: () => setFixing(s) },
-                            ...(s.status === "GOOD" ? [{ text: "Write off", run: () => setWritingOff(s) }] : []),
+                            ...(s.status === "GOOD" ? [{ text: "Write off", run: () => setCorrecting(s) }] : []),
+                            ...(s.status === "DEFECTIVE" ? [{ text: "Restore to stock", run: () => setCorrecting(s) }] : []),
                           ]}
                         />
                       </TableCell>
@@ -177,7 +178,7 @@ function Serials() {
         </>
       )}
       {fixing && <FixSerialDialog serial={fixing} open onOpenChange={(o) => !o && setFixing(null)} />}
-      {writingOff && <AdjustDialog open onOpenChange={(o) => !o && setWritingOff(null)} kind="SERIAL_WRITE_OFF" serial={writingOff} />}
+      {correcting && <AdjustDialog open onOpenChange={(o) => !o && setCorrecting(null)} serial={correcting} />}
     </>
   );
 }

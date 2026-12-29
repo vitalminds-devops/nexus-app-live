@@ -218,6 +218,7 @@ export const ADJUSTMENT_KIND_LABEL: Record<AdjustmentKind, string> = {
   SERIAL_WRITE_OFF: 'Write off',
   SERIAL_FOUND: 'Found',
   REEL_SET: 'Reel remaining',
+  SERIAL_RESTORE: 'Restore',
 };
 
 export const WRITE_OFF_REASON_LABEL: Record<WriteOffReason, string> = {

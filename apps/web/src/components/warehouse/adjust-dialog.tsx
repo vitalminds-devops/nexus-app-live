@@ -24,14 +24,16 @@ const DESCRIPTION: Record<AdjustmentKind, string> = {
   SERIAL_WRITE_OFF: "Take a good serial out of stock as defective. It stays on record.",
   SERIAL_FOUND: "Add a serialized unit that turned up without a delivery.",
   REEL_SET: "Set how many meters are left on a reel after measuring it.",
+  SERIAL_RESTORE: "A written-off serial turned up: put it back in stock as good. The write-off stays on record.",
 };
 const SUBMIT: Record<AdjustmentKind, [string, string]> = {
   COUNT: ["Adjust stock", "Confirm adjustment"],
   SERIAL_WRITE_OFF: ["Write off", "Confirm write off"],
   SERIAL_FOUND: ["Add found serial", "Confirm found serial"],
   REEL_SET: ["Set remaining", "Confirm reel length"],
+  SERIAL_RESTORE: ["Restore", "Confirm restore"],
 };
-const DONE: Record<AdjustmentKind, string> = { COUNT: "Stock adjusted", SERIAL_WRITE_OFF: "Serial written off", SERIAL_FOUND: "Serial added", REEL_SET: "Reel length set" };
+const DONE: Record<AdjustmentKind, string> = { COUNT: "Stock adjusted", SERIAL_WRITE_OFF: "Serial written off", SERIAL_FOUND: "Serial added", REEL_SET: "Reel length set", SERIAL_RESTORE: "Serial restored" };
 
 /** Correct stock by kind: a bulk count, a serial written off or found, or a reel's remaining meters. Every correction is a document with a reason. */
 export function AdjustDialog({ open, onOpenChange, ...initial }: { open: boolean; onOpenChange: (open: boolean) => void } & Initial) {
@@ -51,7 +53,7 @@ function AdjustForm({ onDone, materialId: m0, locationId: l0, kind: k0, serial: 
   const qc = useQueryClient();
   // A serial or reel given by its row fixes the kind; otherwise the staff member picks it.
   const fixed = !!(s0 || r0);
-  const [kind, setKind] = useState<AdjustmentKind>(k0 ?? (s0 ? "SERIAL_WRITE_OFF" : r0 ? "REEL_SET" : "COUNT"));
+  const [kind, setKind] = useState<AdjustmentKind>(k0 ?? (s0 ? (s0.status === "DEFECTIVE" ? "SERIAL_RESTORE" : "SERIAL_WRITE_OFF") : r0 ? "REEL_SET" : "COUNT"));
   const [materialId, setMaterialId] = useState(m0 ?? "");
   const [locationId, setLocationId] = useState(l0 ?? "");
   const [delta, setDelta] = useState("");
@@ -95,6 +97,8 @@ function AdjustForm({ onDone, materialId: m0, locationId: l0, kind: k0, serial: 
     reasonOk &&
     (kind === "COUNT"
       ? material?.kind === "BULK" && !!location && Number.isInteger(n) && n !== 0 && Math.abs(n) <= 1_000_000
+      : kind === "SERIAL_RESTORE"
+        ? !!serial
       : kind === "SERIAL_WRITE_OFF"
         ? !!serial && !!reasonCode
         : kind === "SERIAL_FOUND"
@@ -104,6 +108,7 @@ function AdjustForm({ onDone, materialId: m0, locationId: l0, kind: k0, serial: 
   const body = (): object => {
     const why = reason.trim();
     // The API takes the tenant from the location or the unit; it rejects a tenantId field.
+    if (kind === "SERIAL_RESTORE") return { kind, serialId: serial!.id, reason: why };
     if (kind === "SERIAL_WRITE_OFF") return { kind, serialId: serial!.id, reasonCode, reason: why };
     if (kind === "SERIAL_FOUND") return { kind, materialId, locationId, serialNo: serialNo.trim(), ...(mac.trim() ? { macAddress: mac.trim() } : {}), reason: why };
     if (kind === "REEL_SET") return { kind, reelId: reel!.id, meters: m, expectedMeters: reel!.remainingMeters, reason: why };
@@ -143,6 +148,7 @@ function AdjustForm({ onDone, materialId: m0, locationId: l0, kind: k0, serial: 
   };
 
   const confirmSentence = () => {
+    if (kind === "SERIAL_RESTORE") return `Restore ${serial?.serialNo} (${refs.materials.get(serial?.materialId ?? "")?.code}) to good stock at ${refs.locations.get(serial?.locationId ?? "")?.name}?`;
     if (kind === "SERIAL_WRITE_OFF") return `Write off ${serial?.serialNo} (${refs.materials.get(serial?.materialId ?? "")?.code}) as ${WRITE_OFF_REASON_LABEL[reasonCode || "OTHER"].toLowerCase()}? It leaves stock and is marked defective.`;
     if (kind === "SERIAL_FOUND") return `Add ${material?.code} serial ${serialNo.trim()} to ${location?.name}?`;
     if (kind === "REEL_SET") return `Set reel ${reel?.reelNo} (${refs.materials.get(reel?.materialId ?? "")?.code}) from ${reel?.remainingMeters} m to ${m} m remaining?`;
@@ -220,7 +226,7 @@ function AdjustForm({ onDone, materialId: m0, locationId: l0, kind: k0, serial: 
               )}
             </Field>
           )}
-          {kind === "SERIAL_WRITE_OFF" && (
+          {(kind === "SERIAL_WRITE_OFF" || kind === "SERIAL_RESTORE") && (
             <>
               <Field label="Serial" htmlFor="adj-serial">
                 {s0 ? (
@@ -229,10 +235,10 @@ function AdjustForm({ onDone, materialId: m0, locationId: l0, kind: k0, serial: 
                     <span className="text-muted-foreground"> · {refs.materials.get(s0.materialId)?.code}</span>
                   </p>
                 ) : (
-                  <SerialPicker id="adj-serial" value={serial} onChange={setSerial} status="GOOD" />
+                  <SerialPicker id="adj-serial" value={serial} onChange={setSerial} status={kind === "SERIAL_RESTORE" ? "DEFECTIVE" : "GOOD"} />
                 )}
               </Field>
-              {select("adj-reason-code", "Write-off reason", reasonCode, (v) => setReasonCode(v as WriteOffReason | ""), WRITE_OFF_REASONS.map((r) => ({ id: r, text: WRITE_OFF_REASON_LABEL[r] })), "Select why")}
+              {kind === "SERIAL_WRITE_OFF" && select("adj-reason-code", "Write-off reason", reasonCode, (v) => setReasonCode(v as WriteOffReason | ""), WRITE_OFF_REASONS.map((r) => ({ id: r, text: WRITE_OFF_REASON_LABEL[r] })), "Select why")}
             </>
           )}
           {kind === "SERIAL_FOUND" && (
