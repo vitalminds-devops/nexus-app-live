@@ -284,6 +284,15 @@ describe('job orders (0002, 0009)', () => {
       const none = await http().get(`/job-orders/${jo.id}/transitions`).set('Authorization', users.DISPATCH.auth).expect(200);
       expect(none.body).toEqual([]);
     });
+
+    it('puts the same allowed moves on each row of the list', async () => {
+      const jo = await seedJobOrder('FOR_VALIDATION', 'ACTIVATION');
+      for (const role of ['SALES_SUPPORT', 'VIEWER'] as const) {
+        const moves = (await http().get(`/job-orders/${jo.id}/transitions`).set('Authorization', users[role].auth).expect(200)).body;
+        const list = (await http().get('/job-orders').query({ status: 'FOR_VALIDATION' }).set('Authorization', users[role].auth).expect(200)).body;
+        expect(list.find((r: { id: string }) => r.id === jo.id).allowedMoves).toEqual(moves);
+      }
+    });
   });
 
   describe('scoping', () => {

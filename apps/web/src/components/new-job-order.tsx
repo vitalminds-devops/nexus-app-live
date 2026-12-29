@@ -34,8 +34,8 @@ import { useMe } from "@/lib/session";
 import type { Customer, JobOrderSummary, Plan } from "@/lib/types";
 
 /** Activation comes first, as an instant install; a close deal still goes through Sales (Pipeline → close deal). */
-const TYPES: readonly JobOrderType[] = ["ACTIVATION", ...JOB_ORDER_TYPES.filter((t) => t !== "ACTIVATION")];
-const typeLabel = (t: JobOrderType) => (t === "ACTIVATION" ? "Activation (instant install)" : JOB_ORDER_TYPE_LABEL[t]);
+export const TYPES: readonly JobOrderType[] = ["ACTIVATION", ...JOB_ORDER_TYPES.filter((t) => t !== "ACTIVATION")];
+export const typeLabel = (t: JobOrderType) => (t === "ACTIVATION" ? "Activation (instant install)" : JOB_ORDER_TYPE_LABEL[t]);
 
 interface SalesSource {
   id: string;
@@ -50,7 +50,35 @@ export function useCanCreateJobOrder() {
   return CREATE_DISPATCH_ROLES.includes(useMe().role);
 }
 
-const addressOf = (c: Customer) => [c.street, c.barangay, c.city, c.province].filter(Boolean).join(", ");
+export const addressOf = (c: Customer) => [c.street, c.barangay, c.city, c.province].filter(Boolean).join(", ");
+
+/** The POST /job-orders body from the form, or the message to show when the service address is incomplete. */
+export function jobOrderBody({ customer, type, source, elsewhere, instant, form }: { customer: Customer; type: JobOrderType; source: JobOrderSource; elsewhere: boolean; instant: boolean; form: FormData }): Record<string, unknown> | string {
+  const text = (name: string) => String(form.get(name) ?? "").trim() || undefined;
+  // Another address needs the whole PSGC chain; the customer's is used otherwise (the server's default).
+  if (elsewhere && !text("barangayCode")) return "Pick the province, city and barangay of the service address.";
+  return {
+    type,
+    customerId: customer.id,
+    source,
+    convergeJoNumber: text("convergeJoNumber"),
+    installationSchedule: fromLocalInput(String(form.get("schedule") ?? "")),
+    dispatchRemarks: text("dispatchRemarks"),
+    ...(instant && {
+      instantInstall: true,
+      planId: text("planId"),
+      salesSourceId: text("salesSourceId"),
+      installationType: text("installationType"),
+      isComplementary: form.get("isComplementary") === "on",
+    }),
+    ...(elsewhere && {
+      serviceProvinceCode: text("provinceCode"),
+      serviceCityCode: text("cityCode"),
+      serviceBarangayCode: text("barangayCode"),
+      serviceStreet: text("street"),
+    }),
+  };
+}
 
 /**
  * Open a job order that isn't a close deal: an instant-install activation, a repair, pull-out, relocation and the rest.
@@ -104,32 +132,10 @@ function NewJobOrderForm({ fixed, onDone, onCreated }: { fixed?: Customer; onDon
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!customer || !type) return;
-    const form = new FormData(e.currentTarget);
-    const text = (name: string) => String(form.get(name) ?? "").trim() || undefined;
-    // Another address needs the whole PSGC chain; the customer's is used otherwise (the server's default).
-    if (elsewhere && !text("barangayCode")) return setProblem("Pick the province, city and barangay of the service address.");
+    const built = jobOrderBody({ customer, type, source, elsewhere, instant, form: new FormData(e.currentTarget) });
+    if (typeof built === "string") return setProblem(built);
     setProblem(null);
-    save.mutate({
-      type,
-      customerId: customer.id,
-      source,
-      convergeJoNumber: text("convergeJoNumber"),
-      installationSchedule: fromLocalInput(String(form.get("schedule") ?? "")),
-      dispatchRemarks: text("dispatchRemarks"),
-      ...(instant && {
-        instantInstall: true,
-        planId: text("planId"),
-        salesSourceId: text("salesSourceId"),
-        installationType: text("installationType"),
-        isComplementary: form.get("isComplementary") === "on",
-      }),
-      ...(elsewhere && {
-        serviceProvinceCode: text("provinceCode"),
-        serviceCityCode: text("cityCode"),
-        serviceBarangayCode: text("barangayCode"),
-        serviceStreet: text("street"),
-      }),
-    });
+    save.mutate(built);
   };
 
   return (
@@ -227,7 +233,7 @@ function NewJobOrderForm({ fixed, onDone, onCreated }: { fixed?: Customer; onDon
  * Plan, sales source, installation type and the plan's KYC checklist for an instant install (the server checks them too).
  * The form reads the fields by name; the plan is state because it drives the checklist, reported up as `onKycMissing`.
  */
-function InstantInstallFields({ customer, onKycMissing }: { customer: Customer | null; onKycMissing: (n: number | null) => void }) {
+export function InstantInstallFields({ customer, onKycMissing }: { customer: Customer | null; onKycMissing: (n: number | null) => void }) {
   const me = useMe();
   const [planId, setPlanId] = useState("");
   const plans = useQuery({ queryKey: ["plans"], queryFn: () => api<Plan[]>("GET", "/plans") });

@@ -248,17 +248,14 @@ test("removing an attachment asks first", async () => {
 test("New job order does not report KYC files missing when the KYC read failed", async () => {
   await call("POST", "/plans", await token("admin"), { family: "Fiber", name: "Fiber ID", requiredKycKinds: ["ID_FRONT"] });
   await failReads((url) => url.pathname.endsWith("/kyc-files"));
-  await page.goto("/job-orders");
-  await page.getByRole("button", { name: "New job order" }).click();
-  const dialog = page.getByRole("dialog", { name: "New job order" });
-  await dialog.getByLabel("Customer", { exact: true }).fill("Jose");
-  await dialog.getByRole("option", { name: /^Jose Rizal/ }).click();
-  await dialog.getByLabel("Type").selectOption({ label: "Activation (instant install)" });
-  await dialog.getByLabel("Plan").selectOption({ label: "Fiber · Fiber ID" });
-  await expect(dialog.getByRole("alert").filter({ hasText: "Controlled read failure" })).toBeVisible({ timeout: 15_000 });
-  await expect(dialog.getByText(/KYC files? missing/)).toHaveCount(0);
-  await expect(dialog.getByRole("button", { name: "Create job order" })).toBeDisabled();
-  await page.keyboard.press("Escape");
+  await page.goto("/job-orders/new");
+  await page.getByLabel("Customer", { exact: true }).fill("Jose");
+  await page.getByRole("option", { name: /^Jose Rizal/ }).click();
+  await page.getByLabel("Type", { exact: true }).selectOption({ label: "Activation (instant install)" });
+  await page.getByLabel("Plan").selectOption({ label: "Fiber · Fiber ID" });
+  await expect(page.getByRole("alert").filter({ hasText: "Controlled read failure" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/KYC files? missing/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
 });
 
 test("a move dialog returns focus to the menu it came from", async () => {

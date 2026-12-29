@@ -30,7 +30,7 @@ export default defineConfig({
       cwd: REPO,
       env: {
         DATABASE_URL: databaseUrl,
-        PORT: "3100",
+        PORT: process.env.E2E_API_PORT ?? "3100",
         WEB_ORIGIN: WEB,
         COOKIE_DOMAIN: "localhost",
         UPLOADS_DIR: path.join(REPO, "apps/api/.e2e-uploads"),
@@ -47,7 +47,7 @@ export default defineConfig({
     },
     {
       // Always rebuilt, so the web never carries a build pointed at another API.
-      command: "pnpm exec next build && pnpm exec next start -p 3101",
+      command: `pnpm exec next build && pnpm exec next start -p ${process.env.E2E_WEB_PORT ?? 3101}`,
       env: { NEXT_PUBLIC_API_URL: API },
       url: `${WEB}/login`,
       reuseExistingServer: false,

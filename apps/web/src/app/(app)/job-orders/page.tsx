@@ -11,14 +11,16 @@ import {
   type JobOrderStatus,
   type JobOrderType,
 } from "@nexus/shared";
-import { Plus, X } from "lucide-react";
+import { CalendarClock, ClipboardCheck, Plus, ShieldCheck, Truck, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { Suspense, useState } from "react";
-import { JobOrderTable, type JobOrderFilters } from "@/components/job-order-queue";
+import { KpiCards, type Kpi } from "@/components/kpi-cards";
+import { JobOrderTable, useJobOrderCounts, type JobOrderFilters } from "@/components/job-order-queue";
 import { JobOrderSheet } from "@/components/job-order-sheet";
-import { NewJobOrderDialog, useCanCreateJobOrder } from "@/components/new-job-order";
+import { useCanCreateJobOrder } from "@/components/new-job-order";
 import { PageHeader } from "@/components/page-header";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { FacetFilter } from "@/components/facet-filter";
 import { Button } from "@/components/ui/button";
 import { qs } from "@/lib/format";
 
@@ -46,9 +48,21 @@ function JobOrders() {
   const set = (next: JobOrderFilters) => router.replace(`/job-orders${qs({ ...next })}`, { scroll: false });
   const filtered = Object.values(filters).some(Boolean);
   const canCreate = useCanCreateJobOrder();
-  const [creating, setCreating] = useState(false);
-  // The job order just created, opened in its sheet.
-  const [created, setCreated] = useState<string | null>(null);
+  // The job order just created (the new-job-order page sends `open`), opened in its sheet.
+  // The id is read from the URL, and a dismissed one is remembered so the sheet stays closed.
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const opened = params.get("open");
+  const created = opened && opened !== dismissed ? opened : null;
+  const counts = useJobOrderCounts();
+  const n = (...s: JobOrderStatus[]) => s.reduce((t, k) => t + (counts.data?.[k] ?? 0), 0);
+  const kpis: Kpi[] | undefined = counts.data
+    ? [
+        { label: "To verify", icon: ClipboardCheck, note: "For verification or validation", value: n("FOR_VERIFICATION", "FOR_VALIDATION") },
+        { label: "For dispatch", icon: CalendarClock, note: "Confirmed, waiting for a crew", value: n("FOR_DISPATCH") },
+        { label: "In the field", icon: Truck, note: "Dispatched to a crew", value: n("DISPATCHED") },
+        { label: "Activated", icon: ShieldCheck, note: "Installed and live", value: n("ACTIVATED") },
+      ]
+    : undefined;
 
   return (
     <>
@@ -57,41 +71,19 @@ function JobOrders() {
         description="Every installation, repair and field visit, from close deal to activation."
         actions={
           canCreate && (
-            <Button onClick={() => setCreating(true)}>
-              <Plus /> New job order
+            <Button asChild>
+              <Link href="/job-orders/new">
+                <Plus /> New job order
+              </Link>
             </Button>
           )
         }
       />
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <NativeSelect aria-label="Status" value={filters.status ?? ""} onChange={(e) => set({ ...filters, status: (e.target.value || undefined) as JobOrderStatus })}>
-          <NativeSelectOption value="">All statuses</NativeSelectOption>
-          {JOB_ORDER_STATUSES.map((s) => (
-            <NativeSelectOption key={s} value={s}>
-              {JOB_ORDER_STATUS_LABEL[s]}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        <NativeSelect aria-label="Type" value={filters.type ?? ""} onChange={(e) => set({ ...filters, type: (e.target.value || undefined) as JobOrderType })}>
-          <NativeSelectOption value="">All types</NativeSelectOption>
-          {JOB_ORDER_TYPES.map((t) => (
-            <NativeSelectOption key={t} value={t}>
-              {JOB_ORDER_TYPE_LABEL[t]}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        <NativeSelect
-          aria-label="Hold"
-          value={filters.holdReason ?? ""}
-          onChange={(e) => set({ ...filters, holdReason: (e.target.value || undefined) as HoldReason })}
-        >
-          <NativeSelectOption value="">Any hold</NativeSelectOption>
-          {HOLD_REASONS.map((r) => (
-            <NativeSelectOption key={r} value={r}>
-              {HOLD_REASON_LABEL[r]}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+      {!counts.isError && <KpiCards kpis={kpis} />}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <FacetFilter label="Status" value={filters.status} onChange={(status) => set({ ...filters, status })} options={JOB_ORDER_STATUSES.map((v) => ({ value: v, label: JOB_ORDER_STATUS_LABEL[v] }))} />
+        <FacetFilter label="Type" value={filters.type} onChange={(type) => set({ ...filters, type })} options={JOB_ORDER_TYPES.map((v) => ({ value: v, label: JOB_ORDER_TYPE_LABEL[v] }))} />
+        <FacetFilter label="Hold" value={filters.holdReason} onChange={(holdReason) => set({ ...filters, holdReason })} options={HOLD_REASONS.map((v) => ({ value: v, label: HOLD_REASON_LABEL[v] }))} />
         {filtered && (
           <Button variant="ghost" onClick={() => set({})}>
             <X /> Clear filters
@@ -100,8 +92,7 @@ function JobOrders() {
       </div>
       {/* Keyed on the filters so paging starts again from the first page when they change. */}
       <JobOrderTable key={JSON.stringify(filters)} filters={filters} empty={filtered ? "No job orders match these filters." : "No job orders yet."} />
-      <NewJobOrderDialog open={creating} onOpenChange={setCreating} onCreated={setCreated} />
-      <JobOrderSheet id={created} onClose={() => setCreated(null)} />
+      <JobOrderSheet id={created} onClose={() => (setDismissed(opened), router.replace(`/job-orders${qs({ ...filters })}`, { scroll: false }))} />
     </>
   );
 }

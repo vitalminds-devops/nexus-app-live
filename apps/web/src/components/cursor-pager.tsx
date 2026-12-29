@@ -27,12 +27,12 @@ export function CursorPager({ cursor, rows }: { cursor: ReturnType<typeof useCur
   return (
     <nav aria-label="Pagination" className="flex items-center justify-between gap-3 pt-4 text-sm text-muted-foreground">
       <span aria-live="polite">Page {cursor.page}</span>
-      <div className="flex gap-2">
-        <Button type="button" variant="outline" size="sm" disabled={cursor.page === 1} onClick={cursor.previous}>
-          <ChevronLeft /> Previous
+      <div className="flex overflow-hidden rounded-full border">
+        <Button type="button" variant="ghost" size="icon-lg" className="rounded-none" aria-label="Previous page" disabled={cursor.page === 1} onClick={cursor.previous}>
+          <ChevronLeft />
         </Button>
-        <Button type="button" variant="outline" size="sm" disabled={!hasNext} onClick={() => rows && cursor.next(rows[rows.length - 1].id)}>
-          Next <ChevronRight />
+        <Button type="button" variant="ghost" size="icon-lg" className="rounded-none border-l" aria-label="Next page" disabled={!hasNext} onClick={() => rows && cursor.next(rows[rows.length - 1].id)}>
+          <ChevronRight />
         </Button>
       </div>
     </nav>
