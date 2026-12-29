@@ -32,6 +32,15 @@ export interface IbasRow {
   raw: Record<string, string>;
 }
 
+/**
+ * A number as the same text whether it came from a CSV or an Excel cell: "100.50" and "1,234.50" read as 100.5 and 1234.5.
+ * Only decimals change; whole numbers keep their digits, so an account number with leading zeros stays itself.
+ */
+const hashText = (value: string) => {
+  const plain = /^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(value) ? value.replace(/,/g, '') : value;
+  return /^-?\d+\.\d+$/.test(plain) ? plain.replace(/\.?0+$/, '') : plain;
+};
+
 /** What ibas_audit_rows.amount, numeric(12, 2), can store. */
 const MONEY = /^-?0*\d{1,10}(\.\d{1,2})?$/;
 
@@ -56,7 +65,7 @@ export function parseIbasGrid(grid: string[][]): IbasRow[] {
     const amount = (cells[idx.amount] ?? '').trim().replace(/,/g, '');
     if (!MONEY.test(amount)) bad.push(n + 2);
     return {
-      rowHash: createHash('sha256').update(JSON.stringify(Object.entries(raw).sort(([a], [b]) => a.localeCompare(b)))).digest('hex'),
+      rowHash: createHash('sha256').update(JSON.stringify(Object.entries(raw).map(([k, v]) => [k, hashText(v)]).sort(([a], [b]) => a.localeCompare(b)))).digest('hex'),
       amount: MONEY.test(amount) ? new Prisma.Decimal(amount) : new Prisma.Decimal(0),
       accountNumber: text(idx.accountNumber),
       receiptNumber: text(idx.receiptNumber),

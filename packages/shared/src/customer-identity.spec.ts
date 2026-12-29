@@ -28,6 +28,13 @@ describe('customer identity', () => {
     expect(normalizeBirthday('17/05/1990')).toBeNull();
     expect(normalizeBirthday(null)).toBeNull();
   });
+  it('ignores spacing and the middle name when matching, so MA. TERESA, MA TERESA and MATERESA agree', () => {
+    const a = { lastName: 'Santos', birthday: '1990-05-17', mobileNumber: '09171234567' };
+    const key = identityKey({ ...a, firstName: 'MA. TERESA' });
+    for (const firstName of ['MA TERESA', 'Ma.Teresa', 'ma  teresa', 'MATERESA']) expect(identityKey({ ...a, firstName })).toBe(key);
+    expect(identityKey({ ...a, firstName: 'MA. TERESA', middleName: 'Reyes' } as never)).toBe(key);
+    expect(identityKey({ ...a, firstName: 'Maria' })).not.toBe(key);
+  });
   it('matches only when name, birthday and mobile are all present and equal', () => {
     const a = { firstName: 'Maria', lastName: 'Santos', birthday: '1990-05-17', mobileNumber: '09171234567' };
     expect(identityKey(a)).toBe(identityKey({ ...a, firstName: 'MARÍA', mobileNumber: '+63 917 123 4567', birthday: new Date('1990-05-17') }));

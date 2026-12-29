@@ -34,6 +34,22 @@ const MAX_TEXT_CHARS = MAX_IBAS_UPLOAD_BYTES;
 const UNREADABLE = 'The Excel file could not be read';
 const TOO_LARGE = 'Excel file is too large when unpacked';
 
+/**
+ * OOXML writes a character it cannot put in XML as _xHHHH_ (a UTF-16 unit; _x005F_ is the escape of "_" itself).
+ * One left-to-right pass, so text after an escaped underscore is never read again. A null and a surrogate that is not
+ * part of a valid pair stay as typed: they are no character, and a lone surrogate would break the database's UTF-8.
+ */
+const X_ESCAPE = /_x([0-9A-F]{4})_(?:_x(D[C-F][0-9A-F]{2})_)?/gi;
+export const decodeXmlEscapes = (text: string) =>
+  text.includes('_x')
+    ? text.replace(X_ESCAPE, (all, unit: string, low?: string) => {
+        const code = parseInt(unit, 16);
+        if (code === 0 || (code >= 0xdc00 && code <= 0xdfff)) return all;
+        if (code >= 0xd800 && code <= 0xdbff) return low ? String.fromCharCode(code, parseInt(low, 16)) : all;
+        return String.fromCharCode(code) + (low ? `_x${low}_` : ''); // a lone low surrogate right after stays as typed
+      })
+    : text;
+
 /** 15 digits is what Excel keeps; it also removes float noise (19.990000000000002). Never an exponent. */
 const numberText = (n: number) => new Prisma.Decimal(n.toPrecision(15)).toFixed();
 
@@ -201,10 +217,11 @@ export async function readXlsxGrid(
       if (type === 's') {
         const found = shared[Number(text)];
         if (found === undefined) throw new IbasCsvError(UNREADABLE);
-        return found;
+        return decodeXmlEscapes(found);
       }
       if (type === 'b') return Number(text) ? 'TRUE' : 'FALSE';
       const n = Number(text);
+      if (type === 'inlineStr' || type === 'str') return decodeXmlEscapes(text);
       if ((type && type !== 'n') || !Number.isFinite(n)) return text;
       return dates[style] ? dateText(n, date1904) : numberText(n);
     };

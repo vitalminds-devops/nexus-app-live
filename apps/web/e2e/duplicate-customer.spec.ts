@@ -138,6 +138,28 @@ for (const failure of ["network", "500"] as const) {
   });
 }
 
+test("a check held up by a slow token refresh gives up after 5 seconds and the customer still saves", async ({ browser }) => {
+  await seedCustomer("admin");
+  const page = await signIn(browser, "admin");
+  const checks = counter(page, "POST", /duplicate-check$/);
+  // The check is refused as expired, and the refresh that follows takes 8 seconds.
+  await page.route(CHECK, (route) => route.fulfill({ status: 401, json: { message: "Unauthorized" } }));
+  await page.route("**/auth/refresh", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 8000));
+    await route.continue().catch(() => undefined);
+  });
+  const form = await openCustomerForm(page);
+  await fillPerson(page, form);
+  const started = Date.now();
+  await saveButton(form).click();
+  await expect(page.getByText("Customer created")).toBeVisible({ timeout: 12_000 });
+  expect(Date.now() - started).toBeGreaterThanOrEqual(4_500);
+  expect(Date.now() - started).toBeLessThan(8_000);
+  await expect(warning(page)).toBeHidden();
+  expect(checks).toHaveLength(1);
+  expect(await santos()).toHaveLength(2);
+});
+
 test("no check without a mobile or a birthday", async ({ browser }) => {
   await seedCustomer("admin");
   const page = await signIn(browser, "admin");

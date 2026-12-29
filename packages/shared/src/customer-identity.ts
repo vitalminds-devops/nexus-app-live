@@ -40,6 +40,7 @@ export function normalizeBirthday(value: string | Date | null | undefined): stri
 
 /** 0007: two customers are probably the same person when their keys are equal. Null when any part is missing: no match. */
 export function identityKey(p: IdentityProbe): string | null {
-  const parts = [normalizeName(p.firstName, p.lastName), normalizeBirthday(p.birthday), normalizeMobile(p.mobileNumber)];
+  // Spacing is dropped for the match ('MA. TERESA', 'MA TERESA', 'MATERESA'): a warning never blocks, and birthday and mobile must agree too.
+  const parts = [normalizeName(p.firstName, p.lastName)?.replace(/ /g, '') ?? null, normalizeBirthday(p.birthday), normalizeMobile(p.mobileNumber)];
   return parts.every((x) => x !== null) ? parts.join('|') : null;
 }

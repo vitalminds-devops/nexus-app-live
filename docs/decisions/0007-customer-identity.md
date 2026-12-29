@@ -26,8 +26,9 @@ Option 2.
 - Every job order has a `customer_id`.
 - Duplicate detection runs on normalized name + birthday + mobile number, **within the tenant**. It warns, it does not block.
   - **Rule.** First and last name (the middle name is ignored) lower-cased, accents and punctuation removed, whitespace collapsed; the mobile's last ten digits; the birthday as a date. All three must be present and equal; if any is missing there is no match. Soft-deleted customers are left out. The rule lives once, in `packages/shared/src/customer-identity.ts`.
+  - **Ruling, 29 December 2026 (spacing and middle name).** For the match the spaces inside the name are dropped as well, so `MA. TERESA`, `MA TERESA`, `Ma.Teresa` and `MATERESA` are one name. A warning never blocks and the birthday and mobile must also be equal, so a looser name rule costs a wrong warning at worst, while a missed duplicate costs a second customer. The middle name stays out of the rule: it is often left out, and a legacy first name can hold it (`MARIA TERESA` against `MARIA` with middle `TERESA` is therefore not matched). The owner can overrule either part.
   - **Check.** `POST /customers/duplicate-check` reads only. Matches cover the whole tenant, also for a Sales Agent, so they show only the name, account number, status and last four digits of the mobile (plus the id), at most five.
-  - **When.** On creating a customer and on creating a lead with a new prospect, never on edit. A failed or slow check does not stop the save.
+  - **When.** On creating a customer and on creating a lead with a new prospect, never on edit. A failed or slow check does not stop the save: one 5-second timer covers the whole call, including a token refresh, and gives up with no match.
   - **Access is unchanged.** A Sales Agent who picks a customer they may not open is told so and can still save a new one.
 - Customers are soft-deleted only. Logs and payments are never cascaded away (`docs/audit/crm/TECHNICAL-DEBT.md § P1` D7).
 
