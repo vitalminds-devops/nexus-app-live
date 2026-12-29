@@ -9,6 +9,7 @@
 - **Updated 23 December 2026 for PR 1** (transfers history, stock corrections, delivery reversal, Warehouse Overview): those rows describe the branch code, verified by automated tests only. No "Checked by hand" box was ticked for them.
 - **Updated 28 December 2026 for PR 3** (duplicate-customer warning): the F1 row describes the branch code, verified by automated tests only.
 - **Updated 28 December 2026 for PR 2** (IBAS XLSX, inventory summary and declaration reports): the F14, F15, F19 and F23 rows describe the branch code, verified by automated tests only.
+- **Updated 29 December 2026 for PR 5 and PR 6** (restore a written-off serial, 409 on lock conflicts, duplicate-check timer and spacing rule, IBAS XLSX escapes and hash parity): described by the merged code, verified by automated tests only. No "Checked by hand" box was ticked. The hand-run steps are in [PARITY-STAGING-REHEARSAL.md](PARITY-STAGING-REHEARSAL.md).
 - **Updated 28 December 2026 for PR 4** (designs and a rehearsal harness): the F18 NAP, F14 NAP, legacy import and opening stock rows. Nothing was built for staff; the harness ran on made-up rows only.
 - Five findings were checked a second time by reading the code and are marked **(checked)**: the missing duplicate-customer warning (since built), create-only transfers, bulk-only adjustments, no warehouse dashboard, and the missing stock importer. Everything else is one reader's finding.
 - It does not cover Nexus-only modules such as VeriFi, and it does not compare data volumes or reports row by row.

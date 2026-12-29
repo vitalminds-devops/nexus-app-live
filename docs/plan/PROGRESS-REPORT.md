@@ -1,6 +1,6 @@
 # Nexus progress report
 
-**Status as of 28 December 2026**
+**Status as of 29 December 2026**
 
 ## Executive summary
 
@@ -329,8 +329,8 @@ Local verification on the branch, against the isolated `nexus_test` database:
 
 **Remaining:**
 - The `verifi-sar-validation` failure above happened only on this machine; the hosted runner passed it.
-- A reversal, a multi-item transfer and a usage can in rare cases wait on each other's locks and one fails with 500 instead of 409. The database rolls back cleanly. The same pattern existed before this change.
-- A unit written off as LOST that later turns up cannot be brought back: the found serial clashes with the defective row and nothing moves it to Good. Owner decision needed.
+- Lock conflicts now answer 409 (PR 5, below).
+- A unit written off as LOST that later turns up can now be restored (PR 5, below).
 - Hosted checks, the owner's merge and the post-merge check go into a docs-only follow-up.
 
 ## Duplicate-customer warning (PR 3)
@@ -404,6 +404,26 @@ Failed controls: 1
 - A run on a real snapshot, then the importers themselves if the owner wants them, and the NAP registry.
 - The stock importer needs small changes to `move()` and to the Overview's zero-stock rule, listed in its design.
 - Nothing in Nexus can clear `needs_review` or merge two customers yet.
+
+## Legacy-parity remainder (PR 5 and PR 6)
+
+**29 December 2026 · Merged as [PR #84](https://github.com/vitalminds-devops/nexus-app-live/pull/84) (`4eec1f8`) and [PR #85](https://github.com/vitalminds-devops/nexus-app-live/pull/85) (`308ef39`), each after green hosted checks on its final head and an independent fresh-context review with no must-fix item (its should-fix items were fixed first).** Post-merge check on `main` for PR 5: passed ([run](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/52425511558)). Post-merge check for PR 6: passed ([run](https://github.com/vitalminds-devops/nexus-app-live/actions/runs/52430159237)). No staff-visible feature outside these items was added, and nobody has exercised any of it by hand in staging. [Plan](../superpowers/plans/2026-12-29-parity-remaining.md) · [Staging checklist](PARITY-STAGING-REHEARSAL.md)
+
+- **Restore a written-off serial (PR 5).** A `DEFECTIVE` serial whose latest correction is a write-off can be restored to `GOOD` where it sits: a new stock-adjustment document (`SERIAL_RESTORE`) with a required reason, one `+1` movement through `move()`, nothing deleted, the write-off stays in history. Row action "Restore to stock" on Serials & reels. Two additive migrations with `down.sql` (the second refuses to roll back while a restore exists). A swapped-out customer unit is also `DEFECTIVE` but is refused. [Decision 0015](../decisions/0015-stock-corrections.md)
+- **Lock conflicts answer 409 (PR 5).** A global filter turns a PostgreSQL deadlock or serialization failure into 409 "retry", never 500, for every endpoint. Tests force a real deadlock for a transfer and for a reel correction and assert 409 and a clean rollback. Usage and delivery reversal use the same filter but have no deadlock test of their own.
+- **Duplicate check (PR 6).** One 5-second timer now covers the token refresh as well; a browser test holds the refresh for 8 seconds and the customer saves after about 5. Name matching now ignores spacing (`MA. TERESA`, `MA TERESA`, `MATERESA` agree); the middle name stays out of the rule. [Decision 0007](../decisions/0007-customer-identity.md)
+- **IBAS XLSX (PR 6).** `_xHHHH_` text escapes are decoded; `_x0000_` and a surrogate outside a valid pair stay as typed. The row hash reads the amount column the same in CSV and XLSX (`100.50` = `100.5` = `"1,234.50"` vs `1234.5`). **This changes the hash:** a CSV amount with trailing decimal zeros imported earlier would import again from the same file. [Collections cutover](COLLECTIONS-CUTOVER.md#historical-data-rehearsal)
+
+Local verification: lint, type check, UI governance (68 tests) and unit tests passed (PR 6 head: 283 API, 41 web, 16 shared, 13 VeriFi shared). API end-to-end: `warehouse` and `tenancy` 101 of 101 and `warehouse` 87 of 87 on PR 5; `collections`, `customer-duplicates`, `sales`, `reports` 90 of 90 and `collections` 34 of 34 after the review fix on PR 6. Browser, one worker: `corrections.spec.ts` 18 of 18 in light and dark with screenshots inspected; `duplicate-customer.spec.ts` and `collections.spec.ts` 18 of 18. Two new tests were written after their code, so no failing run was recorded for them: the restore tests and the name-spacing tests. The full API and browser suites ran on the hosted runner only.
+
+**Not built, and why (open for the owner):**
+- **Legacy snapshot work.** The stock and customer importers, and everything in the [PR 4 questions](STOCK-OPENING-IMPORTER.md), wait for a consistent export of both legacy databases.
+- **NAP registry and map.** Needs a decision on an outside map link or a new map dependency (Q-nap-1). [Design](NAP-REGISTRY.md)
+- **Three legacy reports** (sales-agent attendance, liquidation, combined workbook): the audits give no columns. [Questions](LEGACY-REPORT-SPECS.md)
+- **Editing a customer does not check for duplicates** (decision 0007 says never on edit); a lead sent once is not checked again on re-save. Left as is: owner call.
+- **A Sales Agent sees a match they cannot open.** By design, the dialog says so.
+- **Owner confirmations:** one declaration-summary row per tool; whether any real IBAS file was already imported (the hash change above); the middle-name and spacing rules above.
+- **Staging rehearsal** of PR 1 to PR 6 is a checklist for a person to run: [PARITY-STAGING-REHEARSAL.md](PARITY-STAGING-REHEARSAL.md).
 
 ## What happens next
 
