@@ -30,6 +30,11 @@ export class BoardQuery {
   @Matches(DAY) date!: string;
 }
 
+export class DispatchSummaryQuery {
+  /** Business day, YYYY-MM-DD; today in the tenant's timezone when omitted. */
+  @IsOptional() @Matches(DAY) date?: string;
+}
+
 export class SequenceDto {
   @Matches(DAY) date!: string;
   /** The day's dispatch rows in board order; sequence = position + 1. */

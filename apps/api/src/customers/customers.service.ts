@@ -1,7 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { identityKey, normalizeBirthday, normalizeMobile, permissionScope, type DuplicateMatch } from '@nexus/shared';
+import { identityKey, normalizeBirthday, normalizeMobile, permissionScope, type CustomersSummary, type DuplicateMatch } from '@nexus/shared';
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
+import { monthBounds } from '../common/period.js';
 import { tenantForCreate, tenantWhere } from '../common/tenant-scope.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { LocationsService, type AddressCodes } from '../locations/locations.service.js';
@@ -39,6 +40,18 @@ export class CustomersService {
     } catch (e) {
       rethrowUniqueViolation(e, 'Account number already in use');
     }
+  }
+
+  async summary(user: AuthUser): Promise<CustomersSummary> {
+    const month = await monthBounds(this.prisma, user.tenantId);
+    const where = { AND: [this.scope(user)], deletedAt: null };
+    const [total, active, prospects, newThisMonth] = await Promise.all([
+      this.prisma.customer.count({ where }),
+      this.prisma.customer.count({ where: { ...where, status: 'ACTIVE' } }),
+      this.prisma.customer.count({ where: { ...where, status: 'PROSPECT' } }),
+      this.prisma.customer.count({ where: { ...where, createdAt: { gte: month.start, lt: month.end } } }),
+    ]);
+    return { total, active, prospects, newThisMonth };
   }
 
   list(user: AuthUser, query: ListCustomersQuery) {

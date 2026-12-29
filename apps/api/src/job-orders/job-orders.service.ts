@@ -1,7 +1,8 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { canManageJobOrderHold, CREATE_DISPATCH_ROLES, CREATE_SALES_ROLES, HOLD_REASON_STATUSES, JOB_ORDER_NUMBER_PREFIX, permissionScope, type Role } from '@nexus/shared';
+import { canManageJobOrderHold, CREATE_DISPATCH_ROLES, CREATE_SALES_ROLES, HOLD_REASON_STATUSES, JOB_ORDER_NUMBER_PREFIX, permissionScope, type JobOrdersSummary, type Role } from '@nexus/shared';
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
+import { monthBounds } from '../common/period.js';
 import { tenantWhere } from '../common/tenant-scope.js';
 import { FilesService } from '../files/files.service.js';
 import type { JobOrder, JobOrderStatus, Prisma } from '../generated/prisma/client.js';
@@ -138,6 +139,20 @@ export class JobOrdersService {
   async counts(user: AuthUser): Promise<Partial<Record<JobOrderStatus, number>>> {
     const rows = await this.prisma.jobOrder.groupBy({ by: ['status'], where: { AND: [this.scope(user)], deletedAt: null }, _count: { _all: true } });
     return Object.fromEntries(rows.map((r) => [r.status, r._count._all]));
+  }
+
+  /** The four numbers of the job-order KPI strip, in the caller's read scope. */
+  async summary(user: AuthUser): Promise<JobOrdersSummary> {
+    const month = await monthBounds(this.prisma, user.tenantId);
+    const base = { AND: [this.scope(user)], deletedAt: null };
+    const inStatus = (status: JobOrderStatus[]) => this.prisma.jobOrder.count({ where: { ...base, status: { in: status } } });
+    const [toVerify, forDispatch, inField, activatedThisMonth] = await Promise.all([
+      inStatus(['FOR_VERIFICATION', 'FOR_VALIDATION', 'FOR_CONFIRMATION']),
+      inStatus(['FOR_DISPATCH']),
+      inStatus(['DISPATCHED', 'PENDING', 'RESCHEDULED', 'OVERSPAN', 'FULL_NAP', 'FOC_INSTALLED']),
+      this.prisma.jobOrder.count({ where: { ...base, status: 'ACTIVATED', activatedAt: { gte: month.start, lt: month.end } } }),
+    ]);
+    return { toVerify, forDispatch, inField, activatedThisMonth };
   }
 
   async get(user: AuthUser, id: string) {

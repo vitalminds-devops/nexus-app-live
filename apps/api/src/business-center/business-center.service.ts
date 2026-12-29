@@ -1,7 +1,8 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import type { LogOptionKind, SurveyType } from '@nexus/shared';
+import type { BusinessCenterSummary, LogOptionKind, SurveyType } from '@nexus/shared';
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
+import { monthBounds } from '../common/period.js';
 import { tenantWhere } from '../common/tenant-scope.js';
 import { Prisma, type CommunicationLog, type JobOrderStatus, type JobOrderType } from '../generated/prisma/client.js';
 import { JobOrdersService } from '../job-orders/job-orders.service.js';
@@ -52,6 +53,35 @@ export class BusinessCenterService {
         createdBy: PERSON,
       },
     });
+  }
+
+  /** One block of four numbers per Business center sub-page, for the month in the tenant's timezone. */
+  async summary(user: AuthUser): Promise<BusinessCenterSummary> {
+    const { start, end } = await monthBounds(this.prisma, user.tenantId);
+    const tenant = tenantWhere(user);
+    const inMonth = (column: string) => ({ AND: [tenant], [column]: { gte: start, lt: end } });
+    const [comm, calls, surveys, cx, inquiries] = await Promise.all([
+      this.prisma.communicationLog.findMany({ where: inMonth('startedAt'), select: { status: true, jobOrderId: true } }),
+      this.prisma.outboundCallLog.findMany({ where: inMonth('calledAt'), select: { callType: true, callStatus: true } }),
+      this.prisma.surveyCallLog.findMany({ where: inMonth('calledAt'), select: { type: true, callStatus: true } }),
+      this.prisma.customerExperienceLog.findMany({ where: inMonth('occurredAt'), select: { customerId: true, surveyType: true } }),
+      this.prisma.inquiry.groupBy({ by: ['type'], where: { AND: [tenant] }, _count: { _all: true } }),
+    ]);
+    const monthByType = await this.prisma.inquiry.groupBy({ by: ['type'], where: inMonth('occurredAt'), _count: { _all: true } });
+    const n = <T>(rows: T[], f: (r: T) => boolean) => rows.filter(f).length;
+    const typed = (type: string) => monthByType.find((g) => g.type === type)?._count._all ?? 0;
+    return {
+      communicationLogs: {
+        thisMonth: comm.length,
+        open: n(comm, (r) => r.status !== 'RESOLVED'),
+        resolved: n(comm, (r) => r.status === 'RESOLVED'),
+        withJobOrder: n(comm, (r) => r.jobOrderId !== null),
+      },
+      outboundCalls: { thisMonth: calls.length, ads: n(calls, (r) => r.callType === 'ADS'), pds: n(calls, (r) => r.callType === 'PDS'), contacted: n(calls, (r) => r.callStatus === 'CONTACTED') },
+      surveys: { thisMonth: surveys.length, pis: n(surveys, (r) => r.type === 'PIS'), prs: n(surveys, (r) => r.type === 'PRS'), contacted: n(surveys, (r) => r.callStatus === 'CONTACTED') },
+      cxLogs: { thisMonth: cx.length, customers: new Set(cx.map((r) => r.customerId)).size, pis: n(cx, (r) => r.surveyType === 'PIS'), prs: n(cx, (r) => r.surveyType === 'PRS') },
+      inquiries: { thisMonth: typed('CLIENT') + typed('NON_CLIENT'), client: typed('CLIENT'), nonClient: typed('NON_CLIENT'), total: inquiries.reduce((s, g) => s + g._count._all, 0) },
+    };
   }
 
   async createCommunicationLog(user: AuthUser, dto: CreateCommunicationLogDto) {

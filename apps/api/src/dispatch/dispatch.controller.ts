@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser, Permission } from '../auth/decorators.js';
-import { BoardQuery, CreateCrewDto, ListCrewsQuery, SequenceDto, UpdateCrewDto, UpdateDispatchRowDto } from './dispatch.dto.js';
+import { BoardQuery, CreateCrewDto, DispatchSummaryQuery, ListCrewsQuery, SequenceDto, UpdateCrewDto, UpdateDispatchRowDto } from './dispatch.dto.js';
 import { DispatchService } from './dispatch.service.js';
 
 // Dispatching itself is the FOR_DISPATCH → DISPATCHED transition (job-orders); this is crews and the board.
@@ -31,6 +31,12 @@ export class DispatchController {
   @Get('dispatches')
   board(@CurrentUser() user: AuthUser, @Query() q: BoardQuery) {
     return this.dispatch.board(user, q);
+  }
+
+  @Permission('DISPATCH', 'R')
+  @Get('dispatches/summary')
+  summary(@CurrentUser() user: AuthUser, @Query() q: DispatchSummaryQuery) {
+    return this.dispatch.summary(user, q);
   }
 
   @Permission('DISPATCH', 'U')

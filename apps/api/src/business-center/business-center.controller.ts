@@ -19,6 +19,12 @@ export class BusinessCenterController {
   constructor(private readonly bc: BusinessCenterService) {}
 
   @Permission('BUSINESS_CENTER', 'R')
+  @Get('business-center/summary')
+  summary(@CurrentUser() user: AuthUser) {
+    return this.bc.summary(user);
+  }
+
+  @Permission('BUSINESS_CENTER', 'R')
   @Get('communication-logs')
   listCommunicationLogs(@CurrentUser() user: AuthUser, @Query() q: ListLogsQuery) {
     return this.bc.listCommunicationLogs(user, q);

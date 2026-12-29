@@ -33,6 +33,12 @@ export class LeadsController {
   }
 
   @Permission('SALES', 'R')
+  @Get('summary')
+  summary(@CurrentUser() user: AuthUser) {
+    return this.leads.summary(user);
+  }
+
+  @Permission('SALES', 'R')
   @Get(':id')
   get(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.leads.get(user, id);

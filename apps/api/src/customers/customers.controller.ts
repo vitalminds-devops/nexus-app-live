@@ -29,6 +29,12 @@ export class CustomersController {
   }
 
   @Permission('JOB_ORDERS', 'R')
+  @Get('summary')
+  summary(@CurrentUser() user: AuthUser) {
+    return this.customers.summary(user);
+  }
+
+  @Permission('JOB_ORDERS', 'R')
   @Get(':id')
   get(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.customers.get(user, id);
