@@ -1,21 +1,20 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { ArrowLeftRight, Boxes, Plus, Truck, Warehouse } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { CursorPager, PAGE_SIZE, useCursor } from "@/components/cursor-pager";
-import { DatePicker } from "@/components/date-picker";
+import { FacetFilter } from "@/components/facet-filter";
+import { KpiStrip } from "@/components/kpi-strip";
+import { ListToolbar } from "@/components/list-toolbar";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableCell, TableRow } from "@/components/ui/table";
+import { DATE_PRESETS, presetRange, type DatePreset } from "@/components/warehouse/detail-parts";
 import { LoadError } from "@/components/warehouse/list-parts";
-import { TransferSheet } from "@/components/warehouse/transfer-sheet";
-import { useRowOpener } from "@/lib/focus";
-import { dateTime, fullName } from "@/lib/format";
+import { ListTable, OpenLink } from "@/components/warehouse/list-table";
+import { dateTime, fullName, qs, today } from "@/lib/format";
 import { can } from "@/lib/nav";
 import { useMe } from "@/lib/session";
 import { useRefs, useWarehouseQuery, type Transfer } from "@/lib/warehouse";
@@ -34,60 +33,39 @@ function Transfers() {
   const refs = useRefs();
   const tz = me.tenant?.timezone;
   const router = useRouter();
-  const pathname = usePathname();
   const params = useSearchParams();
-  // The open transfer lives in the URL so Movements and the new-transfer page can link straight to it.
-  const openId = params.get("open");
-  const [fromLocationId, setFromLocationId] = useState("");
-  const [toLocationId, setToLocationId] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const fromLocationId = params.get("fromLocationId") ?? undefined;
+  const toLocationId = params.get("toLocationId") ?? undefined;
+  const range = DATE_PRESETS.find((p) => p.value === params.get("range"))?.value;
   const cursor = useCursor();
-  // A sheet opened from a link has no row opener: fall back to its row, then the first filter.
-  const lastOpen = useRef<string | null>(null);
-  useEffect(() => {
-    if (openId) lastOpen.current = openId;
-  }, [openId]);
-  const opener = useRowOpener(() => document.getElementById(`transfer-${lastOpen.current}`) ?? document.getElementById("transfers-from"));
-  const list = useWarehouseQuery<Transfer[]>("/transfers", {
-    fromLocationId: fromLocationId || undefined,
-    toLocationId: toLocationId || undefined,
-    from: from || undefined,
-    to: to || undefined,
-    after: cursor.after,
-    limit: PAGE_SIZE,
-  });
-  const filtered = !!(fromLocationId || toLocationId || from || to);
+  const { from, to } = presetRange(range, today(tz ?? "UTC"));
+  const list = useWarehouseQuery<Transfer[]>("/transfers", { fromLocationId, toLocationId, from, to, after: cursor.after, limit: PAGE_SIZE });
+  const filtered = !!(fromLocationId || toLocationId || range);
+  const rows = list.data;
+  const listQuery = qs({ fromLocationId, toLocationId, range });
+  const set = (next: Record<string, string | undefined>) => {
+    cursor.reset();
+    router.replace(`/warehouse/transfers${qs({ fromLocationId, toLocationId, range, ...next })}`, { scroll: false });
+  };
+  const locations = refs.locationList.map((l) => ({ value: l.id, label: l.name }));
 
-  const open = (id: string | null) => router.replace(id ? `${pathname}?open=${id}` : pathname, { scroll: false });
-  const locationFilter = (id: string, label: string, all: string, value: string, set: (v: string) => void) => (
-    <NativeSelect
-      id={id}
-      aria-label={label}
-      value={value}
-      onChange={(e) => {
-        set(e.target.value);
-        cursor.reset();
-      }}
-      className="max-w-56"
-    >
-      <NativeSelectOption value="">{all}</NativeSelectOption>
-      {refs.locationList.map((l) => (
-        <NativeSelectOption key={l.id} value={l.id}>
-          {l.name}
-        </NativeSelectOption>
-      ))}
-    </NativeSelect>
-  );
+  // KPIs read the loaded page; tenant-wide numbers come with the summary endpoints.
+  const kpis = [
+    { icon: ArrowLeftRight, label: "Transfers", value: rows?.length ?? 0, note: "On this page" },
+    { icon: Boxes, label: "Locations", value: new Set(rows?.flatMap((t) => [t.fromLocationId, t.toLocationId])).size, note: "Sent from or to" },
+    { icon: Truck, label: "To crews", value: rows?.filter((t) => refs.locations.get(t.toLocationId)?.type === "CREW").length ?? 0, note: "On this page" },
+    { icon: Warehouse, label: "Between warehouses", value: rows?.filter((t) => refs.locations.get(t.fromLocationId)?.type === "WAREHOUSE" && refs.locations.get(t.toLocationId)?.type === "WAREHOUSE").length ?? 0, note: "On this page" },
+  ];
 
   return (
     <div>
       <PageHeader
         title="Transfers"
+        count={rows ? `${rows.length} transfers on this page` : undefined}
         description="Stock moved between locations."
         actions={
           can(me, "WAREHOUSE", "C") && (
-            <Button asChild>
+            <Button asChild className="rounded-full">
               <Link href="/warehouse/transfers/new">
                 <Plus /> New transfer
               </Link>
@@ -95,90 +73,40 @@ function Transfers() {
           )
         }
       />
-      <div className="mb-4 flex flex-wrap gap-3">
-        {locationFilter("transfers-from", "From location", "All source locations", fromLocationId, setFromLocationId)}
-        {locationFilter("transfers-to", "To location", "All destinations", toLocationId, setToLocationId)}
-        <DatePicker
-          label="From date"
-          value={from}
-          max={to || undefined}
-          clearable
-          onChange={(d) => {
-            setFrom(d);
-            cursor.reset();
-          }}
-        />
-        <DatePicker
-          label="To date"
-          value={to}
-          min={from || undefined}
-          clearable
-          onChange={(d) => {
-            setTo(d);
-            cursor.reset();
-          }}
-        />
-      </div>
+      <KpiStrip items={kpis} loading={list.isPending} />
+      <ListToolbar
+        facets={
+          <>
+            <FacetFilter label="From" value={fromLocationId} onChange={(v) => set({ fromLocationId: v })} options={locations} />
+            <FacetFilter label="To" value={toLocationId} onChange={(v) => set({ toLocationId: v })} options={locations} />
+            <FacetFilter<DatePreset> label="Date" value={range} onChange={(v) => set({ range: v })} options={DATE_PRESETS} />
+          </>
+        }
+      />
       {list.isError ? (
         <LoadError error={list.error} onRetry={() => void list.refetch()} />
       ) : (
         <>
-          <Card className="overflow-hidden p-0">
-            <Table className="min-w-[720px]">
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="pl-4">Date</TableHead>
-                  <TableHead>From</TableHead>
-                  <TableHead>To</TableHead>
-                  <TableHead>Remarks</TableHead>
-                  <TableHead className="pr-4">Created by</TableHead>
+          {/* No row actions: transfers are never edited, so there is no actions column. */}
+          <ListTable label="Transfers table" columns={["Date", "From", "To", "Remarks", "Created by"]} min={720} pending={list.isPending} empty={rows?.length === 0 ? (filtered ? "No transfer matches these filters." : "No transfers yet.") : undefined}>
+            {rows?.map((t) => {
+              const href = `/warehouse/transfers/${t.id}${listQuery ? `?list=${encodeURIComponent(listQuery.slice(1))}` : ""}`;
+              return (
+                <TableRow key={t.id} className="cursor-pointer" onClick={() => router.push(href)}>
+                  <TableCell className="pl-4 whitespace-nowrap">
+                    <OpenLink href={href}>{dateTime(t.createdAt, tz)}</OpenLink>
+                  </TableCell>
+                  <TableCell>{t.fromLocation.name}</TableCell>
+                  <TableCell>{t.toLocation.name}</TableCell>
+                  <TableCell className="max-w-64 truncate">{t.remarks || "—"}</TableCell>
+                  <TableCell className="pr-4">{fullName(t.createdBy)}</TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {list.isPending &&
-                  Array.from({ length: 5 }, (_, i) => (
-                    <TableRow key={i}>
-                      <TableCell colSpan={5} className="pl-4">
-                        <Skeleton className="h-8 w-full" />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                {list.data?.map((t) => (
-                  <TableRow
-                    key={t.id}
-                    data-state={openId === t.id ? "selected" : undefined}
-                    aria-current={openId === t.id ? "true" : undefined}
-                    className="cursor-pointer"
-                    onClick={(e) => {
-                      opener.remember(e.currentTarget);
-                      open(t.id);
-                    }}
-                  >
-                    <TableCell className="pl-4 whitespace-nowrap">
-                      <button type="button" id={`transfer-${t.id}`} aria-pressed={openId === t.id} onClick={() => open(t.id)} className="rounded-sm text-left font-medium focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
-                        {dateTime(t.createdAt, tz)}
-                      </button>
-                    </TableCell>
-                    <TableCell>{t.fromLocation.name}</TableCell>
-                    <TableCell>{t.toLocation.name}</TableCell>
-                    <TableCell className="max-w-64 truncate">{t.remarks || "—"}</TableCell>
-                    <TableCell className="pr-4">{fullName(t.createdBy)}</TableCell>
-                  </TableRow>
-                ))}
-                {list.data?.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={5} className="py-12 text-center text-muted-foreground">
-                      {filtered ? "No transfer matches these filters." : "No transfers yet."}
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </Card>
-          <CursorPager cursor={cursor} rows={list.data} />
+              );
+            })}
+          </ListTable>
+          <CursorPager cursor={cursor} rows={rows} />
         </>
       )}
-      <TransferSheet id={openId} onClose={() => open(null)} returnFocus={opener.restore} />
     </div>
   );
 }

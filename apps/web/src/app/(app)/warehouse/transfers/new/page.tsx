@@ -3,20 +3,20 @@
 import { LOCATION_TYPE_LABEL, LOCATION_TYPES, MATERIAL_KIND_LABEL, SERIAL_STATUS_LABEL, type SerialStatus, type TransferRejection } from "@nexus/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ScanBarcode, X } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/customer-form";
-import { PageHeader } from "@/components/page-header";
+import { DetailHeader } from "@/components/detail-header";
 import { StatusBadge } from "@/components/status-badge";
-import { NativeSelect, NativeSelectOption, NativeSelectOptGroup } from "@/components/ui/native-select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { NewFooter, PageTabs } from "@/components/warehouse/detail-parts";
 import { InlineError } from "@/components/warehouse/list-parts";
 import { SerialEntry, type SerialRow } from "@/components/warehouse/serial-entry";
 import { api, ApiError } from "@/lib/api";
@@ -187,7 +187,7 @@ export default function NewTransferPage() {
       setRemarks("");
       setItems([]);
       toast.success("Transfer saved");
-      router.push(`/warehouse/transfers?open=${t.id}`);
+      router.push(`/warehouse/transfers/${t.id}`);
     },
     onError: (e) => {
       toast.error(e instanceof ApiError ? e.message : "Could not save the transfer");
@@ -220,137 +220,168 @@ export default function NewTransferPage() {
   // Crews first when stock leaves a warehouse: that is the usual issue to a crew.
   const toTypes = refs.locations.get(from)?.type === "WAREHOUSE" ? (["CREW", "WAREHOUSE", "OTHER"] as const) : LOCATION_TYPES;
 
+  const [tab, setTab] = useState("route");
+  const routeValid = !!from && !!to && from !== to;
+
   return (
-    <div className="max-w-4xl">
-      <PageHeader title="New transfer" description="Move stock from one location to another by scanning what leaves." />
+    <>
+      <DetailHeader
+        crumbs={[{ label: "Warehouse", href: "/warehouse" }, { label: "Transfers", href: "/warehouse/transfers" }, { label: "New transfer" }]}
+        title="New transfer"
+        meta={["Move stock from one location to another by scanning what leaves."]}
+      />
       {/* Scanners end every read with Enter: never let one submit the form from a text field. */}
-      <form onSubmit={submit} onKeyDown={(e) => e.key === "Enter" && e.target instanceof HTMLInputElement && e.preventDefault()} className="space-y-6">
-        <Card className="gap-4 p-5">
-          <h2 className="text-lg font-semibold">Transfer</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="From" htmlFor="tr-from">
-              <NativeSelect id="tr-from" required value={from} onChange={(e) => changeFrom(e.target.value)} className="w-full!">
-                <NativeSelectOption value="">Select a location</NativeSelectOption>
-                {LOCATION_TYPES.map((t) => (
-                  <NativeSelectOptGroup key={t} label={LOCATION_TYPE_LABEL[t]}>
-                    {active
-                      .filter((l) => l.type === t)
-                      .map((l) => (
-                        <NativeSelectOption key={l.id} value={l.id}>
-                          {l.name}
-                        </NativeSelectOption>
-                      ))}
-                  </NativeSelectOptGroup>
-                ))}
-              </NativeSelect>
-            </Field>
-            <Field label="To" htmlFor="tr-to">
-              <NativeSelect id="tr-to" required value={to} onChange={(e) => setTo(e.target.value)} className="w-full!">
-                <NativeSelectOption value="">Select a location</NativeSelectOption>
-                {toTypes.map((t) => (
-                  <NativeSelectOptGroup key={t} label={LOCATION_TYPE_LABEL[t]}>
-                    {active
-                      .filter((l) => l.type === t && l.id !== from)
-                      .map((l) => (
-                        <NativeSelectOption key={l.id} value={l.id}>
-                          {l.name}
-                        </NativeSelectOption>
-                      ))}
-                  </NativeSelectOptGroup>
-                ))}
-              </NativeSelect>
-            </Field>
-            <Field label="Remarks" htmlFor="tr-remarks" className="sm:col-span-2">
-              <Textarea id="tr-remarks" rows={2} required maxLength={2000} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
-            </Field>
-          </div>
-        </Card>
-
-        <Card className="gap-4 p-5">
-          <h2 className="text-lg font-semibold">Items</h2>
-          {items.map((i) => {
-            const m = refs.materials.get(i.materialId);
-            const unit = m ? (refs.units.get(m.unitId)?.name ?? "") : "";
-            return (
-              <div key={i.key} className="space-y-4 rounded-lg border p-4">
-                <div className="flex items-start gap-3">
-                  {m ? (
-                    <>
-                      <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-medium">{m.code.slice(0, 2).toUpperCase()}</div>
-                      <div className="min-w-0 flex-1">
-                        <div className="font-medium">{m.code}</div>
-                        <div className="truncate text-xs text-muted-foreground">{m.description}</div>
-                      </div>
-                      <StatusBadge tone="neutral">{MATERIAL_KIND_LABEL[m.kind]}</StatusBadge>
-                    </>
-                  ) : (
-                    <NativeSelect
-                      aria-label="Material"
-                      required
-                      value=""
-                      onChange={(e) => update(i.key, (x) => ({ ...x, materialId: e.target.value }))}
-                      className="flex-1 sm:max-w-sm"
-                    >
-                      <NativeSelectOption value="">Pick the material, or scan to find it</NativeSelectOption>
-                      {refs.materialList
-                        .filter((x) => x.isActive && x.kind === "SERIALIZED" && !picked.has(x.id))
-                        .map((x) => (
-                          <NativeSelectOption key={x.id} value={x.id}>
-                            {x.code} · {x.description}
-                          </NativeSelectOption>
+      <form onSubmit={submit} onKeyDown={(e) => e.key === "Enter" && e.target instanceof HTMLInputElement && e.preventDefault()} className="max-w-4xl">
+        <PageTabs
+          label="New transfer steps"
+          value={tab}
+          onValueChange={setTab}
+          tabs={[
+            {
+              value: "route",
+              label: "Route",
+              content: (
+                <Card className="gap-4 p-5">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="From (required)" htmlFor="tr-from">
+                      <Select value={from} onValueChange={changeFrom}>
+                        <SelectTrigger id="tr-from" className="w-full">
+                          <SelectValue placeholder="Select a location" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {LOCATION_TYPES.map((t) => (
+                          <SelectGroup key={t}>
+                            <SelectLabel>{LOCATION_TYPE_LABEL[t]}</SelectLabel>
+                            {active
+                              .filter((l) => l.type === t)
+                              .map((l) => (
+                                <SelectItem key={l.id} value={l.id}>
+                                  {l.name}
+                                </SelectItem>
+                              ))}
+                          </SelectGroup>
                         ))}
-                    </NativeSelect>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    <Field label="To (required)" htmlFor="tr-to">
+                      <Select value={to} onValueChange={setTo}>
+                        <SelectTrigger id="tr-to" className="w-full">
+                          <SelectValue placeholder="Select a location" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {toTypes.map((t) => (
+                          <SelectGroup key={t}>
+                            <SelectLabel>{LOCATION_TYPE_LABEL[t]}</SelectLabel>
+                            {active
+                              .filter((l) => l.type === t && l.id !== from)
+                              .map((l) => (
+                                <SelectItem key={l.id} value={l.id}>
+                                  {l.name}
+                                </SelectItem>
+                              ))}
+                          </SelectGroup>
+                        ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    {!!from && from === to && (
+                      <p role="alert" className="text-sm text-destructive sm:col-span-2">From and To must be different locations.</p>
+                    )}
+                    {/* The API requires remarks on a transfer. */}
+                    <Field label="Remarks (required)" htmlFor="tr-remarks" className="sm:col-span-2">
+                      <Textarea id="tr-remarks" rows={2} required maxLength={2000} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+                    </Field>
+                  </div>
+                </Card>
+              ),
+            },
+            {
+              value: "items",
+              label: "Items",
+              content: (
+                <Card className="gap-4 p-5">
+                  {items.map((i) => {
+                    const m = refs.materials.get(i.materialId);
+                    const unit = m ? (refs.units.get(m.unitId)?.name ?? "") : "";
+                    return (
+                      <div key={i.key} className="space-y-4 rounded-lg border p-4">
+                        <div className="flex items-start gap-3">
+                          {m ? (
+                            <>
+                              <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-medium">{m.code.slice(0, 2).toUpperCase()}</div>
+                              <div className="min-w-0 flex-1">
+                                <div className="font-medium">{m.code}</div>
+                                <div className="truncate text-xs text-muted-foreground">{m.description}</div>
+                              </div>
+                              <StatusBadge tone="neutral">{MATERIAL_KIND_LABEL[m.kind]}</StatusBadge>
+                            </>
+                          ) : (
+                            <Select value="" onValueChange={(v) => update(i.key, (x) => ({ ...x, materialId: v }))}>
+                              <SelectTrigger aria-label="Material" className="flex-1 sm:max-w-sm">
+                                <SelectValue placeholder="Pick the material, or scan to find it" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {refs.materialList
+                                  .filter((x) => x.isActive && x.kind === "SERIALIZED" && !picked.has(x.id))
+                                  .map((x) => (
+                                    <SelectItem key={x.id} value={x.id}>
+                                      {x.code} · {x.description}
+                                    </SelectItem>
+                                  ))}
+                              </SelectContent>
+                            </Select>
+                          )}
+                          <Button type="button" variant="ghost" size="icon" className="ml-auto size-8 shrink-0" aria-label={`Remove ${m?.code ?? "item"}`} onClick={() => setItems((xs) => xs.filter((x) => x.key !== i.key))}>
+                            <X />
+                          </Button>
+                        </div>
+                        {kindOf(i) === "SERIALIZED" ? (
+                          <SerialItem item={i} label={m ? `${m.code} serials` : "Serials"} from={from} refs={refs} update={update} />
+                        ) : m?.kind === "REEL" ? (
+                          <ReelItem item={i} from={from} fromName={refs.locations.get(from)?.name} update={update} />
+                        ) : (
+                          <BulkItem item={i} unit={unit} from={from} update={update} />
+                        )}
+                      </div>
+                    );
+                  })}
+                  {items.length < MAX_ITEMS ? (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Select value="" onValueChange={(v) => v && addItem(v)}>
+                        <SelectTrigger aria-label="Add material" className="w-full sm:max-w-sm">
+                          <SelectValue placeholder="Add material" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {refs.materialList
+                            .filter((m) => m.isActive && !picked.has(m.id))
+                            .map((m) => (
+                              <SelectItem key={m.id} value={m.id}>
+                                {m.code} · {m.description}
+                              </SelectItem>
+                            ))}
+                        </SelectContent>
+                      </Select>
+                      <Button type="button" variant="outline" onClick={() => addItem("")}>
+                        <ScanBarcode /> Scan serials
+                      </Button>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">A transfer holds at most {MAX_ITEMS} materials. Save this one and start another.</p>
                   )}
-                  <Button type="button" variant="ghost" size="icon" className="ml-auto size-8 shrink-0" aria-label={`Remove ${m?.code ?? "item"}`} onClick={() => setItems((xs) => xs.filter((x) => x.key !== i.key))}>
-                    <X />
-                  </Button>
-                </div>
-                {kindOf(i) === "SERIALIZED" ? (
-                  <SerialItem item={i} label={m ? `${m.code} serials` : "Serials"} from={from} refs={refs} update={update} />
-                ) : m?.kind === "REEL" ? (
-                  <ReelItem item={i} from={from} fromName={refs.locations.get(from)?.name} update={update} />
-                ) : (
-                  <BulkItem item={i} unit={unit} from={from} update={update} />
-                )}
-              </div>
-            );
-          })}
-          {items.length < MAX_ITEMS ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <NativeSelect aria-label="Add material" value="" onChange={(e) => e.target.value && addItem(e.target.value)} className="w-full! sm:max-w-sm">
-                <NativeSelectOption value="">Add material</NativeSelectOption>
-                {refs.materialList
-                  .filter((m) => m.isActive && !picked.has(m.id))
-                  .map((m) => (
-                    <NativeSelectOption key={m.id} value={m.id}>
-                      {m.code} · {m.description}
-                    </NativeSelectOption>
-                  ))}
-              </NativeSelect>
-              <Button type="button" variant="outline" onClick={() => addItem("")}>
-                <ScanBarcode /> Scan serials
-              </Button>
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">A transfer holds at most {MAX_ITEMS} materials. Save this one and start another.</p>
-          )}
-        </Card>
-
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          {blocker && (
-            <p className="mr-auto text-sm text-muted-foreground" aria-live="polite">
-              {blocker}
-            </p>
-          )}
-          <Button variant="outline" asChild>
-            <Link href="/warehouse/movements">Cancel</Link>
-          </Button>
-          <Button type="submit" disabled={!valid || save.isPending}>
-            {save.isPending ? "Saving…" : "Save transfer"}
-          </Button>
-        </div>
+                  {items.length === 0 && <p className="text-sm text-muted-foreground">Add at least one material to move.</p>}
+                </Card>
+              ),
+            },
+          ]}
+        />
+        {tab === "route" ? (
+          <NewFooter key="next" hint={routeValid ? "Ready for the items." : "Next is enabled once From and To are chosen and different."} cancelHref="/warehouse/transfers" label="Next: Items" disabled={!routeValid} onClick={() => setTab("items")} />
+        ) : (
+          <NewFooter key="save" hint={blocker ?? "Ready to save."} cancelHref="/warehouse/transfers" label={save.isPending ? "Saving…" : "Save transfer"} disabled={!valid || save.isPending} submit />
+        )}
       </form>
-    </div>
+    </>
   );
 }
 
