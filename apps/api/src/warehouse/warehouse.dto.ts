@@ -1,4 +1,4 @@
-import { ADJUSTMENT_KINDS, SERIAL_STATUSES, WRITE_OFF_REASONS, type AdjustmentKind, type SerialStatus, type WriteOffReason } from '@nexus/shared';
+import { ADJUSTMENT_KINDS, MOVEMENT_TYPES, SERIAL_STATUSES, WRITE_OFF_REASONS, type AdjustmentKind, type MovementType, type SerialStatus, type WriteOffReason } from '@nexus/shared';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -132,6 +132,10 @@ export class MovementsQuery extends StockQuery {
   /** Keyset cursor: the last id of the previous page (ids are time-ordered UUID v7). */
   @IsOptional() @IsUUID() after?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) limit?: number;
+}
+
+export class StockMovementsQuery extends MovementsQuery {
+  @IsOptional() @IsIn(MOVEMENT_TYPES) type?: MovementType;
 }
 
 export class ReverseUsageDto {

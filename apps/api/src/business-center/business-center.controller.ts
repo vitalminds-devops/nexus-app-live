@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
+import { TenantQuery } from '../common/tenant-query.js';
 import { CurrentUser, Permission } from '../auth/decorators.js';
 import {
   CreateCommunicationLogDto,
@@ -17,6 +18,12 @@ import { BusinessCenterService } from './business-center.service.js';
 @Controller()
 export class BusinessCenterController {
   constructor(private readonly bc: BusinessCenterService) {}
+
+  @Permission('BUSINESS_CENTER', 'R')
+  @Get('business-center/summary')
+  summary(@CurrentUser() user: AuthUser, @Query() q: TenantQuery) {
+    return this.bc.summary(user, q);
+  }
 
   @Permission('BUSINESS_CENTER', 'R')
   @Get('communication-logs')

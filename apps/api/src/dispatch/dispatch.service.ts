@@ -1,13 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { permissionScope } from '@nexus/shared';
+import { permissionScope, type DispatchSummary } from '@nexus/shared';
 import type { AuthUser } from '../auth/auth-user.js';
 import { rethrowUniqueViolation } from '../common/errors.js';
-import { tenantForCreate, tenantWhere } from '../common/tenant-scope.js';
+import { tenantForCreate, tenantList, tenantWhere } from '../common/tenant-scope.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { assignedDispatch } from '../job-orders/dispatches.js';
 import { businessDay } from '../job-orders/numbers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { BoardQuery, CreateCrewDto, SequenceDto, UpdateCrewDto, UpdateDispatchRowDto } from './dispatch.dto.js';
+import type { BoardQuery, DispatchSummaryQuery, CreateCrewDto, SequenceDto, UpdateCrewDto, UpdateDispatchRowDto } from './dispatch.dto.js';
 
 const PERSON = { select: { id: true, firstName: true, lastName: true } } as const;
 const CREW_INCLUDE = { leader: PERSON, driver: PERSON, members: { include: { user: PERSON } } } as const;
@@ -65,6 +65,20 @@ export class DispatchService {
       await Promise.all([count({}, total), count({ endedAt: null }, open)]);
     }));
     return crews.map((c) => ({ ...c, dispatchesToday: total.get(c.id) ?? 0, dispatchesOpenToday: open.get(c.id) ?? 0 }));
+  }
+
+  /** The day board's strip: dispatch rows of one business day, and active crews, in the caller's read scope. */
+  async summary(user: AuthUser, q: DispatchSummaryQuery): Promise<DispatchSummary> {
+    const picked = user.tenantId ?? q.tenantId;
+    const timezone = picked ? (await this.prisma.tenant.findUniqueOrThrow({ where: { id: picked } })).timezone : 'Asia/Manila';
+    const date = q.date ?? businessDay(new Date(), timezone);
+    const where = { AND: [this.dispatchScope(user), tenantList(user, q.tenantId)], dispatchDate: new Date(date) };
+    const [dispatches, stillOut, activeCrews] = await Promise.all([
+      this.prisma.jobOrderDispatch.count({ where }),
+      this.prisma.jobOrderDispatch.count({ where: { ...where, endedAt: null } }),
+      this.prisma.crew.count({ where: { AND: [this.crewScope(user), tenantList(user, q.tenantId)], isActive: true } }),
+    ]);
+    return { date, dispatches, stillOut, finished: dispatches - stillOut, activeCrews };
   }
 
   async createCrew(user: AuthUser, dto: CreateCrewDto) {

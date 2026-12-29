@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
+import { TenantQuery } from '../common/tenant-query.js';
 import { CurrentUser, Permission } from '../auth/decorators.js';
 import { CloseDealDto, CreateLeadDto, CreateProspectLeadDto, ListLeadsQuery, ProspectRecoveryQuery, UpdateLeadDto } from './leads.dto.js';
 import { LeadsService } from './leads.service.js';
@@ -30,6 +31,12 @@ export class LeadsController {
   @Get()
   list(@CurrentUser() user: AuthUser, @Query() query: ListLeadsQuery) {
     return this.leads.list(user, query);
+  }
+
+  @Permission('SALES', 'R')
+  @Get('summary')
+  summary(@CurrentUser() user: AuthUser, @Query() q: TenantQuery) {
+    return this.leads.summary(user, q);
   }
 
   @Permission('SALES', 'R')

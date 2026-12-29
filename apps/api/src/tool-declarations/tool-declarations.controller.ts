@@ -1,6 +1,7 @@
 /// <reference types="multer" />
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, ParseUUIDPipe, Post, Query, UploadedFiles, UseInterceptors } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
+import { TenantQuery } from '../common/tenant-query.js';
 import { CurrentUser, Permission } from '../auth/decorators.js';
 import { uploadsInterceptor } from '../files/files.controller.js';
 import { CreateDeclarationDto, ListDeclarationsQuery, TechniciansQuery } from './tool-declarations.dto.js';
@@ -24,6 +25,13 @@ export class ToolDeclarationsController {
   @Get()
   list(@CurrentUser() user: AuthUser, @Query() q: ListDeclarationsQuery) {
     return this.declarations.list(user, q);
+  }
+
+  /** Before `:id`, which would take the path as an id. */
+  @Permission('TECHNICIAN_PORTAL', 'R')
+  @Get('summary')
+  summary(@CurrentUser() user: AuthUser, @Query() q: TenantQuery) {
+    return this.declarations.summary(user, q);
   }
 
   /** Technicians to filter the staff list by. Before `:id`, which would take the path as an id. */

@@ -1,8 +1,10 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { permissionScope } from '@nexus/shared';
+import { permissionScope, type LeadsSummary } from '@nexus/shared';
 import { createHash } from 'node:crypto';
 import type { AuthUser } from '../auth/auth-user.js';
-import { tenantForCreate, tenantWhere } from '../common/tenant-scope.js';
+import { monthBounds } from '../common/period.js';
+import type { TenantQuery } from '../common/tenant-query.js';
+import { tenantForCreate, tenantList, tenantWhere } from '../common/tenant-scope.js';
 import type { CreateCustomerDto } from '../customers/customers.dto.js';
 import { CustomersService } from '../customers/customers.service.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -129,6 +131,18 @@ export class LeadsService {
       data: { ...fields, agentId, tenantId, customerId, ...submission, createdById: user.id, updatedById: user.id },
       ...PUBLIC_LEAD,
     });
+  }
+
+  async summary(user: AuthUser, q: TenantQuery): Promise<LeadsSummary> {
+    const month = await monthBounds(this.prisma, user.tenantId ?? q.tenantId);
+    const where = { AND: [this.scope(user), tenantList(user, q.tenantId), { customer: { deletedAt: null } }] } satisfies Prisma.LeadWhereInput;
+    const [leads, opportunities, closedThisMonth, lost] = await Promise.all([
+      this.prisma.lead.count({ where: { ...where, status: 'LEAD' } }),
+      this.prisma.lead.count({ where: { ...where, status: 'OPPORTUNITY' } }),
+      this.prisma.lead.count({ where: { ...where, jobOrder: { closedDealAt: { gte: month.start, lt: month.end }, deletedAt: null } } }),
+      this.prisma.lead.count({ where: { ...where, status: { in: ['FINANCIAL_CONCERN', 'NOT_INTERESTED', 'CONNECTED_WITH_OTHER_ISP'] } } }),
+    ]);
+    return { leads, opportunities, closedThisMonth, lost };
   }
 
   list(user: AuthUser, q: ListLeadsQuery) {

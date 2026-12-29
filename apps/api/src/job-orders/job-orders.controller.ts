@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
+import { TenantQuery } from '../common/tenant-query.js';
 import { CurrentUser, Permission } from '../auth/decorators.js';
 import { CreateJobOrderDto, HoldDto, ListJobOrdersQuery, TransitionDto } from './job-orders.dto.js';
 import { JobOrdersService } from './job-orders.service.js';
@@ -26,6 +27,12 @@ export class JobOrdersController {
   @Get('counts')
   counts(@CurrentUser() user: AuthUser) {
     return this.jobOrders.counts(user);
+  }
+
+  @Permission('JOB_ORDERS', 'R')
+  @Get('summary')
+  summary(@CurrentUser() user: AuthUser, @Query() q: TenantQuery) {
+    return this.jobOrders.summary(user, q);
   }
 
   @Permission('JOB_ORDERS', 'R')

@@ -25,6 +25,7 @@ import type {
   CreateTransferDto,
   CreateUsageDto,
   MovementsQuery,
+  StockMovementsQuery,
   ReceivePullOutDto,
   RecoveryLookupQuery,
   RecoverySerialLookupDto,
@@ -879,9 +880,9 @@ export class WarehouseService {
     return { found, missing: serialNos.filter((n) => !have.has(n.toLowerCase())) };
   }
 
-  movements(user: AuthUser, q: MovementsQuery) {
+  movements(user: AuthUser, q: StockMovementsQuery) {
     return this.prisma.stockMovement.findMany({
-      where: { AND: [tenantRead(user, q.tenantId), q.after ? { id: { lt: q.after } } : {}], materialId: q.materialId, locationId: q.locationId, sourceId: q.sourceId },
+      where: { AND: [tenantRead(user, q.tenantId), q.after ? { id: { lt: q.after } } : {}], materialId: q.materialId, locationId: q.locationId, sourceId: q.sourceId, type: q.type },
       include: { serial: { select: { serialNo: true } }, reel: { select: { reelNo: true } }, createdBy: NAME },
       omit: INTERNAL_MOVEMENT_FIELDS,
       orderBy: { id: 'desc' },
