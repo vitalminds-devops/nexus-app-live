@@ -25,7 +25,7 @@ test("a tenant admin can return from a denied platform screen", async ({ browser
 test("an unknown child of a known module shows the missing page", async ({ browser }) => {
   const admin = await signIn(browser, "admin", { width: 375, height: 812 });
   try {
-    await admin.goto("/customers/missing-page");
+    await admin.goto("/dispatch/missing-page");
     await expect(admin.getByRole("heading", { name: "Page not found" })).toBeVisible();
     await expectStartPage(admin);
   } finally {

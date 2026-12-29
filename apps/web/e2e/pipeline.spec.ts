@@ -142,15 +142,15 @@ test("customer job orders report a failed read and recover with Retry", async ({
     let refuse = true;
     await failReads(page, (url) => refuse && url.pathname === "/job-orders" && url.searchParams.has("customerId"));
     await page.goto("/customers");
-    await page.getByRole("textbox", { name: "Search customers" }).fill("Cora");
-    await page.getByRole("button", { name: "View Cora Pipeline" }).click();
+    await page.getByRole("searchbox", { name: "Search customers" }).fill("Cora");
+    await page.getByRole("row", { name: /Cora Pipeline/ }).getByText("Cora Pipeline").click();
     await page.getByRole("tab", { name: "Job orders" }).click();
     const panel = page.getByRole("tabpanel", { name: "Job orders" });
     const error = panel.getByRole("alert").filter({ hasText: "Controlled read failure" });
     await expect(error).toBeVisible();
     refuse = false;
     await error.getByRole("button", { name: "Retry" }).press("Enter");
-    await expect(panel.getByRole("button", { name: new RegExp(closed.jobOrder!.joNumber) })).toBeVisible();
+    await expect(panel.getByRole("link", { name: new RegExp(closed.jobOrder!.joNumber) })).toBeVisible();
     await expect(panel).toBeFocused();
   } finally {
     await page.context().close();
@@ -293,8 +293,8 @@ test("removing a KYC file asks for confirmation and can be cancelled", async ({ 
     expect(upload.ok).toBe(true);
 
     await page.goto("/customers");
-    await page.getByRole("textbox", { name: "Search customers" }).fill("Val");
-    await page.getByRole("button", { name: "View Val Pipeline" }).click();
+    await page.getByRole("searchbox", { name: "Search customers" }).fill("Val");
+    await page.getByRole("row", { name: /Val Pipeline/ }).getByText("Val Pipeline").click();
     await page.getByRole("tab", { name: "KYC" }).click();
     const remove = page.getByRole("button", { name: "Remove synthetic-id.pdf" });
     await remove.click();

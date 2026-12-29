@@ -248,7 +248,10 @@ function localTime(minutesFromNow: number) {
 }
 
 async function customerOverview(page: Page) {
-  await rowFor(page, prospect).click();
+  if (!/\/customers\/[0-9a-f-]{36}/.test(page.url())) {
+    await page.goto("/customers");
+    await rowFor(page, prospect).click();
+  }
   return page.getByRole("tabpanel", { name: "Overview" });
 }
 
@@ -428,11 +431,10 @@ test("a KYC-gated lead reaches activation through the Sales queues", async ({ br
   });
 
   await test.step("save customer terms and activate through Dispatch", async () => {
-    await support.goto("/customers");
     let overview = await customerOverview(support);
     await expect(customerValue(overview, "Account number")).toHaveText("—");
     await expect(support.getByText(/1 Prospect Street,/)).toBeVisible();
-    await support.getByRole("button", { name: "Edit customer" }).click();
+    await support.getByRole("button", { name: "Edit", exact: true }).click();
     const edit = support.getByRole("dialog", { name: "Edit customer" });
     await edit.getByLabel("Credit limit (₱)").fill("25000.00");
     await edit.getByLabel("Payment terms").fill("Net 30");
@@ -444,7 +446,7 @@ test("a KYC-gated lead reaches activation through the Sales queues", async ({ br
     await expect(customerValue(overview, "Credit limit")).toHaveText("₱25,000.00");
     await expect(customerValue(overview, "Payment terms")).toHaveText("Net 30");
     await expect(customerValue(overview, "Tax ID / VAT")).toHaveText("123-456-789");
-    await support.getByRole("button", { name: "Edit customer" }).click();
+    await support.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(edit.getByLabel("Credit limit (₱)")).toHaveValue(/^25000(?:\.00)?$/);
     await expect(edit.getByLabel("Payment terms")).toHaveValue("Net 30");
     await expect(edit.getByLabel("Tax ID / VAT")).toHaveValue("123-456-789");
@@ -482,7 +484,7 @@ test("a KYC-gated lead reaches activation through the Sales queues", async ({ br
     await expect(rowFor(dispatch, jo.joNumber)).toHaveCount(1);
     await support.reload();
     overview = await customerOverview(support);
-    await expect(rowFor(support, prospect).getByText("Active", { exact: true })).toBeVisible();
+    await expect(support.getByRole("heading", { level: 1 }).locator("..").getByText("Active", { exact: true })).toBeVisible();
     await expect(customerValue(overview, "Account number")).toHaveText("ACC-PHASE2-001");
     await expect(customerValue(overview, "Credit limit")).toHaveText("₱25,000.00");
     await expect(customerValue(overview, "Payment terms")).toHaveText("Net 30");
