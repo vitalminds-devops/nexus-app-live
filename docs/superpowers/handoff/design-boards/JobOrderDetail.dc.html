@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nexus job order detail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+nav,[role=tablist]{overflow-y:hidden}
+*{scrollbar-width:none}
+*::-webkit-scrollbar{display:none}
+button{font-family:inherit}
+[data-tip]{position:relative}
+[data-tip]:hover::after{content:attr(data-tip); position:absolute; left:0; bottom:calc(100% + 6px); white-space:nowrap; padding:4px 8px; border-radius:6px; background:#121826; color:#fff; font-size:12px; z-index:6}
+tbody tr:hover{background:color-mix(in srgb, var(--ink) 4%, transparent)}
+button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+</style>
+</helmet>
+<div style="{{vars}} font-family:'Geist',system-ui,sans-serif; font-size:14px; color:var(--ink); background:var(--side); display:flex; flex-wrap:wrap; min-height:780px">
+
+  <nav aria-label="Primary" style="flex:0 0 232px; background:var(--side); color:#C9D1DE; padding:20px 12px; box-sizing:border-box; display:flex; flex-direction:column; gap:20px">
+    <div style="display:flex; align-items:center; gap:10px; padding:0 8px">
+      <div style="width:28px; height:28px; border-radius:7px; background:var(--accent); color:var(--onAccent); display:flex; align-items:center; justify-content:center; font-weight:600">N</div>
+      <div style="font-weight:600; color:#fff; letter-spacing:0.01em">Nexus</div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:2px">
+      <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#8E99AB; padding:0 8px 6px">CRM</div>
+      <sc-for list="{{nav}}" as="n" hint-placeholder-count="6">
+        <a href="#" style="{{n.style}}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>
+          <span>{{n.label}}</span>
+        </a>
+      </sc-for>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:2px">
+      <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#8E99AB; padding:0 8px 6px">Inventory</div>
+      <sc-for list="{{nav2}}" as="n" hint-placeholder-count="2">
+        <a href="#" style="{{n.style}}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>
+          <span>{{n.label}}</span>
+        </a>
+      </sc-for>
+    </div>
+  </nav>
+
+  <div style="flex:999 1 560px; min-width:0; margin:8px; border-radius:16px; background:var(--surface); border:1px solid var(--line); box-sizing:border-box; overflow:hidden">
+  <header style="height:56px; display:flex; align-items:center; gap:12px; padding:0 20px; border-bottom:1px solid var(--line)">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3z M9 5v14"></path></svg>
+    <div style="display:flex; align-items:center; gap:8px; height:36px; padding:0 12px; width:260px; box-sizing:border-box; border-radius:10px; background:color-mix(in srgb, var(--ink) 5%, var(--surface)); color:var(--ink2)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M21 21l-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14"></path></svg><span style="flex:1">Search customer or job order</span><span style="font-family:'Geist Mono',monospace; font-size:12px">Ctrl K</span></div>
+    <div style="margin-left:auto; display:flex; align-items:center; gap:12px">
+      <span style="display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border-radius:999px; background:color-mix(in srgb, var(--ink) 6%, var(--surface)); font-size:13px; font-weight:500"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.7 21a2 2 0 0 1-3.4 0"></path></svg>3</span>
+      <span style="display:inline-flex; align-items:center; gap:8px; font-weight:500"><span style="width:28px; height:28px; border-radius:50%; background:color-mix(in srgb, var(--ink) 8%, var(--surface)); display:flex; align-items:center; justify-content:center; font-size:12px">AL</span>Ana Lim</span>
+    </div>
+  </header>
+  <main style="padding:24px 32px 40px; box-sizing:border-box; position:relative">
+    <div role="group" aria-label="Designer note: how this page was reached" style="display:inline-flex; align-items:center; gap:2px; padding:3px; border:1px dashed var(--line2); border-radius:999px; margin-bottom:12px; font-size:12px; color:var(--ink3)"><span style="padding:0 8px">Reached from</span><sc-for list="{{froms}}" as="f" hint-placeholder-count="3"><button aria-pressed="{{f.on}}" onClick="{{f.pick}}" style="{{f.style}}">{{f.label}}</button></sc-for></div>
+    <nav aria-label="Breadcrumb" style="margin-bottom:16px"><ol style="margin:0; padding:0; list-style:none; display:flex; align-items:center; gap:6px; font-size:14px; color:var(--ink2)">
+      <sc-for list="{{crumbs}}" as="b" hint-placeholder-count="3"><li style="display:flex; align-items:center; gap:6px"><sc-if value="{{b.sep}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="display:flex; color:var(--ink3)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg></span></sc-if><a href="#" onClick="{{b.go}}" aria-current="{{b.cur}}" style="{{b.style}}">{{b.label}}</a></li></sc-for>
+    </ol></nav>
+
+    <div style="display:flex; flex-wrap:wrap; align-items:flex-start; gap:16px; margin-bottom:20px">
+      <div style="min-width:0; flex:1 1 320px">
+        <h1 style="margin:0; font-family:'Geist Mono',monospace; font-size:28px; font-weight:600; letter-spacing:-0.02em">JO-2026-0412</h1>
+        <div style="margin-top:8px; display:flex; flex-wrap:wrap; align-items:center; gap:14px; color:var(--ink2)">
+          <span style="color:var(--ink); font-weight:500">New installation</span>
+          <a href="#" onClick="{{openCustomer}}" style="color:var(--ink); text-decoration:underline; text-underline-offset:3px">Marites Dela Cruz</a>
+          <span>Created Dec 29, 9:14 AM</span>
+          <sc-if value="{{held}}" hint-placeholder-val="{{ false }}"><span style="display:inline-block; padding:2px 10px; border-radius:999px; background:color-mix(in srgb, var(--ink) 7%, var(--surface)); font-size:12px; font-weight:500; color:var(--ink2)">On hold: For payment</span></sc-if>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; position:relative">
+        <button onClick="{{move}}" style="height:36px; padding:0 16px 0 12px; display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1px solid var(--ink); background:var(--ink); color:var(--surface); font-size:14px; font-weight:500; cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"></path></svg>Dispatch</button>
+        <button onClick="{{ret}}" style="height:36px; padding:0 16px 0 12px; display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1px solid var(--line2); background:transparent; color:var(--ink); font-size:14px; font-weight:500; cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg>Return</button>
+        <button aria-label="More actions" aria-haspopup="menu" aria-expanded="{{menuOpen}}" onClick="{{toggleMenu}}" style="width:36px; height:36px; border:1px solid var(--line2); border-radius:999px; background:transparent; color:var(--ink); cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"></path></svg></button>
+        <sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}"><div role="menu" style="position:absolute; z-index:5; right:0; top:42px; width:210px; padding:4px; box-sizing:border-box; background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,0.12)"><sc-for list="{{items}}" as="m" hint-placeholder-count="2"><button role="menuitem" onClick="{{m.pick}}" style="{{m.style}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{m.d}}"></path></svg>{{m.label}}</button></sc-for></div></sc-if>
+      </div>
+    </div>
+
+    <div style="background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:18px 20px; margin-bottom:16px">
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px; font-size:14px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8l4 4-4 4M8 12h8"></path></svg><span><span style="font-weight:600">Next:</span> Dispatch assigns a crew.</span></div>
+      <ol aria-label="Stage" style="margin:0; padding:0; list-style:none; display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:8px">
+        <sc-for list="{{steps}}" as="p" hint-placeholder-count="5"><li><div style="{{p.bar}}"></div><div style="{{p.text}}">{{p.name}}</div></li></sc-for>
+      </ol>
+    </div>
+
+    <section aria-label="Summary" style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); background:var(--surface); border:1px solid var(--line); border-radius:14px; margin-bottom:16px">
+      <sc-for list="{{stats}}" as="s" hint-placeholder-count="4">
+        <div style="{{s.style}}">
+          <div style="display:flex; align-items:center; gap:8px; color:var(--ink3)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{s.d}}"></path></svg><span style="font-size:12px; letter-spacing:0.06em; text-transform:uppercase; font-weight:500">{{s.label}}</span></div>
+          <div style="font-size:20px; line-height:1.2; font-weight:600; margin-top:8px">{{s.value}}</div>
+          <div style="font-size:12px; color:var(--ink2); margin-top:6px">{{s.note}}</div>
+        </div>
+      </sc-for>
+    </section>
+
+    <div role="tablist" aria-label="Job order sections" style="display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:16px; overflow-x:auto">
+      <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5"><button role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+    </div>
+
+    <sc-if value="{{isOverview}}" hint-placeholder-val="{{ true }}">
+    <div style="display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start">
+      <div style="flex:1 1 480px; min-width:0; display:flex; flex-direction:column; gap:16px">
+        <div style="background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:20px"><h2 style="margin:0 0 14px; font-size:15px; font-weight:600">Details</h2>
+          <dl style="margin:0; display:grid; grid-template-columns:150px minmax(0,1fr); gap:12px; font-size:14px"><sc-for list="{{details}}" as="f" hint-placeholder-count="8"><dt style="color:var(--ink3)">{{f[0]}}</dt><dd style="margin:0">{{f[1]}}</dd></sc-for></dl></div>
+        <div style="background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:20px"><h2 style="margin:0 0 14px; font-size:15px; font-weight:600">Materials</h2>
+          <p style="margin:0; color:var(--ink2); font-size:14px">Nothing used yet. Materials appear here after the crew records the SAR.</p></div>
+      </div>
+      <div style="flex:0 1 360px; min-width:280px; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:20px">
+        <h2 style="margin:0 0 14px; font-size:15px; font-weight:600">History</h2>
+        <ol style="margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:16px">
+          <sc-for list="{{history}}" as="h" hint-placeholder-count="4"><li style="display:flex; gap:10px; font-size:14px"><span style="margin-top:6px; width:8px; height:8px; flex:none; border-radius:50%; background:var(--line2)"></span><span><span style="font-weight:500">{{h.title}}</span><br><span style="font-size:12px; color:var(--ink3)">{{h.meta}}</span></span></li></sc-for>
+        </ol>
+      </div>
+    </div>
+    </sc-if>
+
+    <sc-if value="{{isDispatches}}" hint-placeholder-val="{{ false }}">
+      <div style="background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:hidden"><div style="overflow-x:auto"><table style="width:100%; min-width:640px; border-collapse:collapse"><thead><tr style="text-align:left; font-size:14px; color:var(--ink2); background:color-mix(in srgb, var(--ink) 4%, var(--surface))"><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap; padding-left:16px">Attempt</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap">Crew</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap">Out</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap">Result</th><th style="height:40px; width:140px; border-bottom:1px solid var(--line)"><span style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)">Actions</span></th></tr></thead>
+        <tbody><tr><td style="padding:10px 12px 10px 16px; font-weight:500">1</td><td style="padding:10px 12px">Not yet assigned</td><td style="padding:10px 12px; color:var(--ink2)">—</td><td style="padding:10px 12px; color:var(--ink2)">Waiting for a crew</td><td style="padding:0 12px; text-align:right"><button onClick="{{assign}}" style="height:30px; padding:0 14px; display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1px solid var(--line2); background:transparent; color:var(--ink); font-size:13px; font-weight:500; cursor:pointer">Assign crew</button></td></tr></tbody></table></div></div>
+    </sc-if>
+
+    <sc-if value="{{isCalls}}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex; justify-content:flex-end; margin-bottom:12px"><button onClick="{{logCall}}" style="height:36px; padding:0 16px 0 12px; display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1px solid var(--line2); background:transparent; color:var(--ink); font-size:14px; font-weight:500; cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Log contact attempt</button></div>
+      <div style="background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:hidden"><div style="overflow-x:auto"><table style="width:100%; min-width:640px; border-collapse:collapse"><thead><tr style="text-align:left; font-size:14px; color:var(--ink2); background:color-mix(in srgb, var(--ink) 4%, var(--surface))"><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap; padding-left:16px">When</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap">Outcome</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap">Notes</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap">By</th></tr></thead>
+        <tbody><tr><td style="padding:10px 12px 10px 16px; border-bottom:1px solid var(--line); white-space:nowrap">Dec 29, 9:40 AM</td><td style="padding:10px 12px; border-bottom:1px solid var(--line)"><span style="display:inline-flex; align-items:center; gap:8px; font-weight:500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>Reached</span></td><td style="padding:10px 12px; border-bottom:1px solid var(--line); color:var(--ink2)">Confirmed the address and the schedule</td><td style="padding:10px 12px; border-bottom:1px solid var(--line)">Ana Lim</td></tr>
+        <tr><td style="padding:10px 12px 10px 16px; white-space:nowrap">Dec 29, 9:20 AM</td><td style="padding:10px 12px"><span style="display:inline-flex; align-items:center; gap:8px; font-weight:500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg>No answer</span></td><td style="padding:10px 12px; color:var(--ink2)">Rang three times</td><td style="padding:10px 12px">Ana Lim</td></tr></tbody></table></div></div>
+    </sc-if>
+
+    <sc-if value="{{isFiles}}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex; justify-content:flex-end; margin-bottom:12px"><button onClick="{{upload}}" style="height:36px; padding:0 16px 0 12px; display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1px solid var(--line2); background:transparent; color:var(--ink); font-size:14px; font-weight:500; cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 21h14"></path></svg>Upload file</button></div>
+      <div style="background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:4px 20px"><ul style="margin:0; padding:0; list-style:none"><sc-for list="{{files}}" as="k" hint-placeholder-count="3"><li style="display:flex; align-items:center; gap:12px; padding:14px 0; border-top:{{k.bt}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6"></path></svg><span style="flex:1; font-weight:500">{{k.name}}</span><span style="color:var(--ink2); font-size:14px">{{k.meta}}</span><button onClick="{{k.act}}" style="height:30px; padding:0 14px; display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1px solid var(--line2); background:transparent; color:var(--ink); font-size:13px; font-weight:500; cursor:pointer">View</button></li></sc-for></ul></div>
+    </sc-if>
+
+    <sc-if value="{{isSar}}" hint-placeholder-val="{{ false }}">
+      <div style="background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:28px 20px; text-align:center; color:var(--ink2)">The service acceptance report appears here after the crew records the visit: materials used, quality evaluation, customer signature.</div>
+    </sc-if>
+
+    <sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+      <div role="status" style="position:fixed; left:50%; transform:translateX(-50%); bottom:24px; z-index:9; display:flex; align-items:center; gap:14px; max-width:720px; padding:12px 16px; border-radius:12px; background:#121826; color:#fff; font-size:13px; box-shadow:0 8px 24px rgba(0,0,0,0.3)"><span style="flex:1">{{toast}}</span><button onClick="{{dismissToast}}" style="height:28px; padding:0 12px; border-radius:999px; border:1px solid rgba(255,255,255,0.4); background:transparent; color:#fff; cursor:pointer">Got it</button></div>
+    </sc-if>
+  </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"accent":{"editor":"color","default":"#111827","options":["#111827","#1D4ED8","#0F766E","#B45309"]},"$preview":{"width":1440,"height":820}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { dtab:'overview', from:'list', held:false, menuOpen:false, toast:'' }; }
+  renderVals() {
+    const dark = this.props.dark === true;
+    const L = { bg:'#F9FAFB', surface:'#FFFFFF', line:'#E5E7EB', line2:'#7C8695', ink:'#111827', ink2:'#596273', ink3:'#596273', side:'#0B1220', ok:'#166534', warn:'#92400E', bad:'#B91C1C', info:'#1D4ED8', onAccent:'#FFFFFF', acc:'#111827' };
+    const D = { bg:'#10141C', surface:'#1B222D', line:'#384453', line2:'#7B8899', ink:'#F3F4F6', ink2:'#BBC5D2', ink3:'#BBC5D2', side:'#0B1220', ok:'#86EFAC', warn:'#FCD34D', bad:'#FCA5A5', info:'#93C5FD', onAccent:'#111827', acc:'#E5E7EB' };
+    const c = dark ? D : L;
+    const acc = this.props.accent || c.acc;
+    const vars = '--bg:'+c.bg+';--surface:'+c.surface+';--line:'+c.line+';--line2:'+c.line2+';--ink:'+c.ink+';--ink2:'+c.ink2+';--ink3:'+c.ink3+';--side:'+c.side+';--warn:'+c.warn+';--accent:'+acc+';--onAccent:'+c.onAccent+';';
+    const st = this.state;
+    const say = (t) => (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ menuOpen:false, toast:t }); };
+    const NAMES = ['Verify','Confirm','Dispatch','Field','Live'];
+    const n = 3;
+    const seg = (i) => 'width:auto; height:4px; border-radius:2px; margin-bottom:6px; background:'+(i < n ? acc : c.line2);
+    const itemStyle = (danger, sep) => 'width:100%; height:'+(sep ? 38 : 34)+'px; display:flex; align-items:center; gap:10px; padding:0 10px; border:0; background:transparent; font-size:14px; text-align:left; cursor:pointer; border-radius:'+(sep ? 0 : 6)+'px; color:'+(danger ? c.bad : 'var(--ink)')+(sep ? '; margin-top:4px; border-top:1px solid var(--line)' : '');
+    const dt = st.dtab;
+    const fromCustomer = st.from === 'customer';
+    const crumbs = fromCustomer ? [['Customers','Returns to the Customers list.'],['Marites Dela Cruz','Returns to the customer detail page.'],['JO-2026-0412','']] : [['Job orders','Returns to the Job orders list with its filters and page.'],['JO-2026-0412','']];
+    const nav = (label, d, on) => ({ label, d, style:'display:flex; align-items:center; gap:10px; padding:8px; border-radius:8px; text-decoration:none; font-size:14px; '+(on ? 'background:rgba(255,255,255,0.10); color:#fff; font-weight:500' : 'color:#C9D1DE') });
+    const tabs = [['overview','Overview'],['dispatches','Dispatches'],['calls','Calls'],['files','Files'],['sar','SAR']];
+    return {
+      vars,
+      nav: [ nav('Dashboard','M3 3h7v9H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 16h7v5H3z',false), nav('Customers','M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M22 21v-2a4 4 0 0 0-3-3.9 M16 3.1a4 4 0 0 1 0 7.8',fromCustomer), nav('Sales','M3 17l6-6 4 4 8-8 M15 7h6v6',false), nav('Job orders','M9 2h6v4H9z M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2 M9 12h6 M9 16h6',!fromCustomer), nav('Dispatch','M10 17h4V5H2v12h3 M14 8h4l4 4v5h-3 M7.5 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5 M17.5 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5',false), nav('Collections','M3 7h18v12H3z M3 7l3-4h12l3 4 M16 13h2',false) ],
+      nav2: [ nav('Stock','M16.5 9.4 7.5 4.2 M21 8v8l-9 5-9-5V8l9-5z M3.3 7 12 12l8.7-5 M12 22V12',false), nav('Transfers','M7 7h13l-4-4 M17 17H4l4 4',false) ],
+      froms:[['list','Job orders list'],['customer','Customer page']].map(([k,l]) => { const on = st.from === k; return { label:l, on, pick:() => this.setState({ from:k }), style:'height:24px; padding:0 10px; border:0; border-radius:999px; font-size:12px; font-weight:500; cursor:pointer; background:'+(on ? 'var(--ink)' : 'transparent')+'; color:'+(on ? 'var(--surface)' : 'var(--ink2)') }; }),
+      crumbs: crumbs.map((b, i) => ({ label:b[0], sep:i > 0, cur: i === crumbs.length-1 ? 'page' : 'false', go: i === crumbs.length-1 ? ((e) => { if (e && e.preventDefault) e.preventDefault(); }) : say(b[1]), style:'text-decoration:none; color:'+(i === crumbs.length-1 ? 'var(--ink)' : 'var(--ink2)')+(i === crumbs.length-1 ? '; font-weight:500' : '') })),
+      openCustomer: say('Opens the customer detail page: Customers › Marites Dela Cruz.'),
+      held: st.held,
+      move: say('Dispatch opens the same move dialog as the Job orders list: crew and dispatch time.'), ret: say('Return opens the move dialog with a required reason.'),
+      menuOpen: st.menuOpen, toggleMenu:() => this.setState({ menuOpen:!st.menuOpen }),
+      items:[ { label: st.held ? 'Release hold' : 'Put on hold', d: st.held ? 'M5 3l14 9-14 9z' : 'M6 4h4v16H6z M14 4h4v16h-4z', style:itemStyle(false,false), pick:() => this.setState({ held:!st.held, menuOpen:false }) }, { label:'Cancel job order', d:'M18 6L6 18M6 6l12 12', style:itemStyle(true,true), pick:say('Cancel opens the move dialog with a required reason.') } ],
+      steps: NAMES.map((nm, i) => ({ name:nm, bar:seg(i), text:'font-size:12px; color:'+(i < n ? c.ink : c.ink3)+'; font-weight:'+(i === n-1 ? 600 : 400) })),
+      stats:[
+        { d:'M8 2v4M16 2v4M3 10h18 M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', label:'Status', value:'For dispatch', note:'Stage 3 of 5', style:'padding:18px 20px;' },
+        { d:'M8 2v4M16 2v4M3 10h18', label:'Schedule', value:'Dec 30, 9:00 AM', note:'Set at confirmation', style:'padding:18px 20px; border-left:1px solid var(--line);' },
+        { d:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8', label:'Crew', value:'Not assigned', note:'Dispatch assigns one', style:'padding:18px 20px; border-left:1px solid var(--line);' },
+        { d:'M12 8v5l3 2 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', label:'Open for', value:'2 days', note:'Since Dec 29', style:'padding:18px 20px; border-left:1px solid var(--line);' },
+      ],
+      tabs: tabs.map(([k,l]) => { const on = dt === k; return { label:l, on, pick:() => this.setState({ dtab:k }), style:'height:44px; padding:0 12px; display:inline-flex; align-items:center; gap:8px; background:none; border:0; border-bottom:2px solid '+(on ? 'var(--accent)' : 'transparent')+'; color:'+(on ? 'var(--ink)' : 'var(--ink2)')+'; font-size:14px; font-weight:'+(on ? 600 : 500)+'; cursor:pointer; margin-bottom:-1px; white-space:nowrap' }; }),
+      isOverview: dt === 'overview', isDispatches: dt === 'dispatches', isCalls: dt === 'calls', isFiles: dt === 'files', isSar: dt === 'sar',
+      details:[['Account number','ACC-1001'],['Source','Internal'],['Plan','Fiber · Fiber 100'],['Sales source','Walk-in'],['Installation type','New installation'],['Closed','Dec 29, 9:14 AM'],['Installation schedule','Dec 30, 9:00 AM'],['Service address','48 Rizal Ave, Brgy. San Roque, Antipolo'],['Remarks for dispatch','Call the daughter first']],
+      history:[ { title:'For confirmation → For dispatch', meta:'Ana Lim · Dec 29, 9:40 AM' }, { title:'For validation → For confirmation', meta:'Paolo Reyes · Dec 29, 9:30 AM' }, { title:'For verification → For validation', meta:'Paolo Reyes · Dec 29, 9:22 AM' }, { title:'Created in For verification', meta:'Ana Lim · Dec 29, 9:14 AM' } ],
+      files:[ { name:'ID-front.jpg', meta:'Dec 29 · 1.2 MB', bt:'none', act:say('View downloads through the authenticated endpoint.') }, { name:'ID-back.jpg', meta:'Dec 29 · 1.1 MB', bt:'1px solid var(--line)', act:say('View downloads through the authenticated endpoint.') } ],
+      assign: say('Assign crew opens the existing dispatch dialog.'), logCall: say('Log contact attempt opens the existing dialog.'), upload: say('Upload opens the file picker.'),
+      toast:st.toast, dismissToast:() => this.setState({ toast:'' }),
+    };
+  }
+}
+</script>
+</body>
+</html>

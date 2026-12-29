@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nexus new job order form</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+nav,[role=tablist]{overflow-y:hidden}
+*{scrollbar-width:none}
+*::-webkit-scrollbar{display:none}
+button{font-family:inherit}
+button:focus-visible{outline:2px solid var(--ink); outline-offset:2px}
+</style>
+</helmet>
+<div style="{{vars}} font-family:'Geist',system-ui,sans-serif; font-size:14px; color:var(--ink); background:var(--bg); min-height:1040px; display:flex; align-items:flex-start; justify-content:center; padding:32px 16px; box-sizing:border-box; position:relative">
+  <div style="position:absolute; inset:0; background:rgba(11,18,32,0.55)"></div>
+  <section role="dialog" aria-labelledby="t" style="position:relative; width:100%; max-width:660px; background:var(--surface); border:1px solid var(--line); border-radius:16px; box-shadow:0 24px 64px rgba(0,0,0,0.35)">
+
+    <header style="padding:24px 24px 0; display:flex; justify-content:space-between; gap:16px">
+      <div>
+        <h2 id="t" style="margin:0; font-size:20px; font-weight:600; letter-spacing:-0.01em">New job order</h2>
+        <p style="margin:6px 0 0; color:var(--ink2); max-width:520px">An instant install, repair, pull-out, relocation or other field job for an existing customer. It goes to Dispatch.</p>
+      </div>
+      <button aria-label="Close" style="flex:none; width:32px; height:32px; border:0; border-radius:999px; background:transparent; color:var(--ink2); font-size:20px; cursor:pointer">×</button>
+    </header>
+
+    <div style="padding:24px; display:flex; flex-direction:column; gap:20px">
+
+      <div style="{{lblWrap}}">
+        <label style="{{lbl}}">Customer</label>
+        <div style="{{field}} color:var(--ink2); gap:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M21 21l-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14"></path></svg>Search by name or account number</div>
+      </div>
+
+      <div style="{{lblWrap}}">
+        <label style="{{lbl}}">Type</label>
+        <div style="{{field}} justify-content:space-between">{{type}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></div>
+      </div>
+
+      <sc-if value="{{instant}}" hint-placeholder-val="{{ true }}">
+        <div style="border:1px solid var(--line); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:16px; background:color-mix(in srgb, var(--ink) 2%, var(--surface))">
+          <div style="font-size:12px; letter-spacing:0.06em; text-transform:uppercase; color:var(--ink2); font-weight:500">Instant install</div>
+          <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px">
+            <div style="{{lblWrap}}"><label style="{{lbl}}">Plan</label><div style="{{field}} justify-content:space-between">Fiber · Fiber 100<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></div></div>
+            <div style="{{lblWrap}}"><label style="{{lbl}}">Sales source</label><div style="{{field}} justify-content:space-between; color:var(--ink2)">Choose a source<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></div></div>
+            <div style="{{lblWrap}}"><label style="{{lbl}}">Installation type</label><div style="{{field}} color:var(--ink2)">e.g. New installation</div></div>
+            <label style="display:flex; align-items:center; gap:10px; align-self:end; height:40px"><span style="width:18px; height:18px; border:1px solid var(--line2); border-radius:5px; box-sizing:border-box"></span>Complementary</label>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:8px">
+            <div style="font-weight:500">KYC documents for Fiber 100</div>
+            <ul style="margin:0; padding:0; list-style:none; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--surface)">
+              <li style="display:flex; align-items:center; justify-content:space-between; padding:10px 14px; gap:12px">
+                <span style="display:flex; align-items:center; gap:10px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>Valid ID</span>
+                <span style="color:var(--ink2)">id-front.jpg</span>
+              </li>
+              <li style="display:flex; align-items:center; justify-content:space-between; padding:10px 14px; gap:12px; border-top:1px solid var(--line)">
+                <span style="display:flex; align-items:center; gap:10px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg>Proof of billing<span style="color:var(--warn); font-weight:500">Missing</span></span>
+                <button style="height:32px; padding:0 14px 0 10px; display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1px solid var(--line2); background:transparent; color:var(--ink); font-size:13px; font-weight:500; cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"></path></svg>Upload</button>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </sc-if>
+
+      <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px">
+        <div style="{{lblWrap}}"><label style="{{lbl}}">Source</label><div style="{{field}} justify-content:space-between">Internal<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></div></div>
+        <div style="{{lblWrap}}"><label style="{{lbl}}">Converge JO number <span style="color:var(--ink2); font-weight:400">(optional)</span></label><div style="{{field}} color:var(--ink2)">Leave blank if none</div></div>
+      </div>
+
+      <fieldset style="margin:0; padding:0; border:0; display:flex; flex-direction:column; gap:10px">
+        <legend style="{{lbl}} padding:0; margin-bottom:10px">Service address</legend>
+        <label style="display:flex; align-items:flex-start; gap:10px"><span style="margin-top:2px; width:18px; height:18px; border:5px solid var(--ink); border-radius:50%; box-sizing:border-box"></span><span>The customer's address<span style="display:block; color:var(--ink2)">Brgy. San Roque, Antipolo, Rizal</span></span></label>
+        <label style="display:flex; align-items:center; gap:10px"><span style="width:18px; height:18px; border:1px solid var(--line2); border-radius:50%; box-sizing:border-box"></span>Another address (relocation, site transfer)</label>
+      </fieldset>
+
+      <div style="{{lblWrap}}">
+        <label style="{{lbl}}">Schedule <span style="color:var(--ink2); font-weight:400">(optional)</span></label>
+        <div style="{{field}} color:var(--ink2); gap:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18 M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"></path></svg>Choose a date and time</div>
+      </div>
+
+      <div style="{{lblWrap}}">
+        <label style="{{lbl}}">Remarks for dispatch</label>
+        <div style="{{field}} height:84px; align-items:flex-start; padding-top:11px; color:var(--ink2)">What the crew needs to know: the concern, access, contact person</div>
+        <span style="color:var(--ink2); font-size:13px">Use 2,000 characters or fewer.</span>
+      </div>
+    </div>
+
+    <footer style="display:flex; justify-content:flex-end; align-items:center; gap:10px; padding:16px 24px; border-top:1px solid var(--line)">
+      <button style="height:36px; padding:0 18px; border-radius:999px; border:1px solid var(--line2); background:transparent; color:var(--ink); font-size:14px; font-weight:500; cursor:pointer">Cancel</button>
+      <button aria-disabled="{{blocked}}" style="{{submit}}">{{submitLabel}}</button>
+    </footer>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"type":{"editor":"enum","options":["Repair","Activation (instant install)"],"default":"Activation (instant install)"},"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark === true;
+    const L = { bg:'#F9FAFB', surface:'#FFFFFF', line:'#E5E7EB', line2:'#7C8695', ink:'#111827', ink2:'#596273', ok:'#166534', warn:'#92400E' };
+    const D = { bg:'#10141C', surface:'#1B222D', line:'#384453', line2:'#7B8899', ink:'#F3F4F6', ink2:'#BBC5D2', ok:'#86EFAC', warn:'#FCD34D' };
+    const c = dark ? D : L;
+    const type = this.props.type || 'Activation (instant install)';
+    const instant = type !== 'Repair';
+    const vars = '--bg:'+c.bg+';--surface:'+c.surface+';--line:'+c.line+';--line2:'+c.line2+';--ink:'+c.ink+';--ink2:'+c.ink2+';--ok:'+c.ok+';--warn:'+c.warn+';';
+    const blocked = instant;
+    return {
+      vars, type, instant, blocked,
+      lbl: 'font-size:14px; font-weight:500;',
+      lblWrap: 'display:flex; flex-direction:column; gap:8px; min-width:0',
+      field: 'display:flex; align-items:center; box-sizing:border-box; height:40px; padding:0 12px; border-radius:10px; background:color-mix(in srgb, var(--ink) 5%, var(--surface));',
+      submitLabel: instant ? '1 KYC file missing' : 'Create job order',
+      submit: 'height:36px; padding:0 18px; border-radius:999px; border:1px solid var(--ink); background:var(--ink); color:var(--surface); font-size:14px; font-weight:500; cursor:'+(blocked?'not-allowed':'pointer')+'; opacity:'+(blocked?0.5:1),
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nexus warehouse stock</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+nav,[role=tablist]{overflow-y:hidden}
+*{scrollbar-width:none}
+*::-webkit-scrollbar{display:none}
+button{font-family:inherit}
+[data-tip]{position:relative}
+[data-tip]:hover::after{content:attr(data-tip); position:absolute; left:0; bottom:calc(100% + 6px); white-space:nowrap; padding:4px 8px; border-radius:6px; background:#121826; color:#fff; font-size:12px; z-index:6}
+tbody tr:hover{background:color-mix(in srgb, var(--ink) 4%, transparent)}
+button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+</style>
+</helmet>
+<div style="{{vars}} font-family:'Geist',system-ui,sans-serif; font-size:14px; color:var(--ink); background:var(--side); display:flex; flex-wrap:wrap; min-height:780px">
+
+  <nav aria-label="Primary" style="flex:0 0 232px; background:var(--side); color:#C9D1DE; padding:20px 12px; box-sizing:border-box; display:flex; flex-direction:column; gap:20px">
+    <div style="display:flex; align-items:center; gap:10px; padding:0 8px">
+      <div style="width:28px; height:28px; border-radius:7px; background:var(--accent); color:var(--onAccent); display:flex; align-items:center; justify-content:center; font-weight:600">N</div>
+      <div style="font-weight:600; color:#fff; letter-spacing:0.01em">Nexus</div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:2px">
+      <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#8E99AB; padding:0 8px 6px">CRM</div>
+      <sc-for list="{{nav}}" as="n" hint-placeholder-count="6">
+        <a href="#" style="{{n.style}}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>
+          <span>{{n.label}}</span>
+        </a>
+      </sc-for>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:2px">
+      <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#8E99AB; padding:0 8px 6px">Inventory</div>
+      <sc-for list="{{nav2}}" as="n" hint-placeholder-count="2">
+        <a href="#" style="{{n.style}}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>
+          <span>{{n.label}}</span>
+        </a>
+      </sc-for>
+    </div>
+  </nav>
+
+  <div style="flex:999 1 560px; min-width:0; margin:8px; border-radius:16px; background:var(--surface); border:1px solid var(--line); box-sizing:border-box; overflow:hidden">
+  <header style="height:56px; display:flex; align-items:center; gap:12px; padding:0 20px; border-bottom:1px solid var(--line)">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3z M9 5v14"></path></svg>
+    <div style="display:flex; align-items:center; gap:8px; height:36px; padding:0 12px; width:260px; box-sizing:border-box; border-radius:10px; background:color-mix(in srgb, var(--ink) 5%, var(--surface)); color:var(--ink2)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M21 21l-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14"></path></svg><span style="flex:1">Search material or serial</span><span style="font-family:'Geist Mono',monospace; font-size:12px">Ctrl K</span></div>
+    <div style="margin-left:auto; display:flex; align-items:center; gap:12px">
+      <span style="display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border-radius:999px; background:color-mix(in srgb, var(--ink) 6%, var(--surface)); font-size:13px; font-weight:500"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.7 21a2 2 0 0 1-3.4 0"></path></svg>3</span>
+      <span style="display:inline-flex; align-items:center; gap:8px; font-weight:500"><span style="width:28px; height:28px; border-radius:50%; background:color-mix(in srgb, var(--ink) 8%, var(--surface)); display:flex; align-items:center; justify-content:center; font-size:12px">AL</span>Ana Lim</span>
+    </div>
+  </header>
+  <main style="padding:24px 32px 40px; box-sizing:border-box; position:relative">
+    <nav aria-label="Warehouse" style="display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:20px; overflow-x:auto">
+      <sc-for list="{{subtabs}}" as="t" hint-placeholder-count="10"><a href="#" aria-current="{{t.cur}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</a></sc-for>
+    </nav>
+
+    <sc-if value="{{isList}}" hint-placeholder-val="{{ true }}">
+    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:20px">
+      <div>
+        <h1 style="margin:0; font-size:28px; font-weight:700; letter-spacing:-0.02em">Stock</h1>
+        <div style="margin-top:6px; font-weight:500">{{total}} materials</div>
+        <p style="margin:4px 0 0; color:var(--ink2)">What warehouses and crews hold, by material.</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap">
+        <button onClick="{{newDelivery}}" style="height:36px; padding:0 16px 0 12px; display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1px solid var(--ink); background:var(--ink); color:var(--surface); font-size:14px; font-weight:500; cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New delivery</button>
+        <button onClick="{{newTransfer}}" style="height:36px; padding:0 16px 0 12px; display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1px solid var(--line2); background:transparent; color:var(--ink); font-size:14px; font-weight:500; cursor:pointer">New transfer</button>
+        <button onClick="{{adjust}}" style="height:36px; padding:0 16px 0 12px; display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1px solid var(--line2); background:transparent; color:var(--ink); font-size:14px; font-weight:500; cursor:pointer">Adjust stock</button>
+      </div>
+    </div>
+    <section aria-label="Summary" style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); background:var(--surface); border:1px solid var(--line); border-radius:14px; margin-bottom:16px">
+      <sc-for list="{{stats}}" as="s" hint-placeholder-count="4">
+        <div style="{{s.style}}">
+          <div style="display:flex; align-items:center; gap:8px; color:var(--ink3)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{s.d}}"></path></svg><span style="font-size:12px; letter-spacing:0.06em; text-transform:uppercase; font-weight:500">{{s.label}}</span></div>
+          <div style="font-family:'Geist Mono',monospace; font-size:30px; line-height:1.1; font-weight:500; margin-top:8px; font-variant-numeric:tabular-nums">{{s.value}}<span style="font-family:'Geist',sans-serif; font-size:14px; font-weight:500; color:var(--ink2); margin-left:6px">{{s.unit}}</span></div>
+          <div style="font-size:12px; color:var(--ink2); margin-top:6px">{{s.note}}</div>
+        </div>
+      </sc-for>
+    </section>
+    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px">
+      <div style="flex:1 1 220px; max-width:320px; height:36px; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; padding:0 12px; border-radius:10px; background:color-mix(in srgb, var(--ink) 5%, var(--surface)); color:var(--ink3)"><span>Search by code or description</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 21l-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14"></path></svg></div>
+      <sc-for list="{{facets}}" as="fc" hint-placeholder-count="2">
+        <div style="position:relative">
+          <button aria-haspopup="listbox" aria-expanded="{{fc.open}}" onClick="{{fc.toggle}}" style="{{facetBtn}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8M12 8v8"></path></svg>{{fc.name}}<sc-if value="{{fc.value}}" hint-placeholder-val="{{ false }}"><span style="width:1px; height:16px; background:var(--line2)"></span><span style="padding:2px 8px; border-radius:6px; background:color-mix(in srgb, var(--ink) 8%, var(--surface)); font-size:13px; font-weight:500">{{fc.value}}</span></sc-if></button>
+          <sc-if value="{{fc.open}}" hint-placeholder-val="{{ false }}">
+            <div role="listbox" aria-label="{{fc.name}}" style="position:absolute; z-index:6; top:40px; left:0; width:220px; padding:4px; box-sizing:border-box; background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,0.12)">
+              <sc-for list="{{fc.opts}}" as="o" hint-placeholder-count="4"><button role="option" aria-selected="{{o.on}}" onClick="{{o.pick}}" style="width:100%; height:34px; display:flex; align-items:center; gap:10px; padding:0 8px; border:0; border-radius:6px; background:transparent; color:var(--ink); font-size:14px; text-align:left; cursor:pointer"><span style="{{o.box}}">{{o.tick}}</span><span style="flex:1">{{o.label}}</span></button></sc-for>
+              <sc-if value="{{fc.value}}" hint-placeholder-val="{{ false }}"><button onClick="{{fc.clear}}" style="width:100%; height:34px; margin-top:4px; border:0; border-top:1px solid var(--line); background:transparent; color:var(--ink2); font-size:14px; cursor:pointer">Clear filter</button></sc-if>
+            </div>
+          </sc-if>
+        </div>
+      </sc-for>
+    </div>
+    <div style="background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:hidden"><div style="overflow-x:auto"><table style="width:100%; min-width:820px; border-collapse:collapse">
+      <thead><tr style="text-align:left; font-size:14px; color:var(--ink2); background:color-mix(in srgb, var(--ink) 4%, var(--surface))">
+        <th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap; padding-left:16px">Material</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap">Kind</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap; text-align:right">Warehouse</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap; text-align:right">Crew</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap; text-align:right">Other</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap; text-align:right">Installed</th>
+        <th style="height:40px; width:210px; border-bottom:1px solid var(--line)"><span style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)">Actions</span></th>
+      </tr></thead>
+      <tbody><sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+        <tr onClick="{{r.pick}}" style="cursor:pointer">
+          <td style="padding:10px 12px 10px 16px; border-bottom:{{r.bb}}; white-space:nowrap"><span style="display:inline-flex; align-items:center; gap:12px"><span style="width:32px; height:32px; border-radius:8px; background:color-mix(in srgb, var(--ink) 8%, var(--surface)); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:600">{{r.tile}}</span><span><span style="font-family:'Geist Mono',monospace; font-size:13px; font-weight:500">{{r.code}}</span> <span style="margin-left:8px; color:var(--ink2)">{{r.desc}}</span></span></span></td>
+          <td style="padding:10px 12px; border-bottom:{{r.bb}}; white-space:nowrap; color:var(--ink2)"><span style="display:inline-flex; align-items:center; gap:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.glyph}}"></path></svg>{{r.kind}}</span></td>
+          <td style="padding:10px 12px; border-bottom:{{r.bb}}; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap">{{r.wh}}</td>
+          <td style="padding:10px 12px; border-bottom:{{r.bb}}; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap">{{r.crew}}</td>
+          <td style="padding:10px 12px; border-bottom:{{r.bb}}; text-align:right; font-variant-numeric:tabular-nums; color:var(--ink2); white-space:nowrap">{{r.other}}</td>
+          <td style="padding:10px 12px; border-bottom:{{r.bb}}; text-align:right; font-variant-numeric:tabular-nums; color:var(--ink2); white-space:nowrap">{{r.inst}}</td>
+          <td style="padding:0 12px 0 0; border-bottom:{{r.bb}}"><div style="position:relative; display:flex; align-items:center; gap:6px; justify-content:flex-end"><button onClick="{{r.primary.pick}}" style="height:32px; padding:0 14px; display:inline-flex; align-items:center; border-radius:999px; border:1px solid var(--line2); background:transparent; color:var(--ink); font-size:14px; font-weight:500; cursor:pointer; white-space:nowrap">{{r.primary.label}}</button><sc-if value="{{r.hasMenu}}" hint-placeholder-val="{{ true }}">
+            <button aria-label="Actions for {{r.code}}" aria-haspopup="menu" aria-expanded="{{r.menuOpen}}" onClick="{{r.toggle}}" style="width:32px; height:32px; border:0; border-radius:999px; background:transparent; color:var(--ink2); cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"></path></svg></button>
+            <sc-if value="{{r.menuOpen}}" hint-placeholder-val="{{ false }}"><div role="menu" style="{{r.menuStyle}}"><sc-for list="{{r.items}}" as="m" hint-placeholder-count="3"><button role="menuitem" onClick="{{m.pick}}" style="{{m.style}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{m.d}}"></path></svg>{{m.label}}</button></sc-for></div></sc-if></sc-if>
+          </div></td>
+        </tr></sc-for></tbody>
+    </table></div></div>
+    <p style="margin:12px 0 0; font-size:13px; color:var(--ink3)">The stock summary is read whole and filtered here, so there is no pager. Quantities are never added across units: a card shows one line per unit.</p>
+    </sc-if>
+
+    <sc-if value="{{isDetail}}" hint-placeholder-val="{{ false }}">
+    <nav aria-label="Breadcrumb" style="margin-bottom:16px"><ol style="margin:0; padding:0; list-style:none; display:flex; align-items:center; gap:6px; font-size:14px; color:var(--ink2)">
+      <sc-for list="{{crumbs}}" as="b" hint-placeholder-count="3"><li style="display:flex; align-items:center; gap:6px"><sc-if value="{{b.sep}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="display:flex; color:var(--ink3)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg></span></sc-if><a href="#" onClick="{{b.go}}" aria-current="{{b.cur}}" style="{{b.style}}">{{b.label}}</a></li></sc-for>
+    </ol></nav>
+    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:16px; margin-bottom:20px">
+      <span style="width:56px; height:56px; flex:none; border-radius:12px; background:color-mix(in srgb, var(--ink) 8%, var(--surface)); display:flex; align-items:center; justify-content:center; font-weight:600; font-size:18px">{{m.tile}}</span>
+      <div style="min-width:0; flex:1 1 320px">
+        <h1 style="margin:0; font-family:'Geist Mono',monospace; font-size:28px; font-weight:600; letter-spacing:-0.02em">{{m.code}}</h1>
+        <div style="margin-top:6px; display:flex; flex-wrap:wrap; align-items:center; gap:14px; color:var(--ink2)"><span style="color:var(--ink); font-weight:500">{{m.desc}}</span><span>{{m.kind}}</span><span>{{m.cat}}</span></div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap">
+        <button onClick="{{newTransfer}}" style="height:36px; padding:0 16px 0 12px; display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1px solid var(--ink); background:var(--ink); color:var(--surface); font-size:14px; font-weight:500; cursor:pointer">New transfer</button>
+        <button onClick="{{adjust}}" style="height:36px; padding:0 16px 0 12px; display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1px solid var(--line2); background:transparent; color:var(--ink); font-size:14px; font-weight:500; cursor:pointer">Adjust stock</button>
+        <button onClick="{{allMoves}}" style="height:36px; padding:0 16px 0 12px; display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1px solid var(--line2); background:transparent; color:var(--ink); font-size:14px; font-weight:500; cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"></path></svg>All movements</button>
+      </div>
+    </div>
+    <section aria-label="Summary" style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); background:var(--surface); border:1px solid var(--line); border-radius:14px; margin-bottom:16px">
+      <sc-for list="{{stats}}" as="s" hint-placeholder-count="4">
+        <div style="{{s.style}}">
+          <div style="display:flex; align-items:center; gap:8px; color:var(--ink3)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{s.d}}"></path></svg><span style="font-size:12px; letter-spacing:0.06em; text-transform:uppercase; font-weight:500">{{s.label}}</span></div>
+          <div style="font-family:'Geist Mono',monospace; font-size:30px; line-height:1.1; font-weight:500; margin-top:8px; font-variant-numeric:tabular-nums">{{s.value}}<span style="font-family:'Geist',sans-serif; font-size:14px; font-weight:500; color:var(--ink2); margin-left:6px">{{s.unit}}</span></div>
+          <div style="font-size:12px; color:var(--ink2); margin-top:6px">{{s.note}}</div>
+        </div>
+      </sc-for>
+    </section>
+    <div role="tablist" aria-label="Material sections" style="display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:16px">
+      <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+    </div>
+    <sc-if value="{{isOverview}}" hint-placeholder-val="{{ true }}">
+      <div style="display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start">
+        <div style="flex:2 1 460px; min-width:0; background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:hidden"><div style="padding:18px 20px 8px"><h2 style="margin:0; font-size:15px; font-weight:600">Balances by location</h2></div>
+          <table style="width:100%; border-collapse:collapse"><thead><tr style="text-align:left; font-size:14px; color:var(--ink2); background:color-mix(in srgb, var(--ink) 4%, var(--surface))"><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap; padding-left:20px">Location</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap">Type</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap; text-align:right; padding-right:20px">Quantity</th></tr></thead>
+          <tbody><sc-for list="{{m.balances}}" as="b" hint-placeholder-count="4"><tr><td style="padding:10px 12px 10px 20px; border-top:1px solid var(--line); font-weight:500">{{b.name}}</td><td style="padding:10px 12px; border-top:1px solid var(--line); color:var(--ink2)">{{b.type}}</td><td style="padding:10px 20px 10px 12px; border-top:1px solid var(--line); text-align:right; font-variant-numeric:tabular-nums">{{b.qty}}</td></tr></sc-for></tbody></table></div>
+        <sc-if value="{{m.serialized}}" hint-placeholder-val="{{ true }}"><div style="flex:1 1 260px; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:20px"><h2 style="margin:0 0 14px; font-size:15px; font-weight:600">Serialized units</h2>
+          <dl style="margin:0; display:grid; grid-template-columns:1fr auto; gap:12px; font-size:14px"><sc-for list="{{m.serials}}" as="f" hint-placeholder-count="3"><dt style="color:var(--ink3)">{{f[0]}}</dt><dd style="margin:0; font-variant-numeric:tabular-nums; font-weight:500">{{f[1]}}</dd></sc-for></dl></div></sc-if>
+      </div>
+    </sc-if>
+    <sc-if value="{{isMoves}}" hint-placeholder-val="{{ false }}">
+      <div style="background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:hidden"><div style="overflow-x:auto"><table style="width:100%; min-width:640px; border-collapse:collapse"><thead><tr style="text-align:left; font-size:14px; color:var(--ink2); background:color-mix(in srgb, var(--ink) 4%, var(--surface))"><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap; padding-left:16px">Movement</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap">Location</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap; text-align:right">Quantity</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap">When</th></tr></thead>
+        <tbody><sc-for list="{{m.moves}}" as="v" hint-placeholder-count="4"><tr><td style="padding:10px 12px 10px 16px; border-top:1px solid var(--line); white-space:nowrap"><span style="display:inline-flex; align-items:center; gap:8px; font-weight:500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{v.tone}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{v.glyph}}"></path></svg>{{v.type}}</span></td><td style="padding:10px 12px; border-top:1px solid var(--line); color:var(--ink2)">{{v.loc}}</td><td style="padding:10px 12px; border-top:1px solid var(--line); text-align:right; font-variant-numeric:tabular-nums">{{v.qty}}</td><td style="padding:10px 12px; border-top:1px solid var(--line); color:var(--ink2); white-space:nowrap">{{v.when}}</td></tr></sc-for></tbody></table></div></div>
+    </sc-if>
+    <sc-if value="{{isSerials}}" hint-placeholder-val="{{ false }}">
+      <div style="background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:24px 20px; color:var(--ink2); text-align:center">The serials of this material (status, location, customer) open in Serials and reels with this material filtered.<br><button onClick="{{allSerials}}" style="margin-top:12px; height:36px; padding:0 16px 0 12px; display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1px solid var(--line2); background:transparent; color:var(--ink); font-size:14px; font-weight:500; cursor:pointer">Open Serials and reels</button></div>
+    </sc-if>
+    </sc-if>
+
+    <sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+      <div role="status" style="position:fixed; left:50%; transform:translateX(-50%); bottom:24px; z-index:9; display:flex; align-items:center; gap:14px; max-width:720px; padding:12px 16px; border-radius:12px; background:#121826; color:#fff; font-size:13px; box-shadow:0 8px 24px rgba(0,0,0,0.3)"><span style="flex:1">{{toast}}</span><button onClick="{{dismissToast}}" style="height:28px; padding:0 12px; border-radius:999px; border:1px solid rgba(255,255,255,0.4); background:transparent; color:#fff; cursor:pointer">Got it</button></div>
+    </sc-if>
+  </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"accent":{"editor":"color","default":"#111827","options":["#111827","#1D4ED8","#0F766E","#B45309"]},"$preview":{"width":1440,"height":820}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { sel:'m1', kind:'', cat:'', open:'', rowMenu:null, dtab:'overview', toast:'' }; }
+  renderVals() {
+    const dark = this.props.dark === true;
+    const L = { bg:'#F9FAFB', surface:'#FFFFFF', line:'#E5E7EB', line2:'#7C8695', ink:'#111827', ink2:'#596273', ink3:'#596273', side:'#0B1220', ok:'#166534', warn:'#92400E', bad:'#B91C1C', info:'#1D4ED8', onAccent:'#FFFFFF', acc:'#111827' };
+    const D = { bg:'#10141C', surface:'#1B222D', line:'#384453', line2:'#7B8899', ink:'#F3F4F6', ink2:'#BBC5D2', ink3:'#BBC5D2', side:'#0B1220', ok:'#86EFAC', warn:'#FCD34D', bad:'#FCA5A5', info:'#93C5FD', onAccent:'#111827', acc:'#E5E7EB' };
+    const c = dark ? D : L;
+    const acc = this.props.accent || c.acc;
+    const vars = '--bg:'+c.bg+';--surface:'+c.surface+';--line:'+c.line+';--line2:'+c.line2+';--ink:'+c.ink+';--ink2:'+c.ink2+';--ink3:'+c.ink3+';--side:'+c.side+';--warn:'+c.warn+';--accent:'+acc+';--onAccent:'+c.onAccent+';';
+    const st = this.state;
+    const say = (t) => (e) => { if (e && e.stopPropagation) e.stopPropagation(); if (e && e.preventDefault) e.preventDefault(); this.setState({ rowMenu:null, toast:t }); };
+    const GL = { SERIALIZED:'M4 7h16v10H4z M8 11h.01M12 11h.01', REEL:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4', BULK:'M21 8v8l-9 5-9-5V8l9-5z M3.3 7 12 12l8.7-5' };
+    const KL = { SERIALIZED:'Serialized', REEL:'Reel', BULK:'Bulk' };
+    const mats = [
+      { id:'m1', code:'HWTC-HG8145', desc:'Huawei HG8145 ONU', kind:'SERIALIZED', cat:'Modems', unit:'pc', wh:86, crew:34, other:4, inst:412, serials:[['Installed','412'],['Defective','3'],['Pulled out','5']], balances:[['Main warehouse','Warehouse',86],['Crew Alpha','Crew',14],['Crew Bravo','Crew',12],['Crew Charlie','Crew',8],['Returns shelf','Other',4]] },
+      { id:'m2', code:'ZTE-F670L', desc:'ZTE F670L ONU', kind:'SERIALIZED', cat:'Modems', unit:'pc', wh:54, crew:21, other:0, inst:188, serials:[['Installed','188'],['Defective','1'],['Pulled out','2']], balances:[['Main warehouse','Warehouse',54],['Crew Alpha','Crew',9],['Crew Bravo','Crew',12]] },
+      { id:'m3', code:'FIB-DROP-100', desc:'Drop cable, 100 m reel', kind:'REEL', cat:'Cables', unit:'m', wh:1200, crew:640, other:0, inst:null, serials:[], balances:[['Main warehouse','Warehouse',1200],['Crew Alpha','Crew',300],['Crew Charlie','Crew',340]] },
+      { id:'m4', code:'CON-SCAPC', desc:'Connector SC/APC', kind:'BULK', cat:'Connectors', unit:'pc', wh:500, crew:120, other:0, inst:null, serials:[], balances:[['Main warehouse','Warehouse',500],['Crew Alpha','Crew',60],['Crew Bravo','Crew',60]] },
+      { id:'m5', code:'PAT-3M', desc:'Patch cord, 3 m', kind:'BULK', cat:'Cables', unit:'pc', wh:300, crew:80, other:10, inst:null, serials:[], balances:[['Main warehouse','Warehouse',300],['Crew Bravo','Crew',80],['Returns shelf','Other',10]] },
+    ];
+    const f = n => n.toLocaleString('en-US');
+    const q = (m, n) => f(n)+' '+m.unit;
+    const rowsAll = mats.filter(m => (!st.kind || KL[m.kind] === st.kind) && (!st.cat || m.cat === st.cat));
+    const nav = (label, d, on) => ({ label, d, style:'display:flex; align-items:center; gap:10px; padding:8px; border-radius:8px; text-decoration:none; font-size:14px; '+(on ? 'background:rgba(255,255,255,0.10); color:#fff; font-weight:500' : 'color:#C9D1DE') });
+    const itemStyle = (sep) => 'width:100%; height:'+(sep ? 38 : 34)+'px; display:flex; align-items:center; gap:10px; padding:0 10px; border:0; background:transparent; font-size:14px; text-align:left; cursor:pointer; border-radius:'+(sep ? 0 : 6)+'px; color:var(--ink)'+(sep ? '; margin-top:4px; border-top:1px solid var(--line)' : '');
+    const stat = (d, label, value, unit, note, i) => ({ d, label, value, unit, note, style:'padding:18px 20px;'+(i ? ' border-left:1px solid var(--line);' : '') });
+    const sel = mats.find(m => m.id === st.sel);
+    const isDetail = !!sel;
+    const sumOf = (list, key) => list.filter(m => m.kind === 'SERIALIZED').reduce((t, m) => t + m[key], 0);
+    const listStats = [
+      stat('M3 21V9l9-6 9 6v12 M9 21v-7h6v7', 'In warehouses', f(sumOf(mats,'wh')), 'pc', 'Serialized units, good', 0),
+      stat('M10 17h4V5H2v12h3 M14 8h4l4 4v5h-3', 'With crews', f(sumOf(mats,'crew')), 'pc', 'Serialized units at crew locations', 1),
+      stat('M12 8v5M12 17h.01 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'Defective', '4', 'pc', 'Serialized units marked defective', 2),
+      stat('M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 0 11H11', 'Pulled out', '7', 'pc', 'Serialized units brought back', 3),
+    ];
+    let detailStats = [];
+    if (sel) detailStats = sel.kind === 'SERIALIZED'
+      ? [ stat('M3 21V9l9-6 9 6v12', 'In warehouses', f(sel.wh), sel.unit, 'Good, usable', 0), stat('M10 17h4V5H2v12h3 M14 8h4l4 4v5h-3', 'With crews', f(sel.crew), sel.unit, 'At crew locations', 1), stat('M20 6L9 17l-5-5', 'Installed', f(sel.inst), sel.unit, 'At customers', 2), stat('M12 8v5M12 17h.01 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'Defective', sel.serials[1][1], sel.unit, 'Marked defective', 3) ]
+      : [ stat('M3 21V9l9-6 9 6v12', 'In warehouses', f(sel.wh), sel.unit, 'Usable', 0), stat('M10 17h4V5H2v12h3 M14 8h4l4 4v5h-3', 'With crews', f(sel.crew), sel.unit, 'At crew locations', 1), stat('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'Other', f(sel.other), sel.unit, 'Other locations', 2), stat('M5 12h14M12 5l7 7-7 7', 'Total', f(sel.wh+sel.crew+sel.other), sel.unit, 'Everywhere', 3) ];
+    const facetDef = (key, name, opts) => { const val = st[key]; return { name, value:val, open:st.open === key, toggle:() => this.setState({ open: st.open === key ? '' : key }), clear:() => this.setState({ [key]:'', open:'' }),
+      opts:opts.map(o => { const on = val === o; return { label:o, on, tick:on?'✓':'', box:'width:16px; height:16px; box-sizing:border-box; border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:11px; line-height:1; border:1px solid '+(on?'var(--accent)':'var(--line2)')+'; background:'+(on?'var(--accent)':'transparent')+'; color:var(--onAccent)', pick:() => this.setState({ [key]:on ? '' : o, open:'' }) }; }) }; };
+    const moves = sel ? [ { type:'Delivery received', loc:'Main warehouse', qty:'+'+(sel.kind === 'REEL' ? '600 m' : '20 '+sel.unit), when:'Dec 27, 10:05 AM', glyph:'M12 5v14M7 14l5 5 5-5', tone:c.ok }, { type:'Transfer to crew', loc:'Crew Alpha', qty:'+'+(sel.kind === 'REEL' ? '150 m' : '5 '+sel.unit), when:'Dec 28, 8:10 AM', glyph:'M12 19V5M5 12l7-7 7 7', tone:c.info }, { type:'Installed', loc:'Crew Alpha', qty:'-1 '+sel.unit, when:'Dec 29, 10:20 AM', glyph:'M5 12h14', tone:c.ink3 } ] : [];
+    const tabs = [['overview','Overview'],['moves','Movements'],['serials','Serials']].filter(t => t[0] !== 'serials' || (sel && sel.kind === 'SERIALIZED'));
+    const dt = st.dtab;
+    return {
+      vars,
+      nav: [ nav('Dashboard','M3 3h7v9H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 16h7v5H3z',false), nav('Customers','M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8',false), nav('Sales','M3 17l6-6 4 4 8-8 M15 7h6v6',false), nav('Job orders','M9 2h6v4H9z M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2',false), nav('Dispatch','M10 17h4V5H2v12h3 M14 8h4l4 4v5h-3',false), nav('Business center','M3 18v-6a9 9 0 0 1 18 0v6',false) ],
+      nav2: [ nav('Warehouse','M16.5 9.4 7.5 4.2 M21 8v8l-9 5-9-5V8l9-5z M3.3 7 12 12l8.7-5 M12 22V12',true), nav('Transfers','M7 7h13l-4-4 M17 17H4l4 4',false) ],
+      subtabs:['Setup','Overview','Stock','Serials & reels','Deliveries','Transfers','Movements','Usage','Recoveries','Tool declarations'].map(l => { const on = l === 'Stock'; return { label:l, cur:on ? 'page' : 'false', pick:(e) => { if (e && e.preventDefault) e.preventDefault(); if (!on) this.setState({ toast:l+' is a separate Warehouse page, designed next.' }); else this.setState({ sel:null }); }, style:'height:42px; padding:0 12px; display:inline-flex; align-items:center; text-decoration:none; border-bottom:2px solid '+(on ? 'var(--accent)' : 'transparent')+'; color:'+(on ? 'var(--ink)' : 'var(--ink2)')+'; font-size:14px; font-weight:'+(on ? 600 : 500)+'; white-space:nowrap; margin-bottom:-1px' }; }),
+      isList: !isDetail, isDetail,
+      total: rowsAll.length, stats: isDetail ? detailStats : listStats,
+      newDelivery:say('New delivery opens /warehouse/deliveries/new (already a page).'), newTransfer:say('New transfer opens /warehouse/transfers/new (already a page).'), adjust:say('Adjust stock opens the existing dialog.'),
+      allMoves:say('Opens Movements filtered to this material.'), allSerials:say('Opens Serials and reels filtered to this material.'),
+      facetBtn:'height:36px; padding:0 12px; display:inline-flex; align-items:center; gap:8px; border-radius:999px; border:1px dashed var(--line2); background:var(--surface); color:var(--ink); font-size:14px; font-weight:500; cursor:pointer',
+      facets:[ facetDef('kind','Kind',['Serialized','Reel','Bulk']), facetDef('cat','Category',['Modems','Cables','Connectors']) ],
+      rows: rowsAll.map((m, ix) => ({ hasMenu:true, primary:{ label:'Adjust stock', pick:say('Adjust stock opens the existing dialog for '+m.code+'.') }, bb:ix === rowsAll.length-1 ? 'none' : '1px solid var(--line)', tile:m.code.slice(0,2), code:m.code, desc:m.desc, kind:KL[m.kind], glyph:GL[m.kind], wh:q(m,m.wh), crew:q(m,m.crew), other:q(m,m.other), inst:m.inst === null ? '—' : q(m,m.inst),
+        pick:() => this.setState({ sel:m.id, dtab:'overview', rowMenu:null, open:'' }),
+        toggle:(e) => { if (e && e.stopPropagation) e.stopPropagation(); this.setState({ rowMenu: st.rowMenu === m.id ? null : m.id }); },
+        menuOpen:st.rowMenu === m.id, menuStyle:'position:absolute; z-index:5; right:0; '+(ix >= 3 ? 'bottom:36px' : 'top:36px')+'; width:200px; padding:4px; box-sizing:border-box; text-align:left; background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,0.12)',
+        items:[ { label:'View movements', d:'M5 12h14M12 5l7 7-7 7', style:itemStyle(false), pick:say('Opens Movements filtered to '+m.code+'.') } ] })),
+      crumbs: sel ? [['Warehouse','Returns to Warehouse.'],['Stock','Returns to the Stock list, filters kept.'],[sel.code,'']].map((b, i, a) => ({ label:b[0], sep:i > 0, cur:i === a.length-1 ? 'page' : 'false', go:i === a.length-1 ? ((e) => { if (e && e.preventDefault) e.preventDefault(); }) : (b[0] === 'Stock' ? ((e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ sel:null }); }) : say(b[1])), style:'text-decoration:none; color:'+(i === a.length-1 ? 'var(--ink)' : 'var(--ink2)')+(i === a.length-1 ? '; font-weight:500' : '') })) : [],
+      m: sel ? { tile:sel.code.slice(0,2), code:sel.code, desc:sel.desc, kind:KL[sel.kind], cat:sel.cat, serialized:sel.kind === 'SERIALIZED', serials:sel.serials, balances:sel.balances.map(b => ({ name:b[0], type:b[1], qty:q(sel,b[2]) })), moves } : { balances:[], serials:[], moves:[] },
+      tabs: tabs.map(([k,l]) => { const on = dt === k; return { label:l, on, pick:() => this.setState({ dtab:k }), style:'height:44px; padding:0 12px; display:inline-flex; align-items:center; background:none; border:0; border-bottom:2px solid '+(on ? 'var(--accent)' : 'transparent')+'; color:'+(on ? 'var(--ink)' : 'var(--ink2)')+'; font-size:14px; font-weight:'+(on ? 600 : 500)+'; cursor:pointer; margin-bottom:-1px' }; }),
+      isOverview: dt === 'overview', isMoves: dt === 'moves', isSerials: dt === 'serials',
+      toast:st.toast, dismissToast:() => this.setState({ toast:'' }),
+    };
+  }
+}
+</script>
+</body>
+</html>

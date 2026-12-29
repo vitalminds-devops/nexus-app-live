@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nexus warehouse transfers</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+nav,[role=tablist]{overflow-y:hidden}
+*{scrollbar-width:none}
+*::-webkit-scrollbar{display:none}
+button{font-family:inherit}
+[data-tip]{position:relative}
+[data-tip]:hover::after{content:attr(data-tip); position:absolute; left:0; bottom:calc(100% + 6px); white-space:nowrap; padding:4px 8px; border-radius:6px; background:#121826; color:#fff; font-size:12px; z-index:6}
+tbody tr:hover{background:color-mix(in srgb, var(--ink) 4%, transparent)}
+button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+</style>
+</helmet>
+<div style="{{vars}} font-family:'Geist',system-ui,sans-serif; font-size:14px; color:var(--ink); background:var(--side); display:flex; flex-wrap:wrap; min-height:780px">
+
+  <nav aria-label="Primary" style="flex:0 0 232px; background:var(--side); color:#C9D1DE; padding:20px 12px; box-sizing:border-box; display:flex; flex-direction:column; gap:20px">
+    <div style="display:flex; align-items:center; gap:10px; padding:0 8px">
+      <div style="width:28px; height:28px; border-radius:7px; background:var(--accent); color:var(--onAccent); display:flex; align-items:center; justify-content:center; font-weight:600">N</div>
+      <div style="font-weight:600; color:#fff; letter-spacing:0.01em">Nexus</div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:2px">
+      <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#8E99AB; padding:0 8px 6px">CRM</div>
+      <sc-for list="{{nav}}" as="n" hint-placeholder-count="6">
+        <a href="#" style="{{n.style}}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>
+          <span>{{n.label}}</span>
+        </a>
+      </sc-for>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:2px">
+      <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#8E99AB; padding:0 8px 6px">Inventory</div>
+      <sc-for list="{{nav2}}" as="n" hint-placeholder-count="2">
+        <a href="#" style="{{n.style}}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>
+          <span>{{n.label}}</span>
+        </a>
+      </sc-for>
+    </div>
+  </nav>
+
+  <div style="flex:999 1 560px; min-width:0; margin:8px; border-radius:16px; background:var(--surface); border:1px solid var(--line); box-sizing:border-box; overflow:hidden">
+  <header style="height:56px; display:flex; align-items:center; gap:12px; padding:0 20px; border-bottom:1px solid var(--line)">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3z M9 5v14"></path></svg>
+    <div style="display:flex; align-items:center; gap:8px; height:36px; padding:0 12px; width:260px; box-sizing:border-box; border-radius:10px; background:color-mix(in srgb, var(--ink) 5%, var(--surface)); color:var(--ink2)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M21 21l-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14"></path></svg><span style="flex:1">Search serial number</span><span style="font-family:'Geist Mono',monospace; font-size:12px">Ctrl K</span></div>
+    <div style="margin-left:auto; display:flex; align-items:center; gap:12px">
+      <span style="display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border-radius:999px; background:color-mix(in srgb, var(--ink) 6%, var(--surface)); font-size:13px; font-weight:500"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.7 21a2 2 0 0 1-3.4 0"></path></svg>3</span>
+      <span style="display:inline-flex; align-items:center; gap:8px; font-weight:500"><span style="width:28px; height:28px; border-radius:50%; background:color-mix(in srgb, var(--ink) 8%, var(--surface)); display:flex; align-items:center; justify-content:center; font-size:12px">AL</span>Ana Lim</span>
+    </div>
+  </header>
+  <main style="padding:24px 32px 40px; box-sizing:border-box; position:relative">
+    <nav aria-label="Warehouse" style="display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:20px; overflow-x:auto">
+      <sc-for list="{{subtabs}}" as="t" hint-placeholder-count="10"><a href="#" aria-current="{{t.cur}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</a></sc-for>
+    </nav>
+
+    <sc-if value="{{isList}}" hint-placeholder-val="{{ true }}">
+    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:20px">
+      <div><h1 style="margin:0; font-size:28px; font-weight:700; letter-spacing:-0.02em">Usage</h1><div style="margin-top:6px; font-weight:500">{{total}} usages on this page</div><p style="margin:4px 0 0; color:var(--ink2)">What each job order used, by crew.</p></div>
+      
+    </div>
+        <section aria-label="Summary" style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); background:var(--surface); border:1px solid var(--line); border-radius:14px; margin-bottom:16px">
+      <sc-for list="{{stats}}" as="s" hint-placeholder-count="4"><div style="{{s.style}}">
+        <div style="display:flex; align-items:center; gap:8px; color:var(--ink3)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{s.d}}"></path></svg><span style="font-size:12px; letter-spacing:0.06em; text-transform:uppercase; font-weight:500">{{s.label}}</span></div>
+        <div style="{{s.vstyle}}">{{s.value}}<span style="font-family:'Geist',sans-serif; font-size:14px; font-weight:500; color:var(--ink2); margin-left:6px">{{s.unit}}</span></div>
+        <div style="font-size:12px; color:var(--ink2); margin-top:6px">{{s.note}}</div></div></sc-for>
+    </section>
+    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px">
+      <div style="flex:1 1 220px; max-width:320px; height:36px; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; padding:0 12px; border-radius:10px; background:color-mix(in srgb, var(--ink) 5%, var(--surface)); color:var(--ink3)"><span>Search JO or serial</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 21l-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14"></path></svg></div>
+      <sc-for list="{{facets}}" as="fc" hint-placeholder-count="3">
+        <div style="position:relative">
+          <button aria-haspopup="listbox" aria-expanded="{{fc.open}}" onClick="{{fc.toggle}}" style="{{facetBtn}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8M12 8v8"></path></svg>{{fc.name}}<sc-if value="{{fc.value}}" hint-placeholder-val="{{ false }}"><span style="width:1px; height:16px; background:var(--line2)"></span><span style="padding:2px 8px; border-radius:6px; background:color-mix(in srgb, var(--ink) 8%, var(--surface)); font-size:13px; font-weight:500">{{fc.value}}</span></sc-if></button>
+          <sc-if value="{{fc.open}}" hint-placeholder-val="{{ false }}">
+            <div role="listbox" aria-label="{{fc.name}}" style="position:absolute; z-index:6; top:40px; left:0; width:220px; padding:4px; box-sizing:border-box; background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,0.12)">
+              <sc-for list="{{fc.opts}}" as="o" hint-placeholder-count="4"><button role="option" aria-selected="{{o.on}}" onClick="{{o.pick}}" style="width:100%; height:34px; display:flex; align-items:center; gap:10px; padding:0 8px; border:0; border-radius:6px; background:transparent; color:var(--ink); font-size:14px; text-align:left; cursor:pointer"><span style="{{o.box}}">{{o.tick}}</span><span style="flex:1">{{o.label}}</span></button></sc-for>
+              <sc-if value="{{fc.value}}" hint-placeholder-val="{{ false }}"><button onClick="{{fc.clear}}" style="width:100%; height:34px; margin-top:4px; border:0; border-top:1px solid var(--line); background:transparent; color:var(--ink2); font-size:14px; cursor:pointer">Clear filter</button></sc-if>
+            </div>
+          </sc-if>
+        </div>
+      </sc-for>
+    </div>
+    <div style="background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:hidden"><div style="overflow-x:auto"><table style="width:100%; min-width:960px; border-collapse:collapse">
+      <thead><tr style="text-align:left; font-size:14px; color:var(--ink2); background:color-mix(in srgb, var(--ink) 4%, var(--surface))"><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap; padding-left:16px">Date</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap">Job order</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap">Customer</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap">Crew</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap">Used</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap">Encoded by</th><th style="height:40px; width:150px; border-bottom:1px solid var(--line)"><span style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)">Actions</span></th></tr></thead>
+      <tbody><sc-for list="{{rows}}" as="r" hint-placeholder-count="6"><tr onClick="{{r.pick}}" style="cursor:pointer"><td style="padding:10px 12px 10px 16px; border-bottom:{{r.bb}}; white-space:nowrap; font-weight:500"><span style="display:inline-flex; align-items:center; gap:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{r.tone}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.glyph}}"></path></svg>{{r.date}}<sc-if value="{{r.reversed}}" hint-placeholder-val="{{ false }}"><span style="color:var(--ink2); font-weight:400">Undone</span></sc-if></span></td><td style="padding:10px 12px; border-bottom:{{r.bb}}; white-space:nowrap"><span style="font-family:'Geist Mono',monospace; font-size:13px; font-weight:500">{{r.jo}}</span><br><span style="font-size:12px; color:var(--ink3)">{{r.type}}</span></td><td style="padding:10px 12px; border-bottom:{{r.bb}}; white-space:nowrap">{{r.cust}}<br><span style="font-size:12px; color:var(--ink3)">{{r.acct}}</span></td><td style="padding:10px 12px; border-bottom:{{r.bb}}; white-space:nowrap; color:var(--ink2)">{{r.crew}}</td><td style="padding:10px 12px; border-bottom:{{r.bb}}; white-space:nowrap">{{r.used}}</td><td style="padding:10px 12px; border-bottom:{{r.bb}}; white-space:nowrap; color:var(--ink2)">{{r.by}}</td><td style="padding:0 12px 0 0; border-bottom:{{r.bb}}"><div style="display:flex; justify-content:flex-end"><sc-if value="{{r.canUndo}}" hint-placeholder-val="{{ true }}"><button onClick="{{r.undo}}" style="height:32px; padding:0 14px; display:inline-flex; align-items:center; border-radius:999px; border:1px solid var(--bad); background:transparent; color:var(--bad); font-size:14px; font-weight:500; cursor:pointer; white-space:nowrap">Undo usage</button></sc-if></div></td></tr></sc-for></tbody>
+    </table></div></div>
+    <div style="display:flex; align-items:center; gap:24px; padding:14px 0 0; font-size:14px; color:var(--ink2)"><span style="margin-right:auto"></span><span style="font-variant-numeric:tabular-nums; font-weight:500; color:var(--ink)">Page 1</span>
+      <nav aria-label="Pagination" style="display:flex; border:1px solid var(--line); border-radius:999px; overflow:hidden"><button disabled aria-label="Previous page" style="width:36px; height:34px; border:0; background:transparent; color:var(--ink3); opacity:0.5; cursor:not-allowed; display:flex; align-items:center; justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button><button aria-label="Next page" style="width:36px; height:34px; border:0; border-left:1px solid var(--line); background:transparent; color:var(--ink); cursor:pointer; display:flex; align-items:center; justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg></button></nav></div>
+
+    </sc-if>
+
+    <sc-if value="{{isDetail}}" hint-placeholder-val="{{ false }}">
+    <nav aria-label="Breadcrumb" style="margin-bottom:16px"><ol style="margin:0; padding:0; list-style:none; display:flex; align-items:center; gap:6px; font-size:14px; color:var(--ink2)">
+      <sc-for list="{{crumbs}}" as="b" hint-placeholder-count="3"><li style="display:flex; align-items:center; gap:6px"><sc-if value="{{b.sep}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="display:flex; color:var(--ink3)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg></span></sc-if><a href="#" onClick="{{b.go}}" aria-current="{{b.cur}}" style="{{b.style}}">{{b.label}}</a></li></sc-for>
+    </ol></nav>
+    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:16px; margin-bottom:20px">
+      <div style="min-width:0; flex:1 1 320px"><h1 style="margin:0; font-size:28px; font-weight:700; letter-spacing:-0.02em">{{d.title}}</h1>
+        <div style="margin-top:8px; display:flex; flex-wrap:wrap; align-items:center; gap:14px; color:var(--ink2)"><span style="display:inline-flex; align-items:center; gap:6px; font-weight:500; color:var(--ink)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{d.tone}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{d.glyph}}"></path></svg>{{d.status}}</span><span>{{d.mrf}}</span><span>{{d.ship}}</span></div></div>
+      <sc-if value="{{d.canUndo}}" hint-placeholder-val="{{ true }}"><button onClick="{{undo}}" style="height:36px; padding:0 16px; display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1px solid var(--bad); background:transparent; color:var(--bad); font-size:14px; font-weight:500; cursor:pointer">Undo usage</button></sc-if>
+    </div>
+    <sc-if value="{{d.reversedNote}}" hint-placeholder-val="{{ false }}"><div role="note" style="display:flex; gap:10px; align-items:flex-start; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:16px; font-size:14px"><span style="color:var(--bad); display:flex; margin-top:1px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg></span><span><b style="font-weight:600">This usage was undone.</b> {{d.reversedNote}}</span></div></sc-if>
+        <section aria-label="Summary" style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); background:var(--surface); border:1px solid var(--line); border-radius:14px; margin-bottom:16px">
+      <sc-for list="{{stats}}" as="s" hint-placeholder-count="4"><div style="{{s.style}}">
+        <div style="display:flex; align-items:center; gap:8px; color:var(--ink3)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{s.d}}"></path></svg><span style="font-size:12px; letter-spacing:0.06em; text-transform:uppercase; font-weight:500">{{s.label}}</span></div>
+        <div style="{{s.vstyle}}">{{s.value}}<span style="font-family:'Geist',sans-serif; font-size:14px; font-weight:500; color:var(--ink2); margin-left:6px">{{s.unit}}</span></div>
+        <div style="font-size:12px; color:var(--ink2); margin-top:6px">{{s.note}}</div></div></sc-for>
+    </section>
+    <div role="tablist" aria-label="Usage sections" style="display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:16px"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for></div>
+    <sc-if value="{{isItems}}" hint-placeholder-val="{{ true }}"><div style="background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:hidden"><table style="width:100%; border-collapse:collapse"><thead><tr style="text-align:left; font-size:14px; color:var(--ink2); background:color-mix(in srgb, var(--ink) 4%, var(--surface))"><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap; padding-left:16px">Material</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap">Kind</th><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap; text-align:right; padding-right:16px">Quantity</th></tr></thead>
+      <tbody><sc-for list="{{d.items}}" as="i" hint-placeholder-count="3"><tr><td style="padding:10px 12px 10px 16px; border-top:1px solid var(--line)"><span style="font-family:'Geist Mono',monospace; font-size:13px; font-weight:500">{{i.code}}</span> <span style="margin-left:8px; color:var(--ink2)">{{i.desc}}</span></td><td style="padding:10px 12px; border-top:1px solid var(--line); color:var(--ink2)">{{i.kind}}</td><td style="padding:10px 16px 10px 12px; border-top:1px solid var(--line); text-align:right; font-variant-numeric:tabular-nums">{{i.qty}}</td></tr></sc-for></tbody></table></div></sc-if>
+    <sc-if value="{{isHist}}" hint-placeholder-val="{{ false }}"><div style="background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:20px"><ol style="margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:16px"><sc-for list="{{d.history}}" as="h" hint-placeholder-count="3"><li style="display:flex; gap:10px; font-size:14px"><span style="margin-top:6px; width:8px; height:8px; flex:none; border-radius:50%; background:var(--line2)"></span><span><span style="font-weight:500">{{h.title}}</span><br><span style="font-size:12px; color:var(--ink3)">{{h.meta}}</span></span></li></sc-for></ol></div></sc-if>
+    </sc-if>
+
+    <sc-if value="{{toast}}" hint-placeholder-val="{{ false }}"><div role="status" style="position:fixed; left:50%; transform:translateX(-50%); bottom:24px; z-index:9; display:flex; align-items:center; gap:14px; max-width:720px; padding:12px 16px; border-radius:12px; background:#121826; color:#fff; font-size:13px; box-shadow:0 8px 24px rgba(0,0,0,0.3)"><span style="flex:1">{{toast}}</span><button onClick="{{dismissToast}}" style="height:28px; padding:0 12px; border-radius:999px; border:1px solid rgba(255,255,255,0.4); background:transparent; color:#fff; cursor:pointer">Got it</button></div></sc-if>
+  </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"accent":{"editor":"color","default":"#111827","options":["#111827","#1D4ED8","#0F766E","#B45309"]},"$preview":{"width":1440,"height":820}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { sel:null, mat:'', crew:'', range:'', status:'', open:'', dtab:'items', toast:'' }; }
+  renderVals() {
+    const dark = this.props.dark === true;
+    const L = { bg:'#F9FAFB', surface:'#FFFFFF', line:'#E5E7EB', line2:'#7C8695', ink:'#111827', ink2:'#596273', ink3:'#596273', side:'#0B1220', ok:'#166534', warn:'#92400E', bad:'#B91C1C', onAccent:'#FFFFFF', acc:'#111827' };
+    const D = { bg:'#10141C', surface:'#1B222D', line:'#384453', line2:'#7B8899', ink:'#F3F4F6', ink2:'#BBC5D2', ink3:'#BBC5D2', side:'#0B1220', ok:'#86EFAC', warn:'#FCD34D', bad:'#FCA5A5', onAccent:'#111827', acc:'#E5E7EB' };
+    const c = dark ? D : L; const acc = this.props.accent || c.acc;
+    const vars = '--bg:'+c.bg+';--surface:'+c.surface+';--line:'+c.line+';--line2:'+c.line2+';--ink:'+c.ink+';--ink2:'+c.ink2+';--ink3:'+c.ink3+';--side:'+c.side+';--bad:'+c.bad+';--warn:'+c.warn+';--accent:'+acc+';--onAccent:'+c.onAccent+';';
+    const st = this.state;
+    const say = (t) => (e) => { if (e && e.stopPropagation) e.stopPropagation(); if (e && e.preventDefault) e.preventDefault(); this.setState({ toast:t }); };
+    const OK='M20 6L9 17l-5-5', REV='M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 0 11H11';
+    const U = [
+      { id:'u1', date:'Dec 29, 2026, 10:20 AM', jo:'REP-20261229-0004', type:'Repair', cust:'Maria Dela Cruz', acct:'ACC-10231', crew:'Crew Alpha', by:'Ben Cruz', rev:false, remarks:'Replaced ONU', lines:[['HWTC-HG8145','HWTC5A3C1000','1 pc'],['FIB-DROP-100','REEL-0008','45 m'],['CON-SCAPC','—','2 pc']], pull:'HWTC5A3C0990' },
+      { id:'u2', date:'Dec 28, 2026, 4:12 PM', jo:'INS-20261228-0011', type:'Installation', cust:'Jose Rizal', acct:'ACC-10244', crew:'Crew Bravo', by:'Ben Cruz', rev:false, remarks:'—', lines:[['ZTE-F670L','ZTEG7B20F4C0','1 pc'],['FIB-DROP-100','REEL-0009','80 m']], pull:'' },
+      { id:'u3', date:'Dec 27, 2026, 1:05 PM', jo:'INS-20261227-0003', type:'Installation', cust:'Andres Bonifacio', acct:'ACC-10190', crew:'Crew Alpha', by:'Ana Reyes', rev:true, remarks:'Wrong customer', lines:[['HWTC-HG8145','HWTC5A3C1001','1 pc']], pull:'' },
+    ];
+    const crews = ['Crew Alpha','Crew Bravo','Crew Charlie'];
+    const rowsAll = U.filter(u => (!st.mat || u.lines.some(l => l[0] === st.mat)) && (!st.crew || u.crew === st.crew) && (!st.status || (st.status === 'Undone') === u.rev));
+    const sel = U.find(u => u.id === st.sel);
+    const stat = (d, label, value, unit, note, i, big) => ({ d, label, value, unit, note, style:'padding:18px 20px;'+(i ? ' border-left:1px solid var(--line);' : ''), vstyle: big === false ? 'font-size:20px; line-height:1.2; font-weight:600; margin-top:8px' : "font-family:'Geist Mono',monospace; font-size:30px; line-height:1.1; font-weight:500; margin-top:8px; font-variant-numeric:tabular-nums" });
+    const facetDef = (key, name, opts) => { const val = st[key]; return { name, value:val, open:st.open === key, toggle:() => this.setState({ open:st.open === key ? '' : key }), clear:() => this.setState({ [key]:'', open:'' }),
+      opts:opts.map(o => { const on = val === o; return { label:o, on, tick:on?'✓':'', box:'width:16px; height:16px; box-sizing:border-box; border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:11px; line-height:1; border:1px solid '+(on?'var(--accent)':'var(--line2)')+'; background:'+(on?'var(--accent)':'transparent')+'; color:var(--onAccent)', pick:() => this.setState({ [key]:on ? '' : o, open:'' }) }; }) }; };
+    const undo = say('Undo usage opens the existing dialog (reason required). It puts the stock back.');
+    const serialsIn = u => u.lines.filter(l => l[1].startsWith('HWTC') || l[1].startsWith('ZTE')).length;
+    const rows = rowsAll.map((u, ix) => ({ bb:ix===rowsAll.length-1?'none':'1px solid var(--line)', date:u.date, reversed:u.rev, glyph:u.rev?REV:OK, tone:u.rev?c.bad:c.ok, jo:u.jo, type:u.type, cust:u.cust, acct:u.acct, crew:u.crew, used:u.lines.length+(u.lines.length>1?' materials':' material')+(serialsIn(u)?' · '+serialsIn(u)+' serial':''), by:u.by, canUndo:!u.rev, undo, pick:() => this.setState({ sel:u.id, dtab:'items', open:'' }) }));
+    let d = { items:[], history:[] }; let dStats = [];
+    const goList = (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ sel:null }); };
+    if (sel) { d = { title:sel.jo, status:sel.rev?'Undone':'Recorded', glyph:sel.rev?REV:OK, tone:sel.rev?c.bad:c.ok, mrf:sel.type+' · '+sel.cust, ship:sel.crew, canUndo:!sel.rev, reversedNote:sel.rev?'Undone by Ana Reyes on Dec 28, 2026, 9:02 AM. Reason: '+sel.remarks+'. Its stock was put back.':'',
+        items:sel.lines.map(l => ({ code:l[0], desc:l[1]==='—'?'No serial or reel':l[1], kind:l[1]==='—'?'Bulk':(l[1].startsWith('REEL')?'Reel':'Serialized'), qty:l[2] })).concat(sel.pull ? [{ code:'Pulled out', desc:sel.pull, kind:'Serialized', qty:'returned defective' }] : []),
+        history:(sel.rev ? [{ title:'Undone', meta:'Ana Reyes · Dec 28, 2026, 9:02 AM · '+sel.remarks }] : []).concat([{ title:'Usage recorded for '+sel.jo, meta:sel.by+' · '+sel.date }]) };
+      dStats = [ stat('M21 8v8l-9 5-9-5V8l9-5z','Materials',String(sel.lines.length),'','Lines on this usage',0), stat('M10 17h4V5H2v12h3 M14 8h4l4 4v5h-3','Crew',sel.crew,'','Whose stock was used',1,false), stat('M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8','Customer',sel.cust,'',sel.acct,2,false), stat('M9 2h6v4H9z M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2','Job order',sel.jo,'',sel.type,3,false) ]; }
+    const crumbs = sel ? [['Warehouse',say('Returns to Warehouse.')],['Usage',goList],[sel.jo,(e)=>{ if (e && e.preventDefault) e.preventDefault(); }]].map((b,i,a) => ({ label:b[0], sep:i>0, cur:i===a.length-1?'page':'false', go:b[1], style:'text-decoration:none; color:'+(i===a.length-1?'var(--ink)':'var(--ink2)')+(i===a.length-1?'; font-weight:500':'') })) : [];
+    const tabs = [['items','Lines'],['hist','History']].map(([k,l]) => { const on = st.dtab===k; return { label:l, on, pick:() => this.setState({ dtab:k }), style:'height:44px; padding:0 12px; display:inline-flex; align-items:center; background:none; border:0; border-bottom:2px solid '+(on?'var(--accent)':'transparent')+'; color:'+(on?'var(--ink)':'var(--ink2)')+'; font-size:14px; font-weight:'+(on?600:500)+'; cursor:pointer; margin-bottom:-1px' }; });
+    const nav = (label, dd, on) => ({ label, d:dd, style:'display:flex; align-items:center; gap:10px; padding:8px; border-radius:8px; text-decoration:none; font-size:14px; '+(on ? 'background:rgba(255,255,255,0.10); color:#fff; font-weight:500' : 'color:#C9D1DE') });
+    return { vars,
+      nav:[ nav('Dashboard','M3 3h7v9H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 16h7v5H3z',false), nav('Customers','M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8',false), nav('Sales','M3 17l6-6 4 4 8-8 M15 7h6v6',false), nav('Job orders','M9 2h6v4H9z M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2',false), nav('Dispatch','M10 17h4V5H2v12h3 M14 8h4l4 4v5h-3',false), nav('Business center','M3 18v-6a9 9 0 0 1 18 0v6',false) ],
+      nav2:[ nav('Warehouse','M16.5 9.4 7.5 4.2 M21 8v8l-9 5-9-5V8l9-5z M3.3 7 12 12l8.7-5 M12 22V12',true), nav('Transfers','M7 7h13l-4-4 M17 17H4l4 4',false) ],
+      subtabs:['Setup','Overview','Stock','Serials & reels','Deliveries','Transfers','Movements','Usage','Recoveries','Tool declarations'].map(l => { const on = l==='Usage'; return { label:l, cur:on?'page':'false', pick:(e) => { if (e && e.preventDefault) e.preventDefault(); if (!on) this.setState({ toast:l+' is a separate Warehouse page.' }); else this.setState({ sel:null }); }, style:'height:42px; padding:0 12px; display:inline-flex; align-items:center; text-decoration:none; border-bottom:2px solid '+(on?'var(--accent)':'transparent')+'; color:'+(on?'var(--ink)':'var(--ink2)')+'; font-size:14px; font-weight:'+(on?600:500)+'; white-space:nowrap; margin-bottom:-1px' }; }),
+      isList:!sel, isDetail:!!sel, total:rowsAll.length,
+      stats: sel ? dStats : [ stat('M20 6L9 17l-5-5','This month','24','','Usages recorded',0), stat('M21 8v8l-9 5-9-5V8l9-5z','Materials used','61','','Lines across them',1), stat('M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8','Customers served','21','','Different customers',2), stat('M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 0 11H11','Undone','1','','Taken back',3) ],
+      facetBtn:'height:36px; padding:0 12px; display:inline-flex; align-items:center; gap:8px; border-radius:999px; border:1px dashed var(--line2); background:var(--surface); color:var(--ink); font-size:14px; font-weight:500; cursor:pointer',
+      facets:[ facetDef('mat','Material',['HWTC-HG8145','ZTE-F670L','FIB-DROP-100','CON-SCAPC']), facetDef('crew','Crew',crews), facetDef('range','Date',['Today','Last 7 days','This month']), facetDef('status','Status',['Recorded','Undone']) ],
+      rows, d, undo, crumbs, tabs, isItems:st.dtab==='items', isHist:st.dtab==='hist',
+      toast:st.toast, dismissToast:() => this.setState({ toast:'' }) };
+  }
+}
+</script>
+</body>
+</html>

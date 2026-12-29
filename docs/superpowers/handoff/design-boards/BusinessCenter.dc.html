@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nexus business center</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+nav,[role=tablist]{overflow-y:hidden}
+*{scrollbar-width:none}
+*::-webkit-scrollbar{display:none}
+button{font-family:inherit}
+[data-tip]{position:relative}
+[data-tip]:hover::after{content:attr(data-tip); position:absolute; left:0; bottom:calc(100% + 6px); white-space:nowrap; padding:4px 8px; border-radius:6px; background:#121826; color:#fff; font-size:12px; z-index:6}
+tbody tr:hover{background:color-mix(in srgb, var(--ink) 4%, transparent)}
+button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+</style>
+</helmet>
+<div style="{{vars}} font-family:'Geist',system-ui,sans-serif; font-size:14px; color:var(--ink); background:var(--side); display:flex; flex-wrap:wrap; min-height:780px">
+
+  <nav aria-label="Primary" style="flex:0 0 232px; background:var(--side); color:#C9D1DE; padding:20px 12px; box-sizing:border-box; display:flex; flex-direction:column; gap:20px">
+    <div style="display:flex; align-items:center; gap:10px; padding:0 8px">
+      <div style="width:28px; height:28px; border-radius:7px; background:var(--accent); color:var(--onAccent); display:flex; align-items:center; justify-content:center; font-weight:600">N</div>
+      <div style="font-weight:600; color:#fff; letter-spacing:0.01em">Nexus</div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:2px">
+      <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#8E99AB; padding:0 8px 6px">CRM</div>
+      <sc-for list="{{nav}}" as="n" hint-placeholder-count="6">
+        <a href="#" style="{{n.style}}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>
+          <span>{{n.label}}</span>
+        </a>
+      </sc-for>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:2px">
+      <div style="font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:#8E99AB; padding:0 8px 6px">Inventory</div>
+      <sc-for list="{{nav2}}" as="n" hint-placeholder-count="2">
+        <a href="#" style="{{n.style}}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>
+          <span>{{n.label}}</span>
+        </a>
+      </sc-for>
+    </div>
+  </nav>
+
+  <div style="flex:999 1 560px; min-width:0; margin:8px; border-radius:16px; background:var(--surface); border:1px solid var(--line); box-sizing:border-box; overflow:hidden">
+  <header style="height:56px; display:flex; align-items:center; gap:12px; padding:0 20px; border-bottom:1px solid var(--line)">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink2)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3z M9 5v14"></path></svg>
+    <div style="display:flex; align-items:center; gap:8px; height:36px; padding:0 12px; width:260px; box-sizing:border-box; border-radius:10px; background:color-mix(in srgb, var(--ink) 5%, var(--surface)); color:var(--ink2)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M21 21l-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14"></path></svg><span style="flex:1">Search customer or log</span><span style="font-family:'Geist Mono',monospace; font-size:12px">Ctrl K</span></div>
+    <div style="margin-left:auto; display:flex; align-items:center; gap:12px">
+      <span style="display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border-radius:999px; background:color-mix(in srgb, var(--ink) 6%, var(--surface)); font-size:13px; font-weight:500"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.7 21a2 2 0 0 1-3.4 0"></path></svg>3</span>
+      <span style="display:inline-flex; align-items:center; gap:8px; font-weight:500"><span style="width:28px; height:28px; border-radius:50%; background:color-mix(in srgb, var(--ink) 8%, var(--surface)); display:flex; align-items:center; justify-content:center; font-size:12px">AL</span>Ana Lim</span>
+    </div>
+  </header>
+  <main style="padding:28px 32px 40px; box-sizing:border-box; position:relative">
+    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:16px">
+      <div>
+        <div style="font-size:13px; color:var(--ink3); margin-bottom:6px">Business center</div>
+        <h1 style="margin:0; font-size:28px; font-weight:700; letter-spacing:-0.02em">{{title}}</h1>
+        <div style="margin-top:6px; font-weight:500">{{totalLabel}}</div>
+      </div>
+      <sc-if value="{{action}}" hint-placeholder-val="{{ true }}"><button onClick="{{doAction}}" style="height:36px; padding:0 16px 0 12px; display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1px solid var(--ink); background:var(--ink); color:var(--surface); font-size:14px; font-weight:500; cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>{{action}}</button></sc-if>
+    </div>
+
+    <nav aria-label="Business center" style="display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:16px; overflow-x:auto">
+      <sc-for list="{{tabs}}" as="t" hint-placeholder-count="6"><a href="#" aria-current="{{t.cur}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</a></sc-for>
+    </nav>
+
+    <section aria-label="Summary" style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); background:var(--surface); border:1px solid var(--line); border-radius:14px; margin-bottom:16px">
+      <sc-for list="{{stats}}" as="s" hint-placeholder-count="4">
+        <div style="{{s.style}}">
+          <div style="display:flex; align-items:center; gap:8px; color:var(--ink3)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{s.d}}"></path></svg><span style="font-size:12px; letter-spacing:0.06em; text-transform:uppercase; font-weight:500">{{s.label}}</span></div>
+          <div style="font-family:'Geist Mono',monospace; font-size:30px; line-height:1.1; font-weight:500; margin-top:8px; font-variant-numeric:tabular-nums">{{s.value}}</div>
+          <div style="font-size:12px; color:var(--ink2); margin-top:6px">{{s.note}}</div>
+        </div>
+      </sc-for>
+    </section>
+
+    <div style="display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start">
+      <section aria-label="Log list" style="flex:1 1 520px; min-width:0">
+        <sc-if value="{{hasFacet}}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px">
+          <div style="flex:1 1 220px; max-width:300px; height:36px; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; padding:0 12px; border-radius:10px; background:color-mix(in srgb, var(--ink) 5%, var(--surface)); color:var(--ink3)"><span>{{searchHint}}</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 21l-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14"></path></svg></div>
+          <div style="position:relative">
+            <button aria-haspopup="listbox" aria-expanded="{{menuOpen}}" onClick="{{toggleMenu}}" style="{{facetBtn}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8M12 8v8"></path></svg>{{facetName}}<sc-if value="{{grpLabel}}" hint-placeholder-val="{{ false }}"><span style="width:1px; height:16px; background:var(--line2)"></span><span style="padding:2px 8px; border-radius:6px; background:color-mix(in srgb, var(--ink) 8%, var(--surface)); font-size:13px; font-weight:500">{{grpLabel}}</span></sc-if></button>
+            <sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+              <div role="listbox" aria-label="{{facetName}}" style="position:absolute; z-index:6; top:40px; left:0; width:220px; padding:4px; box-sizing:border-box; background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,0.12)">
+                <sc-for list="{{opts}}" as="o" hint-placeholder-count="4"><button role="option" aria-selected="{{o.on}}" onClick="{{o.pick}}" style="width:100%; height:34px; display:flex; align-items:center; gap:10px; padding:0 8px; border:0; border-radius:6px; background:transparent; color:var(--ink); font-size:14px; text-align:left; cursor:pointer"><span style="{{o.box}}">{{o.tick}}</span><span style="flex:1">{{o.label}}</span></button></sc-for>
+                <sc-if value="{{grpLabel}}" hint-placeholder-val="{{ false }}"><button onClick="{{clearFilter}}" style="width:100%; height:34px; margin-top:4px; border:0; border-top:1px solid var(--line); background:transparent; color:var(--ink2); font-size:14px; cursor:pointer">Clear filter</button></sc-if>
+              </div>
+            </sc-if>
+          </div>
+        </div>
+        </sc-if>
+
+        <div style="display:flex; flex-direction:column; gap:20px">
+          <sc-for list="{{sections}}" as="sec" hint-placeholder-count="2">
+            <div>
+              <sc-if value="{{sec.title}}" hint-placeholder-val="{{ false }}"><h2 style="margin:0 0 8px; font-size:14px; font-weight:600">{{sec.title}}</h2></sc-if>
+              <div style="border:1px solid var(--line); border-radius:14px; background:var(--surface); overflow:hidden">
+                <div style="overflow-x:auto"><table style="width:100%; min-width:{{sec.minW}}px; border-collapse:collapse">
+                  <thead><tr style="text-align:left; font-size:14px; color:var(--ink2); background:color-mix(in srgb, var(--ink) 4%, var(--surface))">
+                    <sc-for list="{{sec.cols}}" as="h" hint-placeholder-count="6"><th style="height:40px; padding:0 12px; font-weight:500; border-bottom:1px solid var(--line); white-space:nowrap">{{h}}</th></sc-for>
+                    <th style="height:40px; width:150px; border-bottom:1px solid var(--line)"><span style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)">Actions</span></th>
+                  </tr></thead>
+                  <tbody>
+                    <sc-for list="{{sec.rows}}" as="r" hint-placeholder-count="5">
+                      <tr onClick="{{r.pick}}" style="{{r.rowStyle}}">
+                        <sc-for list="{{r.cells}}" as="c" hint-placeholder-count="6"><td style="{{c.style}}"><span style="display:inline-flex; align-items:center; gap:8px"><sc-if value="{{c.glyph}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{c.tone}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{c.glyph}}"></path></svg></sc-if>{{c.text}}</span></td></sc-for>
+                        <td style="padding:0 12px 0 8px; border-bottom:{{r.bb}}; white-space:nowrap; text-align:right"><sc-if value="{{r.action}}" hint-placeholder-val="{{ true }}"><button onClick="{{r.act}}" style="height:32px; padding:0 14px; display:inline-flex; align-items:center; border-radius:999px; border:1px solid var(--line2); background:transparent; color:var(--ink); font-size:13px; font-weight:500; cursor:pointer">{{r.action}}</button></sc-if></td>
+                      </tr>
+                    </sc-for>
+                  </tbody>
+                </table></div>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:24px; padding:14px 0 0; font-size:14px; color:var(--ink2)">
+          <span style="margin-right:auto"></span>
+          <span style="font-variant-numeric:tabular-nums; font-weight:500; color:var(--ink)">Page 1</span>
+          <nav aria-label="Pagination" style="display:flex; border:1px solid var(--line); border-radius:999px; overflow:hidden">
+            <button disabled aria-label="Previous page" style="width:36px; height:34px; border:0; background:transparent; color:var(--ink3); opacity:0.5; cursor:not-allowed; display:flex; align-items:center; justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+            <button aria-label="Next page" style="width:36px; height:34px; border:0; border-left:1px solid var(--line); background:transparent; color:var(--ink); cursor:pointer; display:flex; align-items:center; justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg></button>
+          </nav>
+        </div>
+      </section>
+
+      <sc-if value="{{hasSel}}" hint-placeholder-val="{{ false }}"><aside aria-label="Detail" style="flex:0 0 340px; max-width:100%; box-sizing:border-box; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:20px; display:flex; flex-direction:column; gap:16px; position:relative">
+        <button onClick="{{closeSel}}" aria-label="Close detail" style="position:absolute; top:10px; right:10px; width:32px; height:32px; border:0; border-radius:999px; background:transparent; color:var(--ink2); font-size:20px; line-height:1; cursor:pointer">×</button>
+        <div><div style="font-size:12px; color:var(--ink3)">{{sel.kicker}}</div><h2 style="margin:4px 0 0; font-size:18px; font-weight:600">{{sel.name}}</h2></div>
+        <dl style="margin:0; display:grid; grid-template-columns:104px minmax(0,1fr); gap:10px 12px; font-size:13px"><sc-for list="{{sel.facts}}" as="f" hint-placeholder-count="8"><dt style="color:var(--ink3)">{{f[0]}}</dt><dd style="margin:0">{{f[1]}}</dd></sc-for></dl>
+        <sc-if value="{{sel.action}}" hint-placeholder-val="{{ true }}"><button onClick="{{sel.act}}" style="height:36px; padding:0 16px 0 12px; display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1px solid var(--ink); background:var(--ink); color:var(--surface); font-size:14px; font-weight:500; cursor:pointer; justify-content:center">{{sel.action}}</button></sc-if>
+      </aside></sc-if>
+    </div>
+
+    <sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+      <div role="status" style="position:fixed; left:50%; transform:translateX(-50%); bottom:24px; z-index:9; display:flex; align-items:center; gap:14px; max-width:720px; padding:12px 16px; border-radius:12px; background:#121826; color:#fff; font-size:13px; box-shadow:0 8px 24px rgba(0,0,0,0.3)"><span style="flex:1">{{toast}}</span><button onClick="{{dismissToast}}" style="height:28px; padding:0 12px; border-radius:999px; border:1px solid rgba(255,255,255,0.4); background:transparent; color:#fff; cursor:pointer">Got it</button></div>
+    </sc-if>
+  </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"accent":{"editor":"color","default":"#111827","options":["#111827","#1D4ED8","#0F766E","#B45309"]},"$preview":{"width":1440,"height":820}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { tab:'comm', sel:null, fv:{}, menuOpen:false, toast:'' }; }
+  renderVals() {
+    const dark = this.props.dark === true;
+    const L = { bg:'#F9FAFB', surface:'#FFFFFF', line:'#E5E7EB', line2:'#7C8695', ink:'#111827', ink2:'#596273', ink3:'#596273', side:'#0B1220', ok:'#166534', warn:'#92400E', bad:'#B91C1C', info:'#1D4ED8', onAccent:'#FFFFFF', acc:'#111827' };
+    const D = { bg:'#10141C', surface:'#1B222D', line:'#384453', line2:'#7B8899', ink:'#F3F4F6', ink2:'#BBC5D2', ink3:'#BBC5D2', side:'#0B1220', ok:'#86EFAC', warn:'#FCD34D', bad:'#FCA5A5', info:'#93C5FD', onAccent:'#111827', acc:'#E5E7EB' };
+    const c = dark ? D : L;
+    const acc = this.props.accent || c.acc;
+    const vars = '--bg:'+c.bg+';--surface:'+c.surface+';--line:'+c.line+';--line2:'+c.line2+';--ink:'+c.ink+';--ink2:'+c.ink2+';--ink3:'+c.ink3+';--side:'+c.side+';--warn:'+c.warn+';--accent:'+acc+';--onAccent:'+c.onAccent+';';
+    const st = this.state;
+    const G = { ok:['M20 6L9 17l-5-5', c.ok], cb:['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2', c.warn], jo:['M5 12h14M13 6l6 6-6 6', c.info], rq:['M12 3l10 18H2z', c.warn] };
+    const S = { RESOLVED:['Resolved',G.ok], CALLBACK:['Callback',G.cb], FOR_JO:['For JO',G.jo], FOR_REQUEST:['For request',G.rq] };
+    const TABS = {
+      comm: { label:'Communication logs', title:'Communication logs', action:'New communication log', facet:'Status', fopts:['Resolved','Callback','For JO','For request'], search:'Search customer or concern',
+        stats:[['M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7','Logs today','18','Inbound contacts'],['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2','Callbacks','7','Waiting for a call back'],['M5 12h14M13 6l6 6-6 6','For JO','4','Waiting for a job order'],['M20 6L9 17l-5-5','Resolved today','11','Closed on the first contact']],
+        sections:[{ cols:['Customer','Started','Channel','Service / concern','Status','Job order','Recorded by'], minW:900, rows:[
+          { name:'Marites Dela Cruz', fv:'Callback', cells:[['Marites Dela Cruz','b'],['Dec 29, 9:12 AM'],['Phone'],['Technical · No connection'],['Callback','s',S.CALLBACK[1]],['—'],['Ana Lim']], action:'Edit log', facts:[['Customer','Marites Dela Cruz · ACC-1001'],['Started','Dec 29, 9:12 AM'],['Ended','—'],['Channel','Phone'],['Service type','Technical'],['Concern','No connection'],['Action','Call back after dispatch check'],['Status','Callback'],['Remarks','Customer is home after 2 PM'],['Recorded by','Ana Lim']] },
+          { name:'Ramon Villanueva', fv:'For JO', cells:[['Ramon Villanueva','b'],['Dec 29, 8:40 AM'],['Messenger'],['Technical · Slow speed'],['For JO','s',S.FOR_JO[1]],['REP-20261229-0004','m'],['Paolo Reyes']], action:'Edit log', facts:[['Customer','Ramon Villanueva · ACC-1002'],['Started','Dec 29, 8:40 AM'],['Ended','Dec 29, 8:52 AM'],['Channel','Messenger'],['Service type','Technical'],['Concern','Slow speed'],['Action','Repair job order opened'],['Status','For JO'],['Job order','REP-20261229-0004 · Dispatched'],['Remarks','—'],['Recorded by','Paolo Reyes']] },
+          { name:'Glenda Santos', fv:'Resolved', cells:[['Glenda Santos','b'],['Dec 28, 4:22 PM'],['Phone'],['After sales · Plan upgrade'],['Resolved','s',S.RESOLVED[1]],['—'],['Ana Lim']], action:'Edit log', facts:[['Customer','Glenda Santos · ACC-1003'],['Started','Dec 28, 4:22 PM'],['Ended','Dec 28, 4:31 PM'],['Channel','Phone'],['Service type','After sales'],['Concern','Plan upgrade'],['Action','Quoted Fiber 200'],['Status','Resolved'],['Remarks','—'],['Recorded by','Ana Lim']] },
+          { name:'Lourdes Bautista', fv:'For request', cells:[['Lourdes Bautista','b'],['Dec 28, 1:05 PM'],['Walk-in'],['Non technical · Billing'],['For request','s',S.FOR_REQUEST[1]],['—'],['Paolo Reyes']], action:'Edit log', facts:[['Customer','Lourdes Bautista · ACC-0988'],['Started','Dec 28, 1:05 PM'],['Ended','Dec 28, 1:20 PM'],['Channel','Walk-in'],['Service type','Non technical'],['Concern','Billing'],['Action','Request sent to collections'],['Status','For request'],['Remarks','Asked for a statement of account'],['Recorded by','Paolo Reyes']] },
+          { name:'Teresita Navarro', fv:'Resolved', cells:[['Teresita Navarro','b'],['Dec 27, 3:48 PM'],['Phone'],['Technical · Router reset'],['Resolved','s',S.RESOLVED[1]],['—'],['Ana Lim']], action:'Edit log', facts:[['Customer','Teresita Navarro · ACC-0975'],['Started','Dec 27, 3:48 PM'],['Ended','Dec 27, 3:55 PM'],['Channel','Phone'],['Service type','Technical'],['Concern','Router reset'],['Action','Guided reset'],['Status','Resolved'],['Remarks','—'],['Recorded by','Ana Lim']] },
+        ] }] },
+      outbound: { label:'ADS/PDS call-outs', title:'ADS/PDS call-outs', action:'', facet:'Subscriber status', fopts:['ADS','PDS'], search:'Search by name or account number',
+        stats:[['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8','ADS accounts','38','To call out'],['M12 3l10 18H2z','PDS accounts','23','To call out'],['M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1','Called today','14','Outbound calls logged'],['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z','Not yet called','47','This cycle']],
+        sections:[
+          { title:'Subscribers', cols:['Customer','Mobile number'], minW:520, rows:[
+            { name:'Glenda Santos', fv:'ADS', cells:[['Glenda Santos','b'],['0927 555 0108']], action:'Log call', facts:[['Customer','Glenda Santos · ACC-1003'],['Status','ADS'],['Mobile','0927 555 0108']] },
+            { name:'Teresita Navarro', fv:'PDS', cells:[['Teresita Navarro','b'],['0928 555 0155']], action:'Log call', facts:[['Customer','Teresita Navarro · ACC-0975'],['Status','PDS'],['Mobile','0928 555 0155']] },
+            { name:'Bong Lacson', fv:'ADS', cells:[['Bong Lacson','b'],['0915 555 0139']], action:'Log call', facts:[['Customer','Bong Lacson · ACC-0951'],['Status','ADS'],['Mobile','0915 555 0139']] },
+          ] },
+          { title:'Call history', cols:['Customer','Call type','Outcome','Call started','Recorded by'], minW:760, rows:[
+            { name:'Mila Soriano', cells:[['Mila Soriano','b'],['ADS'],['Promised to pay'],['Dec 29, 10:05 AM'],['Ana Lim']], action:'', facts:[['Customer','Mila Soriano'],['Call type','ADS'],['Outcome','Promised to pay'],['Call started','Dec 29, 10:05 AM'],['Call ended','Dec 29, 10:09 AM'],['Recorded by','Ana Lim']] },
+            { name:'Nestor Cruz', cells:[['Nestor Cruz','b'],['PDS'],['No answer'],['Dec 29, 9:40 AM'],['Paolo Reyes']], action:'', facts:[['Customer','Nestor Cruz'],['Call type','PDS'],['Outcome','No answer'],['Call started','Dec 29, 9:40 AM'],['Recorded by','Paolo Reyes']] },
+          ] } ] },
+      surveys: { label:'Surveys', title:'Surveys', action:'', facet:'Survey type', fopts:['PIS','PRS'], search:'Search job order or customer',
+        stats:[['M9 2h6v4H9z M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2','Eligible PIS','12','Installed, not surveyed'],['M9 2h6v4H9z M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2','Eligible PRS','9','Repaired, not surveyed'],['M20 6L9 17l-5-5','Recorded today','6','Surveys logged'],['M8 2v4M16 2v4M3 10h18','This week','31','Surveys logged']],
+        sections:[
+          { title:'Eligible job orders', cols:['Job order','Customer','Status','Completed'], minW:620, rows:[
+            { name:'ACT-20261226-0001', fv:'PIS', cells:[['ACT-20261226-0001','m'],['Lourdes Bautista','b'],['Activated'],['Dec 27, 11:31 AM']], action:'Record survey', facts:[['Job order','ACT-20261226-0001'],['Customer','Lourdes Bautista'],['Survey type','PIS'],['Completed','Dec 27, 11:31 AM']] },
+            { name:'REP-20261227-0003', fv:'PRS', cells:[['REP-20261227-0003','m'],['Teresita Navarro','b'],['Resolved'],['Dec 28, 3:48 PM']], action:'Record survey', facts:[['Job order','REP-20261227-0003'],['Customer','Teresita Navarro'],['Survey type','PRS'],['Completed','Dec 28, 3:48 PM']] },
+          ] },
+          { title:'Survey history', cols:['Job order','Customer','Survey','Outcome','Call started','Recorded by'], minW:820, rows:[
+            { name:'ACT-20261225-0002', cells:[['ACT-20261225-0002','m'],['Ramon Villanueva','b'],['PIS'],['Answered'],['Dec 29, 11:00 AM'],['Ana Lim']], action:'', facts:[['Job order','ACT-20261225-0002'],['Customer','Ramon Villanueva'],['Survey','PIS'],['Outcome','Answered'],['Ratings','Recorded per question'],['Client remarks','Crew was on time'],['Recorded by','Ana Lim']] },
+          ] } ] },
+      cx: { label:'CX logs', title:'CX logs', action:'New CX log', facet:'', fopts:[], search:'',
+        stats:[['M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z','Logs today','5','CX logs recorded'],['M8 2v4M16 2v4M3 10h18','This week','22','CX logs recorded'],['M8 2v4M16 2v4M3 10h18','This month','84','CX logs recorded'],['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8','Customers','61','With at least one log']],
+        sections:[{ cols:['Customer','Category','Survey','Occurred','Remarks','Recorded by'], minW:880, rows:[
+          { name:'Marites Dela Cruz', cells:[['Marites Dela Cruz','b'],['Compliment'],['PIS'],['Dec 29, 11:20 AM'],['Praised the crew'],['Ana Lim']], action:'', facts:[['Customer','Marites Dela Cruz'],['Category','Compliment'],['Survey','PIS'],['Occurred','Dec 29, 11:20 AM'],['Remarks','Praised the crew'],['Recorded by','Ana Lim']] },
+          { name:'Glenda Santos', cells:[['Glenda Santos','b'],['Complaint'],['—'],['Dec 28, 5:02 PM'],['Late arrival'],['Paolo Reyes']], action:'', facts:[['Customer','Glenda Santos'],['Category','Complaint'],['Occurred','Dec 28, 5:02 PM'],['Remarks','Late arrival'],['Recorded by','Paolo Reyes']] },
+        ] }] },
+      inquiries: { label:'Inquiries', title:'Inquiries', action:'New inquiry', facet:'', fopts:[], search:'',
+        stats:[['M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z','Today','9','Inquiries recorded'],['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8','Client','6','Existing customers'],['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8','Non-client','3','Not yet customers'],['M8 2v4M16 2v4M3 10h18','This week','41','Inquiries recorded']],
+        sections:[{ cols:['Name','Type','Concern','Occurred','Recorded by'], minW:760, rows:[
+          { name:'Cynthia Aquino', cells:[['Cynthia Aquino','b'],['Non-client'],['Asked about Fiber 100 coverage'],['Dec 29, 10:15 AM'],['Ana Lim']], action:'', facts:[['Name','Cynthia Aquino'],['Type','Non-client'],['Concern','Asked about Fiber 100 coverage'],['Occurred','Dec 29, 10:15 AM'],['Recorded by','Ana Lim']] },
+          { name:'Ramon Villanueva', cells:[['Ramon Villanueva','b'],['Client'],['Wants to transfer address'],['Dec 29, 9:02 AM'],['Paolo Reyes']], action:'', facts:[['Name','Ramon Villanueva'],['Type','Client'],['Concern','Wants to transfer address'],['Occurred','Dec 29, 9:02 AM'],['Recorded by','Paolo Reyes']] },
+        ] }] },
+      recoveries: { label:'Recoveries', title:'Recoveries', action:'Record recovery', facet:'', fopts:[], search:'',
+        stats:[['M21 8v8l-9 5-9-5V8l9-5z','This month','12','Modems recovered'],['M8 2v4M16 2v4M3 10h18','Today','1','Recorded'],['M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11z','Locations','2','Receiving'],['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8','Crews','3','Involved']],
+        sections:[{ cols:['Customer','Serial','Receiving location','Pulled out','Crew','NAP','Recorded by'], minW:960, rows:[
+          { name:'Jose Rizal', cells:[['Jose Rizal','b'],['HWTC5A3C1001','m'],['Main warehouse'],['Dec 27, 2:10 PM'],['Crew Alpha'],['NAP-A-12'],['Ana Lim']], action:'', facts:[['Customer','Jose Rizal'],['Serial','HWTC5A3C1001'],['Receiving location','Main warehouse'],['Pulled out','Dec 27, 2:10 PM'],['Crew','Crew Alpha'],['NAP','NAP-A-12'],['Recorded by','Ana Lim']] },
+        ] }] },
+    };
+    const T = TABS[st.tab];
+    const fv = st.fv[st.tab] || '';
+    const say = (t) => (e) => { if (e && e.stopPropagation) e.stopPropagation(); this.setState({ toast:t }); };
+    const sel = T.sections.flatMap(s => s.rows).find(r => r.name === st.sel);
+    const cellStyle = (bb, k) => 'padding:10px 12px; border-bottom:'+bb+'; white-space:nowrap; '+(k === 'b' ? 'font-weight:500' : k === 'm' ? "font-family:'Geist Mono',monospace; font-size:13px; font-weight:500" : 'color:var(--ink2)');
+    const sections = T.sections.map((sec, si) => {
+      const rows0 = si === 0 && fv ? sec.rows.filter(r => r.fv === fv) : sec.rows;
+      return { title:sec.title || '', cols:sec.cols, minW:sec.minW, rows: rows0.map((r, ix) => { const bb = ix === rows0.length-1 ? 'none' : '1px solid var(--line)'; return {
+        bb, cells:r.cells.map((cl, i) => ({ text:cl[0], style:cellStyle(bb, i === 0 ? 'b' : cl[1]) + (i === 0 ? '; padding-left:16px' : ''), glyph: cl[1] === 's' ? (cl[0] === 'Resolved' ? G.ok[0] : cl[0] === 'Callback' ? G.cb[0] : cl[0] === 'For JO' ? G.jo[0] : G.rq[0]) : '', tone: cl[1] === 's' ? cl[2] : '' })),
+        action:r.action, act:say(r.action+' opens the existing dialog for this record.'), pick:() => this.setState({ toast:'Opens the record detail page: Business center › '+T.label+' › '+r.name+'.' }),
+        rowStyle:'cursor:pointer;'+(sel && sel.name === r.name ? ' background:color-mix(in srgb, var(--ink) 6%, var(--surface))' : '') }; }) };
+    });
+    const count = sections[0].rows.length;
+    const nav = (label, d, on) => ({ label, d, style:'display:flex; align-items:center; gap:10px; padding:8px; border-radius:8px; text-decoration:none; font-size:14px; '+(on ? 'background:rgba(255,255,255,0.10); color:#fff; font-weight:500' : 'color:#C9D1DE') });
+    return {
+      vars,
+      nav: [ nav('Dashboard','M3 3h7v9H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 16h7v5H3z',false), nav('Customers','M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M22 21v-2a4 4 0 0 0-3-3.9 M16 3.1a4 4 0 0 1 0 7.8',false), nav('Sales','M3 17l6-6 4 4 8-8 M15 7h6v6',false), nav('Job orders','M9 2h6v4H9z M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2 M9 12h6 M9 16h6',false), nav('Dispatch','M10 17h4V5H2v12h3 M14 8h4l4 4v5h-3 M7.5 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5 M17.5 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5',false), nav('Business center','M3 18v-6a9 9 0 0 1 18 0v6 M21 19a2 2 0 0 1-2 2h-1v-6h3z M3 19a2 2 0 0 0 2 2h1v-6H3z',true) ],
+      nav2: [ nav('Stock','M16.5 9.4 7.5 4.2 M21 8v8l-9 5-9-5V8l9-5z M3.3 7 12 12l8.7-5 M12 22V12',false), nav('Transfers','M7 7h13l-4-4 M17 17H4l4 4',false) ],
+      title:T.title, totalLabel: st.tab === 'outbound' || st.tab === 'surveys' ? 'Subscribers and history on one page' : count+' records on this page', action:T.action, doAction:say(T.action+' opens the existing dialog, restyled to the same fields.'),
+      tabs: Object.keys(TABS).map(k => { const on = st.tab === k; return { label:TABS[k].label, cur:on ? 'page' : 'false', pick:(e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ tab:k, sel:null, menuOpen:false }); }, style:'height:42px; padding:0 12px; display:inline-flex; align-items:center; text-decoration:none; border-bottom:2px solid '+(on ? 'var(--accent)' : 'transparent')+'; color:'+(on ? 'var(--ink)' : 'var(--ink2)')+'; font-size:14px; font-weight:'+(on ? 600 : 500)+'; white-space:nowrap; margin-bottom:-1px' }; }),
+      stats: T.stats.map((s, i) => ({ d:s[0], label:s[1], value:s[2], note:s[3], style:'padding:18px 20px;'+(i ? ' border-left:1px solid var(--line);' : '') })),
+      hasFacet: !!T.facet, facetName:T.facet, searchHint:T.search, menuOpen:st.menuOpen, toggleMenu:() => this.setState({ menuOpen:!st.menuOpen }), grpLabel:fv, clearFilter:() => this.setState({ fv:Object.assign({}, st.fv, { [st.tab]:'' }), menuOpen:false }),
+      facetBtn:'height:36px; padding:0 12px; display:inline-flex; align-items:center; gap:8px; border-radius:999px; border:1px dashed var(--line2); background:var(--surface); color:var(--ink); font-size:14px; font-weight:500; cursor:pointer',
+      opts:T.fopts.map(k => { const on = fv === k; return { label:k, on, tick:on?'✓':'', box:'width:16px; height:16px; box-sizing:border-box; border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:11px; line-height:1; border:1px solid '+(on?'var(--accent)':'var(--line2)')+'; background:'+(on?'var(--accent)':'transparent')+'; color:var(--onAccent)', pick:() => this.setState({ fv:Object.assign({}, st.fv, { [st.tab]:on ? '' : k }), menuOpen:false }) }; }),
+      sections, hasSel:false, closeSel:() => this.setState({ sel:null }),
+      sel: sel ? { kicker:T.label, name:sel.name, facts:sel.facts, action:sel.action, act:say(sel.action+' opens the existing dialog for this record.') } : { facts:[] },
+      toast:st.toast, dismissToast:() => this.setState({ toast:'' }),
+    };
+  }
+}
+</script>
+</body>
+</html>
