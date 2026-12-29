@@ -285,7 +285,7 @@ function SetupList({ tab, spec, list, materials }: { tab: string; spec: Spec; li
           </Card>
           {/* The same pager as the cursor lists: it shows Next only when a full page has more behind it, so a last full page is trimmed by one. */}
           <CursorPager
-            cursor={{ after: undefined, page: p + 1, next: () => setPage(p + 1), previous: () => setPage(p - 1), reset: () => setPage(0) }}
+            cursor={{ stack: [], after: undefined, page: p + 1, next: () => setPage(p + 1), previous: () => setPage(p - 1), reset: () => setPage(0) }}
             rows={p + 1 < pages ? shown : shown.slice(0, PAGE_SIZE - 1)}
           />
         </>
